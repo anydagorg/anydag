@@ -31,11 +31,13 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setImmediate as yieldNow } from "node:timers/promises";
 
-import watcher from "@parcel/watcher";
+import type watcher from "@parcel/watcher";
 
+import { canonical } from "../src/board/eol";
 import type { NoteEvent } from "../src/note/event";
-import type { Project } from "../src/note/project";
+import type { Joined, Project } from "../src/note/project";
 import type { Task } from "../src/note/task";
+import { TASKS_FOLDER_DEFAULT } from "../src/note/task";
 import { TEMPLATES_DEFAULT, cleanFolder, inTemplates } from "../src/note/template";
 import { titleOf } from "../src/refs/extract";
 import type { DocRow, Home } from "./home";
@@ -45,8 +47,10 @@ import {
   forgetVault,
   type Found,
   type Front,
+  FRONT_KEYS,
   frontOf,
   insideOf,
+  noteChange,
   type Listed,
   type Listing,
   Lister,
@@ -72,6 +76,7 @@ import {
   KINDS,
   leafOf,
   nameFrom,
+  nameMap,
   refusal,
   same,
   SUFFIX,
@@ -83,6 +88,7 @@ import {
 } from "./names";
 import { DEFAULT_TYPES } from "./uploads";
 import type { SyncStatus } from "./sync/types";
+import { subscribe } from "./watch";
 
 export const sha1 = (text: string | Uint8Array): string => createHash("sha1").update(text).digest("hex");
 
@@ -115,6 +121,8 @@ export interface Tree {
   titles: Record<string, string>;
   tasks: Record<string, Task>;
   projects: Record<string, Project>;
+  /** The project each note says it is in, by name (`project:`, #719) — a template's left out. */
+  joins: Record<string, Joined>;
   events: Record<string, NoteEvent>;
   /** Each document's tags, every kind but a file — a template's left out, as its task is. */
   tags: Record<string, string[]>;
@@ -164,14 +172,23 @@ export type Change =
       title: string | null;
       task?: Task | null;
       project?: Project | null;
+      joins?: Joined | null;
       event?: NoteEvent | null;
       /** A text's tags, `[]` for none — every kind but a file, so a row redraws in place. */
       tags?: string[];
       questions?: number | null;
     }
   | { type: "tree" }
+  /**
+   * The watcher may have missed changes — its queue overflowed (#1067) — so any document may have
+   * moved: whatever holds one asks for it again, and every list is asked for again. The feed's
+   * `dag:resume`.
+   */
+  | { type: "missed" }
   /** `.anydag/tags.json` changed — by sync, by hand or through a tag route: the feed's `dag:tags`. */
   | { type: "tags" }
+  /** `.anydag/views.json` changed — a kept view (#731): the feed's `dag:views`. */
+  | { type: "views" }
   | { type: "trash" }
   | { type: "gone" }
   /** A linked vault's sync status moved (`server/sync/loop.ts`): the feed's `dag:vault-sync`. */
@@ -209,8 +226,17 @@ interface Kept {
 
 /** Where the trash is kept: in the vault, so it travels with it, and out of every listing (a dot-folder). */
 const TRASH = ".anydag/trash";
+
+/** What a document's frontmatter says, put in the tree's maps under its name (`FRONT_KEYS`). */
+function intoTree(t: Tree, name: string, front: Front): void {
+  for (const [from, to] of FRONT_KEYS) if (front[from]) (t[to] as Record<string, unknown>)[name] = front[from];
+}
+
 /** The vault's tag list and their colours (`server/tags.ts`): the watcher's `dag:tags`. */
 export const TAGS_FILE = ".anydag/tags.json";
+
+/** The vault's kept views of its tasks (#731, `server/views.ts`): the watcher's `dag:views`. */
+export const VIEWS_FILE = ".anydag/views.json";
 
 export interface VaultOptions {
   /** The extensions this vault lists as attachments. */
@@ -219,6 +245,8 @@ export interface VaultOptions {
   attachments?: string;
   /** The folder the vault's note templates are in, as Settings names it; unset is `Templates`, when that exists. */
   templates?: string;
+  /** The folder new tasks are made in, as Settings names it; unset is `Tasks` (#716). */
+  tasks?: string;
   /** When a file was born, for a test that needs two devices' clocks apart; `null` asks the disk. */
   born?: (abs: string) => Date | null;
 }
@@ -231,6 +259,8 @@ export class Vault {
   attachments: string;
   /** The templates folder Settings names, or `""` for none named — see {@link templatesFolder}. */
   templates: string;
+  /** The tasks folder Settings names, or `""` for none named — see {@link tasksFolder}. */
+  tasks: string;
   private readonly born: ((abs: string) => Date | null) | null;
   private fronts = new Map<string, Front>();
   /** The listing's own reads, kept between listings — used when there is no worker to list on. */
@@ -299,6 +329,10 @@ export class Vault {
   private adoptedIds = new Map<string, Map<string, string>>();
   /** The raw channel: every path the watcher reports, for the sync client. */
   private rawListeners = new Set<(rels: string[]) => void>();
+  /** The raw channel's other half: the watcher may have missed changes, so sync scans (#1067). */
+  private rawMissed = new Set<() => void>();
+  /** While set, `missed` was said less than `MISSED_MS` ago; `true` once it has to be said again after. */
+  private missedHeld: { timer: NodeJS.Timeout; again: boolean } | null = null;
   /**
    * Folders under the vault with a watcher of their own beside the vault's, by absolute path: each
    * one made with a folder already in it, which inotify left unwatched (#405, `cover`).
@@ -326,9 +360,10 @@ export class Vault {
     this.types = new Set((opts.types ?? DEFAULT_TYPES).map((t) => t.toLowerCase()));
     this.attachments = opts.attachments ?? "attachments";
     this.templates = cleanFolder(opts.templates ?? "");
+    this.tasks = cleanFolder(opts.tasks ?? "");
     this.born = opts.born ?? null;
     this.id = vaultId(this.root);
-    this.lister = new Lister(this.root);
+    this.lister = new Lister(this.root, home.dir);
   }
 
   // -- paths -----------------------------------------------------------------
@@ -349,7 +384,7 @@ export class Vault {
   private confine(out: string, rel: string): void {
     const real = (this.realRoot ??= fs.realpathSync(this.root));
     let probe = out;
-    while (probe !== this.root && !fs.lstatSync(probe, { throwIfNoEntry: false })) probe = path.dirname(probe);
+    while (probe !== this.root && !entryAt(probe)) probe = path.dirname(probe);
     if (probe === this.root) return;
     const st = fs.lstatSync(probe);
     let resolved: string;
@@ -371,6 +406,15 @@ export class Vault {
 
   private rel(abs: string): string {
     return path.relative(this.root, abs).split(path.sep).join("/");
+  }
+
+  /** `mkdir -p` of a folder in the vault, refused in words where a file is in the way (#914). */
+  private makeDirs(dir: string): void {
+    for (let at = dir; at !== this.root; at = path.dirname(at)) {
+      const st = fs.statSync(at, { throwIfNoEntry: false });
+      if (st && !st.isDirectory()) throw new Refused(`\`${this.rel(at)}\` is a file`);
+    }
+    fs.mkdirSync(dir, { recursive: true });
   }
 
   private component(name: string): string | null {
@@ -457,6 +501,14 @@ export class Vault {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The folder a new task is made in: the one Settings names, else `Tasks` — which the first task
+   * made in it creates, never opening the vault (#716).
+   */
+  tasksFolder(): string {
+    return this.tasks || TASKS_FOLDER_DEFAULT;
   }
 
   /** What a text's frontmatter says, read only when its stat moved. */
@@ -814,6 +866,40 @@ export class Vault {
     }
   }
 
+  /**
+   * The watcher may have missed changes (#1067): nothing it kept up to date is trusted. The kept
+   * listing goes, so the next listing walks; what a page holds is asked for again (`missed` on the
+   * feed); sync scans the vault. Said at most once in `MISSED_MS`, and once more after if it came
+   * again meanwhile — a long burst can say it several times a second.
+   */
+  private missed(): void {
+    if (!this.stopping) return; // closed: nothing is kept, nobody listens
+    this.kept = null;
+    this.dirty.clear();
+    this.clearedAt = ++this.dirtyAt;
+    /* `present` stays: a document it lacks is said as made when next heard, one it still has is said
+       gone with its folder once more — both harmless, where none would leave a folder's going unsaid. */
+    if (this.missedHeld) {
+      this.missedHeld.again = true;
+      return;
+    }
+    this.emit({ type: "missed" });
+    for (const l of [...this.rawMissed]) {
+      try {
+        l();
+      } catch {
+        /* a listener that threw is its own problem */
+      }
+    }
+    const timer = setTimeout(() => {
+      const again = this.missedHeld?.again;
+      this.missedHeld = null;
+      if (again) this.missed();
+    }, MISSED_MS);
+    timer.unref();
+    this.missedHeld = { timer, again: false };
+  }
+
   /** Say that `rel` moved, for the kept listing to look at again. Only while a watcher runs: nothing is kept otherwise. */
   private mark(rel: string): void {
     if (!this.watching || !rel) return;
@@ -875,15 +961,16 @@ export class Vault {
       tables: [],
       files: [],
       folders,
-      ids: {},
-      titles: {},
-      tasks: {},
-      projects: {},
-      events: {},
-      tags: {},
-      created: {},
-      questions: {},
-      sizes: {},
+      ids: nameMap(),
+      titles: nameMap(),
+      tasks: nameMap(),
+      projects: nameMap(),
+      joins: nameMap(),
+      events: nameMap(),
+      tags: nameMap(),
+      created: nameMap(),
+      questions: nameMap(),
+      sizes: nameMap(),
     };
     const lists = byKind(t);
     const fronts = new Map<string, Front>();
@@ -907,12 +994,7 @@ export class Vault {
       fronts.set(d.file, f.front);
       /* A template that carries a `status:`, a `project:` or a `start:` is a note to copy, not a task
          to do: it is left out of the maps every page that draws them reads. */
-      if (!template) {
-        if (f.front.task) t.tasks[d.name] = f.front.task;
-        if (f.front.project) t.projects[d.name] = f.front.project;
-        if (f.front.event) t.events[d.name] = f.front.event;
-        if (f.front.tags) t.tags[d.name] = f.front.tags;
-      }
+      if (!template) intoTree(t, d.name, f.front);
       if (f.front.asks) t.questions[d.name] = f.front.asks;
     };
     if (!(await sliced(docs, read, pace))) return null;
@@ -1074,6 +1156,8 @@ export class Vault {
     if (this.syncing) return;
     this.syncing = true;
     this.home.set(`syncs:${this.id}`, "1");
+    // A duplicate's fix the index held is now the file's: the next listing walks, and writes it.
+    this.kept = null;
   }
 
   private synced(): boolean {
@@ -1087,6 +1171,17 @@ export class Vault {
     // would not do — it never looks at a document that did not move.
     if (this.held && !on) this.kept = null;
     this.held = on;
+  }
+
+  /**
+   * Whether a duplicate id's fix is written into the copy at the listing. Not in a vault that does
+   * not sync: the fix is the index's until something links the copy (`mintRow`), since opening a vault
+   * writes no byte of it (#900). A vault that syncs writes it, as every device does alike, or each
+   * would go on carrying the copy under the original's id — once sync's first download has every
+   * file (`holdFixes`).
+   */
+  private writesFixes(): boolean {
+    return !this.held && this.synced();
   }
 
   /** When `file` was born: what sync adopted for it, else the disk's birth (`seen`, when a listing read it). */
@@ -1109,7 +1204,8 @@ export class Vault {
    * truth: an id in a frontmatter or a `.anydag/files/` record wins; a file with none
    * keeps the provisional id the index gave its path, or is given one; two files claiming one id
    * leave it with the one the index already knew there, or the older, and the other is given a new
-   * one — written into it, and said on the console.
+   * one, said on the console — the index's until something links it, or written into it at once in
+   * a vault that syncs (#900).
    */
   private reconcile(docs: Listed[], fronts: Map<string, Front>): Map<string, DocRow> {
     const r = this.reconciler(docs, fronts);
@@ -1237,6 +1333,7 @@ export class Vault {
     const out = new Map<string, DocRow>();
     const claimed = new Map<string, Listed>();
     const fixes: { listed: Listed; id: string }[] = [];
+    const retaken = new Set<string>();
 
     const claim = (d: Listed, id: string): boolean => {
       const other = claimed.get(id);
@@ -1264,15 +1361,19 @@ export class Vault {
       const older = co !== cd ? co < cd : other.file.toLowerCase() < d.file.toLowerCase();
       const keepOther = known === other.file.toLowerCase() || (known !== d.file.toLowerCase() && older);
       const loser = keepOther ? d : other;
-      if (!keepOther) claimed.set(id, d);
-      fixes.push({
-        listed: loser,
-        id: derivedId(
-          id,
-          loser.file,
-          (x) => (byId.has(x) && byId.get(x)!.path.toLowerCase() !== loser.file.toLowerCase()) || claimed.has(x),
-        ),
-      });
+      // The loser's own step already wrote the id's row at its path; the winner's must write it back.
+      if (!keepOther) {
+        claimed.set(id, d);
+        retaken.add(id);
+      }
+      const fixed = derivedId(
+        id,
+        loser.file,
+        (x) => (byId.has(x) && byId.get(x)!.path.toLowerCase() !== loser.file.toLowerCase()) || claimed.has(x),
+      );
+      // Claimed, so the row a held fix left in the index is not dropped and given again every listing.
+      claimed.set(fixed, loser);
+      fixes.push({ listed: loser, id: fixed });
       return !keepOther;
     };
 
@@ -1303,7 +1404,14 @@ export class Vault {
           minted: 1,
           title: d.kind === "file" ? (fileIds.get(own)?.title ?? null) : null,
         };
-        if (!was || was.path !== next.path || was.minted !== 1 || was.kind !== next.kind || was.title !== next.title)
+        if (
+          retaken.delete(own) ||
+          !was ||
+          was.path !== next.path ||
+          was.minted !== 1 ||
+          was.kind !== next.kind ||
+          was.title !== next.title
+        )
           this.home.putDoc(next);
         out.set(d.file, next);
         return;
@@ -1331,9 +1439,10 @@ export class Vault {
       this.home.dropDoc(vault, r.id);
     };
 
+    const write = this.writesFixes();
     const fix = (): void => {
       for (const { listed, id } of fixes) {
-        console.warn(`anydag: ${listed.file} carried an id another file has; it is ${id} now`);
+        warnFix(listed.file, id, write, byPath);
         const row: DocRow = {
           vault,
           id,
@@ -1344,7 +1453,7 @@ export class Vault {
           title: null,
         };
         this.home.putDoc(row);
-        if (this.held) {
+        if (!write) {
           out.set(listed.file, row);
           continue;
         }
@@ -1442,7 +1551,7 @@ export class Vault {
       }
       const had = frontId(text);
       if (had === false && !force) return false;
-      if (had !== row.id) writeAtomic(abs, withId(text, row.id));
+      if (had !== row.id) writeDocument(abs, withId(text, row.id));
     }
     this.putRow({ ...row, minted: 1 });
     return true;
@@ -1520,7 +1629,7 @@ export class Vault {
     }
     if (base != null && base !== now.base) throw new Conflict(now.base, now.text);
     const own = frontId(now.text);
-    const body = typeof own === "string" && frontId(text) === null ? withId(text, own) : text;
+    const body = canonical(typeof own === "string" && frontId(text) === null ? withId(text, own) : text);
     if (now.text !== body) {
       writeAtomic(file, body);
       this.mintTargets(body, now.text);
@@ -1542,16 +1651,17 @@ export class Vault {
     const settled = comp !== null ? this.uniqueComponent(stem) : unique(stem, (n) => this.taken(n));
     const file = this.fileOf(settled, kind);
     const abs = this.writeAt(file);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    this.makeDirs(path.dirname(abs));
     if (comp !== null) {
-      writeAtomic(abs, text);
-      this.emit({ type: "doc", kind: "board", name: settled, sha1: sha1(text), title: titleOf(text) ?? null });
+      const body = canonical(text);
+      writeAtomic(abs, body);
+      this.emit({ type: "doc", kind: "board", name: settled, sha1: sha1(body), title: titleOf(body) ?? null });
       return settled;
     }
     const taken = (x: string): boolean => !!this.home.docById(this.id, x);
     const own = frontId(text);
     const id = validId(opts.id) && !taken(opts.id) ? opts.id : own && !taken(own) ? own : mint(taken);
-    const body = own === false ? text : withId(text, id);
+    const body = canonical(own === false ? text : withId(text, id));
     writeAtomic(abs, body);
     this.putRow({
       vault: this.id,
@@ -1600,7 +1710,7 @@ export class Vault {
         : unique(stem, (n) => this.taken(n));
     const target = kind === "note" ? settled + from.slice(name.length) : this.fileOf(settled, kind);
     const toAbs = this.writeAt(target);
-    fs.mkdirSync(path.dirname(toAbs), { recursive: true });
+    this.makeDirs(path.dirname(toAbs));
     const row = this.rowHere(name, kind);
 
     if (kind === "file") {
@@ -1623,7 +1733,7 @@ export class Vault {
     if (copy) {
       const own = frontId(text);
       const id = mint((x) => !!this.home.docById(this.id, x));
-      writeAtomic(toAbs, own === false ? text : own ? withId(text, id) : text);
+      writeDocument(toAbs, own === false ? text : own ? withId(text, id) : text);
       this.putRow({ vault: this.id, id, path: target, kind, created: instant(), minted: own ? 1 : 0, title: null });
       const assets = this.abs(assetsPrefix(name));
       if (isDir(assets)) fs.cpSync(assets, this.abs(assetsPrefix(settled)), { recursive: true });
@@ -1631,7 +1741,7 @@ export class Vault {
     }
     const next = opts.edit ? opts.edit(text) : text;
     if (caseOnly || next !== text) {
-      writeAtomic(toAbs, next);
+      writeDocument(toAbs, next);
       if (!caseOnly || !sameFile(fromAbs, toAbs)) fs.rmSync(fromAbs, { force: true });
     } else moveFile(fromAbs, toAbs);
     const assets = this.abs(assetsPrefix(name));
@@ -1671,7 +1781,7 @@ export class Vault {
   async mkdir(name: string): Promise<string> {
     const stem = this.folder(name);
     if (!stem) throw new Refused(`not a folder name \`${name}\``);
-    fs.mkdirSync(this.writeAt(stem), { recursive: true });
+    this.makeDirs(this.writeAt(stem));
     return stem;
   }
 
@@ -1722,7 +1832,7 @@ export class Vault {
     const dstAbs = this.writeAt(dst);
     if (!isDir(srcAbs)) throw new NotFound(`no folder \`${src}\``);
     if (!same(src, dst) && (exists(dstAbs) || this.caseTwin(dst))) throw new Refused(`\`${dst}\` already exists`);
-    fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+    this.makeDirs(path.dirname(dstAbs));
     moveFile(srcAbs, dstAbs);
     const prefix = `${src}/`.toLowerCase();
     this.home.tx(() => {
@@ -2000,7 +2110,7 @@ export class Vault {
       if (kept.kind !== "file" && kept.minted) {
         const abs = this.writeAt(file);
         try {
-          writeAtomic(abs, withId(fs.readFileSync(abs, "utf8"), id));
+          writeDocument(abs, withId(fs.readFileSync(abs, "utf8"), id));
         } catch {
           /* a file that would not take it: the next walk gives it one */
         }
@@ -2067,7 +2177,7 @@ export class Vault {
       if (!isDir(src)) throw new NotFound(`\`${entry.name}\` has nothing left to restore`);
       settled = unique(entry.name, (n) => exists(this.abs(n)) || this.caseTwin(n));
       const dst = this.writeAt(settled);
-      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      this.makeDirs(path.dirname(dst));
       moveFile(src, dst);
       const moved = (n: string): string => settled + n.slice(entry.name.length);
       const was = entry.holds ?? emptyRemoved();
@@ -2095,7 +2205,7 @@ export class Vault {
       settled = kind === "file" ? uniqueFile(entry.name, (n) => this.taken(n)) : unique(entry.name, (n) => this.taken(n));
       const target = kind === "file" ? settled : settled + file.slice(entry.name.length);
       const dst = this.writeAt(target);
-      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      this.makeDirs(path.dirname(dst));
       moveFile(src, dst);
       const images = this.trashSource(entry, assetsPrefix(entry.name));
       if (isDir(images)) fs.cpSync(images, this.writeAt(assetsPrefix(settled)), { recursive: true });
@@ -2138,7 +2248,7 @@ export class Vault {
     const asked = fileNameFrom(name, this.types);
     if (!asked) throw new Refused(`not a file name \`${name}\``);
     const dir = path.dirname(this.writeAt(asked));
-    fs.mkdirSync(dir, { recursive: true });
+    this.makeDirs(dir);
     const tmp = path.join(dir, `.${path.basename(asked)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
     let settled: string;
     let digest: string;
@@ -2405,19 +2515,23 @@ export class Vault {
   /**
    * Every path the watcher reports, vault-relative, before any filtering by kind: a second channel
    * on the **same** subscription (never a second watcher on the folder), ended with the vault.
+   * `missed` is called when the watcher may have missed changes, which only a scan finds (#1067).
    */
-  async subscribeRaw(on: (rels: string[]) => void): Promise<() => void> {
+  async subscribeRaw(on: (rels: string[]) => void, missed?: () => void): Promise<() => void> {
     this.rawListeners.add(on);
+    if (missed) this.rawMissed.add(missed);
     if (!this.stopping) this.stopping = this.startWatch();
     try {
       await this.stopping;
     } catch (e) {
       this.rawListeners.delete(on);
+      if (missed) this.rawMissed.delete(missed);
       this.stopping = null;
       throw e;
     }
     return () => {
       this.rawListeners.delete(on);
+      if (missed) this.rawMissed.delete(missed);
     };
   }
 
@@ -2457,6 +2571,9 @@ export class Vault {
     this.emit({ type: "gone" });
     this.listeners.clear();
     this.rawListeners.clear();
+    this.rawMissed.clear();
+    if (this.missedHeld) clearTimeout(this.missedHeld.timer);
+    this.missedHeld = null;
     const stop = this.stopping;
     this.stopping = null;
     this.hear = null;
@@ -2502,12 +2619,14 @@ export class Vault {
     this.hearing = new Promise((ok) => {
       heard = ok;
     });
+    /* The folders there before the watcher's walk, which it is sure to have seen (#992). */
+    const before = INOTIFY ? await foldersUnder(this.root) : null;
     const subscribing = subscribeAt(
       this.root,
       (this.hear = (err, batch) => {
-        // Events were dropped (a queue overflowed): what is kept may be missing some, so walk.
+        // Events were dropped (a queue overflowed, #1067): what is kept may be missing some.
         if (err) {
-          this.kept = null;
+          this.missed();
           return;
         }
         /* What inotify missed inside a folder made just now (#405) is said with what it reported. */
@@ -2527,11 +2646,16 @@ export class Vault {
         }
         let tree = false;
         let tags = false;
+        let views = false;
         const seen = new Set<string>();
         for (const ev of events) {
           const rel = this.rel(ev.path);
           if (rel === TAGS_FILE) {
             tags = true;
+            continue;
+          }
+          if (rel === VIEWS_FILE) {
+            views = true;
             continue;
           }
           if (rel.startsWith(`${COMPONENTS}/`)) {
@@ -2593,21 +2717,21 @@ export class Vault {
             name: found.name,
             sha1: sha1(text),
             title: (own && f.title) || null,
-            ...(found.kind === "note"
-              ? { task: (own && f.task) || null, project: (own && f.project) || null, event: (own && f.event) || null }
-              : {}),
+            ...(found.kind === "note" ? noteChange(f, own) : {}),
             tags: (own && f.tags) || [],
             ...(found.kind === "quiz" ? { questions: f.asks?.length ?? 0 } : {}),
           });
         }
         if (tree) this.emit({ type: "tree" });
         if (tags) this.emit({ type: "tags" });
+        if (views) this.emit({ type: "views" });
       }),
     );
     let sub: Awaited<typeof subscribing>;
     try {
       sub = await subscribing;
       this.watching = true;
+      if (before) await this.coverMade(before);
     } finally {
       heard();
     }
@@ -2701,6 +2825,25 @@ export class Vault {
     this.covers.set(abs, p);
   }
 
+  /**
+   * Cover each folder made while the watcher started (#992). On Linux `@parcel/watcher` walks the
+   * vault and only then watches each folder its walk found: a folder made in between is in no walk
+   * and its making reached no watch, so it was never watched and nothing written in it was ever
+   * heard. `before` is every folder there before the walk began; each one there now that was not —
+   * the topmost of them — gets a watcher of its own, whose files are said as made once it holds. One
+   * made after the watch began is covered too: it is watched twice, and its files are said twice.
+   */
+  private async coverMade(before: ReadonlySet<string>): Promise<void> {
+    const made = [...(await foldersUnder(this.root))].filter((abs) => !before.has(abs));
+    const fresh = new Set(made);
+    const top = made.filter((abs) => {
+      for (let up = path.dirname(abs); up.length > this.root.length; up = path.dirname(up)) if (fresh.has(up)) return false;
+      return true;
+    });
+    for (const abs of top) this.cover(abs);
+    await Promise.all(top.flatMap((abs) => this.covers.get(abs) ?? []));
+  }
+
   /** Let go of the covers at or under `abs` — every one, with `null`. */
   private async uncover(abs: string | null): Promise<void> {
     const left: Promise<void>[] = [];
@@ -2737,6 +2880,8 @@ const REFRESH_MAX = 2000;
 const RECORDS = ".anydag/files";
 /** How many moved paths may wait for the next listing before the kept one is dropped for a walk. */
 const DIRTY_MAX = 20_000;
+/** How often the watcher missing changes is said at most (`Vault.missed`): a long burst says it more. */
+const MISSED_MS = 2_000;
 
 /** What `refresh` read of the folders and documents it looked at. */
 interface Reread {
@@ -2800,6 +2945,16 @@ const isFile = (abs: string): boolean => !!fs.statSync(abs, { throwIfNoEntry: fa
 const presentOf = (docs: readonly Listed[]): Map<string, string> => new Map(docs.map((d) => [d.file.toLowerCase(), d.file]));
 const isDir = (abs: string): boolean => !!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory();
 
+/** `lstat`, or nothing there — which a path through a file is too, where `lstat` throws instead. */
+function entryAt(abs: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(abs, { throwIfNoEntry: false });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    throw e;
+  }
+}
+
 /** Linux, whose inotify watches each folder on its own rather than a whole tree (#405, `Vault.inside`). */
 const INOTIFY = process.platform === "linux";
 
@@ -2823,7 +2978,7 @@ const SUBSCRIBE_TRIES = 6;
 async function subscribeAt(abs: string, on: watcher.SubscribeCallback): Promise<watcher.AsyncSubscription> {
   for (let tries = 1; ; tries++) {
     try {
-      return await watcher.subscribe(abs, on, { ignore: UNWATCHED });
+      return await subscribe(abs, on, { ignore: UNWATCHED });
     } catch (e) {
       /* ENOENT: the folder went. ENOTDIR: a file took its name. Either way it is no folder to watch. */
       const gone = /No such file or directory|Not a directory/.test(String((e as Error)?.message ?? e));
@@ -2832,6 +2987,32 @@ async function subscribeAt(abs: string, on: watcher.SubscribeCallback): Promise<
       await new Promise((ok) => setTimeout(ok, 25 * tries));
     }
   }
+}
+
+/**
+ * Every folder under the vault's root, absolute, that its watcher watches — all but `UNWATCHED`, as
+ * `@parcel/watcher`'s own walk; links are not followed. Read a folder at a time, handing the thread
+ * back between them.
+ */
+async function foldersUnder(root: string): Promise<Set<string>> {
+  const skip = new Set(UNWATCHED.map((rel) => path.join(root, rel)));
+  const out = new Set<string>();
+  const walk = async (dir: string): Promise<void> => {
+    let ents: fs.Dirent[];
+    try {
+      ents = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      return; // gone meanwhile: its going is its own event
+    }
+    for (const d of ents) {
+      const at = path.join(dir, d.name);
+      if (!d.isDirectory() || skip.has(at)) continue;
+      out.add(at);
+      await walk(at);
+    }
+  };
+  await walk(root);
+  return out;
 }
 
 /** Every file under the folder `abs`, absolute, outside what the vault ignores; links are not followed. */
@@ -2932,6 +3113,14 @@ export function writeAtomic(file: string, text: string | Uint8Array): void {
   }
 }
 
+/**
+ * A document's text written as every writer leaves one (#649): LF, no byte-order mark. Attachments,
+ * records and the app's own JSON go through `writeAtomic` as they are.
+ */
+function writeDocument(file: string, text: string): void {
+  writeAtomic(file, canonical(text));
+}
+
 /** `${size}:${sha1}` of an attachment's bytes. */
 function digestOf(data: Uint8Array): string {
   return `${data.byteLength}:${sha1(data)}`;
@@ -2956,6 +3145,12 @@ async function streamInto(file: string, source: AsyncIterable<Uint8Array>): Prom
     fs.createWriteStream(file, { flags: "wx" }),
   );
   return `${size}:${hash.digest("hex")}`;
+}
+
+/** Say a duplicate's fix on the console: when it is written, and the first time the index holds it. */
+function warnFix(file: string, id: string, written: boolean, byPath: Map<string, DocRow>): void {
+  if (written || byPath.get(file.toLowerCase())?.id !== id)
+    console.warn(`anydag: ${file} carried an id another file has; it is ${id} now`);
 }
 
 /** The sha1 of a file's bytes, read a chunk at a time and never held whole. */

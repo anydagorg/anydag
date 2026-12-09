@@ -1,0 +1,608 @@
+{
+  "about": "The first `class` fence of the reference board `class.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "class",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "Candidate",
+      "kind": "class",
+      "title": "Candidate",
+      "group": "domain",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "attr",
+          "detail": "UUID",
+          "vis": "+"
+        },
+        {
+          "id": "anon_ref",
+          "name": "anon_ref",
+          "kind": "attr",
+          "detail": "int",
+          "vis": "+"
+        },
+        {
+          "id": "profile",
+          "name": "profile",
+          "kind": "attr",
+          "detail": "Profile",
+          "vis": "+"
+        },
+        {
+          "id": "anonymise",
+          "name": "anonymise()",
+          "kind": "method",
+          "detail": "AnonymisedProfile",
+          "vis": "+"
+        },
+        {
+          "id": "day_rate",
+          "name": "day_rate()",
+          "kind": "method",
+          "detail": "Money",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "id",
+            "name": "id",
+            "kind": "attr",
+            "detail": "UUID",
+            "vis": "+"
+          },
+          {
+            "id": "anon_ref",
+            "name": "anon_ref",
+            "kind": "attr",
+            "detail": "int",
+            "vis": "+"
+          },
+          {
+            "id": "profile",
+            "name": "profile",
+            "kind": "attr",
+            "detail": "Profile",
+            "vis": "+"
+          }
+        ],
+        [
+          {
+            "id": "anonymise",
+            "name": "anonymise()",
+            "kind": "method",
+            "detail": "AnonymisedProfile",
+            "vis": "+"
+          },
+          {
+            "id": "day_rate",
+            "name": "day_rate()",
+            "kind": "method",
+            "detail": "Money",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 2
+    },
+    {
+      "id": "Profile",
+      "kind": "class",
+      "title": "Profile",
+      "group": "domain",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "full_name",
+          "name": "full_name",
+          "kind": "attr",
+          "detail": "str",
+          "vis": "+"
+        },
+        {
+          "id": "skills",
+          "name": "skills",
+          "kind": "attr",
+          "detail": "list [ str ]",
+          "vis": "+"
+        },
+        {
+          "id": "years",
+          "name": "years",
+          "kind": "attr",
+          "detail": "float",
+          "vis": "+"
+        },
+        {
+          "id": "headline",
+          "name": "headline()",
+          "kind": "method",
+          "detail": "str",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "full_name",
+            "name": "full_name",
+            "kind": "attr",
+            "detail": "str",
+            "vis": "+"
+          },
+          {
+            "id": "skills",
+            "name": "skills",
+            "kind": "attr",
+            "detail": "list [ str ]",
+            "vis": "+"
+          },
+          {
+            "id": "years",
+            "name": "years",
+            "kind": "attr",
+            "detail": "float",
+            "vis": "+"
+          }
+        ],
+        [
+          {
+            "id": "headline",
+            "name": "headline()",
+            "kind": "method",
+            "detail": "str",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 3
+    },
+    {
+      "id": "AnonymisedProfile",
+      "kind": "class",
+      "title": "AnonymisedProfile",
+      "group": "domain",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "full_name",
+          "name": "full_name",
+          "kind": "attr",
+          "detail": "None",
+          "vis": "+"
+        },
+        {
+          "id": "headline",
+          "name": "headline()",
+          "kind": "method",
+          "detail": "str",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "full_name",
+            "name": "full_name",
+            "kind": "attr",
+            "detail": "None",
+            "vis": "+"
+          }
+        ],
+        [
+          {
+            "id": "headline",
+            "name": "headline()",
+            "kind": "method",
+            "detail": "str",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 4
+    },
+    {
+      "id": "IngestService",
+      "kind": "class",
+      "title": "IngestService",
+      "group": "app",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "store",
+          "name": "store",
+          "kind": "attr",
+          "detail": "DocumentStore",
+          "vis": "-"
+        },
+        {
+          "id": "extractor",
+          "name": "extractor",
+          "kind": "attr",
+          "detail": "TextExtractor",
+          "vis": "-"
+        },
+        {
+          "id": "ingest",
+          "name": "ingest(upload)",
+          "kind": "method",
+          "detail": "Candidate",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "store",
+            "name": "store",
+            "kind": "attr",
+            "detail": "DocumentStore",
+            "vis": "-"
+          },
+          {
+            "id": "extractor",
+            "name": "extractor",
+            "kind": "attr",
+            "detail": "TextExtractor",
+            "vis": "-"
+          }
+        ],
+        [
+          {
+            "id": "ingest",
+            "name": "ingest(upload)",
+            "kind": "method",
+            "detail": "Candidate",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 8
+    },
+    {
+      "id": "TextExtractor",
+      "kind": "interface",
+      "title": "TextExtractor",
+      "stereotype": "«interface»",
+      "group": "app",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "extract",
+          "name": "extract(doc)",
+          "kind": "method",
+          "detail": "list [ Page ]",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "extract",
+            "name": "extract(doc)",
+            "kind": "method",
+            "detail": "list [ Page ]",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 9
+    },
+    {
+      "id": "DocumentStore",
+      "kind": "interface",
+      "title": "DocumentStore",
+      "stereotype": "«interface»",
+      "group": "app",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "put",
+          "name": "put(key, data)",
+          "kind": "method",
+          "detail": "None",
+          "vis": "+"
+        },
+        {
+          "id": "get",
+          "name": "get(key)",
+          "kind": "method",
+          "detail": "bytes",
+          "vis": "+"
+        },
+        {
+          "id": "signed_url",
+          "name": "signed_url(key)",
+          "kind": "method",
+          "detail": "str",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "put",
+            "name": "put(key, data)",
+            "kind": "method",
+            "detail": "None",
+            "vis": "+"
+          },
+          {
+            "id": "get",
+            "name": "get(key)",
+            "kind": "method",
+            "detail": "bytes",
+            "vis": "+"
+          },
+          {
+            "id": "signed_url",
+            "name": "signed_url(key)",
+            "kind": "method",
+            "detail": "str",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 10
+    },
+    {
+      "id": "MistralExtractor",
+      "kind": "class",
+      "title": "MistralExtractor",
+      "group": "app",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "api_key",
+          "name": "api_key",
+          "kind": "attr",
+          "detail": "SecretStr",
+          "vis": "-"
+        },
+        {
+          "id": "extract",
+          "name": "extract(doc)",
+          "kind": "method",
+          "detail": "list [ Page ]",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "api_key",
+            "name": "api_key",
+            "kind": "attr",
+            "detail": "SecretStr",
+            "vis": "-"
+          }
+        ],
+        [
+          {
+            "id": "extract",
+            "name": "extract(doc)",
+            "kind": "method",
+            "detail": "list [ Page ]",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 11
+    },
+    {
+      "id": "MinioDocumentStore",
+      "kind": "class",
+      "title": "MinioDocumentStore",
+      "group": "app",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "client",
+          "name": "client",
+          "kind": "attr",
+          "detail": "Minio",
+          "vis": "-"
+        },
+        {
+          "id": "bucket",
+          "name": "bucket",
+          "kind": "attr",
+          "detail": "str",
+          "vis": "-"
+        },
+        {
+          "id": "put",
+          "name": "put(key, data)",
+          "kind": "method",
+          "detail": "None",
+          "vis": "+"
+        },
+        {
+          "id": "get",
+          "name": "get(key)",
+          "kind": "method",
+          "detail": "bytes",
+          "vis": "+"
+        },
+        {
+          "id": "signed_url",
+          "name": "signed_url(key)",
+          "kind": "method",
+          "detail": "str",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "client",
+            "name": "client",
+            "kind": "attr",
+            "detail": "Minio",
+            "vis": "-"
+          },
+          {
+            "id": "bucket",
+            "name": "bucket",
+            "kind": "attr",
+            "detail": "str",
+            "vis": "-"
+          }
+        ],
+        [
+          {
+            "id": "put",
+            "name": "put(key, data)",
+            "kind": "method",
+            "detail": "None",
+            "vis": "+"
+          },
+          {
+            "id": "get",
+            "name": "get(key)",
+            "kind": "method",
+            "detail": "bytes",
+            "vis": "+"
+          },
+          {
+            "id": "signed_url",
+            "name": "signed_url(key)",
+            "kind": "method",
+            "detail": "str",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 12
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "IngestService"
+      },
+      "to": {
+        "node": "TextExtractor"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "open",
+      "tail": "none",
+      "label": "«uses»",
+      "hue": "indigo",
+      "line": 15
+    },
+    {
+      "from": {
+        "node": "IngestService"
+      },
+      "to": {
+        "node": "DocumentStore"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "open",
+      "tail": "none",
+      "label": "«uses»",
+      "hue": "indigo",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "MistralExtractor"
+      },
+      "to": {
+        "node": "TextExtractor"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "triangle",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "MinioDocumentStore"
+      },
+      "to": {
+        "node": "DocumentStore"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "triangle",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "IngestService"
+      },
+      "to": {
+        "node": "Candidate"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "open",
+      "tail": "none",
+      "label": "«creates»",
+      "hue": "indigo",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "Candidate"
+      },
+      "to": {
+        "node": "Profile"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "diamond",
+      "label": "1",
+      "hue": "spruce",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "AnonymisedProfile"
+      },
+      "to": {
+        "node": "Profile"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "triangle",
+      "tail": "none",
+      "hue": "spruce",
+      "line": 21
+    }
+  ],
+  "groups": [
+    {
+      "id": "domain",
+      "label": "Domain",
+      "level": 0,
+      "shape": "group",
+      "hue": "spruce",
+      "line": 1
+    },
+    {
+      "id": "app",
+      "label": "Application",
+      "sublabel": "a port is an interface the core owns; an adapter implements it",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 7
+    }
+  ],
+  "diagnostics": []
+}

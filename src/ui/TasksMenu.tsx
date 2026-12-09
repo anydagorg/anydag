@@ -46,6 +46,7 @@ export function TasksMenu({
   onClose,
   footer,
   data,
+  opener,
 }: {
   /** Where its top-left corner goes, in the window. */
   at: Spot;
@@ -56,9 +57,17 @@ export function TasksMenu({
   /** A line under the rows: the lock's sentence. */
   footer?: ReactNode;
   data?: Record<`data-${string}`, string>;
+  /** The header button that opened it, given the focus back on Escape: the page's Display (#668). */
+  opener?: HTMLElement;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(at);
+
+  /* Escape hands the focus back to the header button that opened it; Tab goes on to the next stop. */
+  const shut = (key: string) => {
+    onClose();
+    if (key === "Escape" && opener?.isConnected) opener.focus();
+  };
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -82,10 +91,13 @@ export function TasksMenu({
     e.stopPropagation();
     if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
-      return onClose();
+      return shut(e.key);
     }
     /* A row's hint is the key that picks it: `1` in the status menu is To do, as it is after `S`. */
-    const hinted = rows.find((r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && r.hint === e.key);
+    const key = e.key.toLowerCase();
+    const hinted = rows.find(
+      (r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && String(r.hint ?? "").toLowerCase() === key,
+    );
     if (hinted && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       hinted.onPick();
@@ -118,7 +130,7 @@ export function TasksMenu({
       {rows.map((row) => {
         if (row.kind === "heading")
           return (
-            <p key={row.key} className="dag-tasks-menu__heading" role="presentation">
+            <p key={row.key} className="dag-tasks-menu__heading dag-voice-label" role="presentation">
               {row.label}
             </p>
           );

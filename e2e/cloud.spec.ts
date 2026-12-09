@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page, type Route } from "./fixture";
-import { openSettings, openSidebar } from "./sidebar";
+import { openSettings, openVaultMenu } from "./sidebar";
 
 /**
  * The build's `cloud` switch (`server/features.ts`), as a person meets it: a build that answers
@@ -24,6 +24,9 @@ import { openSettings, openSidebar } from "./sidebar";
  * page's own: a `/api/telemetry` ask is what the page does on every first page when the switch is
  * on, so its absence is a fact about the gate, not about the feature.
  */
+
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
 
 const BOARD = "---\ntitle: Cloud scratch\n---\n\n```md {#one x=0 y=0 w=320}\nA note.\n```\n";
 
@@ -84,9 +87,12 @@ test("hides every server-backed feature but the logs toggle, and asks for none o
 
   /* No sign of a server anywhere the chrome draws. */
   await expect(page.locator("[data-dag-telemetry-ask]")).toHaveCount(0);
-  await openSidebar(page);
+  /* Housekeeping is the vault's menu (#995): open, it has Settings and Trash and nothing of a server's. */
+  await openVaultMenu(page);
+  await expect(page.locator("[data-dag-settings-toggle]")).toBeVisible();
   await expect(page.locator("[data-dag-sync-row]")).toHaveCount(0);
   await expect(page.locator("[data-dag-feedback-open]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   /* Settings opens, and its tab list is the one a build without the features has: no Sync, but
      Privacy stays — it is where the logs toggle records a choice a later build carries up. */

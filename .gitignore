@@ -30,6 +30,9 @@ e2e/.auth/
 desktop/dist/
 release/
 
+# The Rust core's build (`core/`): cargo's target folder. `core/dist/` is under `dist/` above.
+core/target/
+
 # Python's byte-code cache, wherever a script leaves it.
 __pycache__/
 
@@ -37,6 +40,10 @@ __pycache__/
 # vault's own folder of app state (`.anydag/`).
 .dev-home/
 boards/*/.anydag/
+
+# The showcase vaults (`docs/showcase/`) are committed as files; the app's folder in each, written
+# when one is opened, is not.
+docs/showcase/*/*/.anydag/
 
 # Secrets. The repository is public, so nothing below may ever be committed: keys and certificates,
 # env files (but their `.example`), and Google Cloud's service-account JSON. `scripts/secrets.sh`
@@ -49,3 +56,7 @@ boards/*/.anydag/
 !**/.env.example
 *-credentials.json
 service-account*.json
+
+# What the QA suite's browser scripts write (`qa/README.md`): screenshots and JSON from a run by hand
+# against a dev server, read where they land and never compared — baselines are `e2e/`'s.
+qa/report/

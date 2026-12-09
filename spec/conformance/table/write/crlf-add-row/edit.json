@@ -1,0 +1,13 @@
+{
+  "about": "A row added to a CRLF table: the whole table is written LF (#649).",
+  "ops": [
+    {
+      "op": "addRow",
+      "tab": "other",
+      "id": "r10",
+      "values": {
+        "a": "y"
+      }
+    }
+  ]
+}

@@ -195,13 +195,14 @@ describe("repairFrontmatter", () => {
     expect(parseBoard("b", r.text).pages.map((p) => p.name)).toEqual(["One"]);
   });
 
-  it("removes the whole block when nothing in it can be read", () => {
+  it("finds no settings block in a pair that opens with no key, which the board reads as text (#643)", () => {
+    /* A `---` pair whose YAML cannot be read is a frontmatter only when its first line is a `key:`
+       line, the note's rule every kind now shares. This one is two rules and text between, so there
+       is no `EB_FRONTMATTER` and nothing to repair. */
     const text = `---\n: : :\n  - [\n---\n\n${body}`;
+    expect(parseBoard("b", text).errors.map((e) => e.code)).not.toContain(CODES.EB_FRONTMATTER);
     const r = repairFrontmatter(text);
-    if (!r.ok) throw new Error(r.error);
-    expect(r.text).toBe(body);
-    expect(r.dropped.length).toBeGreaterThan(0);
-    expect(parseBoard("b", r.text).errors).toEqual([]);
+    expect(r.ok).toBe(false);
   });
 
   it("removes the whole block when what is left still does not read as one", () => {
@@ -298,5 +299,47 @@ describe("planRepair", () => {
     const text = "```arch {#a dir=sideways}\nservice api\n```\n";
     const b = item(text);
     expect(planRepair(text, b, b.errors.find((e) => e.code === CODES.EB_BAD_DIR)!)).toBeNull();
+  });
+});
+
+/*
+ * An empty frontmatter — `---\n---`, what Obsidian leaves when every property is removed (#816) — is
+ * a block a board reads like any other, and a write goes into it rather than above it.
+ */
+describe("an empty settings block", () => {
+  const board = "---\n---\n\n```md {#a}\nHello.\n```\n";
+
+  it("is read, and the text under it stays the body", () => {
+    const b = parseBoard("b", board);
+    expect(b.errors).toEqual([]);
+    expect(b.items.map((i) => i.id)).toEqual(["a"]);
+    expect(b.items[0]!.body).toBe("Hello.");
+  });
+
+  it("takes a key without growing a second block or eating the body", () => {
+    const out = apply(board, { title: "T" });
+    expect(out).toBe("---\ntitle: T\n---\n\n```md {#a}\nHello.\n```\n");
+    expect(parseBoard("b", out).title).toBe("T");
+  });
+});
+
+/*
+ * An empty settings block — `---\n---`, what Obsidian leaves when every property of a note is
+ * removed (#816) — takes a settings write in place; it does not grow a second block above it.
+ */
+describe("an empty settings block", () => {
+  const board = "---\n---\n\n```md {#a}\nHello.\n```\n";
+
+  it("is read, and the body under it stays the body", () => {
+    const b = parseBoard("b", board);
+    expect(b.errors).toEqual([]);
+    expect(b.items.map((i) => i.id)).toEqual(["a"]);
+    expect(b.items[0]!.body).toBe("Hello.");
+  });
+
+  it("takes a key without growing another block or eating the body", () => {
+    const out = apply(board, { title: "T" });
+    expect(out).toBe("---\ntitle: T\n---\n\n```md {#a}\nHello.\n```\n");
+    expect(parseBoard("b", out).title).toBe("T");
   });
 });

@@ -96,9 +96,23 @@ const RETRY_LAST_MS = 15_000;
 /** `keepalive`'s ceiling, the note's (`NoteView.tsx`): a larger one is refused before it is sent. */
 const KEEPALIVE_MAX = 60_000;
 
-const queue: Answer[] = [];
+/**
+ * What became of an answer once its batch was answered: `recorded`; `gone`, its quiz no longer in the
+ * vault — deleted while the answer waited (#931); or `refused`, a batch the server will never take.
+ * An answer still waiting has none yet: a batch that found no server is sent again.
+ */
+export type Fate = "recorded" | "gone" | "refused";
+
+interface Queued {
+  answer: Answer;
+  settle(fate: Fate): void;
+}
+
+const queue: Queued[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
-let flushing = false;
+/* The batch out, resolving to whether the server answered it: one at a time, so answers land in the
+   order they were given. Every way out waits for it rather than finding it busy (#932). */
+let sending: Promise<boolean> | null = null;
 let backoff = RETRY_FIRST_MS;
 
 function schedule(ms: number): void {
@@ -109,53 +123,114 @@ function schedule(ms: number): void {
   }, ms);
 }
 
-/** Record one answer. It reaches the server on the next flush, in the order it was given. */
-export function answer(a: Answer): void {
-  queue.push(a);
-  schedule(DEBOUNCE_MS);
+/**
+ * Record one answer. It reaches the server on the next flush, in the order it was given, and the
+ * promise says what became of it — so a run's end says what was recorded, not what was answered.
+ */
+export function answer(a: Answer): Promise<Fate> {
+  return new Promise((settle) => {
+    queue.push({ answer: a, settle });
+    schedule(DEBOUNCE_MS);
+  });
 }
 
 /**
- * Send what is queued now. A network error or a 5xx goes again on a backoff; a 4xx is an answer
- * about the request — a quiz somebody deleted mid-run — and those answers are dropped rather than
- * sent for ever.
+ * One batch's request, and each of its answers' fate — or `null` when it should go again: no
+ * answer, or a 5xx. The server records the answers to every quiz it lists and names the rest in
+ * `gone`; a 404 is a batch none of whose quizzes it lists. Any other 4xx is about the request, and
+ * sent for ever it would be refused for ever.
+ *
+ * Every batch goes with `keepalive` while its body fits, not only one sent on `pagehide`: the page
+ * may close while any batch is out, and a request without it dies with the page (#932).
  */
-export async function flush(leaving = false): Promise<void> {
-  if (flushing || queue.length === 0) return;
-  flushing = true;
-  const sending = queue.splice(0, BATCH);
+async function post(batch: readonly Answer[]): Promise<((a: Answer) => Fate) | null> {
+  const body = JSON.stringify({ events: batch });
+  let r: Response;
   try {
-    const body = JSON.stringify({ events: sending });
-    const r = await fetch("/api/practice", {
+    r = await fetch("/api/practice", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,
-      keepalive: leaving && new Blob([body]).size < KEEPALIVE_MAX,
+      keepalive: new Blob([body]).size < KEEPALIVE_MAX,
     });
-    if (r.status >= 500) throw new Error(String(r.status));
-    backoff = RETRY_FIRST_MS;
-    if (r.ok) told();
   } catch {
-    queue.unshift(...sending);
-    if (!leaving) {
-      schedule(backoff);
-      backoff = Math.min(backoff * 2, RETRY_LAST_MS);
-    }
-  } finally {
-    flushing = false;
+    return null;
   }
-  if (queue.length && !leaving && !timer) schedule(0);
+  if (r.status >= 500) return null;
+  if (!r.ok) return () => (r.status === 404 ? "gone" : "refused");
+  const gone = new Set(((await r.json().catch(() => ({}))) as { gone?: string[] }).gone ?? []);
+  return (a) => (gone.has(a.quiz) ? "gone" : "recorded");
 }
 
-/* Before the app restarts into an update: send every batch, not only the one in flight. Stops when a
-   round sends nothing, so a server that is not answering cannot hold the restart for ever. */
-registerPendingWrites(async () => {
-  for (let rounds = 0; queue.length > 0 && rounds < 20; rounds++) {
-    const before = queue.length;
-    await flush();
-    if (queue.length >= before) break;
+/**
+ * Send one batch. One the server answered settles each of its answers, so one deleted quiz costs
+ * only its own answers; one that found no server is put back at the head of the queue and goes
+ * again on a backoff. Resolves to whether the server answered.
+ */
+async function send(batch: Queued[]): Promise<boolean> {
+  const fate = await post(batch.map((q) => q.answer));
+  if (!fate) {
+    queue.unshift(...batch);
+    schedule(backoff);
+    backoff = Math.min(backoff * 2, RETRY_LAST_MS);
+    return false;
   }
-});
+  backoff = RETRY_FIRST_MS;
+  const fates = batch.map((q) => fate(q.answer));
+  batch.forEach((q, i) => q.settle(fates[i]!));
+  if (fates.includes("recorded")) told();
+  if (queue.length && !timer) schedule(0);
+  return true;
+}
+
+/** Start the next batch, as the one out. */
+function start(): Promise<boolean> {
+  const out: Promise<boolean> = send(queue.splice(0, BATCH)).finally(() => {
+    if (sending === out) sending = null;
+  });
+  sending = out;
+  return out;
+}
+
+/**
+ * Send what is queued now, one batch, after the one already out — waited for, never skipped: a run's
+ * end that opens Mistakes must find its answers there. `leaving` is the page going away
+ * ({@link leave}).
+ */
+export async function flush(leaving = false): Promise<void> {
+  if (leaving) return leave();
+  while (sending) await sending;
+  if (queue.length) await start();
+}
+
+/**
+ * The page is going away: everything still queued goes now, every batch with `keepalive`, beside the
+ * one already out (itself `keepalive`) rather than behind it — nothing runs after `pagehide` to send
+ * it later (#932). Out of order with the batch out is the price of not losing them.
+ */
+function leave(): void {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const batches: Queued[][] = [];
+  while (queue.length) batches.push(queue.splice(0, BATCH));
+  for (const b of batches) void send(b);
+}
+
+/**
+ * Before the app restarts into an update: wait for the batch out — its answers are in no queue
+ * while it is (#932) — and send every one behind it. Gives up after two rounds in a row the server
+ * did not answer, so a server that is not answering cannot hold the restart for ever, but a batch
+ * that failed once while out is tried again before the restart.
+ */
+async function drain(): Promise<void> {
+  let failed = 0;
+  while ((sending || queue.length) && failed < 2) {
+    const answered = await (sending ?? start());
+    failed = answered ? 0 : failed + 1;
+  }
+}
+
+registerPendingWrites(drain);
 
 if (typeof window !== "undefined") addEventListener("pagehide", () => void flush(true));
 

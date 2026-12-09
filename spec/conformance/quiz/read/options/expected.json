@@ -1,0 +1,50 @@
+{
+  "about": "Options as block Markdown, `{pin}`, the words that pin, and `shuffle:` in the frontmatter.",
+  "frontmatter": "---\nshuffle: yes\n---\n",
+  "description": "",
+  "shuffle": true,
+  "questions": [
+    {
+      "id": "q",
+      "prompt": "Q",
+      "body": "",
+      "options": [
+        {
+          "text": "first\ncontinued under it\n\n```js\nconst inOption = true;\n```",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 7
+        },
+        {
+          "text": "pinned",
+          "correct": false,
+          "pin": true,
+          "pinned": true,
+          "line": 13
+        },
+        {
+          "text": "**None of the above**",
+          "correct": false,
+          "pin": false,
+          "pinned": true,
+          "line": 14
+        },
+        {
+          "text": "escaped \\{pin}",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 15
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}

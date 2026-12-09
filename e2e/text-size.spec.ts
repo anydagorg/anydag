@@ -20,6 +20,9 @@ import { openSettings, openSidebar, settingsTab, type SettingsTab } from "./side
  * reading by eye; the baselines are the Docker image's and none of these is one.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Text size scratch
 ---
@@ -122,7 +125,7 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
      everything the board draws. */
   expect(await stepOf(page)).toBe("default");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeCloseTo(13, 1);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeCloseTo(13, 1);
   expect(await sizeOf(page, '[data-dag-item="words"] .dag-md')).toBeCloseTo(14, 1);
   expect(await sizeOf(page, '[data-dag-node="read"] .dag-node__title')).toBeCloseTo(15, 1);
 
@@ -138,7 +141,7 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
 
   await page.keyboard.press("Escape");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeGreaterThan(13);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* Nothing the board draws moved — not its Markdown, not a diagram's card, and not the theme's
      own tokens. This is the half of the setting that would be a defect if it were wrong. */
@@ -153,12 +156,75 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
   await choose(page, "small");
   await expect(page.locator("html")).toHaveAttribute("data-dag-text-size", "small");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeLessThan(13);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeLessThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeLessThan(13);
   expect(await sizeOf(page, '[data-dag-item="words"] .dag-md')).toBeCloseTo(14, 1);
 
   await choose(page, "default");
   await expect(page.locator("html")).toHaveAttribute("data-dag-text-size", "default");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
+});
+
+/** How tall a selector's first drawn element is, in px. */
+async function heightOf(page: Page, selector: string): Promise<number> {
+  const locator = page.locator(selector).filter({ visible: true }).first();
+  await expect(locator, `${selector} is not drawn`).toBeVisible();
+  return (await locator.boundingBox())!.height;
+}
+
+/* Where the tree's drawn rows sit, down the list: `Sidebar.tsx` places each by `--sidebar-row`, read
+   in px, so a step the script misread would leave gaps between rows or lay them over each other. */
+const rowSteps = (page: Page): Promise<number[]> =>
+  page.locator(".dag-sidebar__tree [data-dag-sidebar-row]").evaluateAll((rows) => {
+    const tops = rows.slice(0, 4).map((r) => r.getBoundingClientRect().top);
+    return tops.slice(1).map((top, i) => top - tops[i]!);
+  });
+
+test("a row is a size: the sidebar's and a menu's 30px, a list's 36px, each at the step (#663)", async ({ page }) => {
+  await openBoard(page);
+  await openSidebar(page);
+
+  /* The default: `ui.row.sidebar` and `ui.row.list` as they are, at the row voice's 13px. */
+  expect(await heightOf(page, ".dag-sidebar__row")).toBeCloseTo(30, 0);
+  expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
+  const steps = await rowSteps(page);
+  expect(steps.length, "the tree draws at least two rows").toBeGreaterThan(0);
+  for (const step of steps) expect(step).toBeCloseTo(30, 0);
+  await openMore(page);
+  expect(await heightOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(30, 0);
+  expect(await sizeOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(13, 1);
+  await page.keyboard.press("Escape");
+
+  /* Large and Small scale the rows with their words, and the tree places its rows at the new size. */
+  for (const [size, scale] of [
+    ["large", 1.15],
+    ["small", 0.9],
+  ] as const) {
+    await choose(page, size);
+    await expect.poll(() => heightOf(page, ".dag-sidebar__row")).toBeCloseTo(30 * scale, 0);
+    await expect
+      .poll(async () => (await rowSteps(page)).every((step) => Math.abs(step - 30 * scale) < 0.5), {
+        message: `the tree places its rows ${30 * scale}px apart at ${size}`,
+      })
+      .toBe(true);
+    await openMore(page);
+    expect(await heightOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(30 * scale, 0);
+    await page.keyboard.press("Escape");
+  }
+  await choose(page, "default");
+
+  /* A list row: a task on the Tasks page, its rule inside its height. */
+  const task = path.join(BOARDS, `${name}-task.note.md`);
+  fs.writeFileSync(task, "---\ntitle: Text size task\nkind: task\nstate: todo\n---\n");
+  try {
+    await page.goto("/?tasks=1");
+    await expect(page.locator(".dag-tasks__row").first()).toBeVisible({ timeout: 20_000 });
+    expect(await heightOf(page, ".dag-tasks__row")).toBeCloseTo(36, 0);
+    await choose(page, "large");
+    await expect.poll(() => heightOf(page, ".dag-tasks__row")).toBeCloseTo(36 * 1.15, 0);
+    await choose(page, "default");
+  } finally {
+    fs.rmSync(task, { force: true });
+  }
 });
 
 test("a note reads at the step, its text and its title", async ({ page }) => {
@@ -181,25 +247,27 @@ test("a note reads at the step, its text and its title", async ({ page }) => {
   expect(await sizeOf(page, ".dag-note-title")).toBeCloseTo(26 * 1.35, 0);
 });
 
-test("the calendar's small month follows the step, and stays inside its card", async ({ page }, info) => {
+test("the month a date is jumped to from follows the step, and stays inside its card", async ({ page }, info) => {
   await openBoard(page);
   await choose(page, "large");
 
   await page.goto("/?calendar=week&date=2035-07-15");
-  const mini = page.locator("[data-dag-cal-mini]");
-  await expect(mini).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-calendar-title]")).toBeVisible({ timeout: 15_000 });
+  await page.locator("[data-dag-calendar-title]").click();
+  const card = page.locator("[data-dag-cal-jump]");
+  await expect(card).toBeVisible();
 
   /* Every size on it is the chrome's step: a day number `sm`, the month `md`, a weekday `xs`. */
-  expect(await sizeOf(page, "[data-dag-cal-mini-day]")).toBeGreaterThan(12);
-  expect(await sizeOf(page, "[data-dag-cal-mini-title]")).toBeGreaterThan(13);
-  expect(await sizeOf(page, ".dag-cal-mini__name")).toBeGreaterThan(11);
+  expect(await sizeOf(page, "[data-dag-cal-jump-day]")).toBeGreaterThan(12);
+  expect(await sizeOf(page, "[data-dag-cal-jump-title]")).toBeGreaterThan(13);
+  expect(await sizeOf(page, ".dag-cal-jump__name")).toBeGreaterThan(11);
 
-  /* The card is a fixed 240px column of seven days: at Large the grid still fits it, every day keeps
-     its 24px target, and no number is wider than the button that holds it. */
-  expect(await fits(mini), "the small month overflows its card at Large").toBe(true);
-  for (const day of await mini.locator("[data-dag-cal-mini-day]").all()) {
+  /* The card is a fixed width of seven days: at Large the grid still fits it, every day keeps its
+     24px target, and no number is wider than the button that holds it. */
+  expect(await fits(card), "the month overflows its card at Large").toBe(true);
+  for (const day of await card.locator("[data-dag-cal-jump-day]").all()) {
     const box = (await day.boundingBox())!;
-    expect(box.width, "a day of the small month is under 24px at Large").toBeGreaterThanOrEqual(24);
+    expect(box.width, "a day of the month is under 24px at Large").toBeGreaterThanOrEqual(24);
     expect(await fits(day), "a day number leaves its button at Large").toBe(true);
   }
   await page.screenshot({ path: info.outputPath("calendar-large.png") });
@@ -230,12 +298,12 @@ test("the Assistant's subject chip follows the step, and keeps its title inside 
 test("the choice survives a restart, and the tab's reset puts both rows back", async ({ page }) => {
   await openBoard(page);
   await choose(page, "large");
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* A restart: the same browser, a fresh load. The write is a preference like any other. */
   await openBoard(page);
   await expect(page.locator("html")).toHaveAttribute("data-dag-text-size", "large");
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* The Appearance tab's Reset covers both rows it owns. */
   await openSettings(page, "appearance");

@@ -28,8 +28,9 @@
 import { createExtension, type BlockNoteEditor } from "@blocknote/core";
 import { createReactBlockSpec } from "@blocknote/react";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
+import { useTypedField } from "@/ui/useTypedField";
 import { CALLOUT_KINDS, calloutKind, calloutLabel } from "@/note/callout";
 import { CALLOUT_ATTR, CALLOUT_CONFIG, CALLOUT_KEYBOARD, calloutParse, calloutParseContent } from "@/note/schema";
 import { CalloutIcon, calloutVars } from "@/render/Callout";
@@ -59,42 +60,26 @@ function TitleField({
   editable: boolean;
   onCommit(next: string): void;
 }): ReactNode {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  /* Escape leaves the field by blurring it, and the blur must not then write what Escape took back. */
-  const cancelled = useRef(false);
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-  const commit = () => {
-    setEditing(false);
-    if (cancelled.current) {
-      cancelled.current = false;
-      setDraft(value);
-      return;
-    }
-    const next = draft.replace(/\s+/g, " ").trim();
-    if (next !== value) onCommit(next);
-  };
+  const field = useTypedField(value, (typed) => typed.replace(/\s+/g, " ").trim(), onCommit);
   return (
     <input
       className="dag-callout__title"
       data-dag-callout-title-field=""
       aria-label="Callout title"
-      value={draft}
+      value={field.draft}
       placeholder={placeholder}
       readOnly={!editable}
       spellCheck
-      onFocus={() => setEditing(true)}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onFocus={field.focus}
+      onChange={(e) => field.setDraft(e.target.value)}
+      onBlur={field.commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
           e.currentTarget.blur();
         } else if (e.key === "Escape") {
           e.preventDefault();
-          cancelled.current = true;
+          field.cancel();
           e.currentTarget.blur();
         }
       }}

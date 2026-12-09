@@ -1,0 +1,343 @@
+{
+  "about": "The first `arch` fence of the reference board `architecture.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "browser",
+      "kind": "client",
+      "title": "Learner's browser",
+      "meta": "react 19 · vite · spa",
+      "icon": "monitor",
+      "line": 1
+    },
+    {
+      "id": "web",
+      "kind": "service",
+      "title": "larkspur-web",
+      "meta": "nginx · the built spa and the landing page",
+      "group": "run",
+      "hue": "teal",
+      "icon": "layout",
+      "line": 5
+    },
+    {
+      "id": "api",
+      "kind": "service",
+      "title": "larkspur-api",
+      "meta": "fastapi · uvicorn · hexagonal",
+      "group": "run",
+      "hue": "teal",
+      "icon": "server",
+      "rows": [
+        {
+          "id": "identity",
+          "name": "identity",
+          "kind": "port",
+          "detail": "verify the id token"
+        },
+        {
+          "id": "content",
+          "name": "content",
+          "kind": "port",
+          "detail": "tracks · branches · nodes"
+        },
+        {
+          "id": "progress",
+          "name": "progress",
+          "kind": "port",
+          "detail": "read and write"
+        },
+        {
+          "id": "assets",
+          "name": "assets",
+          "kind": "port",
+          "detail": "signed urls"
+        }
+      ],
+      "line": 6
+    },
+    {
+      "id": "auth",
+      "kind": "store",
+      "title": "Authentication",
+      "meta": "google · email link",
+      "group": "fb",
+      "hue": "spruce",
+      "icon": "key-round",
+      "line": 14
+    },
+    {
+      "id": "fs",
+      "kind": "store",
+      "title": "Firestore",
+      "meta": "larkspur-dev",
+      "group": "fb",
+      "hue": "spruce",
+      "icon": "database",
+      "line": 15
+    },
+    {
+      "id": "gcs",
+      "kind": "store",
+      "title": "Cloud Storage",
+      "meta": "larkspur-dev-bucket · -public",
+      "group": "fb",
+      "hue": "spruce",
+      "icon": "archive",
+      "line": 16
+    },
+    {
+      "id": "gha",
+      "kind": "external",
+      "title": "GitHub Actions",
+      "meta": "larkspur/larkspur-app",
+      "group": "delivery",
+      "hue": "ochre",
+      "icon": "git-branch",
+      "external": true,
+      "line": 21
+    },
+    {
+      "id": "wif",
+      "kind": "service",
+      "title": "Workload Identity",
+      "meta": "no key anywhere",
+      "group": "delivery",
+      "hue": "ochre",
+      "icon": "shield",
+      "line": 22
+    },
+    {
+      "id": "ar",
+      "kind": "service",
+      "title": "Artifact Registry",
+      "meta": "tagged with VERSION",
+      "group": "delivery",
+      "hue": "ochre",
+      "icon": "package",
+      "line": 23
+    },
+    {
+      "id": "dep",
+      "kind": "service",
+      "title": "Deploy a revision",
+      "meta": "europe-west1",
+      "group": "delivery",
+      "hue": "ochre",
+      "icon": "circle-arrow-up",
+      "line": 24
+    },
+    {
+      "id": "hc",
+      "kind": "service",
+      "title": "Check /api/health",
+      "meta": "VERSION must match",
+      "group": "delivery",
+      "hue": "ochre",
+      "icon": "activity",
+      "line": 25
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "browser"
+      },
+      "to": {
+        "node": "web"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "https",
+      "line": 28
+    },
+    {
+      "from": {
+        "node": "browser"
+      },
+      "to": {
+        "node": "api"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "/api",
+      "line": 29
+    },
+    {
+      "from": {
+        "node": "api",
+        "row": "identity"
+      },
+      "to": {
+        "node": "auth"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 31
+    },
+    {
+      "from": {
+        "node": "api",
+        "row": "content"
+      },
+      "to": {
+        "node": "fs"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 32
+    },
+    {
+      "from": {
+        "node": "api",
+        "row": "progress"
+      },
+      "to": {
+        "node": "fs"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 33
+    },
+    {
+      "from": {
+        "node": "api",
+        "row": "assets"
+      },
+      "to": {
+        "node": "gcs"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 34
+    },
+    {
+      "from": {
+        "node": "gha"
+      },
+      "to": {
+        "node": "wif"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 36
+    },
+    {
+      "from": {
+        "node": "wif"
+      },
+      "to": {
+        "node": "ar"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 36
+    },
+    {
+      "from": {
+        "node": "ar"
+      },
+      "to": {
+        "node": "dep"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 36
+    },
+    {
+      "from": {
+        "node": "dep"
+      },
+      "to": {
+        "node": "hc"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 36
+    },
+    {
+      "from": {
+        "node": "dep"
+      },
+      "to": {
+        "node": "run"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "deploys",
+      "hue": "ochre",
+      "line": 37
+    }
+  ],
+  "groups": [
+    {
+      "id": "gcp",
+      "label": "Google Cloud",
+      "sublabel": "larkspur-prod · europe-west1",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "run",
+      "label": "Cloud Run",
+      "parent": "gcp",
+      "level": 1,
+      "shape": "group",
+      "hue": "teal",
+      "line": 4
+    },
+    {
+      "id": "fb",
+      "label": "Firebase",
+      "parent": "gcp",
+      "level": 1,
+      "shape": "group",
+      "hue": "spruce",
+      "line": 13
+    },
+    {
+      "id": "delivery",
+      "label": "Delivery",
+      "sublabel": "push to main → a verified revision",
+      "level": 0,
+      "shape": "group",
+      "hue": "ochre",
+      "line": 20
+    }
+  ],
+  "diagnostics": []
+}

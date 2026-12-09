@@ -12,12 +12,24 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-.dag-trash > * { max-width: 880px; margin-inline: auto; }
-.dag-trash__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+/* One reading column (#861, decisions 4.0 and 5.0): the sentence, the notices, the state and the days
+   share its left edge at every width, as Home's do (`dag-home__column`). */
+.dag-trash__column {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--chrome-column);
+  margin-inline: auto;
+  padding-inline: var(--dag-ui-space-4);
+}
+/* The state form is this column already: its own width and padding would indent it twice. */
+/* Its text starts where a day heading's and a row's do (6px in). */
+.dag-trash .dag-state { max-width: none; padding: 0 6px; }
+/* The field and *Empty trash* are the page header's (#668), where a bar of their own used to be. */
 .dag-trash__filter {
-  flex: 0 1 280px;
+  flex: none;
+  width: 220px;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -27,8 +39,7 @@
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-trash__filter:focus-visible { box-shadow: var(--focus-ring); }
-.dag-trash__intro { margin: 0 auto 16px; font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
-.dag-trash__none { margin: 24px auto; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+.dag-trash__intro { margin: 0 0 16px; padding-inline: 6px; font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
 
 /* The buttons: a quiet one that restores, the danger one that cannot be undone. */
 .dag-trash__plain,
@@ -57,7 +68,8 @@
 .dag-trash .dag-icon.dag-trash__danger { color: var(--dag-color-dangerText); }
 .dag-trash__plain:disabled,
 .dag-trash__empty:disabled { opacity: 0.5; cursor: default; }
-.dag-trash button:focus-visible { box-shadow: var(--focus-ring); }
+.dag-trash button:focus-visible,
+.dag-trash__empty:focus-visible { box-shadow: var(--focus-ring); }
 .dag-trash__link {
   margin-left: 6px;
   padding: 0;
@@ -81,12 +93,16 @@
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-trash__ask--row { margin: 0; padding: 2px 4px 2px 10px; font-size: var(--chrome-text-sm); }
-.dag-trash__said { margin: 0 auto 12px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+.dag-trash__said { margin: 0 0 12px; padding-inline: 6px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 .dag-trash__said--problem { color: var(--dag-color-dangerText); }
+/* A refresh that failed, said over the rows it kept (#634). */
+.dag-trash__stale { margin-bottom: 24px; }
 
 /* One heading per day, saying the two dates every row of it used to repeat; the rows under it are
-   a list with no rules between them, the sidebar's, and Restore and Delete appear on the row the
-   pointer is on — always on a touch screen, which has no pointer to be on a row. */
+   list rows (`ListRow`, #664) with no rules between them — the mark, the name, what it was and where,
+   on one line — and Restore and Delete appear on the row the pointer is on, always on a touch screen,
+   which has no pointer to be on a row. While the vault is read only every row is refused: dimmed, and
+   saying *Read only*. */
 .dag-trash__day + .dag-trash__day { margin-top: 20px; }
 .dag-trash__heading {
   display: flex;
@@ -101,32 +117,34 @@
   color: var(--dag-color-slate);
 }
 .dag-trash__left { margin-left: auto; font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
-.dag-trash__rows { margin: 0 auto; padding: 0; list-style: none; }
+.dag-trash__rows { margin: 0; padding: 0; list-style: none; }
 .dag-trash__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 4px 6px;
+  min-height: var(--chrome-row-list);
+  padding-inline: 6px;
   border-radius: var(--dag-ui-radius-control);
 }
-.dag-trash__row:hover { background: var(--dag-color-paper100); }
 @media (hover: hover) {
   .dag-trash__acts { opacity: 0; transition: opacity var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
   .dag-trash__row:hover .dag-trash__acts,
   .dag-trash__row:focus-within .dag-trash__acts { opacity: 1; }
 }
-.dag-trash__mark { flex: none; display: inline-flex; color: var(--dag-color-muted); }
-.dag-trash__what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dag-trash__title { overflow: hidden; font-size: var(--chrome-text-md); text-overflow: ellipsis; white-space: nowrap; color: var(--dag-color-ink); }
-.dag-trash__meta { overflow: hidden; font-size: var(--chrome-text-sm); text-overflow: ellipsis; white-space: nowrap; color: var(--dag-color-slate); }
+.dag-trash__row .dag-listrow__mark { color: var(--dag-color-slate); }
+/* The name keeps what it can; what it was and where gives way first, to an ellipsis. */
+.dag-trash__row .dag-listrow__name { flex: 0 1 auto; }
+.dag-trash__row .dag-listrow__facts { flex: 1 1 0; min-width: 0; }
+.dag-trash__title,
+.dag-trash__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-trash__title { min-width: 0; }
 .dag-trash__acts { flex: none; display: flex; align-items: center; gap: 4px; }
 .dag-trash__forget:hover { color: var(--dag-color-dangerText); }
 @media (max-width: 719px) {
-  .dag-trash { padding: 16px 12px 96px; }
-  .dag-trash__bar { flex-wrap: wrap; }
-  .dag-trash__filter { flex: 1 1 140px; min-height: 40px; font-size: var(--chrome-text-lg); }
-  .dag-trash__row { align-items: flex-start; padding: 10px 4px; }
+  .dag-trash { padding: 16px 0 96px; }
+  .dag-trash__filter { width: 132px; min-height: 40px; font-size: var(--chrome-text-lg); }
+  .dag-trash__empty { min-height: 44px; }
+  /* A phone's row is two lines: the name and its actions, then what it was and where. */
+  .dag-trash__row { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 6px 4px; }
+  .dag-trash__row .dag-listrow__name { flex: 1 1 0; }
+  .dag-trash__row .dag-listrow__facts { order: 1; flex-basis: 100%; padding-inline-start: 22px; }
   .dag-trash__meta { white-space: normal; }
   .dag-trash__plain { min-height: 36px; }
 }
@@ -136,7 +154,7 @@
    theme's tokens only. */
 .dag-sync-row[data-tone="warn"] { color: var(--dag-color-warning); }
 .dag-sync-row[data-tone="warn"] > svg { color: var(--dag-color-warning); }
-.dag-sync-row[data-dag-sync-row="syncing"] > svg { animation: dag-sync-spin 1.2s linear infinite; }
+.dag-sync-row[data-dag-sync-row="syncing"] > svg { animation: dag-sync-spin var(--motion-spin-sync) linear infinite; }
 @keyframes dag-sync-spin { to { transform: rotate(360deg); } }
 .dag-sync__confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dag-sync__code { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -153,4 +171,11 @@
 .dag-sync__conflicts { list-style: none; margin: 0; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 4px; font-size: var(--chrome-text-md); }
 .dag-sync__conflicts a { color: var(--dag-color-accent); overflow-wrap: anywhere; }
 .dag-sync__me { font-style: normal; color: var(--dag-color-slate); }
+/* A link on its way: steps in words, the current one heavy, with a bar under its count (#678). */
+.dag-sync__steps { margin: 0; padding: 8px 16px 8px 36px; font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-md); color: var(--dag-color-ink); }
+.dag-sync__steps > li { padding: 4px 0; font-variant-numeric: tabular-nums; }
+.dag-sync__steps > li[aria-current="step"] { font-weight: var(--dag-ui-weight-strong); }
+.dag-sync__done { color: var(--dag-color-slate); }
+.dag-sync__bar { display: block; height: 4px; margin-top: 8px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
+.dag-sync__fill { display: block; height: 100%; background: var(--dag-color-accent); border-radius: var(--dag-ui-radius-pill); }
 

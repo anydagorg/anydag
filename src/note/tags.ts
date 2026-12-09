@@ -17,13 +17,12 @@
  *
  * No browser, no React, no `@/` aliases: the local server and the CLI bundle this.
  */
-import { parse as parseYaml } from "yaml";
 
 import { HUE_ORDER, type Hue } from "../dsl/ir";
 import { underMark } from "./bom";
-import { frontBlock } from "./front";
-import { QUIET } from "./quiet";
-import { keyEnd } from "./task";
+import { frontBlock, type FrontRead, readFront } from "./front";
+import { scalarOf } from "./scalar";
+import { keyEnd, newLineAt, withLines } from "./task";
 
 /** What a write asks for: tags to add and tags to take off, each compared ignoring case. */
 export interface TagChange {
@@ -60,9 +59,14 @@ export function tagOf(raw: unknown): string | undefined {
  * write keeps.
  */
 export function tagsOf(text: string): string[] {
+  return tagsOfFront(readFront(text));
+}
+
+/** {@link tagsOf} over a frontmatter read once (`readFront`). Its lines, never its YAML: see above. */
+export function tagsOfFront(front: FrontRead): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const tag of everyTagOf(text)) {
+  for (const tag of everyTagIn(front.block)) {
     if (seen.has(tagKey(tag))) continue;
     seen.add(tagKey(tag));
     out.push(tag);
@@ -72,7 +76,10 @@ export function tagsOf(text: string): string[] {
 
 /** Every tag entry a text's frontmatter holds, in order, each spelling as written — repeats kept. */
 export function everyTagOf(text: string): string[] {
-  const m = frontBlock(text);
+  return everyTagIn(frontBlock(text));
+}
+
+function everyTagIn(m: RegExpExecArray | null): string[] {
   if (!m) return [];
   const lines = m[1]!.split(/\r?\n/);
   const at = lines.findIndex((l) => /^tags\s*:/.test(l));
@@ -87,21 +94,8 @@ export const hasTag = (text: string, tag: string): boolean => tagsOf(text).some(
 
 /* ---------------------------------------------------------------- writing */
 
-/** A word YAML 1.1 or 1.2 reads as something other than a string, written in quotes. */
-const WORDS = new Set(["true", "false", "null", "yes", "no", "on", "off", "y", "n", "~"]);
-
 /** `tag` as an entry of a list: bare when every YAML reads it as itself, double-quoted otherwise. */
-export function entryOf(tag: string): string {
-  if (WORDS.has(tag.toLowerCase())) return JSON.stringify(tag);
-  let read: unknown;
-  try {
-    read = parseYaml(tag, QUIET);
-  } catch {
-    return JSON.stringify(tag);
-  }
-  /* A YAML 1.1 integer may hold `_` (`1_000`), which a 1.2 reader takes for a word. */
-  return read === tag && !/^[-+]?[\d_]+$/.test(tag) ? tag : JSON.stringify(tag);
-}
+export const entryOf = (tag: string): string => scalarOf(tag);
 
 /** An entry as written, its quotes taken off, for comparing. */
 function unquoted(entry: string): string {
@@ -240,20 +234,9 @@ function tagsIn(text: string, change: TagChange, opts: { board?: boolean }): str
         ? ["tags:", ...entries.map((e) => `${was.item}${e}`)]
         : [`tags: [${entries.join(", ")}]`];
   if (at >= 0) lines.splice(at, end - at, ...written);
-  else {
-    let last = lines.length;
-    while (last > 0 && lines[last - 1]!.trim() === "") last--;
-    lines.splice(last, 0, ...written);
-  }
+  else lines.splice(newLineAt(lines), 0, ...written);
 
-  if (!m) {
-    if (!lines.length) return text;
-    const gap = opts.board && text && !text.startsWith("\n") ? "\n" : "";
-    return `---\n${lines.join("\n")}\n---\n${gap}${text}`;
-  }
-  if (lines.every((l) => l.trim() === "")) return text.slice(m[0].length);
-  const start = m[0].startsWith("---\r\n") ? 5 : 4;
-  return text.slice(0, start) + lines.join(nl) + text.slice(start + block.length);
+  return withLines(text, m, lines, true, opts.board && text && !text.startsWith("\n") ? "\n" : "");
 }
 
 /* ---------------------------------------------------------------- names a person types */

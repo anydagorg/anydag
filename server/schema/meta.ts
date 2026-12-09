@@ -119,9 +119,12 @@ export const GenerateBody = body(
     as: kept(z.string(), "A diagram: the type to draw it as."),
     from: kept(z.string(), "A diagram: the type it is now."),
     count: kept(z.int().min(CARDS_MIN).max(CARDS_MAX), `Flashcards: how many, ${CARDS_MIN} to ${CARDS_MAX}.`),
-    provider: kept(z.string(), "The provider; left out, the default."),
-    model: kept(z.string(), "The model; left out, the provider's."),
-    reasoning: kept(z.string(), "How hard the model thinks, where it can be told."),
+    provider: kept(z.string().nullable(), "The provider; left out or `null`, the default."),
+    model: kept(z.string().nullable(), "The model; left out or `null`, the provider's."),
+    reasoning: kept(
+      z.string().nullable(),
+      "How hard the model thinks, where it can be told; left out or `null`, the model's own.",
+    ),
   },
 );
 
@@ -548,11 +551,17 @@ export const META_ROUTES = [
     body: { schema: PracticeBody },
     answers: {
       200: json(
-        "Each quiz's records after them (`stats: {}` when none were sent).",
-        z.union([z.object({ stats: z.object({}) }), z.object({ graduate: z.int(), stats: z.record(z.string(), Stats) })]),
+        "Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded.",
+        z.union([
+          z.object({ stats: z.object({}) }),
+          z.object({ graduate: z.int(), stats: z.record(z.string(), Stats), gone: z.array(z.string()) }),
+        ]),
       ),
     },
-    refuses: { 400: "An answer that is not one.", 404: "A quiz the vault does not list." },
+    refuses: {
+      400: "An answer that is not one.",
+      404: "No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`.",
+    },
   }),
   route({
     method: "put",

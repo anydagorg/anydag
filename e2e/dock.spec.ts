@@ -133,9 +133,9 @@ test("the rare half is behind the ⋯, and Escape puts it away", async ({ page }
   for (const hook of ["data-dag-links", "data-dag-keep", "data-dag-import", "data-dag-help"]) {
     await expect(page.locator(`[${hook}]`)).toHaveCount(1);
   }
-  /* Export sits in the top bar, not in the `⋯` — in one place, not two. */
+  /* Export sits in the board's corner, not in the dock's `⋯` — in one place, not two. */
   await expect(page.locator("[data-dag-more-menu] [data-dag-export], [data-dag-more-menu] [data-dag-export-as]")).toHaveCount(0);
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toHaveCount(1);
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toHaveCount(1);
   /* Settings sits at the sidebar's foot, not in the `⋯`: the dock is this
      board, the sidebar is the app. */
   await expect(page.locator("[data-dag-more-menu] [data-dag-settings-toggle]")).toHaveCount(0);
@@ -162,7 +162,7 @@ test("the zoom figure follows the board, and the percentage is a button back to 
 
 test("a snapshot has no dock, no zoom and no bar — which is what keeps the baselines honest", async ({ page }) => {
   await open(page, "&snapshot=1");
-  for (const sel of ["[data-dag-dock]", "[data-dag-zoombar]", "[data-dag-more]", ".dag-toolbar"]) {
+  for (const sel of ["[data-dag-dock]", "[data-dag-zoombar]", "[data-dag-more]", "[data-dag-pageheader]"]) {
     await expect(page.locator(sel)).toHaveCount(0);
   }
 });
@@ -171,20 +171,16 @@ test("a snapshot has no dock, no zoom and no bar — which is what keeps the bas
  * The two bars at the foot of the drawing.
  *
  * The dock is centred on the canvas and the zoom cluster is pinned to its right edge, and neither
- * rule can see the other's width — so with the library open on an 800×700 window their boxes
- * intersect, and the cluster, later in the DOM on the same layer, took every press aimed at the
- * dock's last controls: `elementFromPoint` answered with the cluster at the centre of all nine of
- * them (#395). The check is the defect's own: every control has to answer its own centre, and the
- * two boxes must not touch.
+ * rule can see the other's width — so on a canvas narrowed by a panel their boxes intersect, and the
+ * cluster, later in the DOM on the same layer, took every press aimed at the dock's last controls:
+ * `elementFromPoint` answered with the cluster at the centre of all nine of them (#395, found with
+ * the library, which was a panel then). The check is the defect's own: every control has to answer
+ * its own centre, and the two boxes must not touch. The library is a tray over the canvas now
+ * (#673), so it is opened over both bars and has to stand clear of them too.
  */
 test("the zoom cluster never covers the dock, and every control answers its own centre", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   await open(page);
-
-  /* The library takes 272px off the drawing, which is the canvas width at which QA found the
-     overlap: the dock at its middle reached the cluster at its right edge by 68px. */
-  await lead(page, "l");
-  await expect(page.locator("[data-dag-library]")).toBeVisible();
 
   const boxes = () =>
     page.evaluate(() => {
@@ -196,6 +192,13 @@ test("the zoom cluster never covers the dock, and every control answers its own 
     });
   type Box = { x: number; y: number; w: number; h: number };
   const apart = (a: Box, b: Box) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  /* The tray's bottom edge is above the top of the higher bar. */
+  const clear = () =>
+    page.evaluate(() => {
+      const top = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().top;
+      const tray = document.querySelector("[data-dag-library]")!.getBoundingClientRect();
+      return tray.bottom <= Math.min(top("[data-dag-dock]"), top("[data-dag-zoombar]"));
+    });
 
   /* Every control, not a sample: the defect covered the last two, and the QA pass measured all
      nine because a wrong stacking answer is not a bug about two buttons. */
@@ -209,21 +212,42 @@ test("the zoom cluster never covers the dock, and every control answers its own 
         })
         .map((b) => b.getAttribute("aria-label") ?? "a control with no name"),
     );
-  await expect.poll(covered, { timeout: 5_000 }).toEqual([]);
 
+  const wide = (await boxes()).canvas.w;
+  await lead(page, "l");
+  await expect(page.locator("[data-dag-library]")).toBeVisible();
+  expect((await boxes()).canvas.w).toBe(wide);
+  await expect.poll(covered, { timeout: 5_000 }).toEqual([]);
+  await expect.poll(clear, { timeout: 5_000 }).toBe(true);
+
+  /* The board list docked takes the drawing under the width the two bars need side by side: the
+     cluster goes above the dock, and the tray above the cluster. */
+  await page.locator("[data-dag-sidebar-toggle]").click();
+  await expect.poll(async () => (await boxes()).canvas.w, { timeout: 5_000 }).toBeLessThan(690);
+  await expect.poll(covered, { timeout: 5_000 }).toEqual([]);
+  await expect.poll(clear, { timeout: 5_000 }).toBe(true);
   const narrow = await boxes();
   expect(apart(narrow.dock, narrow.zoom)).toBe(true);
   /* Above it rather than beside it, because there is no room beside it. */
   expect(narrow.zoom.y + narrow.zoom.h).toBeLessThanOrEqual(narrow.dock.y);
 
-  /* The worst case QA measured: the board list docked as well, which leaves the drawing narrower
-     than the dock itself — the bar overflows the canvas on both sides and the cluster sits over its
-     right end, not past it. This is where all nine controls were unclickable. */
-  await page.locator("[data-dag-sidebar-toggle]").click();
-  await expect.poll(async () => (await boxes()).canvas.w, { timeout: 5_000 }).toBeLessThan(400);
+  /* The worst case: the editor panel open as well. It used to dock, leaving the drawing narrower
+     than the dock itself, where all nine controls were unclickable; now the page keeps its floor
+     (#671): the sidebar steps aside and the panel is a drawer over the page's right edge. The
+     drawing keeps the window, and the two bars stand in the part the drawer leaves in view. */
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-library]")).toHaveCount(0);
+  await page.locator('[data-dag-item="a"]').click();
+  await page.locator("[data-dag-selbar-edit]").click();
+  await expect(page.locator("[data-dag-inspector]")).toBeVisible();
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveAttribute("data-dag-sidepanel-at", "drawer");
+  await expect.poll(async () => (await boxes()).canvas.w, { timeout: 5_000 }).toBe(800);
   await expect.poll(covered, { timeout: 5_000 }).toEqual([]);
   const narrowest = await boxes();
   expect(apart(narrowest.dock, narrowest.zoom)).toBe(true);
+  const drawerX = (await page.locator("[data-dag-sidepanel]").boundingBox())!.x;
+  expect(narrowest.dock.x + narrowest.dock.w).toBeLessThanOrEqual(drawerX);
+  expect(narrowest.zoom.x + narrowest.zoom.w).toBeLessThanOrEqual(drawerX);
 
   /* And a real press lands on it: ⋯ was the control the cluster sat on. */
   await page.locator("[data-dag-more]").click();

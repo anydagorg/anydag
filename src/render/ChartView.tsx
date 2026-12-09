@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 
 import type { Hue } from "@/dsl/ir";
-import type { Bar, ChartAxis, ChartLabel, ChartPlaced } from "@/layout/types";
+import type { Bar, ChartAxis, ChartLabel, ChartPlaced, Wedge } from "@/layout/types";
+import { labelOn } from "@/theme/contrast";
 import type { Theme } from "@/theme/contract";
 
 import { hueVars } from "./hue";
@@ -25,9 +26,9 @@ import { hueVars } from "./hue";
  * M6 rule ("a hue is bound, never defaulted in a component") applied to a fourteenth type.
  *
  * **Text never wears the series colour.** A tick is `muted`, a category and a legend row `slate`, a
- * value and the hero `ink`. A value label drawn *inside* a wedge sits on a saturated fill, so it
- * carries the same `paint-order: stroke` halo an edge label has carried since M6 — the surface
- * painted out from under the text rather than a second colour invented for the occasion.
+ * value and the hero `ink`. A value label drawn *inside* a wedge sits on a fill that may be dark or
+ * light, so it takes whichever of `card` and `ink` reads better on that fill, and the other role as
+ * its halo — the surface painted out from under the text, chosen by contrast rather than fixed.
  *
  * **The gap between two touching fills is the layout's, never a stroke.** A stacked segment is
  * already `fillGap` short at its near end and a wedge is already inset by `sliceGap` at the rim, so
@@ -71,6 +72,22 @@ function barPath(b: Bar): string {
 /** The hue, or the theme's `muted` when the palette ran out. Never a generated colour. */
 const hueOf = (hue: Hue | null): { className: string; style: CSSProperties } =>
   hue ? { className: "", style: hueVars(hue) } : { className: " dag-chart--other", style: {} };
+
+/**
+ * The text and halo roles for a share drawn inside its wedge, or `null` when the label sits on the
+ * paper. The fill is the hue the layout assigned the slice, or the theme's muted when the palette
+ * ran out; `labelOn` picks whichever text role reads on it.
+ */
+function onMarkLabel(
+  theme: Theme,
+  hues: ChartPlaced["hues"],
+  wedge: Wedge | undefined,
+  label: ChartLabel,
+): { text: "card" | "ink"; halo: "card" | "ink" } | null {
+  if (!wedge || wedge.leader || label.token !== "value" || label.of === undefined) return null;
+  const hue = hues[label.of] ?? null;
+  return labelOn(theme, hue ? (theme.color.hues[hue] ?? theme.color.muted) : theme.color.muted);
+}
 
 function AxisLine({ axis }: { axis: ChartAxis }) {
   return (
@@ -118,7 +135,8 @@ export function ChartView({ placed, theme, id }: { placed: ChartPlaced; theme: T
     /* The one label that is drawn on top of a fill: a wedge's share, when it fitted inside. A leader
        means it went outside, onto the paper, where a halo would be a stroke around nothing. */
     const wedge = l.token === "value" && l.of !== undefined ? wedges.get(l.of) : undefined;
-    const onMark = wedge !== undefined && !wedge.leader;
+    const on = onMarkLabel(theme, placed.hues, wedge, l);
+    const onMark = on !== null;
     /*
      * Whether this label is the *name* of a series or a slice — a legend row, or the share written
      * on a wedge, which is the only text a pie draws for one.
@@ -132,7 +150,7 @@ export function ChartView({ placed, theme, id }: { placed: ChartPlaced; theme: T
     const names = l.of !== undefined && (l.token === "legend" || wedge !== undefined) ? l.of : null;
     const text = (
       <text
-        className={`dag-chart__text dag-chart__text--${l.token}${onMark ? " dag-chart__text--on-mark" : ""}`}
+        className={`dag-chart__text dag-chart__text--${l.token}${onMark ? " dag-chart__text--on-mark" : ""}${on ? ` dag-chart__text--on-mark-${on.text}` : ""}`}
         x={l.x}
         y={l.y}
         textAnchor={l.anchor}

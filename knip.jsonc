@@ -16,12 +16,17 @@
     "api/*.mjs",
     "scripts/**/*.mjs",
     "e2e/**/*.ts",
+    // The QA suite's browser scripts (qa/README.md), run by hand against a dev server.
+    "qa/browser/*.mjs",
     "test/**/*.ts",
     "api/test/**/*.ts",
     // scripts/openapi.mjs bundles it by name, in an esbuild entry written as a string.
     "api/openapi/markdown.ts",
     "plugins/**/*.ts"
   ],
+  // The unit suite's config, and the QA suite's beside it (`npm run qa`): knip reads each one's test
+  // files and setup files as entries.
+  "vitest": { "config": ["vitest.config.ts", "qa/vitest.config.ts"] },
   "project": ["**/*.{ts,tsx,mjs}", "!icons/data/**", "!boards/**", "!**/dist/**"],
   // Packages knip cannot see being used, each for a reason it cannot read:
   "ignoreDependencies": [
@@ -34,7 +39,7 @@
     "@iconify-json/logos",
     "@iconify-json/simple-icons"
   ],
-  // e2e/export.spec.ts imports "/src/export/svg.ts" inside page.evaluate(): a URL the Vite dev
-  // server answers in the browser, not a file path Node resolves.
-  "ignoreUnresolved": ["/src/export/svg.ts"]
+  // e2e/export.spec.ts imports "/src/export/svg.ts", and e2e/failure-states.spec.ts "/src/blocks/index.ts",
+  // inside page.evaluate(): URLs the Vite dev server answers in the browser, not file paths Node resolves.
+  "ignoreUnresolved": ["/src/export/svg.ts", "/src/blocks/index.ts"]
 }

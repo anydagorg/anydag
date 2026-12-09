@@ -1,0 +1,6 @@
+{
+  "about": "A file already converted is not converted again (#722).",
+  "upgrade": {
+    "number": 9
+  }
+}

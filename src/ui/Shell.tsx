@@ -1,9 +1,10 @@
-import { PanelLeft } from "lucide-react";
+import { CircleAlert, PanelLeft } from "lucide-react";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,6 +15,7 @@ import {
 
 import {
   FILE_KINDS,
+  assertNever,
   blankBoardText,
   blankEventText,
   blankNoteText,
@@ -23,15 +25,15 @@ import {
   createFile,
   createFolder,
   createNote,
-  deleteBoard,
+  deleteBoardSaying,
   deleteFolder,
   duplicateBoard,
   everyFile,
   moveBoard,
   moveFolder,
-  retitleFile,
+  retitleFileSaying,
   setEvent,
-  setProject,
+  projectCall,
   setTask,
   type FileKind,
   type TextKind,
@@ -41,8 +43,8 @@ import {
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
-import { folderTitle, projectText, type Project } from "@/note/project";
-import { titleStem, type Task } from "@/note/task";
+import type { Project } from "@/note/project";
+import { TASKS_FOLDER_DEFAULT, type Task } from "@/note/task";
 import {
   FAVOURITES,
   SIDEBAR,
@@ -57,10 +59,11 @@ import {
 import type { QuizzesRun } from "@/ui/quiz/Gallery";
 import { usePractice } from "@/ui/quiz/practice";
 import { openVault, transferFile, transferFolder, vaultsNow } from "@/vault/api";
-import { GONE, switchVault } from "@/vault/current";
+import { GONE } from "@/vault/current";
 
 import { isLocked, refuseLocked } from "@/settings/lock";
 import { useAi } from "@/settings/useAi";
+import { KeptViewLayers } from "./KeptViews";
 import { useLockKey, useLockedRoot } from "./Lock";
 import { nameWhenOpened } from "./NoteTitle";
 import { nameInBar } from "./Toolbar";
@@ -69,22 +72,40 @@ import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templat
 import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
+import { chordName } from "./appKeys";
+import { detailsOwner, useDetails, type DetailsPanel } from "./details";
+import { giveWay, type Asked, type Room } from "./giveWay";
+import { SidePanel } from "./SidePanel";
+import { isArrival, tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
+import { storedWidth } from "./sidePanelWidth";
+import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
+import type { PlaceId } from "./places";
+import { useCapture } from "./capture";
+import { keptPlace, type KeptPlace, type TaskPlaceId, type TasksPlace } from "./taskPlaces";
+import { NotDoneToast } from "./NotMade";
 import { TrashNotice, type Gone } from "./TrashNotice";
+import { TurnNotice } from "./turn";
+import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
-import { ServerLost } from "./ServerLost";
+import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
+import { UnsavedNotices } from "./UnsavedNotices";
+import { carried, carriedFile } from "./carry";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
+import { leaveGoneVault } from "@/sync/work";
+import { SyncWorkNotice } from "@/sync/WorkNotice";
+import { SettingsUnread } from "./SettingsUnread";
 import type { NewTab } from "./tabs/intent";
-import { ancestors, follow, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
+import { ancestors, counted, follow, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
 
 /**
  * What the sidebar is doing, for the one other place that has to know: the toolbar, which keeps
  * the toggle's place and carries the lockup while the sidebar is not there to carry them.
  */
 export interface SidebarControl {
-  /** Docked beside the page, taking its width. False while it is put away, peeking or narrow. */
+  /** Docked beside the page, taking its width. False while it is put away, peeking, stepped aside or narrow. */
   docked: boolean;
   /** Show this folder: open it and everything above it, and bring the column up if it is away. */
   reveal(folder: string): void;
@@ -98,6 +119,16 @@ export interface SidebarControl {
    * opens already called what somebody typed and no second question is asked.
    */
   create(kind: TextKind | "task" | "event", folder?: string, title?: string): void;
+  /**
+   * A task made in Inbox out of `title`, **opening nothing** (#730, T6.1): find and run's *New task*
+   * and `Ctrl/⌘+Enter`. A notice says its number, with *Open* (`capture.tsx`).
+   */
+  capture(title: string): void;
+  /**
+   * An event made out of words, **opening nothing** (#746): find and run's *New event*. A time typed
+   * first is its time, and it lands on the day in hand on the Calendar, or today.
+   */
+  captureEvent(words: string): void;
   /**
    * A page renamed the file it has open — a note's own title, written where it is drawn.
    * What the sidebar remembers by name follows it, as it follows a rename made in a row.
@@ -127,44 +158,82 @@ export interface SidebarControl {
    */
   home(): void;
   /**
+   * Open one of the five places by id — what find and run does when a place is picked, the same
+   * page its sidebar row opens. A place put away has no row, and this is still the way to it.
+   */
+  openPlace(id: PlaceId): void;
+  /** Open a kept view of the tasks by its id (#731): find and run's row, pinned under Tasks or not. */
+  openView(id: string): void;
+  /**
    * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board, a quiz or a
    * table, and a sidebar row's menu on any text (#327). One card for the window, drawn here.
    */
   editTags(kind: TextKind, name: string, anchor: HTMLElement | null): void;
 }
 
-const SidebarContext = createContext<SidebarControl | null>(null);
+export const SidebarContext = createContext<SidebarControl | null>(null);
 
 const NO_TAGS: readonly string[] = [];
+
+/** What the *Not moved to the trash* toast says: what stayed, named by the one thing or counted, or `null` when it all went. */
+function stayed(n: number, things: readonly Thing[], titles: Readonly<Record<string, string>>, why: string) {
+  const first = things[0];
+  if (!first) return null;
+  const one = "folder" in first ? leaf(first.folder) : (titles[first.name] ?? leaf(first.name));
+  return { n, things, why, name: things.length > 1 ? counted(things.length, ["item", "items"]) : one };
+}
 
 /** The sidebar's control, or `null` where there is none — a snapshot draws no sidebar. */
 export function useSidebar(): SidebarControl | null {
   return useContext(SidebarContext);
 }
 
-/**
- * Below this the column never docks, and is a sheet over the whole window instead — a phone.
- *
- * It was 960px, on the argument that 248px of a 960px window is a quarter of the canvas. The
- * cost of that rule turned out to be worse: a 929px laptop window could not keep its
- * navigation open at all, and at that width the column now narrows to 232px rather than leaving
- * (`.dag-sidebar`'s width). Under 720px there is no room for a page beside it, whatever the
- * preference says — and the preference is not overwritten.
- */
-const NARROW = "(max-width: 719px)";
-
 /** How long the pointer may be off the peeking column before it goes, so a diagonal exit does not flicker. */
 const PEEK_GRACE = 300;
 
-function useNarrow(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = matchMedia(NARROW);
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => matchMedia(NARROW).matches,
-  );
+const onResize = (cb: () => void) => {
+  addEventListener("resize", cb);
+  return () => removeEventListener("resize", cb);
+};
+
+/**
+ * What gives way on this window (#671, `ui/giveWay.ts`): the rule's answer for the window's width now,
+ * with everything else the shell knows.
+ *
+ * The store's value is the answer's *steps* — what docks, what is aside, what is a drawer — and not
+ * the page's width, so a window being dragged wider re-renders the shell once per step rather than on
+ * every frame: the page itself follows the window through the flex row, as it always did, and a
+ * board's canvas box moves once when a region steps aside or comes back.
+ *
+ * Under 720px is a phone, whatever is open: the stylesheet's `(max-width: 719px)` and `innerWidth`
+ * agree, as both are the viewport's width.
+ */
+function useRoom(asked: Omit<Asked, "windowW">): Room {
+  const answer = () => giveWay({ ...asked, windowW: innerWidth });
+  /* Subscribed for the steps alone; the widths in the answer are read with them, at this render. */
+  useSyncExternalStore(onResize, () => {
+    const r = answer();
+    return `${r.phone ? "phone" : "wide"} ${r.sidebar} ${r.panel}`;
+  });
+  return answer();
+}
+
+/** How wide each region is docked, 0 when it is not: what the other's grip leaves the page's floor beside. */
+const dockedWidths = (room: Room) => ({
+  sidebar: room.sidebar === "docked" ? room.sidebarW : 0,
+  panel: room.panel === "docked" ? room.panelW : 0,
+});
+
+/**
+ * Give the side panel up, as its tenant's own button would: what a drawer's Escape and a press on the
+ * page do (#671). A task's properties have no `close`, and their button's toggle shuts them.
+ */
+function useClosePanel(tenant: Tenant | null, details: DetailsPanel | null): () => void {
+  const closeDetails = details?.close ?? details?.toggle;
+  return useCallback(() => {
+    if (tenant === "assistant") closeAssistant();
+    else if (tenant === "details") closeDetails?.();
+  }, [tenant, closeDetails]);
 }
 
 const clampWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
@@ -252,6 +321,22 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
  * is not. Being one element is also what keeps the keyboard's place: a button that unmounted under
  * the Enter that pressed it dropped the focus on `<body>`.
  */
+/**
+ * The folder a new file asked for in `folder` is made in: there, except a task asked for at the top,
+ * which goes in the vault's tasks folder (#716) — one asked for in a folder, a project's, stays in it.
+ */
+const homeOf = (kind: string, folder: string | null | undefined, taskFolder: string): string | null | undefined =>
+  kind === "task" && !folder ? taskFolder : folder;
+
+/** Which document or page is up, as the Assistant's panel keys a chat: the file, else the first page open, else Home. */
+function placeKey(
+  opened: Readonly<Record<(typeof FILE_KINDS)[number], string | null>>,
+  pages: readonly (readonly [string, boolean])[],
+): string {
+  const file = FILE_KINDS.find((kind) => opened[kind]);
+  return file ? `${file}:${opened[file]}` : (pages.find(([, open]) => open)?.[0] ?? "home");
+}
+
 export function Shell({
   boards,
   notes,
@@ -259,6 +344,7 @@ export function Shell({
   titles,
   ids,
   tasks,
+  taskFolder = TASKS_FOLDER_DEFAULT,
   projects,
   events,
   tags,
@@ -276,6 +362,7 @@ export function Shell({
   table,
   file,
   tasksOpen,
+  taskPlace,
   openTasks,
   calendarOpen,
   openCalendar,
@@ -286,9 +373,11 @@ export function Shell({
   trashOpen,
   openTrash,
   assistantOpen,
+  searchOpen,
   openAssistant,
   openHome,
   open,
+  row,
   children,
 }: {
   boards: string[];
@@ -301,7 +390,9 @@ export function Shell({
   ids: Readonly<Record<string, string>>;
   /** Which notes are tasks, and their status — what a row's glyph and the Tasks count draw. */
   tasks: Readonly<Record<string, Task>>;
-  /** Which notes are projects, and their status and colour — what marks a folder as one. */
+  /** The folder a new task is made in, when it is made in no folder of its own (#716). */
+  taskFolder?: string;
+  /** Which notes are projects, and their state — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
   events: Readonly<Record<string, NoteEvent>>;
@@ -329,7 +420,9 @@ export function Shell({
   file: string | null;
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
-  openTasks(): void;
+  /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
+  taskPlace: TasksPlace | null;
+  openTasks(place?: TaskPlaceId | KeptPlace): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -345,12 +438,17 @@ export function Shell({
   openTrash(): void;
   /** The Assistant page (`?chat=`), and the way to it — on a chat, or `1` for the newest. */
   assistantOpen: boolean;
+  /** The Search page (`?search=`) is open: a page and not a place, so no place row is current. */
+  searchOpen: boolean;
   openAssistant(chat?: string | null): void;
   /** Home: nothing open, the welcome card, as a new history entry — what the AnyDag logo does. */
   openHome(): void;
   /** A document from a row or the search: a new history entry. `replace` is what a rename, a move
       or a delete of the file already open does — the same place under another name, or none. */
   open(kind: FileKind, name: string | null, options?: { replace?: boolean; tab?: NewTab }): void;
+  /** The window row (`ui/tabs/WindowRow.tsx`): over the page and the side panel both. */
+  row: ReactNode;
+  /** The pages, one per tab kept, and what floats over them. */
   children: ReactNode;
 }) {
   /* The Assistant's panel, down the right of whatever page is open (`space A`). Turning the
@@ -361,8 +459,34 @@ export function Shell({
   useEffect(() => {
     if (!assistantOn) closeAssistant();
   }, [assistantOn]);
+  /* The side panel's one tenant (#669, `ui/sidePanelRule.ts`): the Assistant here — never on its own page,
+     which is the same chat full width — or the page in front's Details. When a change has put both
+     in, the one that did not just ask gives the column up, before the frame is painted, so two
+     panels are never drawn side by side even for a frame. */
+  const details = useDetails();
+  const wants: Wants = {
+    details: details?.open ?? false,
+    assistant: panel.open && assistantOn && !assistantOpen,
+    assistantPage: assistantOpen,
+    page: detailsOwner(),
+  };
+  const seen = useRef<Wants>(wants);
+  const tenant = tenantOf(wants);
+  /* Only a press on the page already in front is an arrival; a tab brought forward is not (#682). */
+  const arriving = isArrival(seen.current, wants);
+  useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = wants;
+    switch (yieldOf(was, wants)) {
+      case "details":
+        return details?.close?.();
+      case "assistant":
+        return closeAssistant();
+      case null:
+        return;
+    }
+  });
   const [docked, setDocked] = useState(() => readFlag(SIDEBAR, true));
-  const narrow = useNarrow();
   /* Over the page, for a hover or for a narrow window's click. Two flags rather than one, because
      they end differently: a peek goes when the pointer leaves, a click stays until it is answered. */
   const [peeking, setPeeking] = useState(false);
@@ -371,6 +495,26 @@ export function Shell({
     const n = Number(readPref(SIDEBAR_WIDTH));
     return Number.isFinite(n) && n > 0 ? clampWidth(n) : SIDEBAR_W;
   });
+  /* The side panel's one width (`ui/sidePanelWidth.ts`), kept here rather than in the frame because
+     what gives way is measured with it. */
+  const [panelW, setPanelW] = useState(() => storedWidth(innerWidth));
+  /* What gives way on this window (#671, decision 3.4): the page keeps 560px, the sidebar steps aside
+     first, then the panel becomes a drawer, and under 720px both are sheets. The person's own choices
+     — `docked`, the panel's tenant — are read, never written: whatever steps aside for the page comes
+     back by itself when the window has room for it again. */
+  const room = useRoom({
+    sidebar: docked,
+    sidebarW: width,
+    sidebarSized: width !== SIDEBAR_W,
+    panel: tenant !== null,
+    panelW,
+  });
+  /* A phone: the sidebar never docks and is a sheet over the window, whatever the preference says. */
+  const narrow = room.phone;
+  const docks = dockedWidths(room);
+  /* Wanted docked, and stepped aside for the page: shown over it from the toggle or a hover, as a
+     column put away is, and docked again by itself — the preference was never touched. */
+  const aside = room.sidebar === "aside" && !narrow;
   const [openFolders, setOpenFolders] = useState<Set<string>>(readFolders);
   /* A folder somebody asked to see from outside the column — the toolbar's breadcrumb — which the
      sidebar focuses and scrolls to once. A counter beside it, so asking twice for one folder is two
@@ -397,6 +541,14 @@ export function Shell({
   /* What the last delete moved to the trash, which the notice offers to put back. A counter
      beside it, so a second delete is a second notice with its own time to read it. */
   const [trashed, setTrashed] = useState<{ gone: Gone[]; n: number } | null>(null);
+  /* Renames that did not land, each with the title that was typed and the reason (#852). */
+  const [notRenamed, setNotRenamed] = useState<readonly NotRenamed[]>([]);
+  const renamedN = useRef(0);
+  /* Uploads and moves to the trash that did not land, each with what *Try again* sends (#1114). */
+  const [notUploaded, setNotUploaded] = useState<readonly { n: number; file: File; folder: string; why: string }[]>([]);
+  const [notTrashed, setNotTrashed] = useState<ReturnType<typeof stayed>>(null);
+  const notDoneN = useRef(0);
+  const dropNotUploaded = useCallback((n: number) => setNotUploaded((had) => had.filter((x) => x.n !== n)), []);
 
   /* What the server says this build may show of itself — sync, the logs question, Send feedback.
      One answer at boot (`src/features.ts`); a build without it draws nothing of those, and here is
@@ -404,26 +556,17 @@ export function Shell({
   const features = useFeatures();
   const cloud = features?.cloud === true;
 
-  const mode: "docked" | "overlay" | null = !narrow && docked ? "docked" : peeking || pinned ? "overlay" : null;
-
-  /* On a phone the sidebar is the home screen: with nothing open there is no page to show,
-     and the files are what somebody opens the app to reach. Brought up each time the page becomes
-     empty — a delete, a workspace switch, a cold load — and put away as anything is opened. */
-  const nothing =
-    !board &&
-    !note &&
-    !quiz &&
-    !table &&
-    !file &&
-    !tasksOpen &&
-    !calendarOpen &&
-    !graphOpen &&
-    !quizzesOpen &&
-    !trashOpen &&
-    !assistantOpen;
+  const mode: "docked" | "overlay" | null = room.sidebar === "docked" ? "docked" : peeking || pinned ? "overlay" : null;
+  /* Docked again, by a press or by the room coming back: a float kept from before has nothing to float over. */
   useEffect(() => {
-    if (narrow && nothing) setPinned(true);
-  }, [narrow, nothing]);
+    if (room.sidebar !== "docked") return;
+    setPinned(false);
+    setPeeking(false);
+  }, [room.sidebar]);
+
+  /* On a phone the sidebar used to be the home screen, brought up over the page whenever nothing
+     was open, because the card that stood there said little. Home is a page now (#675, decision
+     4.1: one layout at 390px as at 1440), so a phone shows it, and the sheet is the toggle away. */
 
   const setFolders = useCallback((next: (had: Set<string>) => Set<string>) => setOpenFolders(next), []);
   const rememberFolders = useCallback((kept: Set<string>) => writeLocal(SIDEBAR_FOLDERS, JSON.stringify([...kept].sort())), []);
@@ -442,19 +585,13 @@ export function Shell({
      closing the panel and opening it again on the same page keeps the chat it had, and any other
      page — another file, a list, Home — starts a new one. The Assistant's own page is not a move:
      the panel is not drawn there, and going back to the file it was opened from should keep it. */
-  const place =
-    FILE_KINDS.map((kind) => (opened[kind] ? `${kind}:${opened[kind]}` : null)).find((key) => key !== null) ??
-    (tasksOpen
-      ? "tasks"
-      : calendarOpen
-        ? "calendar"
-        : graphOpen
-          ? "graph"
-          : quizzesOpen
-            ? "quizzes"
-            : trashOpen
-              ? "trash"
-              : "home");
+  const place = placeKey(opened, [
+    ["tasks", tasksOpen],
+    ["calendar", calendarOpen],
+    ["graph", graphOpen],
+    ["quizzes", quizzesOpen],
+    ["trash", trashOpen],
+  ]);
   useEffect(() => {
     if (assistantOpen) return;
     setPanelDocument(place);
@@ -492,13 +629,15 @@ export function Shell({
   const toggle = useCallback(() => {
     cancelLeave();
     setPeeking(false);
-    if (narrow) {
+    /* A phone's sheet, or a column stepped aside for the page: a press shows it over the page or puts
+       it back. Docking it there would take the page under its floor, so the preference is left be. */
+    if (narrow || aside) {
       setPinned((v) => !v);
       return;
     }
     setPinned(false);
     setDocked((v) => !v);
-  }, [narrow]);
+  }, [narrow, aside]);
 
   const peek = useCallback(() => {
     cancelLeave();
@@ -517,9 +656,9 @@ export function Shell({
         return want.every((f) => had.has(f)) ? had : new Set([...had, ...want]);
       });
       setShown((was) => ({ folder, n: (was?.n ?? 0) + 1 }));
-      if (narrow || !docked) setPinned(true);
+      if (narrow || aside || !docked) setPinned(true);
     },
-    [narrow, docked, setFolders],
+    [narrow, aside, docked, setFolders],
   );
 
   const dismiss = useCallback(() => {
@@ -548,6 +687,10 @@ export function Shell({
     return () => removeEventListener("keydown", onKey);
   }, [toggle]);
 
+  /* The keys every page shares (#681): find and run, Details, the Assistant, the regions, and Escape
+     on a drawer. */
+  useAppKeys({ assistant: assistantOn, assistantPage: assistantOpen });
+
   /* The lock: its key and the root's attribute, here because this is on every page but a
      snapshot, which is read-only anyway. */
   useLockKey();
@@ -555,9 +698,10 @@ export function Shell({
 
   /* The vault this tab is in was closed — in another tab, or from the terminal — and every request
      is now refused with a 404 that says so. Going home (another open vault, or the picker) is the
-     one answer that does not leave somebody typing into a page whose writes all fail. */
+     one answer that does not leave somebody typing into a page whose writes all fail. A download or a
+     merge started here closes it too, to reopen it under the remote's id: the page follows (#678). */
   useEffect(() => {
-    const home = () => switchVault("");
+    const home = () => void leaveGoneVault();
     addEventListener(GONE, home);
     return () => removeEventListener(GONE, home);
   }, []);
@@ -617,14 +761,13 @@ export function Shell({
            search passes the words somebody typed, and those are the file's name as well as its title. */
         const named = title?.trim() || undefined;
         /* The free name is found here, as a new folder's is, so the row can be drawn before the server
-           answers; the server still numbers it if somebody took it meanwhile. One namespace
-           for every kind, and names are titles: `Untitled`, `Untitled 2`, case aside. A `/` is a
-           character of a title and never a folder, which is the rule the server files by too. */
-        const known = new Set(everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name.toLowerCase()));
-        const stem = named?.replace(/[\\/]+/g, "-") ?? UNTITLED;
-        const base = folder ? `${folder}/${stem}` : stem;
-        let ask = base;
-        for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
+           answers. Names are titles: `Untitled`, `Untitled 2`, which is the rule the server files by
+           too (`freeName`). */
+        const ask = freeName(
+          homeOf(kind, folder, taskFolder),
+          named ?? UNTITLED,
+          everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+        );
         /* A task is a note that starts with a status, and an event one that starts at the next whole
            hour; every other kind starts as its own blank. */
         const as: TextKind = kind === "task" || kind === "event" ? "note" : kind;
@@ -659,13 +802,17 @@ export function Shell({
           return null;
         });
       },
-      async upload(list, folder) {
+      async upload(list, folder, onProgress) {
         /* Into the folder asked for, which is opened so the rows appear where they were dropped
 . Nothing is opened for them: an upload is filing something away, and the page
            somebody is working on stays theirs. */
-        const { done, errors } = await uploadFiles(list, folder);
+        const { done, failed } = await uploadFiles(list, folder, onProgress);
         if (done.length && folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
-        return errors;
+        if (failed.length)
+          setNotUploaded((had) => [
+            ...had,
+            ...failed.map(({ file, error }) => ({ n: ++notDoneN.current, file, folder, why: error })),
+          ]);
       },
       task(name, change) {
         /* The list hears it through the change feed like any other write, and redraws the row. */
@@ -674,20 +821,9 @@ export function Shell({
       event(name, change) {
         void setEvent(name, change);
       },
-      makeProject(folder) {
-        /* The folder's project note, named after the folder and titled after it in words, then
-           opened with its title ready to type — a new note's way. `/create` numbers a
-           name that is taken, so a folder already holding a note of that name is no obstacle. */
-        const title = folderTitle(folder);
-        return createNote(`${folder}/${titleStem(title) || "project"}`, projectText(title)).then((made) => {
-          if ("error" in made) return made.error;
-          nameWhenOpened(made.name);
-          onOpen("note", made.name);
-          return null;
-        });
-      },
       project(name, change) {
-        void setProject(name, change);
+        /* A refusal is said under the tree: a note made a project whose name another project has (#719). */
+        return projectCall(name, change);
       },
       newFolder(parent) {
         /* `/mkdir` is idempotent — `Untitled` asked for twice is one folder — so the number is found
@@ -715,11 +851,16 @@ export function Shell({
         /* The title is written, and the name follows it where the store settles it — so what is
            open follows too, and a favourite, exactly as a rename always has. */
         const done = guess({ op: "title", kind, name, title });
-        void retitleFile(name, title, kind).then((made) => {
-          done(made !== null);
-          if (!made || made === name) return;
-          moved({ kind: "file", file: kind, from: name, to: made });
-          if (isOpen(kind, name)) open(kind, made, { replace: true });
+        /* A note, quiz or table open on a page is carried across it (`carry.ts`, #607, #1065): what
+           it holds is written first. */
+        void carriedFile(kind, name, () => retitleFileSaying(name, title, kind)).then((made) => {
+          done("name" in made);
+          /* A rename that did not land says so, and keeps the title typed for *Try again* (#852). */
+          if ("error" in made)
+            return setNotRenamed((had) => [...had, { n: ++renamedN.current, kind, name, title, error: made.error }]);
+          if (made.name === name) return;
+          moved({ kind: "file", file: kind, from: name, to: made.name });
+          if (isOpen(kind, name)) open(kind, made.name, { replace: true });
         });
       },
       duplicate(kind, name) {
@@ -736,6 +877,7 @@ export function Shell({
            notice's Undo, which puts each back where it was. */
         const left: Thing[] = [];
         const gone: Gone[] = [];
+        let why = "";
         const was = openKind ? opened[openKind] : null;
         /* Every row goes at once, and comes back if the server refuses it. */
         const guesses = things.map((t) =>
@@ -745,8 +887,9 @@ export function Shell({
           if ("folder" in t) {
             const path = t.folder;
             const went = await deleteFolder(path, true);
-            guesses[i](Boolean(went?.trash));
-            if (!went?.trash) {
+            guesses[i](!("error" in went));
+            if ("error" in went) {
+              why = went.error;
               left.push(t);
               continue;
             }
@@ -765,9 +908,10 @@ export function Shell({
             if (wasOpen) open(wasOpen.kind, null, { replace: true });
             gone.push({ entry: went.trash, favourites: favs, open: wasOpen });
           } else {
-            const entry = await deleteBoard(t.name, t.kind);
-            guesses[i](entry !== null);
-            if (!entry) {
+            const entry = await deleteBoardSaying(t.name, t.kind);
+            guesses[i](!("error" in entry));
+            if ("error" in entry) {
+              why = entry.error;
               left.push(t);
               continue;
             }
@@ -779,17 +923,19 @@ export function Shell({
           }
         }
         if (gone.length) setTrashed((had) => ({ gone, n: (had?.n ?? 0) + 1 }));
+        setNotTrashed(stayed(++notDoneN.current, left, titles, why));
         return left;
       },
       move(kind, name, folder) {
         const done = guess({ op: "move", kind, from: name, to: filedIn(name, folder) });
-        return moveBoard(name, folder, kind).then((made) => {
-          done(made !== null);
-          if (!made) return false;
-          moved({ kind: "file", file: kind, from: name, to: made });
+        return carriedFile(kind, name, () => moveBoard(name, folder, kind)).then((made) => {
+          done("name" in made);
+          /* Refused: what the server said, which the sidebar says under the tree (#631). */
+          if ("error" in made) return made.error;
+          moved({ kind: "file", file: kind, from: name, to: made.name });
           if (folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
-          if (isOpen(kind, name)) open(kind, made, { replace: true });
-          return true;
+          if (isOpen(kind, name)) open(kind, made.name, { replace: true });
+          return null;
         });
       },
       moveFolder(path, to) {
@@ -800,7 +946,13 @@ export function Shell({
           const into = [...had].filter((f) => f === path || f.startsWith(`${path}/`)).map((f) => rebase(f, path, to));
           return into.length ? new Set([...had, ...into]) : had;
         });
-        return moveFolder(path, to).then((got) => {
+        const under = (f: string) => f.startsWith(`${path}/`);
+        return carried(under, () =>
+          moveFolder(path, to).then((got) => ({
+            result: got,
+            moved: (n: string) => ("error" in got || !under(n) ? null : rebase(n, path, got.folder)),
+          })),
+        ).then((got) => {
           done(!("error" in got));
           /* Refused: what the server said, which the sidebar says under the tree. */
           if ("error" in got) return got.error;
@@ -881,24 +1033,22 @@ export function Shell({
       <A extends unknown[], R>(f: (...a: A) => R, refused: (...a: A) => R) =>
       (...a: A): R =>
         isLocked() ? (refuseLocked(), refused(...a)) : f(...a);
-    const no = () => Promise.resolve(false);
     /* A locked create says why through the lock's own notice and `Unlock`, so it does not also
        put a second sentence under the tree. */
     const refusedCreate = () => Promise.resolve<string | null>(null);
     return {
       ...raw,
       newFile: held(raw.newFile, refusedCreate),
-      upload: held(raw.upload, () => Promise.resolve([])),
+      upload: held(raw.upload, () => Promise.resolve()),
       task: held(raw.task, () => undefined),
       event: held(raw.event, () => undefined),
-      makeProject: held(raw.makeProject, refusedCreate),
-      project: held(raw.project, () => undefined),
+      project: held(raw.project, refusedCreate),
       newFolder: held(raw.newFolder, refusedCreate),
       retitle: held(raw.retitle, () => undefined),
       duplicate: held(raw.duplicate, () => undefined),
       /* Nothing went, so everything asked for is what is left — and stays selected. */
       trash: held(raw.trash, (things) => Promise.resolve([...things])),
-      move: held(raw.move, no),
+      move: held(raw.move, () => Promise.resolve("Read only: unlock to move it.")),
       moveFolder: held(raw.moveFolder, () => Promise.resolve("Read only: unlock to move it.")),
       transfer: held(raw.transfer, () => Promise.resolve("Read only: unlock to move it.")),
     };
@@ -919,12 +1069,20 @@ export function Shell({
     setFolders,
     moved,
     saveFavourites,
+    taskFolder,
   ]);
 
   const create = useCallback(
     (kind: TextKind | "task" | "event", folder = "", title?: string) => void files.newFile(kind, folder, title),
     [files],
   );
+
+  /* A task caught from find and run (#730), or an event (#746): made, and left unopened. */
+  const caught = useCapture({
+    folder: taskFolder,
+    taken: () => everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+    open: (name) => onOpen("note", name),
+  });
 
   const renamed = useCallback(
     (kind: FileKind, from: string, to: string) => moved({ kind: "file", file: kind, from, to }),
@@ -965,16 +1123,63 @@ export function Shell({
       docked: mode === "docked",
       reveal,
       create,
+      capture: caught.capture,
+      captureEvent: caught.captureEvent,
       renamed,
       retitle,
       idOf,
       duplicate: (kind, name) => void duplicateBoard(name, undefined, kind),
       trash: (kind, name) => void files.trash([{ kind, name }]),
       home: openHome,
+      openPlace: (id) => {
+        switch (id) {
+          case "home":
+            return openHome();
+          case "tasks":
+            return openTasks();
+          case "calendar":
+            return openCalendar();
+          case "quizzes":
+            return openQuizzes();
+          case "graph":
+            return openGraph();
+          default:
+            return assertNever(id);
+        }
+      },
+      openView: (id) => openTasks(keptPlace(id)),
       editTags,
     }),
-    [mode, reveal, create, renamed, retitle, idOf, files, openHome, editTags],
+    [
+      mode,
+      reveal,
+      create,
+      caught.capture,
+      caught.captureEvent,
+      renamed,
+      retitle,
+      idOf,
+      files,
+      openHome,
+      openTasks,
+      openCalendar,
+      openQuizzes,
+      openGraph,
+      editTags,
+    ],
   );
+
+  /* Find and run lists what works on every page (#676): the controls' own callbacks. */
+  useShellCommands({
+    current,
+    shown: mode !== null,
+    feedback: cloud,
+    assistant: assistantOn,
+    create,
+    toggleSidebar: toggle,
+    openTrash,
+    openAssistant,
+  });
 
   /* What Undo did with what came back: a favourite is a favourite again, under the name it has now,
      and the file that was open when it went is open again. */
@@ -993,7 +1198,9 @@ export function Shell({
   /* What a press does from here, which is what the button says. A narrow window's overlay is the
      column showing, and pressing puts it away; a peek on a wide one is not yet kept, and pressing
      keeps it — docks it, which is what reaching for the column while it floats means. */
-  const shut = mode === "docked" || (narrow && pinned);
+  const shut = mode === "docked" || ((narrow || aside) && pinned);
+
+  const closePanel = useClosePanel(tenant, details);
 
   const onWidth = useCallback((w: number) => {
     const settled = clampWidth(w);
@@ -1015,7 +1222,7 @@ export function Shell({
             className="dag-sidebar-toggle"
             data-dag-sidebar-toggle={mode ?? "away"}
             aria-label={shut ? "Hide the sidebar" : "Show the sidebar"}
-            title={shut ? "Hide the sidebar (Ctrl+\\)" : "Show the sidebar (Ctrl+\\)"}
+            title={`${shut ? "Hide the sidebar" : "Show the sidebar"} (${chordName("sidebar")})`}
             onClick={toggle}
             /* A press does not take the focus, so it stays on the board: a focused button eats the
              canvas's keys — `typing()` counts one — and the `space` that opens a chord would press
@@ -1058,8 +1265,13 @@ export function Shell({
               table={table}
               file={file}
               tasksOpen={tasksOpen}
+              taskPlace={taskPlace}
               onTasks={() => {
                 openTasks();
+                dismiss();
+              }}
+              onTaskPlace={(place) => {
+                openTasks(place);
                 dismiss();
               }}
               calendarOpen={calendarOpen}
@@ -1083,14 +1295,7 @@ export function Shell({
                 dismiss();
               }}
               assistantOpen={assistantOpen}
-              onAssistant={
-                assistantOn
-                  ? () => {
-                      openAssistant();
-                      dismiss();
-                    }
-                  : undefined
-              }
+              searchOpen={searchOpen}
               trashOpen={trashOpen}
               onTrash={() => {
                 openTrash();
@@ -1113,6 +1318,7 @@ export function Shell({
               files={files}
               onOpen={onOpen}
               onWidth={onWidth}
+              beside={docks.panel}
               onPointerEnter={mode === "overlay" && peeking ? cancelLeave : undefined}
               onPointerLeave={mode === "overlay" && peeking && !pinned ? unpeek : undefined}
               onDismiss={dismiss}
@@ -1120,10 +1326,25 @@ export function Shell({
               sheet={narrow}
             />
           ) : null}
-          {children}
-          {panel.open && assistantOn && !assistantOpen ? (
-            <AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />
-          ) : null}
+          {/* The page's column: the window row over the page and the side panel (#669). The pages
+              are a column of their own so a note kept mounted behind the one in front lies where the
+              page is, and never under the panel. */}
+          <div className="dag-docs">
+            {row}
+            <div className="dag-docs__under">
+              <div className="dag-docs__pages">{children}</div>
+              <SidePanel
+                tenant={tenant}
+                arriving={arriving}
+                assistant={<AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />}
+                at={room.panel}
+                width={panelW}
+                onWidth={setPanelW}
+                beside={docks.sidebar}
+                onClose={closePanel}
+              />
+            </div>
+          </div>
           {picker.open ? (
             <TemplatePicker
               folder={picker.folder ?? parentOf(board ?? note ?? quiz ?? table ?? file ?? "")}
@@ -1142,9 +1363,62 @@ export function Shell({
               onClose={() => setTrashed(null)}
             />
           ) : null}
+          {/* *Turn into*'s notice and its Undo (#721), from any place that turns a file. */}
+          <TurnNotice titles={titles} />
+          {/* What find and run's *New task* made (#730). */}
+          {caught.notices}
+          {/* A rename that did not land, with the title typed and *Try again* (#852). */}
+          <NotRenamedNotices
+            said={notRenamed}
+            onRetry={(s) => retitle(s.kind, s.name, s.title)}
+            onDrop={(n) => setNotRenamed((had) => had.filter((s) => s.n !== n))}
+          />
+          {/* An upload or a move to the trash that did not land, and *Try again* (#1114). */}
+          {notUploaded.map((s) => (
+            <NotDoneToast
+              key={s.n}
+              icon={CircleAlert}
+              lead="Not uploaded"
+              name={s.file.name}
+              why={s.why}
+              data={{ "data-dag-not-uploaded": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                dropNotUploaded(s.n);
+                void files.upload([s.file], s.folder);
+              }}
+              onDismiss={() => dropNotUploaded(s.n)}
+            />
+          ))}
+          {notTrashed ? (
+            <NotDoneToast
+              key={notTrashed.n}
+              icon={CircleAlert}
+              lead="Not moved to the trash"
+              name={notTrashed.name}
+              why={notTrashed.why}
+              data={{ "data-dag-not-trashed": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                setNotTrashed(null);
+                void files.trash(notTrashed.things);
+              }}
+              onDismiss={() => setNotTrashed(null)}
+            />
+          ) : null}
+          {/* What a note, a quiz or a table was left holding that no file has, and *Open* (#923). */}
+          <UnsavedNotices titles={titles} onOpen={onOpen} />
+          <KeptViewLayers
+            onRemoved={(id) => {
+              if (taskPlace === keptPlace(id)) openTasks("all");
+            }}
+          />
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
+          {/* How a link that outlived Settings ended (#678). */}
+          {cloud ? <SyncWorkNotice /> : null}
+          {/* The saved settings that could not be read before the app mounted (#851). */}
+          <SettingsUnread />
           {cloud ? <TelemetryPrompt page={asking} /> : null}
-          <ServerLost />
         </ToastHost>
       </SidebarContext.Provider>
     </div>

@@ -5,12 +5,13 @@ import {
   compareRows,
   DEFAULT_DISPLAY,
   displayOf,
-  displayText,
   dueBucket,
   filtersInUse,
+  FOLDED_STATES,
   groupRows,
   NO_FILTERS,
   passes,
+  STATE_ORDER,
   toggleFilter,
   valueCounts,
   type ViewRow,
@@ -25,7 +26,7 @@ const NOW = "2026-11-15";
 const row = (title: string, task: Partial<Task>, project?: string): ViewRow => ({
   name: title.toLowerCase().replace(/\s+/g, "-"),
   title,
-  task: { status: "todo", ...task },
+  task: { state: "todo", ...task },
   ...(project ? { project: { name: `${project.toLowerCase()}/${project.toLowerCase()}`, title: project } } : {}),
 });
 const titles = (rows: readonly ViewRow[]) => rows.map((r) => r.title);
@@ -93,8 +94,8 @@ describe("ordering", () => {
 describe("grouping", () => {
   const rows = [
     row("Late", { due: "2026-11-10" }),
-    row("Finished late", { status: "done", due: "2026-11-10" }),
-    row("Now", { due: NOW, status: "in-progress" }),
+    row("Finished late", { state: "done", due: "2026-11-10" }),
+    row("Now", { due: NOW, state: "in-progress" }),
     row("Soon", { due: "2026-11-22", priority: "high" }, "Atlas"),
     row("Far", { due: "2026-11-23" }, "Atlas"),
     row("Whenever", {}, "Pricing"),
@@ -105,16 +106,31 @@ describe("grouping", () => {
     expect(rows.map((r) => dueBucket(r.task, NOW))).toEqual(["overdue", "earlier", "today", "week", "later", "none"]);
   });
 
-  it("gives a status its three groups and a priority its five, empty or not", () => {
+  it("gives a state its seven groups and a priority its five, empty or not", () => {
     const status = groupRows(rows, "status", byTitle, NOW);
     expect(status.map((g) => [g.key, g.rows.length])).toEqual([
+      ["in-review", 0],
       ["in-progress", 1],
       ["todo", 4],
+      ["inbox", 0],
+      ["backlog", 0],
       ["done", 1],
+      ["cancelled", 0],
     ]);
     const priority = groupRows(rows, "priority", byTitle, NOW);
     expect(priority.map((g) => g.label)).toEqual(["Urgent", "High", "Medium", "Low", "No priority"]);
     expect(titles(priority[1]!.rows)).toEqual(["Soon"]);
+  });
+
+  it("puts what needs the person first, and the overdue task first in its state whatever the order (#723)", () => {
+    expect(STATE_ORDER).toEqual(["in-review", "in-progress", "todo", "inbox", "backlog", "done", "cancelled"]);
+    expect(FOLDED_STATES).toEqual(["done", "cancelled"]);
+    const todo = (order: Parameters<typeof compareRows>[0]) =>
+      titles(groupRows(rows, "status", compareRows(order, null), NOW).find((g) => g.key === "todo")!.rows);
+    expect(todo({ by: "title", dir: "first" })).toEqual(["Late", "Far", "Soon", "Whenever"]);
+    expect(todo({ by: "due", dir: "last" })).toEqual(["Late", "Far", "Soon", "Whenever"]);
+    /* A finished task is never overdue, so its passed date leads nothing. */
+    expect(titles(groupRows(rows, "status", byTitle, NOW).find((g) => g.key === "done")!.rows)).toEqual(["Finished late"]);
   });
 
   it("shows only the due and project groups something is in, the projects by title and None last", () => {
@@ -137,7 +153,7 @@ describe("filtering", () => {
   const rows = [
     row("A", { priority: "high" }, "Atlas"),
     row("B", { priority: "high", due: "2026-11-01" }),
-    row("C", { status: "in-progress" }, "Atlas"),
+    row("C", { state: "in-progress" }, "Atlas"),
     row("D", {}),
   ];
 
@@ -161,20 +177,23 @@ describe("filtering", () => {
 });
 
 describe("the display preference", () => {
-  it("is grouped by status and ordered by due date until somebody says otherwise, and stores nothing then", () => {
+  it("is grouped by status and ordered by due date until somebody says otherwise", () => {
     expect(displayOf(null)).toEqual(DEFAULT_DISPLAY);
     expect(DEFAULT_DISPLAY.group).toBe("status");
     expect(DEFAULT_DISPLAY.order.by).toBe("due");
-    expect(displayText(DEFAULT_DISPLAY)).toBeNull();
   });
 
-  it("reads back what it stored, and the default for anything it cannot read", () => {
-    const mine = { ...DEFAULT_DISPLAY, group: "priority" as const, tie: null, hidden: ["changed" as const] };
-    expect(displayOf(displayText(mine))).toEqual(mine);
+  it("reads back what was stored, and the default for anything it cannot read", () => {
+    const mine = { ...DEFAULT_DISPLAY, group: "priority" as const, tie: null, hidden: ["items" as const] };
+    expect(displayOf(JSON.stringify(mine))).toEqual(mine);
     expect(displayOf("{not json")).toEqual(DEFAULT_DISPLAY);
-    expect(displayOf(JSON.stringify({ group: "colour", order: { by: "mood" }, hidden: ["changed", "x"] }))).toEqual({
+    expect(displayOf(JSON.stringify({ group: "colour", order: { by: "mood" }, hidden: ["project", "x"] }))).toEqual({
       ...DEFAULT_DISPLAY,
-      hidden: ["changed"],
+      hidden: ["project"],
     });
+  });
+
+  it("drops the last-changed column a display stored before the row was three slots (#723)", () => {
+    expect(displayOf(JSON.stringify({ hidden: ["changed", "priority"] })).hidden).toEqual(["priority"]);
   });
 });

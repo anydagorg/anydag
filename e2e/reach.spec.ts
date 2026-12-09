@@ -4,7 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
-import { pageMore } from "./more";
+import { frontTitle, pageMore } from "./more";
 import { newFile, openSettings, openSidebar } from "./sidebar";
 
 /**
@@ -162,9 +162,9 @@ test("a note keeps all eight handles, because its box is its own", async ({ page
 
 /* ------------------------------------------------------------------------------- pages */
 
-test("the tabs make a page, move an item onto it, and take it away again", async ({ page }) => {
+test("the foot makes a page, moves an item onto it, and takes it away again", async ({ page }) => {
   await open(page);
-  /* A one-page board has no tab strip: its second page comes from the top bar's `⋯`. */
+  /* A one-page board has no foot: its second page comes from the header's `⋯`. */
   await pageMore(page, "data-dag-page-add");
   await expect.poll(read, { timeout: 5_000 }).toContain("pages:");
   await expect(page.locator("[data-dag-page]")).toHaveCount(2);
@@ -183,11 +183,13 @@ test("the tabs make a page, move an item onto it, and take it away again", async
   await expect.poll(read, { timeout: 5_000 }).toMatch(/#note[^\n]*page=page-2/);
   await expect(page.locator('[data-dag-item="note"]')).toHaveCount(0);
 
-  /* Removing a page brings what was on it back to the first, rather than hiding it. */
+  /* Removing a page brings what was on it back to the first, rather than hiding it. A page is
+     removed from its own menu, so no `×` sits in the foot. */
   await page.locator('[data-dag-page="page-2"]').click();
+  await page.locator('[data-dag-page="page-2"]').click({ button: "right" });
   await page.locator("[data-dag-page-remove]").click();
-  /* One page left, and a strip of one tab says nothing: it goes. */
-  await expect(page.locator("[data-dag-pagebar]")).toHaveCount(0);
+  /* One page left, and a foot of one word says nothing: it goes. */
+  await expect(page.locator("[data-dag-pagefoot]")).toHaveCount(0);
   await expect.poll(read, { timeout: 5_000 }).not.toContain("page=page-2");
   await expect(page.locator('[data-dag-item="note"]')).toHaveCount(1);
 });
@@ -262,7 +264,7 @@ test("New board makes one, opens it, and names it where it is drawn", async ({ p
   await expect(page.locator("[data-dag-item]")).toHaveCount(0);
   await expect(page.locator("[data-dag-empty-board]")).toBeVisible();
   expect(fs.readFileSync(made, "utf8")).not.toContain("untitled");
-  await expect(page.locator("[data-dag-open-boards]")).toContainText(`${name}-fresh`);
+  await expect(frontTitle(page)).toContainText(`${name}-fresh`);
 
   /* A note from the card is the first item, and the card goes. */
   await page.locator('[data-dag-empty-board-act="note"]').click();

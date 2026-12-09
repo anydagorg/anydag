@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks } from "./header";
 
 /**
  * A long Tasks list draws the rows in view and a margin, not every task (#267): two thousand tasks
@@ -33,7 +34,10 @@ test.beforeAll(({}, info) => {
   dir = path.join(BOARDS, parent);
   fs.mkdirSync(dir, { recursive: true });
   for (let i = 0; i < COUNT; i++)
-    fs.writeFileSync(path.join(dir, `t${pad(i)}.md`), `---\ntitle: ${word} ${pad(i)}\nstatus: todo\ndue: ${day(i)}\n---\n`);
+    fs.writeFileSync(
+      path.join(dir, `t${pad(i)}.md`),
+      `---\ntitle: ${word} ${pad(i)}\nkind: task\nstate: todo\ndue: ${day(i)}\n---\n`,
+    );
 });
 
 test.afterAll(() => {
@@ -52,7 +56,7 @@ const focused = (page: Page) =>
 
 async function openList(page: Page): Promise<void> {
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(word);
+  await filterTasks(page, word);
   await expect(row(page, 0)).toBeVisible({ timeout: 30_000 });
 }
 
@@ -70,19 +74,25 @@ test("a long list draws only the rows in view, and every task still counts", asy
 
 test("J walks past the rows that were drawn, and the focused row survives a scroll", async ({ page }) => {
   await openList(page);
-  await row(page, 0).locator("[data-dag-task-open]").focus();
-  /* Eighty rows on is past the window drawn when the list opened. */
-  for (let i = 0; i < 80; i++) await page.keyboard.press("j");
-  await expect.poll(() => focused(page)).toBe(task(80));
-  await expect(row(page, 80)).toBeInViewport();
+  /* The last row drawn when the list opened is where J has to leave the DOM: the rows are the tasks in
+     order from the first, so it is the one numbered one less than how many there are. Walking there
+     from the first would be eighty presses of about 50 ms each on a laptop and past the test's limit
+     on a loaded runner (#952, #958). */
+  const last = (await page.locator("[data-dag-task-row]").count()) - 1;
+  expect(last).toBeGreaterThan(20);
+  await expect(row(page, last + 1)).toHaveCount(0);
+  await row(page, last).locator("[data-dag-task-open]").focus();
+  await page.keyboard.press("j");
+  await expect.poll(() => focused(page)).toBe(task(last + 1));
+  await expect(row(page, last + 1)).toBeInViewport();
 
   /* Scrolled to the end, far from it: the focused row stays in the DOM, and the next key brings the
      list back to the row after it. */
   await page.locator("main.dag-tasks").evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect(row(page, 80)).toHaveCount(1);
+  await expect(row(page, last + 1)).toHaveCount(1);
   await page.keyboard.press("j");
-  await expect.poll(() => focused(page)).toBe(task(81));
-  await expect(row(page, 81)).toBeInViewport();
+  await expect.poll(() => focused(page)).toBe(task(last + 2));
+  await expect(row(page, last + 2)).toBeInViewport();
 });

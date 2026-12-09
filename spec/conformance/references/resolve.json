@@ -1,0 +1,118 @@
+{
+  "about": "What a wikilink names, given the vault's documents in list order: an exact name, else a tail of a path after a `/`, else a title — case and Unicode normalisation (NFC) aside; a `.md`, or `.md` with a kind suffix, may follow the name. Within each step the shortest name wins, then the lesser by code unit, then the first listed. `expected` is the name resolved to, or null.",
+  "docs": [
+    {
+      "id": "a000000001",
+      "name": "Plan",
+      "kind": "note",
+      "title": "The Plan"
+    },
+    {
+      "id": "a000000002",
+      "name": "Projects/Plan",
+      "kind": "note"
+    },
+    {
+      "id": "a000000003",
+      "name": "Archive/Old/Plan",
+      "kind": "board"
+    },
+    {
+      "id": "a000000004",
+      "name": "Meeting notes",
+      "kind": "note"
+    },
+    {
+      "id": "a000000005",
+      "name": "attachments/diagram.png",
+      "kind": "file"
+    },
+    {
+      "id": "a000000006",
+      "name": "work/Roadmap",
+      "kind": "board",
+      "title": "Q3 roadmap"
+    },
+    {
+      "id": "a000000007",
+      "name": "Café",
+      "kind": "note"
+    },
+    {
+      "id": "a000000008",
+      "name": "b/x",
+      "kind": "note"
+    },
+    {
+      "id": "a000000009",
+      "name": "a/x",
+      "kind": "note"
+    }
+  ],
+  "cases": [
+    {
+      "target": "Plan",
+      "expected": "Plan"
+    },
+    {
+      "target": "plan",
+      "expected": "Plan"
+    },
+    {
+      "target": "Projects/Plan",
+      "expected": "Projects/Plan"
+    },
+    {
+      "target": "Old/Plan",
+      "expected": "Archive/Old/Plan"
+    },
+    {
+      "target": "Plan.md",
+      "expected": "Plan"
+    },
+    {
+      "target": "Roadmap.board",
+      "expected": "work/Roadmap"
+    },
+    {
+      "target": "Roadmap.board.md",
+      "expected": "work/Roadmap"
+    },
+    {
+      "target": "diagram.png",
+      "expected": "attachments/diagram.png"
+    },
+    {
+      "target": "diagram",
+      "expected": null
+    },
+    {
+      "target": "Q3 Roadmap",
+      "expected": "work/Roadmap"
+    },
+    {
+      "target": "The Plan",
+      "expected": "Plan"
+    },
+    {
+      "target": "Café",
+      "expected": "Café"
+    },
+    {
+      "target": "x",
+      "expected": "a/x"
+    },
+    {
+      "target": "./Plan",
+      "expected": "Plan"
+    },
+    {
+      "target": "Nothing",
+      "expected": null
+    },
+    {
+      "target": "  ",
+      "expected": null
+    }
+  ]
+}

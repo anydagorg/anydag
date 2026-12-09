@@ -3,8 +3,9 @@
 ## Install
 
 Download the file for your computer from
-[Releases](https://github.com/mouhcineToumi/anydag/releases). The latest release is the stable
-one. 0.1.0 shipped for Linux only; the next release adds Windows and macOS. Pre-releases named `X.Y.Z-nightly.YYYYMMDDHHmm` are nightly builds: newer, and sometimes broken.
+[Releases](https://github.com/anydagorg/anydag/releases). The latest release is the stable
+one. **For now AnyDag ships for Linux only**; Windows and macOS are coming in a later release, and
+the steps for them below are for when they do. Pre-releases named `X.Y.Z-nightly.YYYYMMDDHHmm` are nightly builds: newer, and sometimes broken.
 
 > **The builds are not signed with a certificate yet**, so Windows and macOS each ask once before
 > they open the app. The steps below get you past that. The Linux and Windows builds update
@@ -68,8 +69,7 @@ sidebar.
 The **sidebar** on the left holds everything:
 
 - **Search** finds any note, board, quiz or table by its name *and* by the words inside it.
-- **Tasks**, **Calendar**, **Quizzes** and **Assistant** are pages that gather things from the whole
-  vault.
+- **Tasks**, **Calendar** and **Quizzes** are pages that gather things from the whole vault.
 - **Files** is your folder, as a tree. Use **+** to make a note, board, quiz, table or task, or drag
   files from your computer onto a folder to upload them.
 - **Trash** holds what you deleted, for thirty days.
@@ -83,7 +83,7 @@ Most shortcuts start with **Space**: tap it, then a letter.
 | Keys | Does |
 |---|---|
 | `space O` | search |
-| `space A` | open the Assistant beside the page |
+| `space A` | open the Assistant beside the page, with [AI turned on](ai.md) |
 | `space ?` | list every shortcut |
 | `ctrl+,` | Settings |
 | `ctrl+shift+L` | lock the app read-only, so nothing changes by accident |

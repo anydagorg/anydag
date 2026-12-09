@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./header";
 
 /**
  * Every control in the shell fits a finger at phone width, and nothing anywhere is under 24px (#209).
@@ -13,16 +14,16 @@ import { expect, test, type Page } from "./fixture";
  *
  * **The regions are named, not guessed.** At 390 the sidebar sheet and the top bar are the shell —
  * the page behind the sheet is covered and not what the audit was about. At 1440 the shell, the
- * search card, the Tasks page, the calendar, a quiz's form and a table's page are each measured
- * whole. The page tabs are the shell's too, and the phone rule makes their close 44px.
+ * find and run, the Search page, the Tasks page, the calendar, a quiz's form and a table's page are
+ * each measured whole. The page foot is the shell's too, and the phone rule makes each word and
+ * *Add page* 44px.
  *
  * Deliberate exceptions, and the reason for each:
  *
- * - **A timed block in a week or a day** (`.dag-cal-column > .dag-calendar__item`) is drawn at the
- *   event's duration on the hour grid. Its height *is* the time it lasts, and padding it to 24px
- *   would draw an event that ends later than the file says. This check walks the month, where every
- *   all-day bar is at least 24px and a day's number is 24px, and the rows view, where a bar is 24px
- *   tall and drawn at least 24px wide.
+ * - **A timed block in Hours** (`.dag-cal-hrs__column > .dag-calendar__item`, #743) is drawn at the
+ *   event's duration on a grid fitted to the window: its height *is* the time it lasts, and padding
+ *   it to 24px would draw an event that ends later than the file says. The strip, the headings and
+ *   the rest of the page are measured, as are the month's bars and the lists' rows.
  * - **A tick in a read-only table cell** (`.dag-grid__check`) is paint, not a control: the cell is
  *   the target, and it is 34px high. In edit mode the press is a cell gesture too, so the span has
  *   no box of its own to grow.
@@ -33,8 +34,8 @@ import { expect, test, type Page } from "./fixture";
 
 const INTERACTIVE = "button, a[href], [role=button], [role=treeitem], input, select, [tabindex]:not([tabindex='-1'])";
 
-/** The exceptions above, as selectors — empty, because the walks here do not enter them. */
-const EXCEPTIONS: string[] = [];
+/** The exceptions above, as selectors — only those a walk here enters. */
+const EXCEPTIONS: string[] = [".dag-cal-hrs__column > .dag-calendar__item"];
 
 interface Small {
   tag: string;
@@ -157,20 +158,37 @@ test("at 390 × 844 the sidebar sheet and the top bar are 44 × 44", async ({ pa
   fs.writeFileSync(path.join(dir, "table.table.md"), TABLE);
   await page.goto(`/?board=${top}`);
 
-  /* The search is a card over the shell, and its field and rows are finger-sized too. */
-  await openBoards(page);
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
-  await expect(page.locator("[data-dag-board]").first()).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the search at 390", ["[data-dag-boards]"], 44);
+  /* Find and run is a field over the shell, and its field and rows are finger-sized too; the Search
+     page it opens is drawn at the same floor. The chord opens the field without reaching for the
+     window row, which at 390 is a toggle's width. */
+  await page.locator(".dag-viewport").click({ position: { x: 200, y: 200 } });
+  await page.keyboard.press("Space");
+  await page.keyboard.press("o");
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
+  await expect(page.locator("[data-dag-find-row]").first()).toBeVisible({ timeout: 15_000 });
+  await measure(page, "find and run at 390", ["[data-dag-find]"], 44);
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
 
-  /* The column is a sheet at this width, and the suite starts with it put away. */
+  await page.goto("/?search=");
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await measure(page, "Search at 390", ["[data-dag-search-page]"], 44);
+
+  /* The window's own Back, not the covered arrow: back to the board the row belongs to. */
+  await page.goBack();
+  await expect(page.locator(".dag-viewport")).toBeVisible();
+
+  /* The column is a sheet at this width, and the suite starts with it put away. A previous step at
+     390 may have left it up; shut it before asking the toggle for it. */
+  if (await page.locator("[data-dag-sidebar][data-sheet]").isVisible()) {
+    await page.locator("[data-dag-sidebar-close]").click();
+    await expect(page.locator("[data-dag-sidebar][data-sheet]")).toHaveCount(0);
+  }
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator("[data-dag-sidebar][data-sheet]")).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
 
-  const shell = ["[data-dag-toolbar]", "[data-dag-sidebar][data-sheet]", "[data-dag-sidebar-toggle]"];
+  const shell = ["[data-dag-pageheader]", "[data-dag-sidebar][data-sheet]", "[data-dag-sidebar-toggle]"];
   await measure(page, "the shell at 390", shell, 44);
 
   /* The menus are part of the shell and their rows are controls too. */
@@ -189,11 +207,11 @@ test("at 390 × 844 the sidebar sheet and the top bar are 44 × 44", async ({ pa
   await measure(page, "the rename box at 390", shell, 44);
   await page.keyboard.press("Escape");
 
-  /* The page tabs are the shell's bottom edge; their close is 44px on a phone too. */
+  /* The page foot is the shell's bottom edge; its words and *Add page* are 44px on a phone too. */
   await page.goto(`/?table=${encodeURIComponent(`${stem}/table`)}`);
-  await expect(page.locator("[data-dag-pagebar]")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-dag-page-remove]")).toBeVisible();
-  await measure(page, "the page tabs at 390", ["[data-dag-pagebar]"], 44);
+  await expect(page.locator("[data-dag-pagefoot]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-page-add]")).toBeVisible();
+  await measure(page, "the page foot at 390", ["[data-dag-pagefoot]"], 44);
 });
 
 test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ page }) => {
@@ -204,17 +222,20 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator('[data-dag-sidebar][data-mode="docked"]')).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the shell at 1440", ["[data-dag-toolbar]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
+  await measure(page, "the shell at 1440", ["[data-dag-pageheader]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
 
-  await openBoards(page);
-  await page.locator("[data-dag-boards] input").fill(stem);
-  await expect(page.locator(`[data-dag-board="${top}"]`)).toBeVisible();
-  await measure(page, "the search at 1440", ["[data-dag-boards]"], 24);
+  await findIn(page, stem);
+  await expect(page.locator(`[data-dag-find-file="${top}"]`)).toBeVisible();
+  await measure(page, "find and run at 1440", ["[data-dag-find]"], 24);
+
+  await page.locator("[data-dag-find-search]").click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await measure(page, "Search at 1440", ["[data-dag-search-page]"], 24);
 });
 
 test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 24", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  fs.writeFileSync(path.join(dir, "task.note.md"), noteText("Touch task", ["status: todo", "due: 2035-07-12"]));
+  fs.writeFileSync(path.join(dir, "task.note.md"), noteText("Touch task", ["kind: task", "state: todo", "due: 2035-07-12"]));
   fs.writeFileSync(path.join(dir, "event.note.md"), noteText("Touch event", ["start: 2035-07-12", "end: 2035-07-13"]));
   fs.writeFileSync(
     path.join(dir, "timed.note.md"),
@@ -224,30 +245,37 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
   fs.writeFileSync(path.join(dir, "table.table.md"), TABLE);
 
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(stem);
+  await filterTasks(page, stem);
   await expect(page.locator(`[data-dag-task-row="${stem}/task"]`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(`[data-dag-task-row="${stem}/task"] .dag-task-status`)).toBeVisible();
   await measure(page, "Tasks at 1440", [".dag-app--tasks"], 24);
+  /* The header's Filter card holds a field, buttons and a real `<select>` (#668). */
+  await openTaskFilter(page);
+  await measure(page, "Tasks' Filter card at 1440", [".dag-app--tasks"], 24);
+  await shutTaskFilter(page);
 
   await page.goto("/?calendar=month&date=2035-07-15");
   await expect(page.locator(`[data-dag-cal-item="${stem}/event"]`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("[data-dag-cal-day-open]").first()).toBeVisible();
   await measure(page, "the calendar at 1440", [".dag-app--calendar"], 24);
-  /* The small month beside a week is a grid of day buttons: each one is a target too. */
-  await page.goto("/?calendar=week&date=2035-07-15");
-  await expect(page.locator("[data-dag-cal-mini]")).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the calendar's small month at 1440", [".dag-cal-mini"], 24);
-  /* The week as rows: the day, its all-day things and its hour track are one region. An all-day chip
-     is 24px tall, a timed bar's height is its lane and its width the time it lasts — as a column
-     block's height is — and every control in the view behind them is measured with them. */
-  await page.goto("/?calendar=rows&date=2035-07-12");
+  /* A week: the plan's side beside it, and the month its range opens to jump to a date — a grid of
+     day buttons, each a target too (#741). */
+  await page.goto("/?calendar=week&date=2035-07-12");
   await expect(page.locator(`[data-dag-cal-item="${stem}/event"]`).first()).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the calendar's rows at 1440", [".dag-app--calendar"], 24);
-  /* The Show card holds a real `<select>`, which is a control too. */
-  await page.locator("[data-dag-calendar-show]").click();
-  await expect(page.locator("[data-dag-calendar-show-menu]")).toBeVisible();
-  await measure(page, "the calendar's Show card at 1440", [".dag-app--calendar"], 24);
+  await expect(page.locator("[data-dag-cal-side]")).toBeVisible();
+  await measure(page, "the calendar's week and its side at 1440", [".dag-app--calendar"], 24);
+  await page.locator("[data-dag-calendar-title]").click();
+  await expect(page.locator("[data-dag-cal-jump]")).toBeVisible();
+  await measure(page, "the month a date is jumped to from at 1440", ["[data-dag-cal-jump]"], 24);
   await page.keyboard.press("Escape");
+  /* The Display card holds a real `<select>`, which is a control too. */
+  await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
+  await measure(page, "the calendar's Display card at 1440", [".dag-app--calendar"], 24);
+  /* The week in hours (#743): its headings, its strip and the side. */
+  await page.locator('[data-dag-calendar-layout="week"] [data-dag-calendar-layout-choice="hours"]').click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(`[data-dag-cal-hrs-strip] [data-dag-cal-item="${stem}/event"]`)).toBeVisible();
+  await measure(page, "the calendar's week in hours at 1440", [".dag-app--calendar"], 24);
 
   await page.goto(`/?quiz=${encodeURIComponent(`${stem}/quiz`)}`);
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 15_000 });
@@ -268,17 +296,15 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
 
   await page.goto(`/?table=${encodeURIComponent(`${stem}/table`)}`);
   await expect(page.locator("[data-dag-grid-wrap]")).toBeVisible({ timeout: 15_000 });
-  /* A second tab is what draws the close button this issue is about. */
+  /* A second tab is what draws the foot. */
   await expect(page.locator("[data-dag-page]")).toHaveCount(2);
-  await expect(page.locator("[data-dag-page-remove]")).toBeVisible();
+  await expect(page.locator("[data-dag-page-add]")).toBeVisible();
   await measure(page, "a table at 1440", [".dag-app--table"], 24);
-  /* Sort and Filter ask in a card of selects and fields. */
-  await page.locator("[data-dag-tablepage-sort]").click();
-  await expect(page.locator("[data-dag-tablepage-sorts]")).toBeVisible();
-  await measure(page, "a table's Sort card at 1440", [".dag-app--table"], 24);
-  await page.keyboard.press("Escape");
-  await page.locator("[data-dag-tablepage-filter]").click();
-  await expect(page.locator("[data-dag-tablepage-filters]")).toBeVisible();
-  await measure(page, "a table's Filter card at 1440", [".dag-app--table"], 24);
+  /* Sort and filter ask in Display's card, of selects and fields. */
+  await openDisplay(page, "data-dag-display", "data-dag-tablepage-display");
+  await page.locator("[data-dag-tablepage-sort-add]").click();
+  await page.locator("[data-dag-tablepage-filter-add]").click();
+  await expect(page.locator("[data-dag-tablepage-rule]")).toHaveCount(2);
+  await measure(page, "a table's Display card at 1440", [".dag-app--table"], 24);
   await page.keyboard.press("Escape");
 });

@@ -1,0 +1,15 @@
+{
+  "about": "YAML 1.2's core schema: `yes` is a string.",
+  "bom": false,
+  "frontmatter": "title: yes\nstatus: 'on'",
+  "body": "",
+  "title": "yes",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

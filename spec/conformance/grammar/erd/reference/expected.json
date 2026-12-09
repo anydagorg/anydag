@@ -1,0 +1,525 @@
+{
+  "about": "The first `erd` fence of the reference board `erd.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "erd",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "workspace",
+      "kind": "entity",
+      "title": "workspace",
+      "group": "tenancy",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "slug",
+          "name": "slug",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "credit_balance",
+          "name": "credit_balance",
+          "kind": "field",
+          "detail": "bigint"
+        },
+        {
+          "id": "more-4",
+          "name": "4 more columns",
+          "kind": "more"
+        }
+      ],
+      "line": 2
+    },
+    {
+      "id": "app_user",
+      "kind": "entity",
+      "title": "app_user",
+      "group": "tenancy",
+      "hue": "indigo",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "email",
+          "name": "email",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "password_hash",
+          "name": "password_hash",
+          "kind": "field",
+          "detail": "text"
+        }
+      ],
+      "line": 3
+    },
+    {
+      "id": "document",
+      "kind": "entity",
+      "title": "document",
+      "group": "intake",
+      "hue": "coral",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "s3_key_original",
+          "name": "s3_key_original",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "more-6",
+          "name": "6 more columns",
+          "kind": "more"
+        }
+      ],
+      "line": 7
+    },
+    {
+      "id": "candidate",
+      "kind": "entity",
+      "title": "candidate",
+      "group": "intake",
+      "hue": "coral",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "source_document_id",
+          "name": "source_document_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "coral"
+        },
+        {
+          "id": "anon_ref",
+          "name": "anon_ref",
+          "kind": "field",
+          "detail": "int"
+        },
+        {
+          "id": "anonymized_profile",
+          "name": "anonymized_profile",
+          "kind": "field",
+          "detail": "jsonb"
+        },
+        {
+          "id": "more-18",
+          "name": "18 more columns",
+          "kind": "more"
+        }
+      ],
+      "line": 8
+    },
+    {
+      "id": "dossier",
+      "kind": "entity",
+      "title": "dossier",
+      "group": "intake",
+      "hue": "coral",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "candidate_id",
+          "name": "candidate_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "coral"
+        },
+        {
+          "id": "s3_key_pdf",
+          "name": "s3_key_pdf",
+          "kind": "field",
+          "detail": "text"
+        }
+      ],
+      "line": 9
+    },
+    {
+      "id": "job",
+      "kind": "entity",
+      "title": "job",
+      "group": "funnel",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "ref",
+          "name": "ref",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "more-19",
+          "name": "19 more columns",
+          "kind": "more"
+        }
+      ],
+      "line": 13
+    },
+    {
+      "id": "application",
+      "kind": "entity",
+      "title": "application",
+      "group": "funnel",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "job_id",
+          "name": "job_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "spruce"
+        },
+        {
+          "id": "candidate_id",
+          "name": "candidate_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "coral"
+        },
+        {
+          "id": "stage",
+          "name": "stage",
+          "kind": "field",
+          "detail": "text"
+        },
+        {
+          "id": "more-12",
+          "name": "12 more columns",
+          "kind": "more"
+        }
+      ],
+      "line": 14
+    },
+    {
+      "id": "application_event",
+      "kind": "entity",
+      "title": "application_event",
+      "group": "funnel",
+      "hue": "spruce",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "workspace_id",
+          "name": "workspace_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "indigo"
+        },
+        {
+          "id": "application_id",
+          "name": "application_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ],
+          "fk": "spruce"
+        },
+        {
+          "id": "kind",
+          "name": "kind",
+          "kind": "field",
+          "detail": "text"
+        }
+      ],
+      "line": 15
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "workspace"
+      },
+      "to": {
+        "node": "app_user"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "crow",
+      "tail": "one",
+      "label": "workspace_id",
+      "hue": "indigo",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "workspace"
+      },
+      "to": {
+        "node": "intake"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "crow",
+      "tail": "one",
+      "label": "workspace_id",
+      "hue": "indigo",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "workspace"
+      },
+      "to": {
+        "node": "funnel"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "crow",
+      "tail": "one",
+      "label": "workspace_id",
+      "hue": "indigo",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "document",
+        "row": "id"
+      },
+      "to": {
+        "node": "candidate",
+        "row": "source_document_id"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "hue": "coral",
+      "line": 22
+    },
+    {
+      "from": {
+        "node": "candidate",
+        "row": "id"
+      },
+      "to": {
+        "node": "dossier",
+        "row": "candidate_id"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "hue": "coral",
+      "line": 23
+    },
+    {
+      "from": {
+        "node": "job",
+        "row": "id"
+      },
+      "to": {
+        "node": "application",
+        "row": "job_id"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "hue": "spruce",
+      "line": 24
+    },
+    {
+      "from": {
+        "node": "candidate",
+        "row": "id"
+      },
+      "to": {
+        "node": "application",
+        "row": "candidate_id"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "hue": "coral",
+      "line": 25
+    },
+    {
+      "from": {
+        "node": "application",
+        "row": "id"
+      },
+      "to": {
+        "node": "application_event",
+        "row": "application_id"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "hue": "spruce",
+      "line": 26
+    }
+  ],
+  "groups": [
+    {
+      "id": "tenancy",
+      "label": "Tenancy",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "intake",
+      "label": "Intake",
+      "level": 0,
+      "shape": "group",
+      "hue": "coral",
+      "line": 6
+    },
+    {
+      "id": "funnel",
+      "label": "Funnel",
+      "level": 0,
+      "shape": "group",
+      "hue": "spruce",
+      "line": 12
+    }
+  ],
+  "diagnostics": []
+}

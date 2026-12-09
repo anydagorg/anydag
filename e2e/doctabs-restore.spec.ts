@@ -64,9 +64,9 @@ async function open(page: Page): Promise<void> {
   await expect(tabs(page)).toHaveText(["A", "B", "Idea"]);
 }
 
-test("a window opens on the tabs it had, a new one with the tab that was in front, and none of it is in the vault", async ({
-  page,
-}) => {
+test("a window opens on the tabs it had, a new one with the tab that was in front, and none of it is in the vault", {
+  tag: ["@smoke", "@J-SHELL"],
+}, async ({ page }) => {
   const bytes = () =>
     fs.readdirSync(path.join(BOARDS, folder)).map((f) => `${f}:${fs.readFileSync(path.join(BOARDS, folder, f), "utf8")}`);
   const before = bytes();

@@ -4,24 +4,34 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCOUNT_PREF_KEYS,
+  CALENDAR_DAY_LAYOUT,
   CALENDAR_HIDE,
+  CALENDAR_OUTSIDE_OFF,
   CALENDAR_VIEW,
+  CALENDAR_WEEK_LAYOUT,
   FILE_LIST,
   PREF_KEYS,
   QUIZ_ABOUT,
   RECENT_FILES,
   SETTINGS_TAB,
+  PLACES_AWAY,
+  SECTIONS_FOLDED,
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
   STAMP,
   SYNC,
-  TASKS_TAB,
+  TASKS_OPEN,
+  TASKS_PINS,
+  TASKS_PLACES,
   TASK_PANEL,
   TASKS_VIEW,
+  TASKS_BOARDS,
   TELEMETRY_PENDING,
   WEEK_START,
   VAULT_PREF_KEYS,
   VAULT_STAMP,
+  NOTIFY_ASKED,
+  REMINDERS_SHOWN,
 } from "@/settings/prefs";
 import { LOCKED } from "@/settings/lock";
 import { STORE } from "@/settings/store";
@@ -30,6 +40,8 @@ import { SAVED_VIEW } from "@/ui/graph/saved";
 import { SAVED_TABS, WINDOW_SEEN } from "@/ui/tabs/saved";
 import { SECRET } from "@/vault/secret";
 import { LAST } from "@/vault/current";
+import { SYNC_WORK } from "@/sync/work";
+import { UNSAVED_STORE } from "@/ui/unsaved";
 
 /**
  * The preference list, held closed.
@@ -135,9 +147,23 @@ const EVENTS = new Set([
   /* The vault's tag list changed: the change feed's event, and this tab's own after it creates,
      recolours or deletes a tag — `onTags`, `onTrash`'s shape. */
   "dag:tags",
-  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the toast
-     that says so, and how to get back. */
+  /* The vault's kept views changed: the change feed's event (#731). */
+  "dag:views",
+  /* The server's watcher may have missed changes (#1067): the change feed's event, which every
+     listener hears as a resume after a doze. */
+  "dag:resume",
+  /* A file was turned into another kind (#721): `Shell`'s notice says so and offers its Undo. */
+  "dag:turned",
+  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
+     state that says so, and how to get back. */
   "dag:server-lost",
+  /* The other calendars changed in Settings — one added, read again or removed — so a calendar
+     that is open asks for their events again (#738). The addresses are the server's, never here. */
+  "dag:calendars",
+  /* This page asked for permission to notify, so Settings redraws the answer (#737). */
+  "dag:notify",
+  /* A reminder's notification was pressed: the calendar puts that event in front (#737). */
+  "dag:reminder-focus",
 ]);
 
 describe("the preference list", () => {
@@ -151,11 +177,17 @@ describe("the preference list", () => {
       SIDEBAR_FOLDERS,
       SIDEBAR_HIDDEN,
       TASKS_VIEW,
-      TASKS_TAB,
+      /* What each Tasks place remembers (#731): view state of this device, naming this vault's notes by id. */
+      TASKS_PLACES,
+      /* How each board was left (#732): its folded columns, and a project's page as a list or a board. */
+      TASKS_BOARDS,
       TASK_PANEL,
       QUIZ_ABOUT,
       SETTINGS_TAB,
       CALENDAR_VIEW,
+      /* Whether a week and a day are lists or hours (#743): view state, like the range. */
+      CALENDAR_WEEK_LAYOUT,
+      CALENDAR_DAY_LAYOUT,
       LAST,
       VAULT_STAMP,
       FILE_LIST,
@@ -173,6 +205,17 @@ describe("the preference list", () => {
       /* `anydag serve`'s secret path, this origin's alone and never a preference: syncing it would
          carry it to another machine, where it opens nothing, and out of the origin it guards (#339). */
       SECRET,
+      /* The reminders this browser showed in a vault, so one is shown once (#737): bookkeeping. */
+      REMINDERS_SHOWN,
+      /* Whether this browser asked to notify, so it asks once (#737): this browser's alone. */
+      NOTIFY_ASKED,
+      /* The other calendars turned off in the calendar's Display (#741): which calendars this machine
+         reads is already this machine's, so hiding one is too. */
+      CALENDAR_OUTSIDE_OFF,
+      /* A link on its way, written down for the page load a download causes (#678): this tab's alone. */
+      SYNC_WORK,
+      /* What a page left that no file has (#923): text, this browser's alone until the file is opened. */
+      UNSAVED_STORE,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);
@@ -191,6 +234,13 @@ describe("the preference list", () => {
     expect(PREF_KEYS as readonly string[]).not.toContain(SIDEBAR_HIDDEN);
     /* Nor is whether the Tasks page is a list or a board. */
     expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_VIEW);
+    /* Nor what each Tasks place remembers of its Filter, Order and Display (#731): neither the
+       account nor the vault's settings get it. */
+    expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
+    /* Nor how each board was left (#732), for the same reason. */
+    expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
     /* Nor whether a run's About panel is folded away. */
     expect(PREF_KEYS as readonly string[]).not.toContain(QUIZ_ABOUT);
     /* Nor which tab of the Settings modal was open last. */
@@ -198,6 +248,8 @@ describe("the preference list", () => {
     /* Nor which view the calendar opens on — but what it shows, and where a week starts, are the
        account's. */
     expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_VIEW);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_WEEK_LAYOUT);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_DAY_LAYOUT);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(CALENDAR_HIDE);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(WEEK_START);
     /* Nor which vault this browser was in last, which is what a bare `/` resumes, nor the clock
@@ -223,16 +275,39 @@ describe("the preference list", () => {
     expect(ACCOUNT_PREF_KEYS.filter((k) => (VAULT_PREF_KEYS as readonly string[]).includes(k))).toEqual([]);
     /* The favourites, the attachments folder and the links switch go with the vault; how the window
        is laid out, the theme and the AI choices are the person's (#191). */
-    expect([...VAULT_PREF_KEYS].sort()).toEqual(["dag:attachments", "dag:favourites", "dag:templates", "dag:update-links"]);
+    expect([...VAULT_PREF_KEYS].sort()).toEqual([
+      "dag:attachments",
+      "dag:favourites",
+      "dag:tasks-folder",
+      "dag:templates",
+      "dag:update-links",
+    ]);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:theme");
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:ai");
-    /* The Assistant's panel width is how this person reads beside a page, like the inspector's:
+    /* The side panel's width (Details or the Assistant) is how this person reads beside a page:
        it travels with them, and another vault does not have its own. */
-    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:assistant-w");
-    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:assistant-w");
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:side-panel-w");
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:side-panel-w");
     /* How big this person reads their notes and the app is theirs too, in every vault (#325). */
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:text-size");
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:text-size");
+    /* Which places are put away is how this person's sidebar is arranged, in every vault (#674):
+       the places are the app's, not a folder's. */
+    expect(PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(PLACES_AWAY);
+    /* Whether Tasks' places are unfolded, and which projects are pinned under it, are how this
+       person's sidebar is arranged too (#724): the person's, in every vault. */
+    expect(PREF_KEYS as readonly string[]).toContain(TASKS_OPEN);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(TASKS_OPEN);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_OPEN);
+    expect(PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PINS);
+    /* Which sections are folded to their label is the column's shape too (#995). */
+    expect(PREF_KEYS as readonly string[]).toContain(SECTIONS_FOLDED);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(SECTIONS_FOLDED);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(SECTIONS_FOLDED);
   });
 
   it("has no duplicates, because a key adopted twice is a key written twice", () => {

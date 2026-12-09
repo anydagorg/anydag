@@ -1,15 +1,25 @@
-import { CalendarDays, Folder, Plus, X } from "lucide-react";
+import { CalendarDays, Folder, Plus, SquareCheckBig, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { createNote, type Made } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { folderOf } from "@/note/project";
+import { withJoin } from "@/note/project";
 import { withTags } from "@/note/tags";
-import { PRIORITY_LABEL, STATUS_LABEL, titleStem, withTask, type Priority, type TaskStatus } from "@/note/task";
-import { LOCK_HINT, refuseLocked } from "@/settings/lock";
+import {
+  landingOf,
+  PRIORITY_LABEL,
+  STATE_LABEL,
+  TASKS_FOLDER_DEFAULT,
+  titleStem,
+  withTask,
+  type Priority,
+  type TaskState,
+} from "@/note/task";
+import { LOCK_HINT, mayEdit, refuseLocked, useLocked } from "@/settings/lock";
 
 import { Button, IconButton } from "./controls";
 import { Dialog } from "./Dialog";
+import { NotMadeToast } from "./NotMade";
 import { ProjectGlyph } from "./ProjectBar";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { dueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
@@ -22,51 +32,75 @@ import { TasksMenu, under, type MenuRow } from "./TasksMenu";
  * project, due date — and both make one `POST /__board/create` with every line already in the
  * frontmatter, so a task is never written twice to be made.
  *
- * A project is where the file goes: choosing one makes the task in that project's folder, which is
- * all a project is (`docs/architecture/tasks-projects-calendar.md`, *Projects*).
+ * A project is a line, not a place: choosing one writes the task's `project:` line, and the file goes
+ * in the vault's tasks folder whatever the project (#719, `docs/architecture/tasks-projects-calendar.md`,
+ * *Projects*).
  */
 
 /** What a task being made says so far. `project` is the project's note, by name; `null` is none. */
 export interface NewTaskDraft {
   title: string;
-  status: TaskStatus;
+  state: TaskState;
+  /** The folder it is made in: the vault's tasks folder (#716), whatever its project. */
+  folder?: string;
   priority: Priority | null;
   project: string | null;
   due: string | null;
+  /** The week it is made into: a task made on *This week* lands in it (#726), unless its state is Inbox or Backlog. */
+  week?: string;
   /** The tags it is made with: the one the Tasks page is showing, so a task made there stays in view. */
   tags?: readonly string[];
 }
 
-export const blankDraft = (project: string | null = null, status: TaskStatus = "todo"): NewTaskDraft => ({
-  title: "",
-  status,
-  priority: null,
-  project,
-  due: null,
-});
+/**
+ * A task being made in `project` (its note's name, else none), with an explicit `state` — a group's
+ * `+` or This week's Todo — and in `week` when the place is This week. **Where it is made is where it
+ * lands** (T4.0): in This week Todo and in that week, in a project its Backlog, and anywhere else
+ * Inbox (`landingOf`). A week is written only for a state that is planned (not Inbox or Backlog).
+ */
+export const blankDraft = (project: string | null = null, state?: TaskState, week?: string): NewTaskDraft => {
+  const landing = landingOf({ ...(project ? { project } : {}), ...(week ? { week } : {}) });
+  return {
+    title: "",
+    state: state ?? landing.state,
+    priority: null,
+    project,
+    due: null,
+    ...(landing.week ? { week: landing.week } : {}),
+  };
+};
 
 /**
  * The text a new task's file starts as: its title, its lines, and the description under them. The
- * title is written as the frontmatter's, which is what the server names the file after.
+ * title is written as the frontmatter's, which is what the server names the file after. `called` is
+ * what its project is called — the name its `project:` line says (#719).
  */
-export function newTaskText(d: NewTaskDraft, description = ""): string {
+export function newTaskText(d: NewTaskDraft, description = "", called?: string): string {
   const body = description.trim() ? `${description.trim()}\n` : "";
-  const text = withTask(`---\ntitle: ${JSON.stringify(d.title.trim())}\n---\n${body}`, {
-    status: d.status,
+  let text = withTask(`---\ntitle: ${JSON.stringify(d.title.trim())}\n---\n${body}`, {
+    kind: "task",
+    state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
+    ...(d.week && d.state !== "inbox" && d.state !== "backlog" ? { week: d.week } : {}),
   });
+  if (d.project && called) text = withJoin(text, { project: called });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;
 }
 
-/** Where a new task's file goes: named after its title, in its project's folder or at the top. */
+/**
+ * Where a new task's file goes: named after its title, in the vault's tasks folder (`Tasks` unless
+ * Settings names another, #716) — in a project or not, since a project is a line (#719). The server
+ * gives it its number.
+ */
 export function newTaskName(d: NewTaskDraft): string {
   const stem = titleStem(d.title) || "untitled";
-  const folder = d.project ? folderOf(d.project) : "";
+  const folder = d.folder ?? TASKS_FOLDER_DEFAULT;
   return folder ? `${folder}/${stem}` : stem;
 }
 
-const makeTask = (d: NewTaskDraft, description = ""): Promise<Made> => createNote(newTaskName(d), newTaskText(d, description));
+const makeTask = (d: NewTaskDraft, projects: readonly ProjectChoice[], description = ""): Promise<Made> =>
+  createNote(newTaskName(d), newTaskText(d, description, projects.find((p) => p.name === d.project)?.title));
 
 type Field = "status" | "priority" | "project" | "due";
 
@@ -82,6 +116,7 @@ function TaskPills({
   projects,
   hook,
   status = true,
+  fixedProject = false,
 }: {
   draft: NewTaskDraft;
   onDraft(next: NewTaskDraft): void;
@@ -89,6 +124,8 @@ function TaskPills({
   /** The attribute prefix the suite finds the pills by: `data-dag-task-<hook>-priority`. */
   hook: "new" | "dialog";
   status?: boolean;
+  /** The project is the page's, so it has no pill: a project's page (#728). */
+  fixedProject?: boolean;
 }) {
   const [menu, setMenu] = useState<{ field: Field; at: Spot } | null>(null);
   const date = useRef<HTMLInputElement>(null);
@@ -99,7 +136,7 @@ function TaskPills({
   const rows = (field: Field): MenuRow[] => {
     switch (field) {
       case "status":
-        return statusRows(draft.status, (status) => set({ status }));
+        return statusRows(draft.state, (state) => set({ state }));
       case "priority":
         return priorityRows(draft.priority, (priority) => set({ priority }));
       case "project":
@@ -130,7 +167,7 @@ function TaskPills({
   const pillValue = (field: Field): string => {
     switch (field) {
       case "status":
-        return draft.status;
+        return draft.state;
       case "priority":
         return draft.priority ?? "none";
       case "project":
@@ -143,13 +180,7 @@ function TaskPills({
   return (
     <span className="dag-tasks-pills">
       {status
-        ? pill(
-            "status",
-            true,
-            <TaskGlyph status={draft.status} />,
-            STATUS_LABEL[draft.status],
-            `Status: ${STATUS_LABEL[draft.status]}`,
-          )
+        ? pill("status", true, <TaskGlyph state={draft.state} />, STATE_LABEL[draft.state], `Status: ${STATE_LABEL[draft.state]}`)
         : null}
       {pill(
         "priority",
@@ -158,13 +189,15 @@ function TaskPills({
         draft.priority ? PRIORITY_LABEL[draft.priority] : "Priority",
         `Priority: ${draft.priority ? PRIORITY_LABEL[draft.priority] : "none"}`,
       )}
-      {pill(
-        "project",
-        project !== undefined,
-        project ? <ProjectGlyph project={project.project} /> : <Folder size={14} strokeWidth={2} aria-hidden="true" />,
-        project ? project.title : "No project",
-        `Project: ${project ? project.title : "none"}`,
-      )}
+      {fixedProject
+        ? null
+        : pill(
+            "project",
+            project !== undefined,
+            project ? <ProjectGlyph project={project.project} /> : <Folder size={14} strokeWidth={2} aria-hidden="true" />,
+            project ? project.title : "No project",
+            `Project: ${project ? project.title : "none"}`,
+          )}
       {pill(
         "due",
         draft.due !== null,
@@ -198,7 +231,8 @@ function TaskPills({
  * The New task row: the first line of the list. `N` puts the caret in it; Enter adds the task and
  * keeps the row open for the next, with the pills as they were; shift+Enter adds it and opens its
  * page; Tab walks to the pills; Escape clears the title and leaves. A create that did not land keeps
- * the title and says why — the server's words, or the top bar's *Read only* pill shaking.
+ * the title and says so as the quick capture does (#850): the toast *Not made: <title>. <why>* with
+ * *Try again* (`NotMade.tsx`) — or, while read only, the top bar's *Read only* pill shaking.
  */
 export function NewTaskRow({
   draft,
@@ -207,6 +241,8 @@ export function NewTaskRow({
   locked,
   field,
   onMade,
+  placeholder = "New task",
+  fixedProject = false,
 }: {
   draft: NewTaskDraft;
   onDraft(next: NewTaskDraft): void;
@@ -215,10 +251,23 @@ export function NewTaskRow({
   field: RefObject<HTMLInputElement | null>;
   /** A task was made: by name, and whether to open it. */
   onMade(name: string, open: boolean): void;
+  placeholder?: string;
+  /** Every task typed here is one project's, which no pill changes. */
+  fixedProject?: boolean;
 }) {
-  const [problem, setProblem] = useState<string | null>(null);
+  /** The create that did not land: what was typed, and why. The title itself stays in the row. */
+  const [problem, setProblem] = useState<{ title: string; why: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const status = draft.status;
+  const status = draft.state;
+  /* The box is disabled while a create is in flight, which takes the caret out of it: it goes back
+     once the box is enabled again, in an effect, since a frame scheduled at the answer can run before
+     React has drawn the box enabled, and an input that is disabled takes no focus. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    refocus.current = false;
+    field.current?.focus();
+  }, [busy, field]);
 
   const make = async (open: boolean) => {
     if (!draft.title.trim() || busy) return;
@@ -229,13 +278,12 @@ export function NewTaskRow({
     }
     setBusy(true);
     setProblem(null);
-    const made = await makeTask(draft);
+    const made = await makeTask(draft, projects);
+    refocus.current = true;
     setBusy(false);
-    if ("error" in made) return setProblem(made.error);
+    if ("error" in made) return setProblem({ title: draft.title.trim(), why: made.error });
     onDraft({ ...draft, title: "" });
     onMade(made.name, open);
-    /* The box was disabled while the create was in flight, which took the caret out of it. */
-    requestAnimationFrame(() => field.current?.focus());
   };
 
   return (
@@ -251,8 +299,8 @@ export function NewTaskRow({
             ref={field}
             type="text"
             className="dag-tasks-new__title"
-            placeholder="New task"
-            aria-label={`New task${status === "todo" ? "" : ` in ${STATUS_LABEL[status]}`}: type a title and press Enter`}
+            placeholder={placeholder}
+            aria-label={`New task${status === "todo" ? "" : ` in ${STATE_LABEL[status]}`}: type a title and press Enter`}
             value={draft.title}
             disabled={busy}
             data-dag-task-add={status}
@@ -270,7 +318,14 @@ export function NewTaskRow({
             }}
           />
         </label>
-        <TaskPills draft={draft} onDraft={onDraft} projects={projects} hook="new" status={status !== "todo"} />
+        <TaskPills
+          draft={draft}
+          onDraft={onDraft}
+          projects={projects}
+          hook="new"
+          status={status !== "todo" && !fixedProject}
+          fixedProject={fixedProject}
+        />
         <kbd className="dag-tasks-kbd dag-tasks-new__key" aria-hidden="true">
           N
         </kbd>
@@ -283,25 +338,54 @@ export function NewTaskRow({
           <kbd className="dag-tasks-kbd">Shift</kbd> <kbd className="dag-tasks-kbd">Enter</kbd> adds it and opens its page
         </span>
         <span>
-          <kbd className="dag-tasks-kbd">Tab</kbd> priority, project, due date
+          <kbd className="dag-tasks-kbd">Tab</kbd> {fixedProject ? "priority, due date" : "priority, project, due date"}
         </span>
         <span>
           <kbd className="dag-tasks-kbd">Esc</kbd> leaves
         </span>
       </p>
       {problem ? (
-        <p className="dag-tasks__add-problem" role="alert" data-dag-task-add-problem={status}>
-          {problem}
-        </p>
+        <NotMadeToast
+          icon={SquareCheckBig}
+          title={problem.title}
+          why={problem.why}
+          onDismiss={() => setProblem(null)}
+          onRetry={() => void make(false)}
+        />
       ) : null}
     </div>
   );
 }
 
+/** The head of a short dialog of the module: what it is, and its way out. */
+export function TaskDialogHead({
+  title,
+  busy,
+  onClose,
+  ...close
+}: {
+  title: string;
+  /** A write is in flight: it stays until it lands. */
+  busy?: boolean;
+  onClose(): void;
+} & Record<`data-${string}`, string>) {
+  return (
+    <header className="dag-task-dialog__head">
+      <span>{title}</span>
+      <span className="dag-toolbar__spacer" />
+      <IconButton aria-label="Close" shortcut="Escape" size="sm" disabled={busy} onClick={onClose} {...close}>
+        <X size={14} strokeWidth={2} aria-hidden="true" />
+      </IconButton>
+    </header>
+  );
+}
+
 /**
  * The New task dialog: a title, a description, the four pills, and *Keep this open for the next
- * one*. Enter in the title makes it (ctrl+Enter anywhere), *Create and open* opens its page. The
- * description is the note's body, written as it is typed — Markdown, the note's own.
+ * one*. Enter in the title makes it (ctrl+Enter anywhere), *Create and open* opens it as a press on
+ * its row does — beside the list where there is room (#727). The description is the note's body,
+ * written as it is typed — Markdown, the note's own. Locked while it is up (#624), it says it is read
+ * only, makes nothing and keeps what was typed.
  */
 export function NewTaskDialog({
   initial,
@@ -320,14 +404,16 @@ export function NewTaskDialog({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const title = useRef<HTMLInputElement>(null);
+  const locked = useLocked();
+  const blocked = locked ? { "data-dag-readonly-blocked": "", title: LOCK_HINT } : {};
 
   useEffect(() => title.current?.focus(), []);
 
   const make = async (open: boolean) => {
-    if (!draft.title.trim() || busy) return;
+    if (!draft.title.trim() || busy || !mayEdit()) return;
     setBusy(true);
     setProblem(null);
-    const made = await makeTask(draft, description);
+    const made = await makeTask(draft, projects, description);
     setBusy(false);
     if ("error" in made) return setProblem(made.error);
     onMade(made.name, open);
@@ -352,20 +438,7 @@ export function NewTaskDialog({
         }
       }}
     >
-      <header className="dag-task-dialog__head">
-        <span>New task</span>
-        <span className="dag-toolbar__spacer" />
-        <IconButton
-          aria-label="Close"
-          shortcut="Escape"
-          size="sm"
-          data-dag-task-dialog-close=""
-          disabled={busy}
-          onClick={onClose}
-        >
-          <X size={14} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-      </header>
+      <TaskDialogHead title="New task" busy={busy} onClose={onClose} data-dag-task-dialog-close="" />
       <div className="dag-task-dialog__body">
         <input
           ref={title}
@@ -398,6 +471,11 @@ export function NewTaskDialog({
             {problem}
           </p>
         ) : null}
+        {locked ? (
+          <p className="dag-task-dialog__readonly" role="status" data-dag-task-dialog-readonly="">
+            {LOCK_HINT}
+          </p>
+        ) : null}
       </div>
       <footer className="dag-settings__foot dag-task-dialog__foot">
         <label className="dag-task-dialog__keep">
@@ -405,12 +483,13 @@ export function NewTaskDialog({
           Keep this open for the next one
         </label>
         <span className="dag-toolbar__spacer" />
-        <Button data-dag-task-dialog-open="" disabled={busy || !draft.title.trim()} onClick={() => void make(true)}>
+        <Button data-dag-task-dialog-open="" {...blocked} disabled={busy || !draft.title.trim()} onClick={() => void make(true)}>
           Create and open
         </Button>
         <Button
           variant="primary"
           data-dag-task-dialog-create=""
+          {...blocked}
           disabled={busy || !draft.title.trim()}
           onClick={() => void make(false)}
         >

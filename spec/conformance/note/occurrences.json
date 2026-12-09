@@ -1,0 +1,410 @@
+{
+  "about": "A series' occurrences (`note.md`, *An event that repeats*): for `event`, as a reader reports it, the occurrences that touch the days `first` to `last` (inclusive) in the time zone `zone`, earliest first. Each is `{date, start, end?}`: the day the rule puts it on, and its times, written in the form of the series' own.",
+  "cases": [
+    {
+      "about": "`weekly` on a Friday falls on every Friday of a month: the first occurrence is the start, and each step counts from it.",
+      "event": {
+        "start": "2026-12-04T17:30+00:00",
+        "end": "2026-12-04T18:00+00:00",
+        "repeat": "weekly"
+      },
+      "zone": "UTC",
+      "first": "2027-01-01",
+      "last": "2027-01-31",
+      "expected": [
+        {
+          "date": "2027-01-01",
+          "start": "2027-01-01T17:30+00:00",
+          "end": "2027-01-01T18:00+00:00"
+        },
+        {
+          "date": "2027-01-08",
+          "start": "2027-01-08T17:30+00:00",
+          "end": "2027-01-08T18:00+00:00"
+        },
+        {
+          "date": "2027-01-15",
+          "start": "2027-01-15T17:30+00:00",
+          "end": "2027-01-15T18:00+00:00"
+        },
+        {
+          "date": "2027-01-22",
+          "start": "2027-01-22T17:30+00:00",
+          "end": "2027-01-22T18:00+00:00"
+        },
+        {
+          "date": "2027-01-29",
+          "start": "2027-01-29T17:30+00:00",
+          "end": "2027-01-29T18:00+00:00"
+        }
+      ]
+    },
+    {
+      "about": "`until:` is the last day a series can fall on, the date included; `skip:` leaves out its dates.",
+      "event": {
+        "start": "2026-12-04",
+        "repeat": "weekly",
+        "until": "2027-01-01",
+        "skip": [
+          "2026-12-25"
+        ]
+      },
+      "zone": "UTC",
+      "first": "2026-12-01",
+      "last": "2027-01-31",
+      "expected": [
+        {
+          "date": "2026-12-04",
+          "start": "2026-12-04"
+        },
+        {
+          "date": "2026-12-11",
+          "start": "2026-12-11"
+        },
+        {
+          "date": "2026-12-18",
+          "start": "2026-12-18"
+        },
+        {
+          "date": "2027-01-01",
+          "start": "2027-01-01"
+        }
+      ]
+    },
+    {
+      "about": "A series never falls before its start.",
+      "event": {
+        "start": "2026-12-04",
+        "repeat": "daily"
+      },
+      "zone": "UTC",
+      "first": "2026-11-28",
+      "last": "2026-12-06",
+      "expected": [
+        {
+          "date": "2026-12-04",
+          "start": "2026-12-04"
+        },
+        {
+          "date": "2026-12-05",
+          "start": "2026-12-05"
+        },
+        {
+          "date": "2026-12-06",
+          "start": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "about": "`every 2 weeks` steps fourteen days.",
+      "event": {
+        "start": "2026-12-04",
+        "repeat": "every 2 weeks"
+      },
+      "zone": "UTC",
+      "first": "2026-12-01",
+      "last": "2027-01-31",
+      "expected": [
+        {
+          "date": "2026-12-04",
+          "start": "2026-12-04"
+        },
+        {
+          "date": "2026-12-18",
+          "start": "2026-12-18"
+        },
+        {
+          "date": "2027-01-01",
+          "start": "2027-01-01"
+        },
+        {
+          "date": "2027-01-15",
+          "start": "2027-01-15"
+        },
+        {
+          "date": "2027-01-29",
+          "start": "2027-01-29"
+        }
+      ]
+    },
+    {
+      "about": "`weekdays` is the start, whatever day it is, then every Monday to Friday after it.",
+      "event": {
+        "start": "2026-12-05",
+        "repeat": "weekdays"
+      },
+      "zone": "UTC",
+      "first": "2026-12-01",
+      "last": "2026-12-15",
+      "expected": [
+        {
+          "date": "2026-12-05",
+          "start": "2026-12-05"
+        },
+        {
+          "date": "2026-12-07",
+          "start": "2026-12-07"
+        },
+        {
+          "date": "2026-12-08",
+          "start": "2026-12-08"
+        },
+        {
+          "date": "2026-12-09",
+          "start": "2026-12-09"
+        },
+        {
+          "date": "2026-12-10",
+          "start": "2026-12-10"
+        },
+        {
+          "date": "2026-12-11",
+          "start": "2026-12-11"
+        },
+        {
+          "date": "2026-12-14",
+          "start": "2026-12-14"
+        },
+        {
+          "date": "2026-12-15",
+          "start": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "about": "`monthly` on the 31st falls on the month's last day in a shorter month, and on the 31st again after it.",
+      "event": {
+        "start": "2026-01-31T09:00+01:00",
+        "end": "2026-01-31T10:00+01:00",
+        "repeat": "monthly"
+      },
+      "zone": "Europe/Paris",
+      "first": "2026-01-01",
+      "last": "2026-05-31",
+      "expected": [
+        {
+          "date": "2026-01-31",
+          "start": "2026-01-31T09:00+01:00",
+          "end": "2026-01-31T10:00+01:00"
+        },
+        {
+          "date": "2026-02-28",
+          "start": "2026-02-28T09:00+01:00",
+          "end": "2026-02-28T10:00+01:00"
+        },
+        {
+          "date": "2026-03-31",
+          "start": "2026-03-31T09:00+02:00",
+          "end": "2026-03-31T10:00+02:00"
+        },
+        {
+          "date": "2026-04-30",
+          "start": "2026-04-30T09:00+02:00",
+          "end": "2026-04-30T10:00+02:00"
+        },
+        {
+          "date": "2026-05-31",
+          "start": "2026-05-31T09:00+02:00",
+          "end": "2026-05-31T10:00+02:00"
+        }
+      ]
+    },
+    {
+      "about": "`yearly` on 29 February falls on 28 February in a year without one.",
+      "event": {
+        "start": "2024-02-29",
+        "repeat": "yearly"
+      },
+      "zone": "UTC",
+      "first": "2024-01-01",
+      "last": "2029-12-31",
+      "expected": [
+        {
+          "date": "2024-02-29",
+          "start": "2024-02-29"
+        },
+        {
+          "date": "2025-02-28",
+          "start": "2025-02-28"
+        },
+        {
+          "date": "2026-02-28",
+          "start": "2026-02-28"
+        },
+        {
+          "date": "2027-02-28",
+          "start": "2027-02-28"
+        },
+        {
+          "date": "2028-02-29",
+          "start": "2028-02-29"
+        },
+        {
+          "date": "2029-02-28",
+          "start": "2029-02-28"
+        }
+      ]
+    },
+    {
+      "about": "An occurrence keeps the series' wall-clock time in the vault's zone across a clock change, written with that day's offset (Europe, spring).",
+      "event": {
+        "start": "2026-03-20T09:00+01:00",
+        "end": "2026-03-20T10:00+01:00",
+        "repeat": "weekly"
+      },
+      "zone": "Europe/Paris",
+      "first": "2026-03-25",
+      "last": "2026-04-05",
+      "expected": [
+        {
+          "date": "2026-03-27",
+          "start": "2026-03-27T09:00+01:00",
+          "end": "2026-03-27T10:00+01:00"
+        },
+        {
+          "date": "2026-04-03",
+          "start": "2026-04-03T09:00+02:00",
+          "end": "2026-04-03T10:00+02:00"
+        }
+      ]
+    },
+    {
+      "about": "The same across the United States' autumn change.",
+      "event": {
+        "start": "2026-10-19T09:00-04:00",
+        "end": "2026-10-19T09:30-04:00",
+        "repeat": "weekly"
+      },
+      "zone": "America/New_York",
+      "first": "2026-10-26",
+      "last": "2026-11-08",
+      "expected": [
+        {
+          "date": "2026-10-26",
+          "start": "2026-10-26T09:00-04:00",
+          "end": "2026-10-26T09:30-04:00"
+        },
+        {
+          "date": "2026-11-02",
+          "start": "2026-11-02T09:00-05:00",
+          "end": "2026-11-02T09:30-05:00"
+        }
+      ]
+    },
+    {
+      "about": "An hour a clock change skipped is read an hour on, as the clocks show it.",
+      "event": {
+        "start": "2026-03-22T02:30+01:00",
+        "repeat": "weekly"
+      },
+      "zone": "Europe/Paris",
+      "first": "2026-03-29",
+      "last": "2026-03-29",
+      "expected": [
+        {
+          "date": "2026-03-29",
+          "start": "2026-03-29T03:30+02:00"
+        }
+      ]
+    },
+    {
+      "about": "A time written with no offset stays a wall-clock time with none.",
+      "event": {
+        "start": "2026-03-27T09:00",
+        "repeat": "weekly"
+      },
+      "zone": "Europe/Paris",
+      "first": "2026-04-01",
+      "last": "2026-04-05",
+      "expected": [
+        {
+          "date": "2026-04-03",
+          "start": "2026-04-03T09:00"
+        }
+      ]
+    },
+    {
+      "about": "An occurrence that starts before the range and ends in it touches the range; its end is as many days after its date as the series' is after its start.",
+      "event": {
+        "start": "2026-12-04",
+        "end": "2026-12-06",
+        "repeat": "weekly"
+      },
+      "zone": "UTC",
+      "first": "2026-12-13",
+      "last": "2026-12-13",
+      "expected": [
+        {
+          "date": "2026-12-11",
+          "start": "2026-12-11",
+          "end": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "about": "A range a year away from a series ten years old.",
+      "event": {
+        "start": "2016-12-02T08:00+01:00",
+        "end": "2016-12-02T08:15+01:00",
+        "repeat": "weekly"
+      },
+      "zone": "Europe/Paris",
+      "first": "2027-12-01",
+      "last": "2027-12-31",
+      "expected": [
+        {
+          "date": "2027-12-03",
+          "start": "2027-12-03T08:00+01:00",
+          "end": "2027-12-03T08:15+01:00"
+        },
+        {
+          "date": "2027-12-10",
+          "start": "2027-12-10T08:00+01:00",
+          "end": "2027-12-10T08:15+01:00"
+        },
+        {
+          "date": "2027-12-17",
+          "start": "2027-12-17T08:00+01:00",
+          "end": "2027-12-17T08:15+01:00"
+        },
+        {
+          "date": "2027-12-24",
+          "start": "2027-12-24T08:00+01:00",
+          "end": "2027-12-24T08:15+01:00"
+        },
+        {
+          "date": "2027-12-31",
+          "start": "2027-12-31T08:00+01:00",
+          "end": "2027-12-31T08:15+01:00"
+        }
+      ]
+    },
+    {
+      "about": "An event that does not repeat is its one occurrence, when it touches the range.",
+      "event": {
+        "start": "2026-12-04"
+      },
+      "zone": "UTC",
+      "first": "2026-12-01",
+      "last": "2026-12-31",
+      "expected": [
+        {
+          "date": "2026-12-04",
+          "start": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "about": "An `until` before the series' start leaves it on no day at all: a file written by hand reads that way, and a writer refuses to make one (#818).",
+      "event": {
+        "start": "2026-12-04",
+        "repeat": "weekly",
+        "until": "2026-11-01"
+      },
+      "zone": "UTC",
+      "first": "2026-11-01",
+      "last": "2026-12-31",
+      "expected": []
+    }
+  ]
+}

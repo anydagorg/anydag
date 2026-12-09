@@ -13,20 +13,23 @@ import {
   CircleSlash,
   Folder,
   History,
+  List,
   ListChecks,
-  ListFilter,
   Rows3,
-  SlidersHorizontal,
+  SquareKanban,
   Trash2,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { STATUS_LABEL, STATUSES, PRIORITY_LABEL, type Priority, type TaskStatus } from "@/note/task";
+import { missingProject } from "@/note/keptview";
+import { STATE_LABEL, STATES, PRIORITY_LABEL, type Priority, type TaskState } from "@/note/task";
 
 import { Button, IconButton } from "./controls";
 import { ProjectGlyph } from "./ProjectBar";
 import { PriorityMark, TaskGlyph } from "./TaskGlyph";
+import type { TasksLayout } from "./taskLayout";
+import { withKey, type TaskKey } from "./taskKeys";
 import type { ProjectChoice } from "./taskMenus";
 import type { MenuRow } from "./TasksMenu";
 import {
@@ -52,9 +55,31 @@ import {
 } from "./taskView";
 
 /**
- * The Tasks page's filter line and its menus (#311): the Filter button and a chip for each field
- * in use, the Order button and the Display button — one quiet 24px button each — and the bar that
- * floats over the list while tasks are selected. The rules they change are `taskView.ts`'s; the
+ * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
+ * switch at the end of the header, which is the place of the page's views (Open, Done, All).
+ */
+export const layoutRows = (layout: TasksLayout, onLayout: (next: TasksLayout) => void): MenuRow[] => [
+  { kind: "heading", key: "h-layout", label: "Layout" },
+  ...[
+    { value: "list" as const, label: "List", Icon: List },
+    { value: "board" as const, label: "Board", Icon: SquareKanban },
+  ].map(
+    ({ value, label, Icon }): MenuRow => ({
+      key: `layout-${value}`,
+      label,
+      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
+      checked: layout === value,
+      data: { "data-dag-tasks-layout": value },
+      onPick: () => onLayout(value),
+      stay: true,
+    }),
+  ),
+];
+
+/**
+ * The Tasks page's filter and display controls and their menus (#311): the Filter card's chips and its
+ * *Add a filter* button, the header's Display button and its menu (List or Board, the order, the groups
+ * and the columns; #668), and the bar that floats over the list while tasks are selected. The rules they change are `taskView.ts`'s; the
  * menu they open is `TasksMenu`, and every field and value in it carries its icon.
  */
 
@@ -73,7 +98,7 @@ const DUE_ICON: Readonly<Record<DueBucket, typeof Calendar>> = {
 function fieldIcon(field: FilterField): ReactNode {
   switch (field) {
     case "status":
-      return <TaskGlyph status="in-progress" />;
+      return <TaskGlyph state="in-progress" />;
     case "priority":
       return <PriorityMark priority="high" size={14} />;
     case "project":
@@ -91,13 +116,16 @@ export function filterValue(
 ): { label: string; mark: ReactNode } {
   switch (field) {
     case "status":
-      return { label: STATUS_LABEL[value as TaskStatus], mark: <TaskGlyph status={value as TaskStatus} /> };
+      return { label: STATE_LABEL[value as TaskState], mark: <TaskGlyph state={value as TaskState} /> };
     case "priority":
       return value === "none"
         ? { label: "No priority", mark: <PriorityMark size={14} /> }
         : { label: PRIORITY_LABEL[value as Priority], mark: <PriorityMark priority={value as Priority} size={14} /> };
     case "project": {
       const p = projects.find((c) => c.name === value);
+      /* A kept view's project that no note is called any more (#731): said, and it matches nothing. */
+      const gone = missingProject(value);
+      if (gone !== undefined) return { label: `${gone} (no such project)`, mark: icon(CircleSlash) };
       return p
         ? { label: p.title, mark: <ProjectGlyph project={p.project} /> }
         : { label: "No project", mark: icon(CircleSlash) };
@@ -111,7 +139,7 @@ export function filterValue(
 function valuesOf(field: FilterField, projects: readonly ProjectChoice[]): string[] {
   switch (field) {
     case "status":
-      return [...STATUSES];
+      return [...STATES];
     case "priority":
       return ["urgent", "high", "medium", "low", "none"];
     case "project":
@@ -142,7 +170,10 @@ export const filterValueRows = (
   toggle: (value: string) => void,
 ): MenuRow[] => [
   { kind: "heading", key: "head", label: FILTER_LABEL[field] },
-  ...valuesOf(field, projects)
+  ...[
+    ...valuesOf(field, projects),
+    ...(field === "project" ? filters.project.filter((v) => missingProject(v) !== undefined) : []),
+  ]
     /* A due-date group nothing is in, and a done task's *Earlier*, are only offered when they hold something. */
     .filter((v) => field !== "due" || (counts.get(v) ?? 0) > 0 || (filters.due as string[]).includes(v))
     .map((v): MenuRow => {
@@ -217,8 +248,22 @@ export function orderRows(
   ];
 }
 
+/**
+ * The Display menu's way into Order (#668): a row that says the order in force and opens the Order
+ * menu in its place, as a filter field opens its values. Order was a button of its own on the filter
+ * line; under the one header it is a view option like the rest, so it is under Display.
+ */
+export const orderRow = (order: OrderSpec, open: () => void): MenuRow => ({
+  key: "order",
+  label: `Order: ${ORDER_LABEL[order.by]}, ${DIRECTION_LABEL[order.by][order.dir]}`,
+  icon: icon(ArrowUpDown),
+  data: { "data-dag-tasks-order-button": "" },
+  onPick: open,
+  stay: true,
+});
+
 const GROUP_ICON: Readonly<Record<GroupKey, ReactNode>> = {
-  status: <TaskGlyph status="in-progress" />,
+  status: <TaskGlyph state="in-progress" />,
   priority: <PriorityMark priority="high" size={14} />,
   due: icon(Calendar),
   project: icon(Folder),
@@ -229,24 +274,10 @@ const COLUMN_ICON: Readonly<Record<TaskColumn, ReactNode>> = {
   priority: <PriorityMark priority="high" size={14} />,
   items: icon(ListChecks),
   project: icon(Folder),
-  changed: icon(History),
 };
 
-/** The Display menu: what the list is grouped by, and which columns a row draws. */
-export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, column: (c: TaskColumn) => void): MenuRow[] => [
-  { kind: "heading", key: "h-group", label: "Group by" },
-  ...GROUP_KEYS.map(
-    (g): MenuRow => ({
-      key: `group-${g}`,
-      label: GROUP_LABEL[g],
-      icon: GROUP_ICON[g],
-      checked: display.group === g,
-      data: { "data-dag-tasks-group-by": g },
-      onPick: () => group(g),
-      stay: true,
-    }),
-  ),
-  { kind: "rule", key: "r" },
+/** The Display menu's columns: which of a row's slots are drawn. The due date always is. */
+export const columnRows = (display: TaskDisplay, column: (c: TaskColumn) => void): MenuRow[] => [
   { kind: "heading", key: "h-cols", label: "Columns" },
   ...COLUMNS.map(
     (c): MenuRow => ({
@@ -271,34 +302,23 @@ export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, 
   },
 ];
 
-/** A quiet 24px button of the filter line: Filter, Order, Display. */
-export function LineButton({
-  kind,
-  label,
-  onOpen,
-  pressed,
-}: {
-  kind: "filter" | "order" | "display";
-  label: string;
-  onOpen(el: HTMLElement): void;
-  pressed?: boolean;
-}) {
-  const Icon = kind === "filter" ? ListFilter : kind === "order" ? ArrowUpDown : SlidersHorizontal;
-  return (
-    <Button
-      variant="quiet"
-      size="sm"
-      className="dag-tasks__line-button"
-      aria-haspopup="menu"
-      data-on={pressed ? "" : undefined}
-      {...{ [`data-dag-tasks-${kind}-button`]: "" }}
-      onClick={(e) => onOpen(e.currentTarget)}
-    >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      {label}
-    </Button>
-  );
-}
+/** The Display menu: what the list is grouped by, and which columns a row draws. */
+export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, column: (c: TaskColumn) => void): MenuRow[] => [
+  { kind: "heading", key: "h-group", label: "Group by" },
+  ...GROUP_KEYS.map(
+    (g): MenuRow => ({
+      key: `group-${g}`,
+      label: GROUP_LABEL[g],
+      icon: GROUP_ICON[g],
+      checked: display.group === g,
+      data: { "data-dag-tasks-group-by": g },
+      onPick: () => group(g),
+      stay: true,
+    }),
+  ),
+  { kind: "rule", key: "r" },
+  ...columnRows(display, column),
+];
 
 /** A field in use: its mark, its name and values, the menu of its values, and its own clear. */
 export function FilterChip({
@@ -359,11 +379,12 @@ export function BulkBar({
   onAction(a: BulkAction, el: HTMLElement): void;
   onClear(): void;
 }) {
-  const act = (a: Exclude<BulkAction, "trash">, label: string, mark: ReactNode) => (
+  const act = (a: Exclude<BulkAction, "trash">, label: string, mark: ReactNode, key: TaskKey) => (
     <Button
       variant="quiet"
       size="sm"
       aria-haspopup="menu"
+      title={withKey(label, key)}
       data-dag-tasks-bulk-action={a}
       onClick={(e) => onAction(a, e.currentTarget)}
     >
@@ -376,10 +397,10 @@ export function BulkBar({
       <span className="dag-tasks__bulk-n" aria-live="polite" data-dag-tasks-bulk-count={count}>
         {count} selected
       </span>
-      {act("status", "Status", <TaskGlyph status="in-progress" />)}
-      {act("priority", "Priority", <PriorityMark priority="high" size={14} />)}
-      {act("due", "Due date", icon(Calendar))}
-      {act("project", "Project", icon(Folder))}
+      {act("status", "Status", <TaskGlyph state="in-progress" />, "state")}
+      {act("priority", "Priority", <PriorityMark priority="high" size={14} />, "priority")}
+      {act("due", "Due date", icon(Calendar), "due")}
+      {act("project", "Project", icon(Folder), "project")}
       <Button variant="quiet" size="sm" data-dag-tasks-bulk-action="trash" onClick={(e) => onAction("trash", e.currentTarget)}>
         {icon(Trash2)}
         Move to trash

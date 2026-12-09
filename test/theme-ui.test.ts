@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyTheme } from "@/theme/applyTheme";
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paper from "../themes/paper/theme.json";
@@ -12,7 +13,7 @@ import paper from "../themes/paper/theme.json";
  * `md` is both a font size and a control height.
  */
 
-const THEMES = [paper, neutral, dark] as unknown as Theme[];
+const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
 
 /** Enough of an element for `applyTheme`: a style that iterates its names, and a dataset. */
 function fakeRoot() {
@@ -48,6 +49,10 @@ describe("theme.ui", () => {
     expect(props.get("--dag-ui-motion-fast")).toBe("120ms");
     expect(props.get("--dag-ui-motion-ease")).toBe("cubic-bezier(0.2, 0, 0, 1)");
     expect(props.get("--dag-ui-control-touch")).toBe("44px");
+    expect(props.get("--dag-ui-row-list")).toBe("36px");
+    expect(props.get("--dag-ui-row-sidebar")).toBe("30px");
+    expect(props.get("--dag-ui-row-bar")).toBe("40px");
+    expect(props.get("--dag-ui-row-prop")).toBe("32px");
     expect(props.get("--dag-ui-space-2")).toBe("8px");
     expect(props.get("--dag-ui-elevation-overlay")).toBe("0 4px 16px var(--dag-color-shadow)");
   });
@@ -55,6 +60,20 @@ describe("theme.ui", () => {
   it("draws every elevation in the theme's shadow colour, so dark themes keep their depth", () => {
     for (const theme of THEMES) {
       for (const value of Object.values(theme.ui.elevation)) expect(value).toContain("var(--dag-color-shadow)");
+    }
+  });
+
+  it("has a list row of 36px and a sidebar and menu row of 30px, each a pointer's target (#663)", () => {
+    for (const theme of THEMES) {
+      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30, bar: 40, prop: 32 });
+      /* A property line in Details (#670) sits between the two: a pointer's target, quieter than a list's. */
+      expect(theme.ui.row.prop).toBeGreaterThan(theme.ui.row.sidebar);
+      expect(theme.ui.row.prop).toBeLessThan(theme.ui.row.list);
+      /* Neither is under the default control: a row is something a pointer presses. */
+      expect(theme.ui.row.sidebar).toBeGreaterThanOrEqual(theme.ui.control.md);
+      expect(theme.ui.row.list).toBeGreaterThan(theme.ui.row.sidebar);
+      /* The two rows above every page hold a default control with room around it (#667). */
+      expect(theme.ui.row.bar).toBeGreaterThan(theme.ui.control.md);
     }
   });
 

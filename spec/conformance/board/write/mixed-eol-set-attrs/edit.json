@@ -1,0 +1,15 @@
+{
+  "about": "A file with mixed line endings is written LF throughout, the lines the op did not touch included (#649).",
+  "ops": [
+    {
+      "id": "a",
+      "body": "a2"
+    },
+    {
+      "id": "b",
+      "attrs": {
+        "x": 1
+      }
+    }
+  ]
+}

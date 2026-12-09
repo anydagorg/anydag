@@ -10,6 +10,13 @@ those is a write to the board file**, and that is the whole design: there is no 
 is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures and keys into ops;
 `src/board/patch.ts` turns ops into the smallest change to the file that means the same thing.
 
+**Only a release writes.** A pointer gesture paints while the button is down and commits once, on
+`pointerup`. Escape abandons it, and so does `pointercancel` — the browser taking the pointer away
+for a touch scroll, a pinch, a pen out of range — which puts the painting back and writes nothing.
+`armGesture` in `src/edit/gesture.ts` holds the listeners for every board gesture and hands each one
+how it ended; seven of them once let a cancel take the write path (#598), so a new gesture is armed
+there rather than with its own `pointerup` and `pointercancel`.
+
 | Do | Writes |
 |---|---|
 | tap or hold `space`, then a letter | nothing by itself — it opens a chord, and the letter is what acts; the whole set is `src/edit/bindings.ts` |
@@ -21,7 +28,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | the editor panel (Enter, the toolbar's Edit, or a double-click where there is nothing to rename) | the body between the fences; `title=`, `subtitle=`, `dir=`, `note` |
 | `space N`, or a double-click on the paper | a new `md` item, from `src/board/templates.ts`, its text open on the card |
 | a double-click on an `md` card, or Enter with it selected | its text, as rich text on the card — see *An md card's text, in place* |
-| the library (`space L`): click, or drag onto the board | a new item from `src/board/library/`; a fragment onto a diagram appends to its body — and nothing opens unless what landed is an `md`, whose text opens on the card |
+| the library's tray (`space L`): click, Enter, or drag onto the board | a new item from `src/board/library/`; a fragment onto a diagram appends to its body — and nothing opens unless what landed is an `md`, whose text opens on the card |
 | arrows, shift for ten | `x=`/`y=`, one grid step |
 | ctrl+G, ctrl+shift+G | `group=<name>` on every selected fence line, or off it |
 | the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together; a laid-out diagram only moves |
@@ -39,12 +46,12 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | Generate on a prompt card, or ctrl+Enter in it | the card replaced by one diagram fence at its `x`/`y`, page and group — one commit, so one ctrl+Z brings the card back |
 | a prompt card's Insert anyway | the same, with a draft that still has errors, to be fixed where it lands |
 | an image pasted or imported | `w=` from the placement rule — its size on screen by default, not a fixed width — and `page=`, the page it was pasted on |
-| the Settings modal (the gear at the sidebar's foot, or `ctrl+,`) | nothing in the board: a preference is not part of what a `?board=…` link means |
-| Settings → This vault → Files and images' Unused images, then its confirm | the files in *this* board's legacy `.assets/` that no board's text names — never another board's, and never the directory |
+| the Settings modal (the vault menu's *Settings* row, or `ctrl+,`) | nothing in the board: a preference is not part of what a `?board=…` link means |
+| Settings → This vault → Files' Unused images, then its confirm | the files in *this* board's legacy `.assets/` that no board's text names — never another board's, and never the directory |
 | a diagram's two side handles | `aspect=` — the shape ELK folds to — and `w=` removed |
 | the item view's Advanced → Wrapping, on a laid-out diagram | `aspect=` set to a ratio, to `0` (never wrap), or taken off (the theme's shape) — the one way to take it back off |
 | the item view's Frame colour, on a diagram | `hue=` on the fence line — the tint of the frame's hairline and its title band |
-| the top bar's `⋯` → Board settings, which opens Settings → This board → Layout | `flow:` in the frontmatter, through a `MetaOp` — only what differs from the default is written |
+| the board's Details with nothing selected, or the top bar's `⋯` → Layout, which opens it | `flow:` in the frontmatter, through a `MetaOp` — only what differs from the default is written |
 | the problems dock's repair, under a row for the settings block, an unknown fence, a bad `layout=` or `aspect=` | the readable settings kept and the rest dropped · the fence's label changed · that one attribute taken off — each one write, so one ctrl+Z |
 | a second click on a card, once its diagram is selected | nothing: a pick is not an edit |
 | a click on an edge's line inside a diagram | nothing, likewise |
@@ -97,7 +104,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | the item view's hue, and Hidden and Id under Advanced | `hue=` on an `md`, a note or an image, `hidden`, and `#id` plus every `edges` reference to it (through `/put`) |
 | `bold` · `italic` on a node statement | the title drawn at the theme's bold weight, or slanted — and **measured** that way, so the card is laid out at the width it draws at |
 | the item view's Detach · Re-layout | `layout=fixed` and every card's `x=`/`y=` · both of those gone |
-| the page tabs: `+`, double-click, `×` | `pages:` in the frontmatter, and `page=` on whatever moved |
+| the page foot: a word's click · double-click or F2 · *Add page* · its menu's Rename and Remove · Shift+arrow | `pages:` in the frontmatter, and `page=` on whatever moved |
 | a tab dragged past another, or shift+←/→ | `pages:` in the new order — one write, one undo entry, no item touched |
 | the panel's Page select | `page=` on that item |
 | the panel's Convert, on a Mermaid paste | the fence's type and its whole body, rewritten |
@@ -108,21 +115,33 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | sidebar rows picked with ctrl, ⌘ or shift — or a long press, on a phone — then the bar, a picked row's menu or a drag | each of them moved into a folder or another vault, or to the trash — the single operation, once per thing; let go on the board, a card for each file, in one write |
 | a file's Add to favourites | `dag:favourites`, a preference: nothing in any board |
 | a sidebar row let go over the canvas | an `md` card whose whole body is `![Title](dag:<id>)`, where the pointer let go — the library's *Your notes* card |
-| a task card's status button | `status:` in the **task's** file, through `/__board/task`; the board's own file is not touched |
+| a task card's state button | `state:` in the **task's** file, through `/__board/task`; the board's own file is not touched |
 | a board dragged onto a folder, or its Move menu | that board renamed into the folder — `.assets/` and all |
 | ctrl+Z, ctrl+shift+Z | a whole earlier (or later) version of the file, through `/put` — undo is a version, not an inverse op |
 
-Six things about that are load-bearing:
+Eight things about that are load-bearing:
 
 - **`base` is a sha1 of the whole file**, sent with every write, and a write against a version that
   has moved is refused with 409 plus the text that replaced it. The file has two writers who cannot
   take a lock between them, so refusing a stale write is the entire concurrency story. A write the
   server never receives is a refusal too: `useBoard`'s `write` resolves `null` when `fetch` rejects
   (so `commit` returns `false` and clears the painted overrides) and raises `dag:upload-problem`,
-  the notice a refused drop already uses. Board writes are not retried (`e2e/offline-write.spec.ts`).
+  the notice a refused drop already uses. Board writes are not retried by themselves
+  (`e2e/offline-write.spec.ts`); **the notice offers the retry** (#846): a patch's *Try again* sends
+  the same edit again, from the version it was made on, so a body is still rebased and never
+  overwrites the other writer's line, and the entry it makes in the history is the one `commit`
+  would have made (`Redo.landed`; `Redo.allowed` is the lock's floor). **So is a write the server
+  answered and did not make** (#430): any refusal but the 401 (the lost server), the 404 (the file
+  gone) and the 409 (above) used to resolve `null` with nothing said. `refusedNotice` words it — a
+  5xx *could not save* with *Try again*, any other refusal *refused* with *Copy my text* when
+  something was typed, since it would be refused again as it is — and is the one place a refused
+  write becomes a sentence.
 - **A 409 is retried once, with the patch rebased onto the text it carried** (`useBoard`'s `write`,
-  `src/board/rebase.ts`). An `attrs` op, a remove, an insert and a move say what they do and are sent
-  again as they were. A **body** is the whole span between the fences, rendered from the text the
+  `src/board/rebase.ts`). A remove, an insert and a move say what they do and are sent again as
+  they were. An `attrs` op is too, unless the other writer changed one of the keys it sets to
+  something else: the title typed in the panel while an agent retitled the item was written over
+  theirs without a word (#847). Each key it sets is compared between the edit's text and the 409's,
+  and a key both changed differently is a conflict like a body's below. A **body** is the whole span between the fences, rendered from the text the
   edit started from, so re-sending it overwrote whatever the other writer did inside that item —
   an agent's new line in the fence a person was retitling, deleting, dropping or connecting a card
   in, gone without a word (#393). Each body is now merged three ways (the item's body in the text
@@ -131,18 +150,66 @@ Six things about that are load-bearing:
   to a line inserted merges, and a deletion is one edit a line, so a line put between two deleted
   ones stays. Two different changes to one line, an insertion inside a replaced range, or an item
   the other writer removed is a conflict: nothing is sent, their text stays, and the person is told
-  the change was not saved (`dag:upload-problem`) — as they are after a second 409. The write is
+  the change was not saved (`dag:upload-problem`) — as they are after a second 409. That notice
+  offers *Keep mine* (the same rebase with `mine`: the edit wins where the two overlap, and what the
+  other writer did elsewhere in the item stays — `rebaseOps(…, mine)`) and *Copy my text*, and **the
+  editor the text was typed in is left as it is** until the person chooses: `CardText` does not close
+  on a press in the notice (`OURS`), and the panel's field is not reset by a write that did not land
+  (#846, `e2e/board-not-saved.spec.ts`). The write is
   recorded against the 409's text, so undo puts the other writer's version back, never the one the
   page held before it (`test/board-rebase.test.ts`, `e2e/body-race.spec.ts`). **A page's writes to
   a board go one at a time**, each with the version the one before produced: typing writes every
   250 ms, and a second write out before the first one's answer used to 409 against the page's own
   edit — harmless while the retry re-sent the body, a refused keystroke once it merges.
+- **An edit is about the board it was made on, not the board the page is on when it is sent**
+  (`Doc` in `useBoard.ts`; #587, #882, #589, #585, #586). Opening another board in the same tab changes the page's
+  name at once, and the last board stays drawn, and editable, until the next one's text arrives;
+  anything sent or answered in that time used to be resolved against whatever the page held then,
+  and was written into the board switched to. A `Doc` is one board as the page read it — its name,
+  its version and its queue — and `handle.doc()` is the one an edit made now is about. A write takes
+  it when it is queued, goes to its name with its base, and its answers (the 200's text, the 409's)
+  are that board's version; the page draws them, and `patch` hands them back for an undo entry, only
+  while that board is still the page's. What is sent later than it is made carries its `Doc` from when
+  it was made (`patch` and `put` take one): the panel's pending body (`Inspector`, #589 — written on
+  `pagehide` with `keepalive` and before an update's restart too, since a closing window unmounts
+  nothing; and said with *Copy my text* when another writer deleted its item while it waited, the
+  server answering that op as a 400 about the edit rather than the 404 of a board gone, #930) and an `md`
+  card's (`CardText`, keyed by its board, and let go with `writing` when the board changes). A
+  rewrite's question is aborted when the board changes, and Accept passes the board it was asked on
+  to `applyRewrite`, which refuses on another (#585). A prompt card's live half is keyed by its board,
+  so the card of the same id on the next board is another card: the last one unmounts, aborting its
+  Generate, its typed text goes to its own board, and `generate` puts an answer down only on the
+  board it was asked on (#586). The same file read again is the same `Doc`, and so is the same id read under a new name
+  (a rename): what was queued on it goes to the name it has now.
+- **A rename or move of the open board from the sidebar carries its `Doc`** (#1068, the note's #607,
+  the quiz's and table's #1065; `src/ui/carry.ts`). A row's Rename or Move to…, or its folder renamed
+  or moved, used to move the file under a write still on its way: the `patch` reached the server
+  after the move, under the old name, which answered 404, and `gone` let it go without a word — the
+  page was about to follow — so the edit was taken back. `BoardApp` says it holds the board
+  (`holdFile`, kind `board`), and the move asks it first: every draft is sent (`sendDrafts`, the
+  panel's and a card's debounce, the drafts Undo sends too), and `useBoard`'s `hold` waits until the
+  queue is answered — under the old name, before the file moves — then holds the queue behind the
+  move. Given the new name, the `Doc` takes it, reads the file there (a rename wrote its `title:`, so
+  the held writes go on that version rather than meeting it as a 409), and the queue goes on to the
+  new name. Until the page follows, the feed's word about the old name — the board gone, an echo of
+  a write made before the move — is the move's own and is not heard. No write reaches the old name
+  after the move, and the page keeps its `Doc` when it follows (`e2e/board-carry.spec.ts`).
 - **Undo is a version of the file, not an inverse op.** `src/edit/history.ts` keeps the text from
   before and after each edit and `POST /__board/put` puts one back — under the same `base` rule,
   and with one more check on top: an entry whose *after* is no longer what the file holds is not
   applied, and the whole stack is dropped, because the edits it remembers happened to a document
   that no longer exists. Claude rewriting the board in between is exactly that case. Typing in the
-  editor coalesces under one key, so one ctrl+Z takes back the run, not the keystroke.
+  editor coalesces under one key, so one ctrl+Z takes back the run, not the keystroke. **An undo or
+  redo waits for the one before it to be answered** (`History.step`, #413): the file is at the
+  version an undo put back only once the put's answer is in, and a second press chosen before then
+  read the version from before the first, took the mismatch for another writer, and dropped the
+  whole stack — a double-click on the dock's Undo, or ctrl+Z held down (`e2e/undo-burst.spec.ts`).
+  **And it waits for the edits made before it** (#603): an edit is in the history only once its
+  write is answered, and the panel and a card's text hold a typed body back 250 ms before sending
+  it. An undo chosen in either window took back the entry *before* the edit, and the edit's write
+  then landed and cleared the redo stack. Every `commit` is `History.hold`-ed, a writer that holds
+  an edit back registers its flush through `holdDraft` (`History.draft`), and a step flushes the
+  drafts and waits for every held write before it chooses (`e2e/undo-panel.spec.ts`).
 - **Ids are agreed by construction.** `locateItems()` in `src/board/locate.ts` is the one place
   that says which bytes are item `md-2`, and `parseBoard` and `applyPatch` both walk its list. The
   patcher used to look only at fences carrying a `#id`, so anything the parser had *numbered* could
@@ -155,9 +222,9 @@ Six things about that are load-bearing:
 - **`applyPatch` rewrites one span**, last block first so the offsets from a single scan stay
   valid, preserving unknown attributes in their original order. A board file is a document a person
   edits; a drag must not show up in a diff as a rewrite of the whole thing. Loose prose has no fence
-  line to carry an attribute, so pinning it wraps it in one. The file's line endings and BOM are
-  kept: what is rewritten takes the line endings of the block it replaces (or the file's, for a new
-  one), and a BOM stays at offset 0 — a CRLF board edited here is its LF twin's edit in CRLF (#391, #392).
+  line to carry an attribute, so pinning it wraps it in one. A CRLF or marked board is read as its
+  LF twin (#391, #392), and the store writes what comes back LF with no mark (#649): a board's first
+  write normalizes its line endings, and every one after it is the smallest change.
 - **The clipboard flavour is the item's own source** — the fence line, the body, the closing
   fence — so a copy pastes into an editor, into another board, or back into this one, where a
   taken id is replaced and a free one (a cut, say) is kept. Text with no fence in it becomes a note.
@@ -175,7 +242,7 @@ chord cannot be mistaken for typing.
 
     space n  a note        space p  a prompt card    space l  the library
     space k  the links     space t  tidy up          space v  select · space h  hand
-    space m  a note from a template      space ?  the sheet
+    space m  a note from a template      space ?  every shortcut, in Settings
 
 Seven things are load-bearing:
 
@@ -203,12 +270,12 @@ Seven things are load-bearing:
   `+`/`−` and the `]`/`[` pair are pressed in runs, and `<leader>+` four times to zoom in is not a
   shortcut anybody would use. Everything that *names a thing to make* moved.
 - **The table has three readers and one source.** The chord handler, the which-key strip and the
-  Commands section of the shortcut sheet are all printed from `BINDINGS`, so a binding added
+  Commands section of the list in Settings → Keyboard shortcuts are all printed from `BINDINGS`, so a binding added
   appears in all three or in none — `test/bindings.test.ts` freezes the rest: no duplicate key, no
   command without one, and no binding claiming a key that stayed bare.
 
 **`typing()` was left alone**, though narrowing it would be a benefit. It is what keeps
-the settings card and the shortcut sheet closable in one Escape order, and narrowing a guard that
+the settings card closable in one Escape order, and narrowing a guard that
 five surfaces depend on is its own change with its own risk — not something to fold into the change
 that makes it *possible*. The chord closes itself the moment focus reaches a control, which is the
 half of the benefit that costs nothing.
@@ -244,7 +311,9 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   thing would put a `typeof` in every place that reads it. It clears on every change to `selected`
   that no longer contains its item, which is one rule covering the paper, another item, a marquee, a
   page and a board at once. Escape lets go of the pick first and the selection second: innermost
-  thing held, first thing let go.
+  thing held, first thing let go. Anything over the board — a menu, a dialog, the tray, a drawer —
+  is let go before either, in the window's one order (*Escape, one thing at a time* in
+  `getting-around.md`), and the editor panel is not in the chain: docked, Escape leaves it open.
 - **A node pick remembers the id; an edge pick remembers the line.** An author's id survives an edit
   above it and `declaredAt` finds the line again on demand; `e3` is the *parser's*, renumbered by
   anything that adds an edge before it, so an edge carries its line — and its `seg`, because every
@@ -266,6 +335,24 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   double-click moved it; the pick is now, and with the box gone (#145) nothing else feeds it. A
   control that makes a statement hands its line to `pickFromLine`, with the panel's **draft**,
   because what a person is looking at may be a quarter of a second ahead of the file.
+- **The panel is the board's Details** (#669): drawn in the side panel, the window's one right-hand
+  column, which it shares with the Assistant one at a time (*The side panel* in
+  [`sidebar.md`](sidebar.md)). `App` renders it inside `DetailsSlot`, a portal, so it keeps the board's
+  React tree and editor while its DOM is beside the page rather than inside `.dag-body`. Opening the
+  Assistant closes it (`editor.close`, which flushes the draft as unmounting always has); its width is
+  the side panel's, and it has no grip of its own.
+- **The board's own properties are under the item's** (#670, *Details* in `DESIGN.md`).
+  `BoardDetailsPanel` in `App.tsx` draws one `DetailsColumn`: the item panel when an item is being
+  edited, then `BoardDetails` (`src/ui/BoardDetails.tsx`) — the layout and what links here — under
+  the board's title. Two ways in, kept apart by `useBoardDetails`: a double-click, Enter or `space A`
+  opens the **item** as before (`editor.ctl.open`), and the panel shuts when the selection leaves it;
+  *Details* — the row of the corner's `⋯`, or `Ctrl/⌘+Shift+\` — opens the **file** (`fileOpen`), which stays open while the selection
+  changes and opens on whatever single item is selected — an effect keyed on the selection alone, so
+  Escape on an item leaves the file's section rather than reopening it. Details is never refused on a
+  drawn board: with nothing selected it is the file's. Locked, the item cannot be opened and the
+  file's values are words. The item panel's text and number fields are property lines (`LineInput`
+  in `Props.tsx`); its swatches, icons and selects keep their controls, on a row at least the
+  property line's 32px.
 - **The panel is controls, with no Source tab** (#145, decided on #132: removed, not hidden behind
   a setting). It was Properties and Source for a diagram, with the half showing kept as a
   preference, `dag:inspector-mode`; the tab, the preference, the `mode` and `reveal` the editor kept
@@ -626,12 +713,15 @@ Four things a person could only change by typing, each now a control (`feat(canv
   pseudo-element to freeze. **A bare frame has no band to tint** and keeps the hairline (and the
   group radius it otherwise drops). The two swatch rows in a lone-node diagram's panel are told apart
   by hook and label: `data-dag-prop-hue` is the node's, `data-dag-frame-hue` the frame's.
-- **The board's frontmatter** — `flow: {width, gap}` — is *Settings → This board → Layout*,
-  which the top bar's `⋯` opens (`src/settings/panes/BoardLayout.tsx`), written through
-  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page tabs write `pages:`. Only what
+- **The board's frontmatter** — `flow: {width, gap}` — is the board's section of Details (it was
+  *Settings → This board → Layout* until #670), which the top bar's `⋯` → *Layout* also opens
+  (`src/ui/BoardDetails.tsx`), written through `Editor.setMeta`, one `MetaOp` with the file's `base`
+  and one undo entry, as the page foot writes `pages:`; a stale base is the editor's 409 and rebase,
+  like any op. Only what
   differs from `FLOW_DEFAULT` is written and `flow:` leaves the file when both are the default, so a
-  board nobody changed stays as short as it was; a number outside `FLOW_RANGE` is not written, stays
-  in the box and its row says the range. **There is no theme row**: a theme is the reader's, never
+  board nobody changed stays as short as it was, and *Use the default layout* is drawn only when the
+  board is not at the defaults; a number outside `FLOW_RANGE` is not written, stays in the field,
+  and its line says the range (`refused`, `aria-describedby` on the field). **There is no theme row**: a theme is the reader's, never
   the board's (#162), so a `theme:` in the frontmatter is left in the file and read by nothing
   (`design-and-layout.md`).
 - **A file that would not parse far enough to have a control** gets a repair in words, under its
@@ -718,10 +808,19 @@ a press anywhere outside the box and its menus, closes it.
   rectangle, growing down while somebody types; the card under it is redrawn from the file.
 - **Each change is the panel's write**: `setBody`, 250 ms after the last keystroke, under the
   `body:<id>` key, so one sitting is one undo, sealed when the box closes.
+- **Escape closes the box wherever the focus is.** The editor takes its own Escape, but the caret
+  reaches it a frame or more after the box is drawn (`CardText` focuses it once it is placed), and
+  a press in that gap reached the board's chain: it let go of the selection under the card and left
+  the card open (#1001). So the board's Escape asks first whether a card's text is open, and closes
+  it — the innermost thing held — before the pick or the selection.
 - **A card just made is not in the board yet** (one round trip stale): `write` opens on the id, and
   the page mounts the box when the card arrives.
-- **The editor's chunk is fetched the first time a card is opened.** `?snapshot=1` and `?view=1`
-  never reach `CardText`.
+- **The editor's chunk is fetched the first time a card is opened**, and handed over in the render
+  that asks for it once it has come: `CardFieldEditor` keeps the module (as `useBlockEditor` does)
+  instead of `React.lazy`, whose first render suspends even for a loaded module and is then held
+  back by React's 300 ms throttle (#120, #557). A cold chunk under a loaded suite can still outlast
+  a default assertion, so the e2e check waits for the editor before it asks for the caret.
+  `?snapshot=1` and `?view=1` never reach `CardText`.
 
 Names claimed, grepped first: `dag-card-text`, `data-dag-card-text`, `data-dag-write-card`.
 

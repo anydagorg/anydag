@@ -23,11 +23,11 @@ description = "test/server/feedback.test.ts: the repository's own public name, t
 condition = "AND"
 paths = ['''^test/server/feedback\.test\.ts$''']
 regexTarget = "match"
-regexes = ['''ANYDAG_API_FEEDBACK_REPO: "mouhcineToumi/anydag"''']
+regexes = ['''ANYDAG_API_FEEDBACK_REPO: "(mouhcineToumi|anydagorg)/anydag"''']
 
 [[allowlists]]
 description = "api/test/feedback.test.ts: the repository's own public name, the GitHub repo the feedback route files issues in; not a key"
 condition = "AND"
 paths = ['''^api/test/feedback\.test\.ts$''']
 regexTarget = "match"
-regexes = ['''ANYDAG_API_FEEDBACK_REPO: "mouhcineToumi/anydag"''']
+regexes = ['''ANYDAG_API_FEEDBACK_REPO: "(mouhcineToumi|anydagorg)/anydag"''']

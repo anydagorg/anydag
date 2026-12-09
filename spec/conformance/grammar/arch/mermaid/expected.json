@@ -1,0 +1,15 @@
+{
+  "about": "Mermaid pasted into a fence: the header says the whole block is another language.",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [],
+  "edges": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "code": "E_MERMAID_SYNTAX",
+      "severity": "error"
+    }
+  ]
+}

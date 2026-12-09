@@ -17,10 +17,12 @@ import {
 } from "../protocol/wire";
 import { collect } from "../server/gc";
 import { mintPairCode } from "../server/routes/pair";
-import { ADMIN, BACKENDS, call, device, harness, upload, vault, wid, type Harness } from "./helpers";
+import { ADMIN, BACKENDS, bootDatabaseFirst, call, device, harness, upload, vault, wid, type Harness } from "./helpers";
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text));
 const err = async (res: Response) => (await res.json()) as ErrorBody;
+
+bootDatabaseFirst();
 
 describe.each(BACKENDS)("routes on $name", ({ name, skip }) => {
   let h: Harness;

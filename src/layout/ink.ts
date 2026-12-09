@@ -17,6 +17,20 @@ import { boundsOf, type InkPoint } from "@/dsl/ink";
  * outline fills the box it is recomputed from.
  */
 
+/**
+ * The size the path is drawn at inside its laid-out box.
+ *
+ * `w=`/`h=` (a resize, `scaleFixed`) say the drawing fills them, and it does. Without them the
+ * drawing is its points at their own scale — not the box, because `size.ts` floors the box at one
+ * grid step so a pointer can reach a tiny stroke, and scaling into that floor stretched a short
+ * dash to a grid step and dropped a flat line to the middle of it: half a step below where the
+ * pen drew it. A degenerate axis is then 0, which `scaleInto` puts at the box's own edge.
+ */
+export function inkSize(pts: InkPoint[], w: number | undefined, h: number | undefined): { w: number; h: number } {
+  const b = boundsOf(pts);
+  return { w: w ?? b.w, h: h ?? b.h };
+}
+
 /** A one-point stroke is a dot, and this is its radius in the box's pixels. */
 const DOT_R = 2;
 

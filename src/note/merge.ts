@@ -22,9 +22,12 @@ export function merge3(base: string, ours: string, theirs: string): string | nul
   if (ours === theirs) return ours;
   if (ours === base) return theirs;
   if (theirs === base) return ours;
-  const a = base.split("\n");
-  const o = ours.split("\n");
-  const t = theirs.split("\n");
+  return bothAppended(base, ours, theirs) ?? byLines(base, ours, theirs);
+}
+
+/** The line merge: each stretch where one side moved away from the base takes that side's lines. */
+function byLines(base: string, ours: string, theirs: string): string | null {
+  const [a, o, t] = [base, ours, theirs].map((text) => text.split("\n")) as [string[], string[], string[]];
   if (Math.max(a.length, o.length, t.length) > MAX_LINES) return null;
 
   const mo = new Map(lcs(a, o));
@@ -61,4 +64,25 @@ export function merge3(base: string, ours: string, theirs: string): string | nul
     k = kb + 1;
   }
   return out.join("\n");
+}
+
+/**
+ * Two writers that each only added lines at the end of the text: theirs, then ours. A task's log is
+ * written that way (`log.ts`, #717) — the app's line on a change of state, the person's typed under
+ * it — and two lines added at the same moment both land, the one that reached the file first first.
+ * A line merge would see both changing the same place, the end, and ask. Anything else is `null`, and
+ * the line merge decides.
+ */
+function bothAppended(base: string, ours: string, theirs: string): string | null {
+  if (base === "" || !ours.startsWith(base) || !theirs.startsWith(base)) return null;
+  const mine = ours.slice(base.length);
+  const added = theirs.slice(base.length);
+  if (!base.endsWith("\n")) {
+    /* The base's last line had no break: what either side wrote on after it, without ending it
+       first, is a change to that line and not an added one. */
+    if (!/^\r?\n/.test(mine) || !/^\r?\n/.test(added)) return null;
+    return added.endsWith("\n") ? theirs + mine.replace(/^\r?\n/, "") : theirs + mine;
+  }
+  /* Theirs left its last line unended: ours would run on into it. */
+  return added.endsWith("\n") ? theirs + mine : null;
 }

@@ -30,7 +30,7 @@
   stroke-linejoin: round;
 }
 
-/* ---- groups, the selection bar, the shortcut sheet ---- */
+/* ---- groups, the selection bar, the shortcut list ---- */
 
 /* The outline of a selected group: one dashed box around every member, painted from React because
    it is derived from the selection, which is state anyway. Nothing here takes a pointer. */
@@ -91,7 +91,7 @@
   color: var(--dag-color-slate);
 }
 .dag-selbar .dag-selbar__danger:hover { color: var(--dag-color-dangerText); background: var(--dag-color-dangerSoft); }
-.dag-shortcuts kbd, .dag-rewrite-dialog kbd, .dag-settings-modal .dag-shortcuts__keys kbd {
+.dag-rewrite-dialog kbd, .dag-settings-modal .dag-shortcuts__keys kbd {
   font-family: var(--dag-font-mono);
   font-size: var(--chrome-text-xs);
   font-weight: var(--dag-ui-weight-strong);
@@ -147,7 +147,7 @@
 /* Prefixed, because the rule above is (0,1,0) and a bare class would tie with it and lose on order. */
 .dag-selbar .dag-rewrite__go { color: var(--dag-color-card); background: var(--dag-color-accent); }
 .dag-selbar .dag-rewrite__go:hover { color: var(--dag-color-card); background: var(--dag-color-accent); box-shadow: 0 0 0 2px var(--dag-color-accentSoft); }
-.dag-rewrite__spin { animation: dag-rewrite-spin 0.9s linear infinite; }
+.dag-rewrite__spin { animation: dag-rewrite-spin var(--motion-spin) linear infinite; }
 @keyframes dag-rewrite-spin { to { transform: rotate(360deg); } }
 .dag-rewrite__notes {
   display: flex;
@@ -185,67 +185,7 @@
 .dag-rewrite-dialog__hint { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-rewrite-dialog .dag-feedback__text:focus-visible { box-shadow: var(--focus-ring); border-color: var(--dag-color-accent); }
 
-/* The Layout tab's preview: the flow's own width and gap, drawn at one scale from the two numbers
-   set as custom properties — no DOM measurement, and no literal that claims a board size. The
-   0.06px factor is chrome's: 4000 by 80 reads as a row of cards about 240 wide. */
-.dag-settings__preview {
-  padding: 12px 16px 14px;
-  overflow: hidden;
-}
-.dag-settings__previewRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: calc(var(--board-flow-gap) * 0.06px);
-  width: min(calc(var(--board-flow-width) * 0.06px), 100%);
-  min-width: 30px;
-}
-.dag-settings__previewBox {
-  flex: none;
-  width: 26px;
-  height: 16px;
-  background: var(--dag-color-paper200);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-settings__previewBox--warm {
-  background: var(--dag-color-accentSoft);
-  border-color: var(--dag-color-accent);
-}
-.dag-settings__defaults {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  margin: 0 2px;
-  font-size: var(--chrome-text-md);
-  line-height: 1.5;
-  color: var(--dag-color-slate);
-}
-.dag-settings__defaults .dag-settings__reset { margin-left: 0; }
-
-/* The shortcut sheet: a card over the board, `?` to open, Escape or a click outside to close. */
-.dag-shortcuts__scrim {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--dag-ui-layer-modal);
-}
-.dag-shortcuts {
-  width: 600px;
-  max-width: calc(100% - 48px);
-  max-height: calc(100% - 48px);
-  overflow: auto;
-  padding: 18px 22px 20px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-  box-shadow: var(--dag-ui-elevation-modal);
-}
-.dag-shortcuts__head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.dag-shortcuts__head h2 { margin: 0; font-size: var(--chrome-text-lg); font-weight: var(--dag-ui-weight-strong); }
+/* The keyboard shortcuts' list, drawn on its one home: Settings → Keyboard shortcuts (#678). */
 .dag-shortcuts__grid { display: flex; flex-direction: column; gap: 22px; }
 .dag-shortcuts__section { margin: 0 0 8px; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
 .dag-shortcuts__list {
@@ -297,7 +237,7 @@
 .dag-whichkey__item { display: flex; align-items: center; gap: 5px; font-size: var(--chrome-text-sm); color: var(--dag-color-ink); }
 .dag-whichkey__item span { color: var(--dag-color-slate); }
 
-/* Settings: what the app does, as opposed to what a board says. The shortcut sheet's shape — a card
+/* Settings: what the app does, as opposed to what a board says. A card
    over the board, the gear or ctrl+, to open, Escape or a click outside to close — because that is
    the one surface here that is neither a column nor a strip. Names are `dag-settings*`, grepped
    against `nodes.css` before they were written: the chrome and the diagram share one namespace and
@@ -487,7 +427,7 @@
   font-size: var(--chrome-text-sm);
   color: var(--dag-color-slate);
   white-space: nowrap;
-  animation: dag-settings-saved 1.5s ease forwards;
+  animation: dag-settings-saved var(--motion-saved) ease forwards;
 }
 .dag-settings__saved > svg { flex: none; }
 @keyframes dag-settings-saved {
@@ -515,9 +455,8 @@
  * The Settings modal: a tab list down the left in two groups — the account's, then the
  * workspace's under its own name — and the open tab on the right, Notion's. Over the whole window,
  * sidebar included, and dimming it, because it is modal: the old card sat inside the page and left
- * the sidebar live beside it. Below the workspace's delete question (`dag-purge__scrim`, 60), which
- * is asked from inside it. Names grepped first: `dag-settings-modal*` and `data-dag-settings-*` were
- * nobody's; `dag-settings__*` is the card's vocabulary, which the tabs reuse for their rows.
+ * the sidebar live beside it. Names grepped first: `dag-settings-modal*` and `data-dag-settings-*`
+ * were nobody's; `dag-settings__*` is the card's vocabulary, which the tabs reuse for their rows.
  */
 .dag-settings-modal {
   position: relative;
@@ -564,11 +503,6 @@
   color: var(--dag-color-slate);
   text-wrap: pretty;
 }
-.dag-settings-modal__foot {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid var(--dag-color-outlineSoft);
-}
 .dag-settings-modal__tab {
   display: flex;
   align-items: center;
@@ -590,9 +524,6 @@
 .dag-settings-modal__tab:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
 .dag-settings-modal__tab[aria-selected="true"] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); background: var(--dag-color-paper200); }
 .dag-settings-modal__tab:focus-visible { box-shadow: var(--focus-ring-inset); }
-/* The reference pages at the foot: quieter than the settings, which is what they are. */
-.dag-settings-modal__tab--foot { height: 30px; font-size: var(--chrome-text-md); }
-.dag-settings-modal__tab--foot > svg { color: var(--dag-color-slate); }
 /* The shared textfield paints its placeholder and unit muted app-wide, which is 2.6:1 on Neutral's
    card. Inside Settings it carries a value a person has to read — the placeholder is where the
    default model shows — so it takes the slate token instead. */
@@ -748,7 +679,7 @@
   .dag-settings-modal__head { padding-right: 52px; }
   .dag-settings-modal .dag-settings__row { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
   .dag-settings-modal .dag-settings__control { max-width: none; justify-content: flex-start; }
-  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
+  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-textfield-wrap, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
   .dag-settings-modal .dag-settings__actions { flex-wrap: wrap; }
 
   /* Every target is a finger's: 44 by 44 on the element itself, never on a hit area borrowed from a
@@ -777,8 +708,10 @@
     left: 6px;
     width: 32px;
     height: 18px;
-    background: var(--dag-color-outline);
+    background: transparent;
+    border: 1.5px solid var(--dag-color-mutedBorder);
     border-radius: var(--dag-ui-radius-pill);
+    box-sizing: border-box;
     box-shadow: none;
     transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
@@ -789,14 +722,21 @@
     left: 8px;
     width: 14px;
     height: 14px;
-    background: var(--dag-color-card);
+    background: var(--dag-color-slate);
     border-radius: 50%;
-    box-shadow: var(--dag-ui-elevation-raised);
     transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
   .dag-settings-modal .dag-switch:checked { background: transparent; }
-  .dag-settings-modal .dag-switch:checked::before { background: var(--dag-color-accent); transform: none; }
-  .dag-settings-modal .dag-switch:checked::after { transform: translateX(14px); }
+  .dag-settings-modal .dag-switch:checked::before {
+    background: var(--dag-color-accent);
+    border-color: var(--dag-color-accent);
+    transform: none;
+  }
+  .dag-settings-modal .dag-switch:checked::after {
+    background: var(--dag-color-card);
+    box-shadow: var(--dag-ui-elevation-raised);
+    transform: translateX(14px);
+  }
 
   /* The tick box has the same shape: a 16×16 square drawn in a 44×44 checkbox. */
   .dag-settings-modal .dag-check { position: relative; width: 44px; height: 44px; background: transparent; border: none; }

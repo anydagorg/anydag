@@ -8,11 +8,18 @@ import { formatPoints, normalise, simplifyPoints, type InkPoint } from "@/dsl/in
  * samples through `Viewport` and hands them here; what comes back is exactly what one commit
  * inserts.
  *
- * Two numbers and a path, on purpose. The item's `x=`/`y=` carry where the stroke sits, snapped to
- * the grid like every other item's origin; the points carry what the stroke *is*, normalised so
- * their minimum is `0,0` and never snapped — a snapped stroke is a staircase, and the whole point
- * of the data shape is that moving a stroke rewrites two numbers and never the path. The two are
- * different facts about one drawing, and only one of them is a position.
+ * Two numbers and a path, on purpose. The item's `x=`/`y=` carry where the stroke sits; the points
+ * carry what the stroke *is*, normalised so their minimum is `0,0` — the whole point of the data
+ * shape is that moving a stroke rewrites two numbers and never the path. The two are different
+ * facts about one drawing, and only one of them is a position.
+ *
+ * **The stroke lands exactly under the pen, so its origin is not snapped.** Every other item's
+ * origin goes to the grid, but an item placed by a click has no position a person can see before
+ * it lands; a stroke does — the preview line was drawn on the glass — and snapping the origin
+ * while the path stays put moved the finished stroke up to half a grid step from where it was
+ * drawn. And the origin is the *item's*, not the drawing's: a bare `sketch` draws its body
+ * `frame.barePad` inside its box, so the item goes that far up and left of the stroke's corner.
+ * Leaving that out put every stroke one pad right of and below the pen.
  */
 
 /**
@@ -33,10 +40,11 @@ export interface InkStatement {
   body: string;
 }
 
-const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
-
 /**
  * Reduce, bound and place a stroke — or refuse it.
+ *
+ * `inset` is how far inside its item a bare `sketch` draws its body (`theme.metric.frame.barePad`):
+ * the item's origin is that far up and left of the stroke's own corner.
  *
  * `null` when the release is not a stroke. Two gates, for the two ways a release can be nothing:
  * fewer than two distinct samples (a stray click with the pen up), and a list that degenerates to
@@ -44,7 +52,7 @@ const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
  * apart are one click counted twice, not a line. Two distinct *whole* points is the whole test:
  * their bounds cannot then be degenerate, and a flat or vertical stroke is a real stroke.
  */
-export function inkStatement(raw: InkPoint[], zoom: number, grid: number, id: string): InkStatement | null {
+export function inkStatement(raw: InkPoint[], zoom: number, inset: number, id: string): InkStatement | null {
   /* Duplicate samples happen at a still pointer between moves; one copy each is all the shape needs. */
   const distinct: InkPoint[] = [];
   for (const p of raw) {
@@ -55,18 +63,21 @@ export function inkStatement(raw: InkPoint[], zoom: number, grid: number, id: st
 
   /* Epsilon is a screen measure; the points it meets are board units. */
   const simplified = simplifyPoints(distinct, EPSILON / Math.max(zoom, 0.0001));
-  /* The position moves to `x=`/`y=`; the path starts at its own 0,0. */
-  const { pts: shifted, dx, dy } = normalise(simplified);
-  const pts: InkPoint[] = [];
-  for (const p of shifted) {
-    const whole = { x: Math.round(p.x), y: Math.round(p.y) };
-    const last = pts[pts.length - 1];
-    if (!last || last.x !== whole.x || last.y !== whole.y) pts.push(whole);
+  /* Rounded where they are, before the shift: the corner is then a whole number too, and the path
+     and the position together put every point within half a unit of where the pen was. Rounding
+     the shifted path and the corner apart could drift a whole unit. */
+  const whole: InkPoint[] = [];
+  for (const p of simplified) {
+    const q = { x: Math.round(p.x), y: Math.round(p.y) };
+    const last = whole[whole.length - 1];
+    if (!last || last.x !== q.x || last.y !== q.y) whole.push(q);
   }
-  if (pts.length < 2) return null;
+  if (whole.length < 2) return null;
+  /* The position moves to `x=`/`y=`; the path starts at its own 0,0. */
+  const { pts, dx, dy } = normalise(whole);
 
   return {
-    attrs: { x: snap(dx, grid), y: snap(dy, grid) },
+    attrs: { x: dx - inset, y: dy - inset },
     body: `ink ${id} pts="${formatPoints(pts)}"`,
   };
 }

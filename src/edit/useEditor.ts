@@ -26,14 +26,16 @@ import {
   type DiagramType,
   type ItemType,
 } from "@/board/types";
-import { assertNever, type BoardHandle, type FileKind } from "@/board/useBoard";
+import { assertNever, type BoardHandle, type Doc, type FileKind, type Redo } from "@/board/useBoard";
 import { DRAG_SLOP, type Point, type Rect } from "@/canvas/geometry";
 import type { Tool, ViewportHandle } from "@/canvas/Viewport";
 
 import { boardToSvg, itemToSvg } from "@/export/svg";
 import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
+import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
+import { armGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
 import { bindingFor, CHORD_MS, LEADER_CODE, topicKeyFor, WHICHKEY_MS, type Command } from "@/edit/bindings";
 
 import { renameItemId, renameNodeLinks } from "@/board/rename";
@@ -160,6 +162,30 @@ export const typing = (t: EventTarget | null): boolean =>
     or move something, and are refused. */
 const READS: ReadonlySet<Command> = new Set(["select", "hand", "boards", "help"]);
 
+/**
+ * What lies over the board gets the Escape first, one thing at a time, in the window's one order
+ * (`ui/escape.ts`): a menu, popover or tooltip closes itself, so the key is left alone for it; a
+ * dialog — Settings is the board's to close, wherever the focus is; the library's tray; the side
+ * panel when it is a drawer, which the window closes. True when the board's own chain is done with
+ * this press: only a press for what is selected goes on.
+ */
+function escapeOver(layer: EscapeLayer, take: () => void, settings?: () => void, tray?: () => boolean): boolean {
+  const done = (close?: () => void): true => (take(), close?.(), true);
+  switch (layer) {
+    case "menu":
+    case "drawer":
+      return true;
+    case "dialog":
+      if (document.querySelector("[data-dag-settings]")) return done(settings);
+      return true;
+    case "tray":
+      if (tray?.()) done();
+      return true;
+    case "selection":
+      return false;
+  }
+}
+
 /** ELK snaps to the theme's grid; a hand-placed item should land on the same one. */
 const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
 /** How wide a placed card is when nothing says (`noteCard`'s width), for spacing a row of them. */
@@ -271,6 +297,16 @@ export interface Renaming {
   seg: number;
   /** What is in the box when it opens — read once, from the file, at the moment of the gesture. */
   text: string;
+  /**
+   * The item's body the gesture wrote, when the box opens on a node that write is still making.
+   *
+   * A node's id is the parser's, and the parser's ids move when a line is inserted above one — so
+   * until this page has adopted the body it wrote, that id names a *different* topic in the
+   * drawing. A box opened on it types into the wrong card, and when the right one arrives the
+   * re-measure selects what was typed and the next key replaces the name. The box waits for this
+   * body instead: the page's own answer that the id now means the node the gesture made (#501).
+   */
+  body?: string;
 }
 
 /**
@@ -295,6 +331,13 @@ function nameableUnder(el: Element | null): { id: string; what: Renaming["what"]
   if (d.dagLane) return { id: d.dagLane, what: "lane" };
   if (d.dagEdge) return { id: d.dagEdge, what: "edge" };
   return null;
+}
+
+/** A line pulled into `.dag-guides` — a connect, a stub, a hanging link — is over: take it down. */
+function dropLine(mark: (el: HTMLElement | null) => void, overlay: SVGElement | null): void {
+  delete document.documentElement.dataset.dagConnecting;
+  mark(null);
+  if (overlay) overlay.innerHTML = "";
 }
 
 /** The methods `Item` calls. One object, never recreated. */
@@ -377,15 +420,23 @@ export interface EditorCtl {
    * A prompt card's own edits: its text under the key the panel types under, so a burst of typing on
    * the card is one thing to undo, and the type it asks for.
    */
-  write(id: string, next: { body?: string; as?: DiagramType | null }): Promise<void>;
+  write(id: string, next: { body?: string; as?: DiagramType | null }, on?: Doc | null): Promise<void>;
+  /**
+   * The board an edit made now is about (`Doc` in `useBoard.ts`): what a write sent later than it was
+   * made — a debounce, a model's answer — carries, so it goes to that board and to no other.
+   */
+  doc(): Doc | null;
   /**
    * Ask the dev server for the diagram a prompt card describes. A clean answer is put where the card
    * is before this resolves, and the card is gone; anything else comes back for the card to show.
    * The model is whichever the settings card names, read at the moment of the press.
    */
   generate(id: string, req: { prompt: string; as?: DiagramType }, signal?: AbortSignal): Promise<Generated>;
-  /** Put a draft where the card is whatever is wrong with it — the card's "Insert anyway". */
-  accept(id: string, draft: Draft): Promise<boolean>;
+  /**
+   * Put a draft where the card is whatever is wrong with it — the card's "Insert anyway". With `on`,
+   * only while the page is still on that board: refused once it has moved to another.
+   */
+  accept(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
   /**
    * Ask the model to rewrite the selected items, and bring the answer back **without committing
    * anything** — an answer lands only when somebody accepts it. The model is whichever the settings
@@ -396,15 +447,18 @@ export interface EditorCtl {
    * Land an accepted rewrite: one `SetOp` on the item as the board holds it *now* — the answer took
    * seconds, and in that time the item may have been moved or deleted; a deleted item is somebody
    * changing their mind, and the draft is dropped rather than put somewhere no longer is. One
-   * commit, one undo entry.
+   * commit, one undo entry. With `on`, the board the rewrite was asked on: refused once the page has
+   * moved to another, whose item with the same id is not the one the draft was asked about (#585).
    */
-  applyRewrite(id: string, draft: Draft): Promise<boolean>;
+  applyRewrite(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
 }
 
 export interface Editor {
   enabled: boolean;
   /** Whether a leader chord has been open long enough to be worth naming — the which-key overlay. */
   chord: boolean;
+  /** Run a leader binding as its chord would: what find and run does with a board's command (#676). */
+  run(command: Command): void;
   selected: ReadonlySet<string>;
   /** The item open in the editor panel, if any. */
   editing: string | null;
@@ -554,7 +608,7 @@ export interface Editor {
    * Save the selection — or, with nothing selected, the whole page — as a reusable component.
    *
    * It lands in `boards/components/` as a board of its own, so it is openable, editable and in
-   * git, and it shows up in the library panel of every open board. Resolves to the name it was
+   * git, and it shows up in the library of every open board. Resolves to the name it was
    * given, or `null` when there was nothing to save.
    */
   saveAsComponent(name?: string): Promise<string | null>;
@@ -604,8 +658,24 @@ export interface Editor {
   selectAll(): void;
   clear(): void;
   close(): void;
-  /** The editor panel's writes: coalesced in the history under the item's key. */
-  setBody(id: string, body: string): void;
+  /** Give the focus back to the board from the panel, leaving the panel open. */
+  leave(): void;
+  /**
+   * The editor panel's writes: coalesced in the history under the item's key. `on` is the board the
+   * body was typed on, for a write the panel sends later (#589); the page's now when it is not said.
+   * `leaving` is the page going away, and the write is sent `keepalive` (#930). Resolves once the
+   * file holds it, or `false` when it did not land.
+   */
+  setBody(id: string, body: string, on?: Doc | null, leaving?: boolean): Promise<boolean>;
+  /**
+   * A writer that holds a typed edit back before sending it (the panel's and a card's debounce)
+   * says so here: `flush` sends it at once, and Undo and Redo call it before they choose, so the
+   * edit is an entry like any other and never the reason the one before it is taken back (#603).
+   * Returns the way to let go.
+   */
+  holdDraft(flush: () => void): () => void;
+  /** Send what every held draft holds, now: what the page writes before the sidebar moves its board (#1068). */
+  sendDrafts(): void;
   /**
    * Change several things about an item at once — its type, its body, its fence attributes.
    *
@@ -616,7 +686,7 @@ export interface Editor {
   setAttrs(id: string, attrs: Record<string, AttrValue | null>): void;
   /**
    * Set keys in the board's frontmatter, `null` removing one — `theme:` and `flow:`, which the
-   * Settings modal's This board → Layout tab writes, beside the `pages:` the page tabs do. One patch,
+   * Settings modal's This board → Layout tab writes, beside the `pages:` the page foot does. One patch,
    * so one undo entry. Resolves to whether it was written.
    */
   setMeta(meta: Record<string, unknown>): Promise<boolean>;
@@ -649,6 +719,8 @@ interface Options {
   handle: BoardHandle;
   viewport: RefObject<ViewportHandle | null>;
   grid: number;
+  /** How far inside its box a bare item draws its body (`theme.metric.frame.barePad`): where a stroke's item starts. */
+  barePad: number;
   /** False under `?snapshot=1`, where the page is being photographed rather than used. */
   enabled: boolean;
   /**
@@ -658,13 +730,15 @@ interface Options {
    * notice, and `commit`, `put` and every `/__board/create` underneath refuse as a floor.
    */
   locked?: boolean;
-  /** The `L` key: show or hide the library panel. */
+  /** `space L`: open or close the library's tray. */
   onLibrary?(): void;
   /** Open it, rather than toggle it — how a saved component shows itself. */
   onLibraryOpen?(): void;
-  /** The `?` key: show or hide the shortcut sheet. */
+  /** Escape, offered to the library's tray before anything held on the board. True when it took it. */
+  onTrayEscape?(): boolean;
+  /** The `?` key and the dock's *Shortcuts*: Settings, at Keyboard shortcuts (#678). */
   onHelp?(): void;
-  /** `space O`: the board browser — which board is open is `App`'s, not the editor's. */
+  /** `space O`: find and run — which board is open is `App`'s, not the editor's. */
   onBoards?(): void;
   /* Settings — the app's own behaviour, opened with ctrl+, and closed by the same Escape chain. */
   onSettings?(): void;
@@ -694,10 +768,12 @@ export function useEditor({
   handle,
   viewport,
   grid,
+  barePad,
   enabled,
   locked = false,
   onLibrary,
   onLibraryOpen,
+  onTrayEscape,
   onHelp,
   onBoards,
   onSettings,
@@ -712,6 +788,8 @@ export function useEditor({
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
+  const writingRef = useRef(writing);
+  writingRef.current = writing;
   /* The link picked on the canvas. Not part of `selected`: a link is not an item — it cannot be
      moved, resized, grouped or copied — and widening the selection to hold two kinds of thing
      would put a `typeof` in every place that reads it. */
@@ -745,7 +823,7 @@ export function useEditor({
    *
    * `chord` is whether the which-key overlay is *shown*, which happens `WHICHKEY_MS` later and only
    * if the chord is still open. That is the whole bargain: somebody who knows it never sees it, and
-   * somebody who does not gets the set without having to know the sheet exists. It is React state
+   * somebody who does not gets the set without having to know the list in Settings exists. It is React state
    * because it is drawn — once per gesture rather than once per frame, so it is no business of the
    * paint/render split.
    */
@@ -782,6 +860,8 @@ export function useEditor({
   handleRef.current = handle;
   const gridRef = useRef(grid);
   gridRef.current = grid;
+  const barePadRef = useRef(barePad);
+  barePadRef.current = barePad;
   /* Read by every write at the moment it would happen, so a lock switched mid-gesture still holds. */
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -815,10 +895,16 @@ export function useEditor({
   }, [laidOut]);
 
   /* A selection can only name items that exist. Claude deleting one, or the board changing under
-     the page, must not leave a ghost in the set. */
+     the page, must not leave a ghost in the set.
+     **Judged against the newest board the page holds, not the one this render drew.** A render can
+     be one round trip behind: the write that created an item adopts its board and resolves, the
+     caller selects the new ids, and only then does the passive effect of the older board run. Read
+     from `board`, it filtered the new selection by the old ids and dropped the copies a duplicate
+     had just selected — for good, since the selection never recovers (#461). */
   useEffect(() => {
-    if (!board) return;
-    const ids = new Set(board.items.filter((it) => it.page === page && !it.hidden).map((it) => it.id));
+    const now = handleRef.current.latest();
+    if (!now) return;
+    const ids = new Set(now.items.filter((it) => it.page === page && !it.hidden).map((it) => it.id));
     setSelected((prev) => {
       const next = new Set([...prev].filter((id) => ids.has(id)));
       return next.size === prev.size ? prev : next;
@@ -964,20 +1050,31 @@ export function useEditor({
 
   /* ---- writing ---- */
 
-  const commit = useCallback(
-    async (ops: PatchOp[], key?: string): Promise<boolean> => {
+  const send = useCallback(
+    async (ops: PatchOp[], key?: string, on?: Doc | null, leaving?: boolean): Promise<boolean> => {
       /* The lock's floor: whatever got this far without being refused stops here. */
       if (lockedRef.current) return refuseLocked();
-      const w = await handleRef.current.patch(ops);
+      /* A notice's *Try again* and *Keep mine* land later, outside this call (#846): the entry
+         they make is the same one, and neither writes while the app is locked. */
+      const landed: Redo["landed"] = (w) => {
+        history.push(w.before, w.after, key);
+        setTick((t) => t + 1);
+      };
+      const w = await handleRef.current.patch(ops, { landed, allowed: () => !lockedRef.current || refuseLocked() }, on, leaving);
       if (!w) {
         setOverrides(new Map());
         return false;
       }
-      history.push(w.before, w.after, key);
-      setTick((t) => t + 1);
+      landed(w);
       return true;
     },
     [history],
+  );
+  /* Held (`History.hold`, #603): an undo pressed while this is out waits for it to land. */
+  const commit = useCallback(
+    (ops: PatchOp[], key?: string, on?: Doc | null, leaving?: boolean): Promise<boolean> =>
+      history.hold(send(ops, key, on, leaving)),
+    [history, send],
   );
 
   /**
@@ -989,13 +1086,50 @@ export function useEditor({
    * back — the id was not declared here, the line is not an edge — writes nothing at all rather
    * than making an empty history entry.
    */
-  const bodyOf = useCallback((id: string): BoardItem | undefined => boardRef.current?.items.find((x) => x.id === id), []);
+  const bodyOf = useCallback((id: string): BoardItem | undefined => {
+    /* A key pressed before the answer to the write before it lands must build on the text that
+       write will leave: a body rendered from the adopted one writes the name just typed away
+       (#501, and *The board is one round trip stale after a write*). The drawing can also be a
+       render behind an answer the queue has already emptied, which is the same bug a render
+       later — so this asks the queue, never the drawn board. */
+    return (handleRef.current.ahead()?.board ?? boardRef.current)?.items.find((x) => x.id === id);
+  }, []);
+
+  /* The item as the page draws it — the text the ids in the DOM were parsed from. A gesture aimed
+     at the drawing (a double-click, a drag) reads this one; an edit that continues what the page
+     wrote reads `bodyOf`, which is one write ahead of it. */
+  const drawnOf = useCallback((id: string): BoardItem | undefined => boardRef.current?.items.find((x) => x.id === id), []);
 
   const writeBody = useCallback(
     (it: BoardItem, next: string) => {
       if (next !== it.body) void commit([{ id: it.id, body: next }], `body:${it.id}`);
     },
     [commit],
+  );
+
+  /**
+   * The text a whole-file writer must start from: what the queued writes will leave.
+   *
+   * `current()` is the version the page has *adopted*, which a write's round trip is behind; a
+   * body or a whole file rendered from it and sent after the write in flight lands writes that
+   * edit away (#501). `ahead()` folds the queue onto it and answers the text the page will have
+   * once the answers are in.
+   */
+  const textNow = useCallback(
+    (): string | null => handleRef.current.ahead()?.text ?? handleRef.current.current()?.text ?? null,
+    [],
+  );
+
+  /** A whole version of the file: the write, its undo entry, and the sentence when it is refused. */
+  const putText = useCallback(
+    async (text: string): Promise<string | null> => {
+      const w = await history.hold(handleRef.current.put(text));
+      if (!w) return "the file changed underneath. Try again";
+      history.push(w.before, w.after);
+      setTick((t) => t + 1);
+      return null;
+    },
+    [history],
   );
 
   const removePickedNode = useCallback(() => {
@@ -1049,7 +1183,8 @@ export function useEditor({
    */
   const startRename = useCallback(
     (item: string, at: { id: string; what: Renaming["what"]; seg?: number }): boolean => {
-      const it = bodyOf(item);
+      /* The id came from the drawing, so the body it is resolved in is the one that drew it. */
+      const it = drawnOf(item);
       if (!it || !isDiagramType(it.type)) return false;
       /* A sequence's fragment and note: a branch's condition, a note's words — read off the line. */
       const seq = it.type === "sequence" && at.what === "group" ? seqIdOf(at.id) : null;
@@ -1104,7 +1239,7 @@ export function useEditor({
       setRenaming({ item, id: at.id, what: at.what, seg: 0, text: found });
       return true;
     },
-    [bodyOf, pickNode],
+    [drawnOf, pickNode],
   );
 
   const cancelRename = useCallback(() => setRenaming(null), []);
@@ -1177,8 +1312,8 @@ export function useEditor({
          `feature2` is a name nobody chose. */
       setRenaming(
         done.branch
-          ? { item, id: done.branch, what: "lane", seg: 0, text: done.branch }
-          : { item, id: done.id, what: "node", seg: 0, text: "New commit" },
+          ? { item, id: done.branch, what: "lane", seg: 0, text: done.branch, body: done.body }
+          : { item, id: done.id, what: "node", seg: 0, text: "New commit", body: done.body },
       );
       writeBody(it, done.body);
     },
@@ -1444,6 +1579,11 @@ export function useEditor({
   const selectAll = useCallback(() => setSelected(new Set(visible().map((it) => it.id))), [visible]);
   const close = useCallback(() => {
     setEditing(null);
+    history.seal();
+    viewport.current?.focus();
+  }, [history, viewport]);
+  /* The panel's source left for the board, with the panel kept open: Escape in it (#681). */
+  const leave = useCallback(() => {
     history.seal();
     viewport.current?.focus();
   }, [history, viewport]);
@@ -1829,12 +1969,7 @@ export function useEditor({
         mark(hit ?? own);
       };
 
-      let cancelled = false;
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
+      const onUp = (how: GestureEnd) => {
         mark(null);
         delete document.documentElement.dataset.dagNodeDrag;
         card.style.transform = "";
@@ -1842,9 +1977,9 @@ export function useEditor({
         card.style.opacity = "";
         card.style.zIndex = "";
         if (tools) tools.style.translate = "";
-        if (!moved || cancelled) return;
+        if (!moved || how !== "release") return;
         /* Eat the click that ends the drag, so releasing over a card does not re-pick it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         /* Read the item again: the board is one round trip stale after a write, and a drag can
            follow one closely enough to matter. */
         const cur = bodyOf(id);
@@ -1864,20 +1999,7 @@ export function useEditor({
         if (next !== null) writeShifted(cur, next.body, next.shift);
       };
 
-      /* Escape abandons it, captured — the board's own key handler would take the key first and
-         read it as "let go of the pick", which is the one thing that must not happen mid-gesture. */
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        cancelled = true;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, laidOutIn, writeShifted],
@@ -1920,7 +2042,6 @@ export function useEditor({
       };
 
       let moved = false;
-      let cancelled = false;
       let at = { x: 0, y: 0 };
       let to: string | null = null;
       let ghost: SVGSVGElement | null = null;
@@ -1958,16 +2079,12 @@ export function useEditor({
         mark(to ? diagram.querySelector<HTMLElement>(`[data-dag-node="${CSS.escape(to)}"]`) : null);
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
+      const onUp = (how: GestureEnd) => {
         mark(null);
         ghost?.remove();
         delete document.documentElement.dataset.dagDrawing;
-        if (!moved || cancelled || !to) return;
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        if (!moved || how !== "release" || !to) return;
+        eatClick();
         /* The board is one round trip stale after a write, so the body is read again here. */
         const cur = bodyOf(id);
         const made = cur && drawMessage(cur.body, from, to, slotAt(laid.rows ?? [], at.y));
@@ -1975,21 +2092,10 @@ export function useEditor({
         writeBody(cur, made.body);
         setPickedNode(null);
         setPickedEdge({ item: id, id: made.id, line: made.line, seg: 0 });
-        setRenaming({ item: id, id: made.id, what: "edge", seg: 0, text: "message" });
+        setRenaming({ item: id, id: made.id, what: "edge", seg: 0, text: "message", body: made.body });
       };
 
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        cancelled = true;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, laidOutIn, writeBody],
@@ -2055,7 +2161,7 @@ export function useEditor({
       if (!made) return;
       setPickedNode({ item: it.id, node: made.id });
       /* A start or an end state draws no text, so there is nothing to name. */
-      if (!pseudo) setRenaming({ item: it.id, id: made.id, what: "node", seg: 0, text: "" });
+      if (!pseudo) setRenaming({ item: it.id, id: made.id, what: "node", seg: 0, text: "", body: made.body });
       writeShifted(it, made.body, shift);
     },
     [bodyOf, laidOutIn, writeShifted],
@@ -2102,8 +2208,9 @@ export function useEditor({
     }
 
     setPickedNode({ item: it.id, node: id });
-    setRenaming({ item: it.id, id, what: plan.word === "lane" ? "lane" : "group", seg: 0, text: "" });
-    writeShifted(it, wrapStatement(body, plan.line, opts), shift);
+    const text = wrapStatement(body, plan.line, opts);
+    setRenaming({ item: it.id, id, what: plan.word === "lane" ? "lane" : "group", seg: 0, text: "", body: text });
+    writeShifted(it, text, shift);
   }, [bodyOf, laidOutIn, writeShifted]);
 
   /**
@@ -2122,7 +2229,7 @@ export function useEditor({
       const made = growTopic(it.body, p.node, as);
       if (!made) return false;
       setPickedNode({ item: it.id, node: made.id });
-      setRenaming({ item: it.id, id: made.id, what: "node", seg: 0, text: "" });
+      setRenaming({ item: it.id, id: made.id, what: "node", seg: 0, text: "", body: made.body });
       writeBody(it, made.body);
       return true;
     },
@@ -2196,19 +2303,17 @@ export function useEditor({
       if (want === id) return null;
       if (want === "") return "an item needs a name";
       if (lockedRef.current) return (refuseLocked(), "read only: unlock to rename it");
-      const cur = handleRef.current.current();
-      if (!cur) return "the board has not loaded yet";
-      const done = renameItemId(cur.text, id, want);
+      const text = textNow();
+      if (!text) return "the board has not loaded yet";
+      const done = renameItemId(text, id, want);
       if (!done.ok) return done.error;
-      const w = await handleRef.current.put(done.text);
-      if (!w) return "the file changed underneath. Try again";
-      history.push(w.before, w.after);
-      setTick((t) => t + 1);
+      const refused = await putText(done.text);
+      if (refused) return refused;
       setSelected(new Set([want]));
       setEditing((prev) => (prev === id ? want : prev));
       return null;
     },
-    [history],
+    [putText, textNow],
   );
 
   /**
@@ -2222,19 +2327,15 @@ export function useEditor({
   const renameNode = useCallback(
     async (id: string, from: string, to: string, body: string): Promise<string | null> => {
       if (lockedRef.current) return (refuseLocked(), "read only: unlock to rename it");
-      const cur = handleRef.current.current();
-      if (!cur) return "the board has not loaded yet";
-      const patched = applyPatch(cur.text, [{ id, body }]);
+      const text = textNow();
+      if (!text) return "the board has not loaded yet";
+      const patched = applyPatch(text, [{ id, body }]);
       if (!patched.ok) return patched.error;
       const done = renameNodeLinks(patched.text, id, from, to);
       if (!done.ok) return done.error;
-      const w = await handleRef.current.put(done.text);
-      if (!w) return "the file changed underneath. Try again";
-      history.push(w.before, w.after);
-      setTick((t) => t + 1);
-      return null;
+      return putText(done.text);
     },
-    [history],
+    [putText, textNow],
   );
 
   const place = useCallback(
@@ -2379,15 +2480,11 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, toBoard(ev.clientX, ev.clientY), "e", over !== null, dotR);
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+      /* Only a release reattaches, or picks the edge; Escape and a cancel abandon it (#598). */
+      const onUp = (how: GestureEnd) => {
+        dropLine(mark, overlay);
+        if (how !== "release") return;
+        eatClick();
         if (!moved) return pickEdgeIn(id, at.edge);
         if (over === null) return;
         const cur = bodyOf(id);
@@ -2395,18 +2492,7 @@ export function useEditor({
         if (cur && next) writeBody(cur, next);
       };
 
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, toBoard, pickEdgeIn, writeBody],
@@ -2416,16 +2502,18 @@ export function useEditor({
   onLibraryRef.current = onLibrary;
   const onLibraryOpenRef = useRef(onLibraryOpen);
   onLibraryOpenRef.current = onLibraryOpen;
+  const onTrayEscapeRef = useRef(onTrayEscape);
+  onTrayEscapeRef.current = onTrayEscape;
 
   /* ---- gestures ---- */
 
   /* ---- prompt cards ---- */
 
   const writePrompt = useCallback<EditorCtl["write"]>(
-    async (id, next) => {
+    async (id, next, on) => {
       const writes: Promise<boolean>[] = [];
-      if (next.body !== undefined) writes.push(commit([{ id, body: next.body }], `body:${id}`));
-      if (next.as !== undefined) writes.push(commit([{ id, attrs: { as: next.as } }], `attrs:${id}:as`));
+      if (next.body !== undefined) writes.push(commit([{ id, body: next.body }], `body:${id}`, on));
+      if (next.as !== undefined) writes.push(commit([{ id, attrs: { as: next.as } }], `attrs:${id}:as`, on));
       await Promise.all(writes);
     },
     [commit],
@@ -2437,7 +2525,10 @@ export function useEditor({
    * their mind, and the answer is dropped rather than put somewhere the card no longer is.
    */
   const acceptDraft = useCallback<EditorCtl["accept"]>(
-    async (id, draft) => {
+    async (id, draft, on) => {
+      /* An answer to another board's card: this board's card with the same id is not the one that
+         asked (#586). */
+      if (on !== undefined && on !== handleRef.current.doc()) return false;
       const b = boardRef.current;
       const card = b?.items.find((it) => it.id === id && it.type === "prompt");
       if (!b || !card) return false;
@@ -2454,6 +2545,8 @@ export function useEditor({
        of a second ahead of the file, and ctrl+Enter is pressed the moment they stop. */
     async (id, req, signal) => {
       track("feature.use", { what: "generate" });
+      /* The board the card is on now: the answer is put down there, or nowhere (#586). */
+      const on = handleRef.current.doc();
       const { llm } = readSettings();
       const result = await requestDiagram(
         { prompt: req.prompt, as: req.as, provider: llm.provider, model: llm.model, reasoning: llm.reasoning },
@@ -2462,7 +2555,7 @@ export function useEditor({
       /* A clean answer that could not be put down — the write refused twice — is not a success: the
          card would sit on "Drawing…" with nothing coming. It goes back as a failure with its draft,
          so Insert anyway is one click away. */
-      if (result.ok && result.draft && !(await acceptDraft(id, result.draft)))
+      if (result.ok && result.draft && !(await acceptDraft(id, result.draft, on)))
         return { ...result, ok: false, error: "the board changed underneath and the diagram was not put down. Try again" };
       return result;
     },
@@ -2534,7 +2627,8 @@ export function useEditor({
    * argument `acceptDraft` makes one method up.
    */
   const applyRewrite = useCallback<EditorCtl["applyRewrite"]>(
-    async (id, draft) => {
+    async (id, draft, on) => {
+      if (on !== undefined && on !== handleRef.current.doc()) return false;
       const b = boardRef.current;
       const item = b?.items.find((it) => it.id === id);
       if (!b || !item) return false;
@@ -2737,21 +2831,11 @@ export function useEditor({
         previewLinks(parts.map((p) => [p.id, { x: p.from.x + at.dx, y: p.from.y + at.dy }] as const));
       };
 
-      /* A second finger makes the gesture a pinch (`Viewport`): the item goes back where it was and
-         nothing is written. */
-      let pinched = false;
-      const onPinch = () => {
-        pinched = true;
-        for (const p of parts) p.el.style.transform = `translate(${p.from.x}px, ${p.from.y}px)`;
-        onUp();
-      };
-      document.addEventListener("dag:pinch", onPinch);
-
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        document.removeEventListener("dag:pinch", onPinch);
+      /* Ended by anything but a release — a second finger making it a pinch (`Viewport`), Escape,
+         the browser's own `pointercancel` — the items go back where they were and nothing is
+         written (#598). */
+      const onUp = (how: GestureEnd) => {
+        document.removeEventListener("dag:pinch", stop);
         clearGuides(overlay);
         previewLinks(null);
         delete document.documentElement.dataset.dagDragging;
@@ -2761,14 +2845,17 @@ export function useEditor({
            re-rendered where it now belongs before the browser gets a frame — the same handover an
            item's own `transform` makes one line up. */
         for (const c of carried) c.style.translate = "";
-        if (pinched) return;
+        if (how !== "release") {
+          for (const p of parts) p.el.style.transform = `translate(${p.from.x}px, ${p.from.y}px)`;
+          return;
+        }
         if (!moved) {
           /* A plain click on one of several selected items picks that one out. */
           if (!e.shiftKey && was.has(id) && was.size > 1) setSelected(new Set([id]));
           return;
         }
         /* Eat the click that ends a drag, so releasing over a link does not follow it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         const moves = new Map<string, Point>();
         for (const p of parts) moves.set(p.id, { x: p.from.x + at.dx, y: p.from.y + at.dy });
         void move(moves);
@@ -2781,9 +2868,8 @@ export function useEditor({
        * `click` that ends the gesture goes to it instead of to whatever was under the pointer, so
        * a link inside a note stops working.
        */
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      const stop = armGesture(onMove, onUp);
+      document.addEventListener("dag:pinch", stop);
       return true;
     };
 
@@ -2888,10 +2974,14 @@ export function useEditor({
         el.style.width = `${w}px`;
         el.style.height = `${h}px`;
       };
+      /* Not let go: the box goes back to where it was drawn, and nothing is written (#598). */
+      const putBack = () => {
+        clearGuides(overlay);
+        el.style.height = "";
+        el.style.transform = `translate(${from.x}px, ${from.y}px)`;
+        el.style.width = `${from.w}px`;
+      };
       const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
         clearGuides(overlay);
         el.style.height = "";
         const attrs: Record<string, AttrValue | null> = {};
@@ -2987,9 +3077,7 @@ export function useEditor({
         if (attrs.x !== undefined) ops.push(...pins([id]));
         void commit(ops);
       };
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onRelease(onUp, putBack));
     };
 
     /*
@@ -3108,13 +3196,14 @@ export function useEditor({
         }
         previewLinks(members.map((m) => [m.id, placeMember(m, g0, g1)] as const));
       };
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      /* Every member's painting goes back however it ended; only a release writes (#598). */
+      const putBack = () => {
         clearGuides(overlay);
         previewLinks(null);
         restore();
+      };
+      const onUp = () => {
+        putBack();
         if (g1.x === g0.x && g1.y === g0.y && g1.w === g0.w && g1.h === g0.h) return;
         const ops: PatchOp[] = [];
         const o = new Map<string, Override>();
@@ -3144,9 +3233,7 @@ export function useEditor({
         if (ops.some((op) => "attrs" in op && op.attrs && "x" in op.attrs)) ops.push(...pins([...inGroup]));
         void commit(ops);
       };
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onRelease(onUp, putBack));
     };
 
     /**
@@ -3170,6 +3257,9 @@ export function useEditor({
       /* A group has no entry in `places` — it is not an item — so its box has to be handed in. */
       const place = start?.box ?? placesRef.current.get(id);
       if (!place) return;
+      /* Read once, at the press: which groups hold the card the link leaves (`connectable`). */
+      const it = boardRef.current?.items.find((x) => x.id === id);
+      const graph = it && hasGraph(it.type) ? parseDiagram(it.type, it.body, it.dir, it.aspect, it.layout) : null;
       const layer = el.closest<HTMLElement>(".dag-layer");
       const overlay = layer?.querySelector<SVGElement>(".dag-guides") ?? null;
       const from = handleAt(place, side);
@@ -3194,7 +3284,7 @@ export function useEditor({
         const at = toBoard(ev.clientX, ev.clientY);
         const under = document.elementFromPoint(ev.clientX, ev.clientY);
         const hit = targetAt(under);
-        over = hit && connectable(source, hit) ? hit : null;
+        over = hit && connectable(source, hit, graph) ? hit : null;
         /* The mark is on what the drop will name: the row, the boundary, the card, or the item. */
         mark(
           over
@@ -3208,36 +3298,18 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, at, side, over !== null, dotR);
       };
 
-      const onUp = (ev?: PointerEvent) => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
+      /* Escape abandons it, and a cancel does too (`gesture.ts`): only a release links. */
+      const onUp = (how: GestureEnd, ev: PointerEvent | null) => {
+        dropLine(mark, overlay);
+        if (how === "cancel") return;
         /* Eat the click that ends the gesture, or the release over an item selects it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         /* Read at release, where the person's hand is, rather than at the press: shift to join a bus,
            alt to carry a chain on. Neither is written anywhere until then. */
-        if (over)
-          addLink(source, over, ev?.type === "pointerup" ? (ev.shiftKey ? "bus" : ev.altKey ? "chain" : undefined) : undefined);
+        if (how === "release" && over) addLink(source, over, ev?.shiftKey ? "bus" : ev?.altKey ? "chain" : undefined);
       };
 
-      /* Escape abandons it. Captured, because the board's own key handler would take the key first
-         and read it as "clear the selection". */
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
     };
 
     /**
@@ -3297,23 +3369,18 @@ export function useEditor({
         previewBend({ id, at });
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      const onUp = (how: GestureEnd) => {
         delete document.documentElement.dataset.dagBending;
         previewBend(null);
-        if (!moved || !at) return;
+        if (how !== "release" || !moved || !at) return;
         /* Eat the click that ends the drag, or the release counts as a second press on the handle
            and the double-click that straightens is one press closer than it should be. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         const spot = linkAt(id);
         if (spot) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, setLinkVia(spot.src, at)) }]);
       };
 
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onUp);
     };
 
     /**
@@ -3366,16 +3433,12 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, toBoard(ev.clientX, ev.clientY), side, over !== null, dotR);
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
+      /* Only a release reattaches, or picks the link; Escape and a cancel abandon it (#598). */
+      const onUp = (how: GestureEnd) => {
+        dropLine(mark, overlay);
+        if (how !== "release") return;
         /* Eat the click that ends the gesture, or the release over an item selects it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         if (!moved) return pickLink(id);
         if (!over) return;
         /* Read again at the release: the board is one round trip stale after a write. */
@@ -3385,18 +3448,7 @@ export function useEditor({
         if (spot && next !== null) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, next) }]);
       };
 
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
     };
 
     const straightenLink: EditorCtl["straightenLink"] = (id) => {
@@ -3423,19 +3475,16 @@ export function useEditor({
       const onMove = (ev: PointerEvent) => {
         if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) >= DRAG_SLOP) moved = true;
       };
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      /* Only a release makes the card: a cancelled press, or Escape, makes nothing (#598). */
+      const onUp = (how: GestureEnd) => {
+        if (how !== "release") return;
         /* Eat the click that ends the gesture, or the release selects whatever is under it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         growFrom(side, moved);
       };
       void id;
       void el;
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onUp);
     };
 
     /** The `+` on a mindmap topic: a press, and the topic is made when the button is let go. */
@@ -3443,13 +3492,17 @@ export function useEditor({
       if (e.button !== 0) return;
       e.stopPropagation();
       e.preventDefault();
-      const onUp = () => {
-        removeEventListener("pointerup", onUp);
-        /* Eat the click that ends the gesture, or the release selects whatever is under it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
-        growTopicFrom(as);
-      };
-      addEventListener("pointerup", onUp);
+      /* Only a release makes the topic: a cancelled press left armed made one on the next release
+         anywhere on the page (#598). */
+      armGesture(
+        () => {},
+        (how) => {
+          if (how !== "release") return;
+          /* Eat the click that ends the gesture, or the release selects whatever is under it. */
+          eatClick();
+          growTopicFrom(as);
+        },
+      );
     };
 
     const rename: EditorCtl["rename"] = (id, el) => {
@@ -3485,6 +3538,7 @@ export function useEditor({
       sendToBack: held(sendToBack, undefined),
       pickEdge,
       write: held(writePrompt, Promise.resolve()),
+      doc: () => handleRef.current.doc(),
       generate: generateFor,
       accept: held(acceptDraft, Promise.resolve(false)),
       rewrite,
@@ -3563,9 +3617,8 @@ export function useEditor({
    */
   const onInk = useCallback(
     (raw: Point[]) => {
-      const g = gridRef.current;
       const zoom = viewport.current?.zoom() ?? 1;
-      const statement = inkStatement(raw, zoom, g, freshNodeId("", "ink"));
+      const statement = inkStatement(raw, zoom, barePadRef.current, freshNodeId("", "ink"));
       if (!statement) return;
       void insert([{ type: "sketch", attrs: statement.attrs, body: statement.body }], undefined, false);
     },
@@ -3801,7 +3854,7 @@ export function useEditor({
       if (kind === "md") {
         /* The id is the store's, not the file's, so the copy in transit carries it as an envelope
            and an import of it keeps every reference to this board working. */
-        const text = handleRef.current.current()?.text ?? "";
+        const text = textNow() ?? "";
         const id = handleRef.current.docId;
         /* With the pictures and the attachments it names beside it, in a zip, when it names any
  — the text alone otherwise, as it always was. */
@@ -4020,31 +4073,27 @@ export function useEditor({
 
   /* ---- history ---- */
 
-  const undo = useCallback(() => {
-    if (lockedRef.current) return void refuseLocked();
-    const cur = handleRef.current.current();
-    if (!cur) return;
-    const text = history.undo(cur.base);
-    setTick((t) => t + 1);
-    if (text === null) return;
-    void handleRef.current.put(text).then((w) => {
-      if (!w) history.clear();
-      setTick((t) => t + 1);
-    });
-  }, [history]);
-
-  const redo = useCallback(() => {
-    if (lockedRef.current) return void refuseLocked();
-    const cur = handleRef.current.current();
-    if (!cur) return;
-    const text = history.redo(cur.base);
-    setTick((t) => t + 1);
-    if (text === null) return;
-    void handleRef.current.put(text).then((w) => {
-      if (!w) history.clear();
-      setTick((t) => t + 1);
-    });
-  }, [history]);
+  /* One at a time (`History.step`, #413): a second press before the first one's answer is chosen
+     against the version that answer leaves, not the one before it — which read as another writer
+     and dropped the whole stack. */
+  const travel = useCallback(
+    (dir: "undo" | "redo") => {
+      if (lockedRef.current) return void refuseLocked();
+      void history
+        .step(dir, {
+          /* A press queued behind one that was answered after the app was locked does nothing. */
+          current: () => (lockedRef.current ? null : (handleRef.current.current()?.base ?? null)),
+          put: async (text) => {
+            setTick((t) => t + 1);
+            return (await handleRef.current.put(text)) !== null;
+          },
+        })
+        .finally(() => setTick((t) => t + 1));
+    },
+    [history],
+  );
+  const undo = useCallback(() => travel("undo"), [travel]);
+  const redo = useCallback(() => travel("redo"), [travel]);
 
   /* A new board is a new document; what was undoable on the last one is not on this one. A board
      mounted again in its tab is the same document, and keeps what the tab kept until another opens. */
@@ -4058,13 +4107,20 @@ export function useEditor({
     history.clear();
     setSelected(new Set());
     setEditing(null);
+    /* A card open as rich text is another board's card now, whatever its id. */
+    setWriting(null);
     clearPick();
     setTick((t) => t + 1);
   }, [board?.name, history, clearPick]);
 
   /* ---- the editor panel's writes ---- */
 
-  const setBody = useCallback((id: string, body: string) => void commit([{ id, body }], `body:${id}`), [commit]);
+  const setBody = useCallback(
+    (id: string, body: string, on?: Doc | null, leaving?: boolean) => commit([{ id, body }], `body:${id}`, on, leaving),
+    [commit],
+  );
+  const holdDraft = useCallback((flush: () => void) => history.draft(flush), [history]);
+  const sendDrafts = useCallback(() => history.sendDrafts(), [history]);
   const setAttrs = useCallback(
     (id: string, attrs: Record<string, AttrValue | null>) =>
       void commit([{ id, attrs }], `attrs:${id}:${Object.keys(attrs).join(",")}`),
@@ -4087,23 +4143,23 @@ export function useEditor({
       if (fix.kind === "attr") {
         return (await commit([{ id: fix.item, attrs: { [fix.key]: null } }])) ? null : "the file changed underneath. Try again";
       }
-      const cur = handleRef.current.current();
-      if (!cur) return "the board has not loaded yet";
-      const done = fix.kind === "frontmatter" ? repairFrontmatter(cur.text) : retypeFence(cur.text, fix.line, fix.from, fix.to);
+      const text = textNow();
+      if (!text) return "the board has not loaded yet";
+      const done = fix.kind === "frontmatter" ? repairFrontmatter(text) : retypeFence(text, fix.line, fix.from, fix.to);
       if (!done.ok) return done.error;
-      const w = await handleRef.current.put(done.text);
-      if (!w) return "the file changed underneath. Try again";
-      history.push(w.before, w.after);
-      setTick((t) => t + 1);
-      return null;
+      return putText(done.text);
     },
-    [commit, history],
+    [commit, putText, textNow],
   );
 
   /* ---- keys and the clipboard ---- */
 
   /* Where the pointer last was, so a paste lands under it rather than in a corner. */
   const pointer = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
+  /* The leader's commands, for find and run (#676): the same switch a chord goes through, held while
+     the keys are, so a command run from the field does exactly what its chord does. */
+  const runRef = useRef<((command: Command) => void) | null>(null);
+  const runCommand = useCallback((command: Command) => runRef.current?.(command), []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -4170,6 +4226,7 @@ export function useEditor({
           return onHelpRef.current?.();
       }
     };
+    runRef.current = run;
 
     /* On Linux a middle click is also a paste — of the X11 primary selection — and a middle drag
        is how the board is panned over an item. Chromium fires `paste` for it, so a pan would drop
@@ -4217,13 +4274,13 @@ export function useEditor({
          itself rather than on a control — so without this an arrow or a Delete pressed there moved
          or deleted what is selected on the board behind it. Its Escape and `ctrl+,` are its own.
          Every dialog in the app's frame (`ui/Dialog.tsx`) and every toast (`ui/Toast.tsx`) is the
-         same rule: a key aimed at one of their controls must not reach the board. The Assistant
+         same rule: a key aimed at one of their controls must not reach the board. The side
          panel's grip is here for its arrows: it is focusable and a separator, so it is not
          `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
       if (
         e.target instanceof Element &&
         e.target.closest(
-          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-assistant-grip]",
+          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-sidepanel-grip]",
         )
       )
         return;
@@ -4356,16 +4413,20 @@ export function useEditor({
       }
 
       switch (e.key) {
-        case "Escape":
+        case "Escape": {
           /* A card over the board first: it sits over everything, and its Escape must not also
-             clear what is selected underneath. One handler, in one order, rather than three racing
-             on the window. */
-          if (document.querySelector("[data-dag-settings]")) return (take(), onSettingsRef.current?.());
-          if (document.querySelector("[data-dag-shortcuts]")) return (take(), onHelpRef.current?.());
-          /* The pick before the panel and before the selection: it is the innermost thing that is
-             held, so it is the first thing let go. A second Escape does what one always did. */
+             clear what is selected underneath. One order, the window's (`ui/escape.ts`), rather than
+             handlers racing on the window. */
+          if (escapeOver(escapeLayer(e), take, onSettingsRef.current, onTrayEscapeRef.current)) return;
+          /* A card's text open over the board is the innermost thing held on it. Its editor takes
+             its own Escape, but only once the focus is in it, and that lands a frame or more after
+             the box is drawn (`CardText`): a press in between reached this chain, let go of the
+             selection under the card and left the card open (#1001). */
+          if (writingRef.current) return (take(), stopWriting());
+          /* The pick before the selection: it is the innermost thing that is held, so it is the
+             first thing let go. A second Escape does what one always did. The panel is not in the
+             chain (#681): docked, Escape never closes it, and as a drawer the window does. */
           if (pn || pe) return (take(), clearPick());
-          if (editingRef.current) return (take(), close());
           if (sel.size) return (take(), clear());
           if (pickedLinkRef.current) return (take(), setPickedLink(null));
           /* The pen last, because it is the outermost thing held — the tool everything else sits
@@ -4373,6 +4434,7 @@ export function useEditor({
              first; the next Escape puts the pen down. */
           if (toolRef.current === "pen") return (take(), setTool("select"));
           return;
+        }
         case "Delete":
         case "Backspace":
           if (pn) return (take(), removePickedNode());
@@ -4527,6 +4589,7 @@ export function useEditor({
     document.addEventListener("cut", onCut);
     document.addEventListener("paste", onPaste);
     return () => {
+      runRef.current = null;
       removeEventListener("pointermove", onPointer);
       removeEventListener("pointerdown", onPress, true);
       removeEventListener("blur", shutChord);
@@ -4549,7 +4612,6 @@ export function useEditor({
     bringToFront,
     clear,
     clearPick,
-    close,
     duplicate,
     duplicatePickedNode,
     flushNudge,
@@ -4571,6 +4633,7 @@ export function useEditor({
     saveAsComponent,
     selectAll,
     sendToBack,
+    stopWriting,
     tidyUp,
     toggleHidden,
     undo,
@@ -4586,6 +4649,7 @@ export function useEditor({
   return {
     enabled,
     chord,
+    run: runCommand,
     selected,
     editing,
     writing,
@@ -4640,7 +4704,10 @@ export function useEditor({
     selectAll,
     clear,
     close,
+    leave,
     setBody,
+    holdDraft,
+    sendDrafts,
     setAttrs,
     setMeta,
     repair,

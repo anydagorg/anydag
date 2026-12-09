@@ -222,6 +222,20 @@ test("a note has no halves, and its text is written on the card", async ({ page 
   await expect(page.locator("[data-dag-inspector]")).toHaveCount(0);
 });
 
+test("escape closes a card's text even before the caret has reached it (#1001)", async ({ page }) => {
+  await open(page);
+  await tap(page, '[data-dag-item="note"]');
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-dag-card-text="note"] [contenteditable="true"]')).toHaveText("A note.");
+  /* The editor focuses itself a frame or more after the box is drawn; a press in that gap goes to
+     the board. Held there on purpose, so the press is the board's every time. */
+  await page.locator(".dag-viewport").focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-card-text]")).toHaveCount(0);
+  /* The card was the innermost thing held: the selection under it stays. */
+  expect(await selectedIds(page)).toEqual(["note"]);
+});
+
 /* -------------------------------------------------------------------------------- the edges */
 
 test("an edge inside a diagram is picked by its line and deleted with it", async ({ page }) => {

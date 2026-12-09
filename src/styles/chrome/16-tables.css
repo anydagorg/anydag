@@ -8,67 +8,21 @@
 .dag-app--table { background: var(--dag-color-paper); color: var(--dag-color-ink); }
 /* Import is the quiz's Practice in shape, and quieter: it adds a tab, it is not what the page is for. */
 
-.dag-tablepage__bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 4px 16px;
-  border-bottom: 1px solid var(--dag-color-outlineSoft);
-  background: var(--dag-color-paper);
-}
-.dag-tablepage__pop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  padding: 4px 10px;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-slate);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--dag-ui-radius-surface);
-  cursor: pointer;
-}
-.dag-tablepage__pop:hover { background: var(--dag-color-paper100); color: var(--dag-color-ink); }
-.dag-tablepage__pop[data-on] { color: var(--dag-color-accent); background: var(--dag-color-accentSoft); }
-.dag-tablepage__pop[aria-expanded="true"] { border-color: var(--dag-color-outline); }
-.dag-tablepage__pop:focus-visible { box-shadow: var(--focus-ring); }
-.dag-tablepage__count { padding: 0 6px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
-.dag-tablepage__status { min-width: 0; overflow: hidden; font-size: var(--chrome-text-sm); color: var(--dag-color-warningText); white-space: nowrap; text-overflow: ellipsis; }
-.dag-tablepage__spacer { flex: 1; }
-.dag-tablepage__bar .dag-icon { width: 28px; height: 28px; }
-.dag-tablepage__bar .dag-icon:disabled { color: var(--dag-color-outline); background: transparent; cursor: default; }
+/* What the table says of itself, as words above the grid: no rule under it and no fill, since it is
+   not a bar (#680). */
+.dag-tablepage__facts { flex: none; display: flex; align-items: baseline; gap: var(--dag-ui-space-3); min-width: 0; margin: var(--dag-ui-space-3) var(--dag-ui-space-4) 0; white-space: nowrap; }
+/* The facts and the table's controls, one line (#1150, decision 3.5): the count at its start, the
+   controls at its end, where a page header used to be a row of its own above both. */
+.dag-tablepage__top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2) var(--dag-ui-space-3); min-width: 0; margin: var(--dag-ui-space-2) var(--dag-ui-space-3) 0 var(--dag-ui-space-4); }
+.dag-tablepage__top > .dag-tablepage__facts { flex: 0 1 auto; margin: 0; }
+.dag-tablepage__top > .dag-pagehead { flex: 1 0 auto; justify-content: flex-end; margin-bottom: 0; }
+.dag-tablepage__status { min-width: 0; overflow: hidden; color: var(--dag-color-warningText); text-overflow: ellipsis; }
+.dag-tablepage__option > .dag-voice-label { margin: 0 0 var(--dag-ui-space-1); }
+.dag-tablepage__option + .dag-tablepage__option { padding-top: var(--dag-ui-space-2); border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-tablepage__description { flex: none; max-width: 760px; margin: 12px 16px 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); white-space: pre-wrap; }
 .dag-tablepage__scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 48px; }
-.dag-tablepage__none,
 .dag-tablepage[data-dag-tablepage-missing] { padding: 32px 16px; }
 .dag-tablepage--loading { flex: 1; }
-.dag-tablepage__conflict {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-warningText);
-  background: var(--dag-color-warningSoft);
-}
-.dag-tablepage__conflict > button {
-  min-height: 24px;
-  padding: 3px 10px;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outlineSoft);
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
 
 /* The status line's count of problems is a button: it takes you to the first. */
 .dag-tablepage__show {
@@ -388,6 +342,10 @@
   cursor: pointer;
 }
 .dag-grid__add:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
+/* A table with no column: the one control on the page, so a finger's under 720px (#857). */
+@media (max-width: 719px) {
+  .dag-grid__add { min-height: var(--dag-ui-control-touch); padding: 0 12px; }
+}
 .dag-grid__empty { margin: 0 0 8px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 .dag-grid .dag-grid__more { padding: 6px 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); background: var(--dag-color-paper); border: none; }
 

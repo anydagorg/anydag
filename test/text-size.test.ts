@@ -5,7 +5,7 @@ import { TEXT_SIZE_STEPS, applyTextSize, readTextSize, writeTextSize } from "@/u
 
 /**
  * The text size: the three steps a person can pick, the key they are kept under, and the attribute
- * `<html>` carries — `localStorage` and `location` stubbed the way `assistant-width.test.ts` stubs
+ * `<html>` carries — `localStorage` and `location` stubbed the way `side-panel-width.test.ts` stubs
  * them, because the suite runs in Node and a browser that has neither must survive this too.
  */
 function stub(store: Record<string, string> = {}) {

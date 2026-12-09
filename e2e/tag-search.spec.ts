@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * Searching by tag (#327): `#` in the search box offers the vault's tags, a pick is a chip before the
- * words, the chip keeps only what carries the tag — the names and the text alike — and with no words
- * it lists every document carrying it, by title, each with its kind.
+ * Searching by tag (#327): `#` in the Search page's box offers the vault's tags, a pick is a chip
+ * before the words, the chip keeps only what carries the tag — the names and the text alike — and
+ * with no words it lists every document carrying it, by title, each with its kind.
  *
  * Each test owns a folder, a word nobody else has written and tags that end in its own id: the suite
  * runs wide over one vault, whose search and tag list every test shares.
@@ -55,7 +55,7 @@ function vault() {
   );
   fs.writeFileSync(
     path.join(dir, "send.note.md"),
-    `---\ntitle: Book the interviews\nstatus: todo\ntags: [${pricing}, ${tag("q4")}]\n---\nFive calls.\n`,
+    `---\ntitle: Book the interviews\nkind: task\nstate: todo\ntags: [${pricing}, ${tag("q4")}]\n---\nFive calls.\n`,
   );
   fs.writeFileSync(
     path.join(dir, "flow.board.md"),
@@ -74,17 +74,17 @@ async function ready(page: Page, pricing: string) {
       ((await (await page.request.get("/__board/tags")).json()) as { tags: { name: string }[] }).tags.map((t) => t.name),
     )
     .toContain(pricing);
-  await openBoards(page);
-  return page.locator("[data-dag-boards] input");
+  await openSearch(page);
+  return page.locator("[data-dag-search-input]");
 }
 
-test("# offers the tags, a pick is a chip, and with no words the card lists what carries it", async ({ page }) => {
+test("# offers the tags, a pick is a chip, and with no words the page lists what carries it", async ({ page }) => {
   const pricing = vault();
   const box = await ready(page, pricing);
 
   await box.fill(`#pricing-${mark.slice(0, 3)}`);
   const option = page.locator(`[data-dag-search-tag-option="${pricing}"]`);
-  await expect(option).toContainText("3 documents");
+  await expect(page.locator(".dag-listrow", { has: option })).toContainText("3 documents");
   await box.press("Enter");
 
   const chip = page.locator(`[data-dag-search-tag="${pricing}"]`);
@@ -94,13 +94,13 @@ test("# offers the tags, a pick is a chip, and with no words the card lists what
   await expect(box).toHaveAccessibleName(new RegExp(`tagged ${pricing}$`));
 
   /* No words: every document carrying it, by title, each saying its kind. */
-  const rows = page.locator("[data-dag-boards] .dag-panel__list .dag-board");
+  const rows = page.locator("[data-dag-search-page] .dag-search__row");
   await expect(rows).toHaveText([
     /^Book the interviews\s*task$/,
     /^Draft the pricing page\s*note$/,
     /^Onboarding journey\s*board$/,
   ]);
-  await expect(page.locator("[data-dag-boards-count]")).toHaveText("3 documents");
+  await expect(page.locator("[data-dag-search-count]")).toHaveText("3 documents");
 
   /* A row opens its document. */
   await page.locator(`[data-dag-board="${folder}/flow"]`).click();
@@ -121,7 +121,6 @@ test("a chip and words keep only the hits that carry the tag, and Backspace take
   await box.fill(word);
   await expect(hit("plan")).toBeVisible();
   await expect(hit("other")).toHaveCount(0);
-  await expect(page.locator(`[data-dag-note="${folder}/other"]`)).toHaveCount(0);
 
   /* Backspace at the start of the box: the chip, and the words widen again. */
   await box.press("Home");
@@ -131,7 +130,7 @@ test("a chip and words keep only the hits that carry the tag, and Backspace take
   await expect(hit("other")).toBeVisible();
 });
 
-test("Escape lets go of the words, then the tag, then the card; the chip's × says what it removes", async ({ page }) => {
+test("Escape lets go of the words, then the tag; the chip's × says what it removes", async ({ page }) => {
   const pricing = vault();
   const box = await ready(page, pricing);
   await box.fill(`#${pricing}`);
@@ -145,7 +144,8 @@ test("Escape lets go of the words, then the tag, then the card; the chip's × sa
   await expect(page.locator(`[data-dag-search-tag="${pricing}"]`)).toBeVisible();
   await box.press("Escape");
   await expect(page.locator("[data-dag-search-tag]")).toHaveCount(0);
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
+  /* A page stays: no third Escape shuts it, as the card's did. */
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
 
   await box.fill(`#${pricing}`);
   await box.press("Enter");
@@ -157,10 +157,7 @@ test("Escape lets go of the words, then the tag, then the card; the chip's × sa
 
   /* A `#` nothing matches says so, and Enter picks nothing. */
   await box.fill("#nothing-like-this");
-  await expect(page.locator("[data-dag-search-tags-empty]")).toHaveText("no tag matches “nothing-like-this”");
+  await expect(page.locator("[data-dag-search-tags-empty]")).toContainText("No tag matches “nothing-like-this”");
   await box.press("Enter");
   await expect(page.locator("[data-dag-search-tag]")).toHaveCount(0);
-  await box.press("Escape");
-  await box.press("Escape");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
 });

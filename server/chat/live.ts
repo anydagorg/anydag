@@ -16,13 +16,18 @@ import path from "node:path";
 import type { Context, Next } from "hono";
 
 import { effortFor } from "../../plugins/generate/llm";
+import { ASSISTANT, reportOf, stoppedWords } from "../../src/note/handoff";
+import { logParts } from "../../src/note/log";
+import { numberText, taskOf } from "../../src/note/task";
 import { titleOf } from "../../src/refs/extract";
 import type { Session } from "../context";
-import { bodyOf, err, mustExist } from "../http";
+import { giveBack, takeTask, withAssistant, type Handed } from "../handoff";
+import { bodyOf, err, mustExist, mustRead } from "../http";
 import { kindOf, leafOf } from "../names";
 import type { Vault } from "../vault";
 import type { Harness, HarnessEvent, McpCommand, Running } from "./harness";
 import { guessed, isUntitled, seeded, systemPrompt, titleFrom, UNTITLED, type Reach } from "./prompt";
+import { modelsFor } from "./models";
 import { installFsHooks, record, undo, type Op } from "./record";
 import { ChatStore, newId, validChatId } from "./store";
 import {
@@ -77,6 +82,8 @@ const WRITES = new Set([
   "/__board/event",
   "/__board/project",
   "/__board/task",
+  "/__board/task/plan",
+  "/__board/task/log",
   "/__board/quiz",
   "/__board/table",
   "/__board/transfer",
@@ -124,6 +131,8 @@ const ONE_DOC: Record<
   },
   "/__board/patch": async (q) => ({ name: q("name") ?? "", kind: "board" }),
   "/__board/task": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
+  "/__board/task/plan": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
+  "/__board/task/log": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
   "/__board/project": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
   "/__board/event": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
   "/__board/table": async (_q, body) => ({ name: nameIn((await body()).name), kind: "table" }),
@@ -180,6 +189,43 @@ interface Live {
    * does not change it alone. Nothing the agent does during the turn can move it.
    */
   subject: Subject | null;
+  /**
+   * The task this turn works, when the chat was started from it by *Hand to* (#733): fixed when the
+   * turn starts, like the subject. A turn that ends while the task is still the Assistant's hands it
+   * back, with what it did or why it stopped.
+   */
+  task: Subject | null;
+  /** The turn's end, kept so closing the app waits for the hand-back it writes. */
+  ending?: Promise<void>;
+}
+
+/** The app's home key for the tasks a turn on this machine is working, so one the app quit on is handed back. */
+const HANDS = "chat-task-hands";
+
+/** A task a turn is working, as the home remembers it: where, which, and the process running the turn. */
+interface Hand {
+  vault: string;
+  name: string;
+  id: string | null;
+  pid: number;
+}
+
+/** Whether a process is running: what says a hand-over in the home is another server's, not a lost one. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** What the brief of a task handed over says: its number and title, then its description — its text, without its log. */
+function briefOf(text: string, title: string): string {
+  const task = taskOf(text);
+  const head = `${task?.number !== undefined ? `${numberText(task.number)} ` : ""}${title}`;
+  const body = logParts(text).body.trim();
+  return body ? `${head}\n\n${body}` : head;
 }
 
 export interface AssistantOptions {
@@ -199,10 +245,15 @@ export class Assistant {
   private live = new Map<string, Live>();
   private listeners = new Map<string, Set<Listener>>();
   private port = 0;
+  private recovering: Promise<void> = Promise.resolve();
 
   constructor(private opts: AssistantOptions) {
     installFsHooks();
     this.store = new ChatStore(opts.session.home);
+    /* A task a turn on this machine was working when the app went away is handed back as soon as its
+       vault is open again: now, for the vaults open already, and later for one opened later. */
+    opts.session.onOpen(() => void this.recover());
+    void this.recover();
   }
 
   get s(): Session {
@@ -404,6 +455,7 @@ export class Assistant {
           ? null
           : await this.subjectOf(o.vault || home, o.subject.name, o.subject.kind);
     const mentions = o.mentions?.length ? await this.mentioned(o.vault || home, o.mentions) : [];
+    const task = await this.workedTask(was, subject);
     /* Looking the subject up handed the thread back: another turn may have started meanwhile. */
     busy();
     const file = this.store.update(root, chat, (m) => {
@@ -445,6 +497,7 @@ export class Assistant {
       waiting: new Map(),
       session: null,
       subject: meta.subject ?? null,
+      task,
     };
     this.live.set(chat, live);
     this.emit(chat, { type: "turn", turn: this.snapshot(live) });
@@ -460,6 +513,7 @@ export class Assistant {
     if (fresh) live.session = fresh;
     else live.session = resume ?? null;
 
+    this.remember(chat, live.task);
     const scratch = fs.mkdtempSync(path.join(this.opts.scratch ?? os.tmpdir(), `anydag-chat-${chat}-`));
     /* The chat keeps the scale's word (`max`), which is what its header shows; the harness gets
        what its provider calls it, and nothing when that provider has no such word. */
@@ -475,6 +529,7 @@ export class Assistant {
               ...this.reach(meta),
               subject: live.subject && { ...live.subject, home: live.subject.vault === meta.home },
               mentions,
+              task: live.task !== null,
             }),
             prompt: seeded(unseen, words),
             ...(resume ? { resume } : { fresh }),
@@ -485,13 +540,247 @@ export class Assistant {
         );
       } catch (e) {
         live.turn.steps.push({ kind: "error", text: (e as Error).message });
-        void this.end(live, { error: (e as Error).message }, scratch);
+        live.ending = this.end(live, { error: (e as Error).message }, scratch);
         return;
       }
-      void live.running.done.then((end) => this.end(live, end, scratch));
+      live.ending = live.running.done.then((end) => this.end(live, end, scratch));
     };
     run();
     return this.snapshot(live);
+  }
+
+  /* -- a task handed to the Assistant (#733) ------------------------------------------------- */
+
+  /**
+   * *Hand to the Assistant*: the task `name`, in the vault this request is scoped to, is the
+   * Assistant's — In progress, its `who:` naming it, its log saying so — and a turn starts in the chat
+   * tied to it, with the task's text as the brief. Sent back with a line (`text`), the line is written
+   * to the log first and is the next message of the same chat.
+   *
+   * **With no model set up, nothing is written**: the provider is checked, and the server's own
+   * port, before the task is touched, and the refusal (`no-model`, `no-server`) says what is missing.
+   * A turn that still fails to start hands the task straight back with why, so it never says it is
+   * being worked when nothing is working it.
+   */
+  async handTask(
+    name: string,
+    o: { text?: string; base?: string | null; provider?: Provider; model?: string; effort?: string | null } = {},
+  ): Promise<Handed & { chat: ChatMeta; turn: Turn }> {
+    const v = this.s.vault;
+    if (!this.port && !this.opts.mcp)
+      throw err(409, "The Assistant works in the app's own server: open the app, or `anydag serve`, and hand it over there.", {
+        code: "no-server",
+      });
+    const read = await mustRead(v, name, "note");
+    const was = taskOf(read.text);
+    if (!was) throw err(400, `\`${name}\` is not a task: only a task is handed over`);
+    const tied = this.taskChat(v, name);
+    if (tied && this.live.has(tied.id)) throw err(409, "The Assistant is working on this task already.", { code: "running" });
+    const { provider, model, effort } = await this.runOn(o, tied);
+
+    const handed = await takeTask(this.s, name, ASSISTANT, { text: o.text, base: o.base });
+    const title = oneLine(titleOf(read.text) || leafOf(name));
+    let chat: ChatMeta;
+    try {
+      chat = tied ?? this.create(v.id, { provider, model, ...(effort ? { effort } : {}), title });
+      if (!tied) chat = this.change(chat.id, v.id, (m) => (m.task = true));
+      const now = await mustRead(v, name, "note");
+      /* The first message is the task's text; sent back, it is the person's line, and the chat
+         already holds the rest. A tied chat that was deleted since starts again from the brief. */
+      const words = o.text && tied ? o.text : [briefOf(now.text, title), o.text].filter(Boolean).join("\n\n");
+      const turn = await this.say(chat.id, words, {
+        vault: v.id,
+        provider,
+        model,
+        effort: effort ?? null,
+        subject: { name, kind: "note" },
+      });
+      return { ...handed, chat: this.live.get(chat.id)?.meta ?? chat, turn };
+    } catch (e) {
+      /* Nothing is working the task: it comes back at once, saying why. */
+      await giveBack(this.s, name, { text: stoppedWords((e as Error).message) }).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /**
+   * What a hand-over runs on: what was asked, else the tied chat's own while its provider can still
+   * answer, else the first provider that can, with its default model.
+   */
+  private async runOn(
+    o: { provider?: Provider; model?: string; effort?: string | null },
+    tied: ChatMeta | null,
+  ): Promise<{ provider: Provider; model: string; effort?: string }> {
+    const at = await this.usable(o.provider ?? tied?.provider);
+    const kept = tied?.provider === at.provider ? tied : null;
+    const model = o.model || kept?.model || at.default;
+    const effort = o.effort === undefined ? kept?.effort : (o.effort ?? undefined);
+    return { provider: at.provider, model, ...(effort ? { effort } : {}) };
+  }
+
+  /**
+   * The task a turn works (#733): the chat's subject, when *Hand to* started the chat and the task is
+   * the Assistant's now. A word said in it after the task came back is a turn like any other's.
+   */
+  private async workedTask(was: ChatMeta, subject: Subject | null | undefined): Promise<Subject | null> {
+    /* `undefined` keeps the chat's subject, as the turn does. */
+    const about = subject === undefined ? was.subject : subject;
+    if (was.task !== true || about?.kind !== "note") return null;
+    return (await this.handedNow(about)) ? about : null;
+  }
+
+  /**
+   * The provider a task is handed to: the one asked for when it can answer, else the first that can.
+   * None — nothing installed, nothing signed in — is the refusal that says what is missing.
+   */
+  private async usable(asked?: Provider): Promise<{ provider: Provider; default: string }> {
+    const { providers } = await modelsFor(this.providers(), this.s.env, this.fake());
+    const wanted = asked ? providers.find((p) => p.provider === asked) : undefined;
+    const at = wanted?.available ? wanted : providers.find((p) => p.available);
+    if (at) return { provider: at.provider, default: at.default };
+    const why = (wanted ?? providers[0])?.why;
+    throw err(409, `No model is set up${why ? `: ${why}` : ""}. Set one up in Settings → AI, and hand it over again.`, {
+      code: "no-model",
+    });
+  }
+
+  /** The chat *Hand to* started for the task `name` in `v`, the newest when there are several. Reads, never writes. */
+  private taskChat(v: Vault, name: string): ChatMeta | null {
+    let file: string;
+    try {
+      file = v.fileOf(name, "note");
+    } catch {
+      return null;
+    }
+    for (const row of this.store.list(v.root, v.id, (id) => this.live.has(id))) {
+      if (!row.task) continue;
+      let same = false;
+      try {
+        same = v.fileOf(row.task, "note") === file;
+      } catch {
+        same = false;
+      }
+      if (!same) continue;
+      const meta = this.store.meta(v.root, row.id);
+      if (meta) return this.reachOf(meta, v.id);
+    }
+    return null;
+  }
+
+  /**
+   * The person takes the task back (`POST /__board/task/back`): the turn working it, if one is, is
+   * stopped. The task is already back by then, so the turn's end finds it handed to nobody and
+   * writes nothing more.
+   */
+  async released(vault: string, name: string): Promise<void> {
+    for (const [chat, l] of this.live) {
+      if (!l.task || l.task.vault !== vault) continue;
+      try {
+        const v = this.s.pick(vault).vault;
+        if (v.fileOf(l.task.name, "note") !== v.fileOf(name, "note")) continue;
+      } catch {
+        continue;
+      }
+      await this.stop(chat);
+    }
+  }
+
+  /**
+   * The end of a turn on a task: when the task is still the Assistant's, it is handed back — with the
+   * reply's last paragraph in its log when the turn finished, or why it did not. A task the person
+   * took back, or gave to someone else, meanwhile is left as it is.
+   */
+  private async handBack(live: Live): Promise<void> {
+    const task = live.task!;
+    const turn = live.turn;
+    const last = (kind: Step["kind"]) => [...turn.steps].reverse().find((st) => st.kind === kind);
+    const words = (st: Step | undefined): string => (st && (st.kind === "text" || st.kind === "error") ? st.text : "");
+    const text =
+      turn.status === "done"
+        ? (reportOf(words(last("text"))) ?? "Finished, and said nothing about it")
+        : stoppedWords(turn.status === "stopped" ? undefined : (live.broken ?? words(last("error"))));
+    try {
+      const now = (await this.refreshed(task)) ?? task;
+      await this.s.within(now.vault, async () => {
+        if (await withAssistant(this.s, now.name)) await giveBack(this.s, now.name, { text });
+      });
+    } catch (e) {
+      console.error(`anydag: chat ${turn.chat}: the task could not be handed back:`, e);
+    }
+    this.forget(turn.chat);
+  }
+
+  /** Whether `task` is handed to the Assistant now: its file says `who: assistant`. Reads, never writes. */
+  private async handedNow(task: Subject): Promise<boolean> {
+    try {
+      return await this.s.within(task.vault, () => withAssistant(this.s, task.name));
+    } catch {
+      return false;
+    }
+  }
+
+  /** The hand-overs a turn on this machine is working, from the app's home. A record that is not one is none. */
+  private hands(): Record<string, Hand> {
+    try {
+      const got = JSON.parse(this.s.home.get(HANDS) ?? "{}") as Record<string, Hand>;
+      return got && typeof got === "object" && !Array.isArray(got) ? got : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private setHands(next: Record<string, Hand>): void {
+    this.s.home.set(HANDS, Object.keys(next).length ? JSON.stringify(next) : null);
+  }
+
+  /** A turn starts working `task`: the home says so until it ends, so a quit in between is found. */
+  /** Note that this process works `task` in `chat`, for `recover` after a crash; nothing for no task. */
+  private remember(chat: string, task: Subject | null): void {
+    if (task) this.setHands({ ...this.hands(), [chat]: { vault: task.vault, name: task.name, id: task.id, pid: process.pid } });
+  }
+
+  private forget(chat: string): void {
+    const { [chat]: _gone, ...rest } = this.hands();
+    this.setHands(rest);
+  }
+
+  /**
+   * Hand back every task a turn on this machine was working when its process went away — the app
+   * quit or crashed mid-turn — and whose vault is open now. Only what this machine's home recorded is
+   * touched, only while that process is gone (another server on the same home may be running it),
+   * and only a task still handed to the Assistant: the person who took it back meanwhile keeps it.
+   * Not reading or opening a vault: the end of a hand-over the person started, which the app's
+   * closing cut short.
+   */
+  recover(): Promise<void> {
+    /* One at a time: the vault opening and the server starting can both ask at once. */
+    this.recovering = this.recovering
+      .then(() => this.recoverNow())
+      .catch((e) => console.error("anydag: the tasks a closed app left handed could not be handed back:", e));
+    return this.recovering;
+  }
+
+  private async recoverNow(): Promise<void> {
+    for (const [chat, h] of Object.entries(this.hands())) {
+      if (this.live.has(chat) || !h || typeof h.vault !== "string" || typeof h.name !== "string") continue;
+      if (h.pid !== process.pid && alive(h.pid)) continue;
+      try {
+        this.s.pick(h.vault);
+      } catch {
+        continue; // its vault is not open here yet: when it is
+      }
+      try {
+        const task = (await this.refreshed({ vault: h.vault, kind: "note", name: h.name, id: h.id ?? null, title: "" })) ?? null;
+        const name = task?.name ?? h.name;
+        await this.s.within(h.vault, async () => {
+          if (await withAssistant(this.s, name))
+            await giveBack(this.s, name, { text: stoppedWords("the app was closed while it worked") });
+        });
+      } catch (e) {
+        console.error(`anydag: chat ${chat}: the task it worked could not be handed back:`, e);
+      }
+      this.forget(chat);
+    }
   }
 
   /** The document `name` of `kind` in `vault` as a chat's subject, or the 404 for it. Writes nothing. */
@@ -670,6 +959,9 @@ export class Assistant {
     } catch (e) {
       console.error(`anydag: chat ${live.turn.chat}: the provider session could not be kept:`, e);
     }
+    /* The task it worked comes back before the turn stops running, so nothing reads a task still the
+       Assistant's with no turn working it. */
+    if (live.task) await this.handBack(live);
     this.live.delete(live.turn.chat);
     fs.rmSync(scratch, { recursive: true, force: true });
     this.emit(live.turn.chat, { type: "end", turn: live.turn });
@@ -902,7 +1194,12 @@ export class Assistant {
   }
 
   async close(): Promise<void> {
-    for (const chat of [...this.live.keys()]) await this.stop(chat);
+    for (const chat of [...this.live.keys()]) {
+      const ending = this.live.get(chat)?.ending;
+      await this.stop(chat);
+      /* The app is closing: the task a turn worked is handed back now, not on the next start. */
+      await ending?.catch(() => undefined);
+    }
     for (const h of Object.values(this.opts.harnesses)) await h?.close().catch(() => undefined);
   }
 }

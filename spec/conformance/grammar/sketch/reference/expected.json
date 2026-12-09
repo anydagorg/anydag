@@ -1,0 +1,131 @@
+{
+  "about": "The first `sketch` fence of the reference board `sketch.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "sketch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "welcome",
+      "kind": "text",
+      "title": "Welcome back",
+      "group": "phone",
+      "x": 24,
+      "y": 56,
+      "w": 272,
+      "line": 2
+    },
+    {
+      "id": "email",
+      "kind": "input",
+      "title": "you@example.com",
+      "group": "phone",
+      "x": 24,
+      "y": 112,
+      "w": 272,
+      "line": 3
+    },
+    {
+      "id": "pw",
+      "kind": "input",
+      "title": "Password",
+      "group": "phone",
+      "x": 24,
+      "y": 168,
+      "w": 272,
+      "line": 4
+    },
+    {
+      "id": "go",
+      "kind": "button",
+      "title": "Continue",
+      "group": "phone",
+      "x": 24,
+      "y": 232,
+      "w": 272,
+      "line": 5
+    },
+    {
+      "id": "forgot",
+      "kind": "text",
+      "title": "Forgotten it?",
+      "group": "phone",
+      "x": 24,
+      "y": 296,
+      "w": 272,
+      "line": 6
+    },
+    {
+      "id": "art",
+      "kind": "img",
+      "title": "Art",
+      "meta": "an illustration goes here",
+      "group": "empty",
+      "x": 24,
+      "y": 56,
+      "w": 272,
+      "h": 176,
+      "line": 9
+    },
+    {
+      "id": "sorry",
+      "kind": "text",
+      "title": "No sessions yet",
+      "group": "empty",
+      "x": 24,
+      "y": 256,
+      "w": 272,
+      "line": 10
+    },
+    {
+      "id": "start",
+      "kind": "button",
+      "title": "Start one",
+      "group": "empty",
+      "x": 24,
+      "y": 304,
+      "w": 272,
+      "line": 11
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "go"
+      },
+      "to": {
+        "node": "empty"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "signs in",
+      "line": 13
+    }
+  ],
+  "groups": [
+    {
+      "id": "phone",
+      "label": "Sign in",
+      "level": 0,
+      "shape": "group",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 456,
+      "line": 1
+    },
+    {
+      "id": "empty",
+      "label": "Nothing yet",
+      "level": 0,
+      "shape": "group",
+      "x": 384,
+      "y": 0,
+      "w": 320,
+      "h": 456,
+      "line": 8
+    }
+  ],
+  "diagnostics": []
+}

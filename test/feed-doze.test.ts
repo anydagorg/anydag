@@ -124,6 +124,20 @@ describe("the live channel in a hidden tab", () => {
     second();
   });
 
+  it("the server's `dag:resume` tells every listener what a resume after a doze does (#1067)", async () => {
+    const events = await import("@/board/events");
+    const heard: unknown[] = [];
+    let trees = 0;
+    const offA = events.onNote((c) => heard.push(c));
+    const offB = events.onBoards(() => trees++);
+    FakeSource.made[0].handlers.get("dag:resume")?.({ data: "null" } as MessageEvent<string>);
+    expect(heard).toEqual([{ name: "", sha1: "", resume: true }]);
+    expect(trees).toBe(1);
+    expect(FakeSource.made).toHaveLength(1);
+    offA();
+    offB();
+  });
+
   it("a resume concerns every file, and a change only its own", async () => {
     const { concerns } = await import("@/board/events");
     expect(concerns({ name: "", sha1: "", resume: true }, "plan")).toBe(true);

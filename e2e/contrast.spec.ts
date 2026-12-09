@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, boardId, openBoards } from "./boards";
+import { BOARDS, boardId, openSearch } from "./boards";
 import { auditContrast, type ContrastAudit } from "./contrast";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openDisplay, openTaskFilter } from "./header";
 
 /**
  * Text in the chrome, measured rather than eyeballed.
@@ -41,25 +42,28 @@ A paragraph about ${word}, long enough to be read.
 - second item
 `;
 
-const PROJECT = `---
-title: Contrast project
-project: active
+/* A project's name is the vault's to hold once, and the suite runs eight wide: each check's is its word. */
+const PROJECT = (word: string) => `---
+title: Contrast project ${word}
+kind: project
+state: active
 ---
 `;
 
-const TASK = `---
+const TASK = (word: string) => `---
 title: Contrast task
-status: todo
-project: active
+kind: task
+state: todo
+project: Contrast project ${word}
 ---
 What it is about.
 `;
 
-const EVENT = `---
+const EVENT = (word: string) => `---
 title: Contrast event
 start: 2031-03-12
 end: 2031-03-13
-project: active
+project: Contrast project ${word}
 ---
 What it is about.
 `;
@@ -79,9 +83,9 @@ test.beforeEach(({}, info) => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "plan.board.md"), BOARD(word));
   fs.writeFileSync(path.join(dir, "journal.note.md"), NOTE(word));
-  fs.writeFileSync(path.join(dir, "project.note.md"), PROJECT);
-  fs.writeFileSync(path.join(dir, "task.note.md"), TASK);
-  fs.writeFileSync(path.join(dir, "event.note.md"), EVENT);
+  fs.writeFileSync(path.join(dir, "project.note.md"), PROJECT(word));
+  fs.writeFileSync(path.join(dir, "task.note.md"), TASK(word));
+  fs.writeFileSync(path.join(dir, "event.note.md"), EVENT(word));
 });
 
 test.afterEach(() => {
@@ -131,30 +135,37 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / note`);
 
-    /* Search: the filter's placeholder, the count, the kind labels and the folder headings. */
-    await openBoards(page);
-    await page.locator("[data-dag-boards] input").fill(word);
+    /* Search: the page's query, the kind switch, the group headings and the passages. */
+    await openSearch(page, word);
     await expect(page.locator("[data-dag-hit]").first()).toBeVisible({ timeout: 15_000 });
-    await check(page, "[data-dag-boards]", `${theme} / search`, { placeholders: true });
+    await check(page, "[data-dag-search-page]", `${theme} / search`, { placeholders: true });
 
     /* Tasks: the groups, their counts, every row and the quick-add row. */
     await page.goto(`/?tasks=1&theme=${theme}`);
-    await page.locator("[data-dag-tasks-filter]").fill(folder);
+    await filterTasks(page, folder);
     await expect(page.locator(`[data-dag-task-row="${folder}/task"]`)).toBeVisible({ timeout: 15_000 });
+    /* The Filter card open, so its field's placeholder and its tag select are read too (#668). */
+    await openTaskFilter(page);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / tasks`, { placeholders: true });
 
-    /* The calendar: day names, the hour gutter, the Show menu and the items on the week. */
+    /* The calendar: day names, the hour gutter, the Display card and the items on the week. */
     const id = await boardId(page, project());
     await page.goto(`/?project=${id}&calendar=week&date=2031-03-15&theme=${theme}`);
     await expect(page.locator("[data-dag-calendar]")).toBeVisible();
     await expect(page.locator(`[data-dag-cal-item="${event()}"]`).first()).toBeVisible({ timeout: 15_000 });
-    await page.locator("[data-dag-calendar-show]").click();
-    await expect(page.locator("[data-dag-calendar-show-menu]")).toBeVisible();
+    await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / calendar`);
+
+    /* The week in hours (#743): the headings, the strip, the hour labels and the blocks, over or not. */
+    await page.locator('[data-dag-calendar-layout="week"] [data-dag-calendar-layout-choice="hours"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(`[data-dag-cal-hrs] [data-dag-cal-item="${event()}"]`).first()).toBeVisible();
+    await check(page, ".dag-shell", `${theme} / calendar in hours`);
+    await page.evaluate(() => localStorage.removeItem("dag:calendar-week-layout"));
   }
   expect(failures, "every page").toEqual([]);
 });

@@ -7,6 +7,7 @@
  *   a poll every thirty seconds — a lost poke costs one poll interval, never a change.
  * - **A push** on the vault's raw watcher (`subscribeRaw`), filtered by `syncs()`/`dirSyncs()`,
  *   handed to `engine.heard`, and debounced: two seconds of quiet, ten at most.
+ *   When the watcher may have missed changes (its queue overflowed, #1067), the push scans first.
  *
  * Load-bearing:
  * - **The loop never dies of a failure.** `ES_NETWORK` is `offline`, retried on a backoff; `ES_AUTH`
@@ -137,11 +138,16 @@ export interface LoopOptions {
 type State = SyncStatus["state"];
 
 /**
- * The first run of a link that brought files from the remote: every head, not the log, with the
- * vault's duplicate-id fixes held out of the files while they land — and for `merge`, then a scan
- * and a push of what this vault had. Repeated until it once succeeds; a resync is idempotent.
+ * The first run of a link. For `upload`, a scan and a sync. For a link that brought files from the
+ * remote: every head, not the log, with the vault's duplicate-id fixes held out of the files while
+ * they land — and for `merge`, then a scan and a push of what this vault had. Repeated until it once
+ * succeeds; a resync is idempotent. It is the one run that says how far it has got (`progress`).
  */
-export type First = "resync" | "merge";
+export type First = "upload" | "resync" | "merge";
+
+/** How often, at most, a first run's count is said on the feed. Its first and last steps are always said,
+    and a step held back is said when its turn comes, so a run that stalls shows where. */
+const COUNT_MS = 200;
 
 const REASONS = {
   auth: "The sync server no longer accepts this device: it was signed out or revoked. Pair it again to go on syncing.",
@@ -173,6 +179,9 @@ export class SyncLoop {
   private wantScan = false;
   private wantLoud = false;
   private first: First | null = null;
+  private progress: { done: number; total: number } | null = null;
+  private countedAt = 0;
+  private late: unknown = null;
 
   private quiet: unknown = null;
   private most: unknown = null;
@@ -203,13 +212,33 @@ export class SyncLoop {
       remote,
       device: { id: o.pairing.device.id, name: o.pairing.device.name },
       types: o.vault.types,
+      onProgress: (done, total) => this.counted(done, total),
     });
+  }
+
+  /** A first run's step: kept for the status, and said when the last one said is old enough. */
+  private counted(done: number, total: number): void {
+    if (this.first === null) return;
+    this.progress = total > 0 ? { done, total } : null;
+    const wait = this.countedAt + COUNT_MS - Date.now();
+    if (done > 0 && done < total && wait > 0) this.late ??= this.tune.setTimeout(() => this.sayCount(), wait);
+    else this.sayCount();
+  }
+
+  private sayCount(): void {
+    if (this.late !== null) this.tune.clearTimeout(this.late);
+    this.late = null;
+    this.countedAt = Date.now();
+    this.say();
   }
 
   /** Watch, poke, poll, and catch up — the catch-up is what the promise is. */
   async start(first: First | null = null): Promise<void> {
     this.first = first;
-    this.unwatch = await this.vault.subscribeRaw((rels) => this.changed(rels));
+    this.unwatch = await this.vault.subscribeRaw(
+      (rels) => this.changed(rels),
+      () => this.missed(),
+    );
     if (this.stopped) {
       this.unwatch();
       return;
@@ -239,6 +268,7 @@ export class SyncLoop {
       pending: this.engine.pending(),
       conflicts: this.engine.conflicts(),
       last: this.state.get("last"),
+      ...(this.progress ? { progress: this.progress } : {}),
     };
   }
 
@@ -246,8 +276,8 @@ export class SyncLoop {
   async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true;
-    for (const t of [this.quiet, this.most, this.poll, this.retry]) if (t !== null) this.tune.clearTimeout(t);
-    this.quiet = this.most = this.poll = this.retry = null;
+    for (const t of [this.quiet, this.most, this.poll, this.retry, this.late]) if (t !== null) this.tune.clearTimeout(t);
+    this.quiet = this.most = this.poll = this.retry = this.late = null;
     for (const s of [...this.sleeps]) {
       this.tune.clearTimeout(s.t);
       s.done();
@@ -281,7 +311,11 @@ export class SyncLoop {
     if (this.stopped) return;
     if (loud || this.now !== "idle") this.set("syncing", this.now === "paused" || this.now === "error" ? this.reason : null);
     try {
-      if (this.first) {
+      if (this.first === "upload") {
+        await this.engine.scan();
+        await this.engine.syncOnce();
+        this.first = null;
+      } else if (this.first) {
         this.vault.holdFixes(true);
         try {
           await this.engine.resync();
@@ -296,8 +330,10 @@ export class SyncLoop {
         await this.engine.syncOnce();
       }
       this.failures = 0;
+      this.progress = null;
       this.set("idle", null);
     } catch (e) {
+      this.progress = null;
       if (this.stopped) return;
       this.failed(e);
     }
@@ -353,6 +389,16 @@ export class SyncLoop {
         this.arm();
       },
     );
+  }
+
+  /**
+   * The watcher may have missed changes (#1067): which paths moved is unknown, so the next run scans
+   * the vault first. It waits for the quiet like any push — a missed change comes in a burst.
+   */
+  private missed(): void {
+    if (this.stopped) return;
+    this.wantScan = true;
+    this.arm();
   }
 
   /** Something changed here: say `pending`, and push after the quiet (or at the most). */

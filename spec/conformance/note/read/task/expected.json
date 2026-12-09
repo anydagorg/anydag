@@ -1,0 +1,22 @@
+{
+  "about": "A task: `kind: task`, its `number:`, a `state:` with its lenient spelling, `due:`, `start:`, `priority:` and `who:` (#716).",
+  "bom": false,
+  "frontmatter": "title: Ship\nkind: task\nnumber: 31\nstate: In progress\ndue: 2026-10-03\nstart: 2026-10-01\npriority: HIGH\nwho: claude-code",
+  "body": "\n- [x] one\n- [ ] two\n",
+  "title": "Ship",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "in-progress",
+    "number": 31,
+    "priority": "high",
+    "due": "2026-10-03",
+    "start": "2026-10-01",
+    "who": "claude-code"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -6,6 +6,8 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createApp } from "../../server/app";
+import { Session } from "../../server/context";
 import { Home } from "../../server/home";
 import {
   type Answer,
@@ -237,5 +239,48 @@ describe("Practice over a Home", () => {
     expect(aliveOf(after).get(qid)).toEqual(new Set(["q1"]));
     expect(pool(p.records(), 2, aliveOf(after))).toEqual([]);
     expect(p.records(qid)[qid]!.q2!.wrong).toBe(1);
+  });
+});
+
+describe("POST /api/practice", () => {
+  let env: Env | null = null;
+  afterEach(async () => {
+    await env?.cleanup();
+    env = null;
+    sweepTemps();
+  });
+
+  const serve = () => {
+    env = makeEnv();
+    const app = createApp({ session: new Session(env.home, env.vault, "test"), token: "t", page: null });
+    const headers = { "content-type": "application/json", "x-anydag-token": "t", host: "127.0.0.1" };
+    const at = `http://127.0.0.1/api/practice?vault=${env.vault.id}`;
+    return {
+      post: (events: Answer[]) => app.request(at, { method: "POST", headers, body: JSON.stringify({ events }) }),
+      read: async () => (await (await app.request(at, { headers })).json()) as { pool: { quiz: string; question: string }[] },
+    };
+  };
+
+  /* #931: a folder's run queues answers to two quizzes in one batch; one is deleted before it is sent. */
+  it("records the answers to the quizzes still there when one in the batch was deleted, and names it", async () => {
+    const { post, read } = serve();
+    const a = await env!.vault.create("joins", "quiz", QUIZ.replace("## Two?", "## Two? {#q2}"));
+    const b = await env!.vault.create("windows", "quiz", QUIZ.replace("## Two?", "## Two? {#q2}"));
+    const ids = (await env!.vault.tree()).ids;
+    const [ia, ib] = [ids[a]!, ids[b]!];
+    await env!.vault.trash(b, "quiz");
+    const r = await post([miss("q2", "quiz", ia), miss("q2", "quiz", ib)]);
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as { stats: Record<string, unknown>; gone: string[] };
+    expect(body.gone).toEqual([ib]);
+    expect(Object.keys(body.stats)).toEqual([ia]);
+    expect((await read()).pool.map((e) => [e.quiz, e.question])).toEqual([[ia, "q2"]]);
+  });
+
+  it("refuses a batch that names no quiz the vault lists, and records nothing", async () => {
+    const { post, read } = serve();
+    const r = await post([miss("q2", "quiz", "qz0000dead")]);
+    expect(r.status).toBe(404);
+    expect((await read()).pool).toEqual([]);
   });
 });

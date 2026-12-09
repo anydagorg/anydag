@@ -17,6 +17,8 @@
  * file's text, so nothing here is a write, and a reload simply drops it.
  */
 
+import type { Task } from "../note/task";
+import { nameMap } from "./nameMap";
 import type { BoardTree, FileKind } from "./useBoard";
 
 /* `ui/tree.ts`'s two, restated rather than imported upward into the board layer. */
@@ -29,8 +31,9 @@ export type Guess =
   | { op: "move"; kind: FileKind; from: string; to: string }
   /** A file gone to the trash. */
   | { op: "remove"; kind: FileKind; name: string }
-  /** A file being made, with the title it will carry. */
-  | { op: "add"; kind: FileKind; name: string; title: string }
+  /** A file being made, with the title it will carry — and, for a task, what the list will say of it,
+      so a count of the tasks in a state moves with the row (#730). */
+  | { op: "add"; kind: FileKind; name: string; title: string; task?: Task }
   /** A file called something else; its name follows, when it does, once the server answers. */
   | { op: "title"; kind: FileKind; name: string; title: string }
   | { op: "folder-move"; from: string; to: string }
@@ -118,7 +121,7 @@ function renamed(t: Mutable, kind: FileKind, from: string, to: string | null): v
   for (const key of MAPS) {
     const map = t[key] as Record<string, unknown> | undefined;
     if (!map || !(from in map)) continue;
-    const next: Record<string, unknown> = { ...map };
+    const next = nameMap(map);
     if (to !== null) next[to] = next[from];
     delete next[from];
     (t as Record<string, unknown>)[key] = next;
@@ -129,6 +132,15 @@ const under = (name: string, path: string) => name === path || name.startsWith(`
 
 /* A name some file already has. Every kind is one namespace, so a note's name is a board's too. */
 const taken = (t: Mutable, name: string) => (Object.values(LISTS) as (typeof LISTS)[FileKind][]).some((l) => t[l].includes(name));
+
+/* A file being made: its row, its title, and a task's facts when it is one. */
+function added(t: Mutable, g: Guess & { op: "add" }): void {
+  const list = LISTS[g.kind];
+  if (t[list].includes(g.name)) return;
+  t[list] = [...t[list], g.name];
+  t.titles = nameMap(t.titles, { [g.name]: g.title });
+  if (g.task) t.tasks = nameMap(t.tasks, { [g.name]: g.task });
+}
 
 function apply(t: Mutable, g: Guess): void {
   switch (g.op) {
@@ -141,16 +153,12 @@ function apply(t: Mutable, g: Guess): void {
     case "remove":
       renamed(t, g.kind, g.name, null);
       return;
-    case "add": {
-      const list = LISTS[g.kind];
-      if (t[list].includes(g.name)) return;
-      t[list] = [...t[list], g.name];
-      t.titles = { ...t.titles, [g.name]: g.title };
+    case "add":
+      added(t, g);
       return;
-    }
     case "title":
       if (!t[LISTS[g.kind]].includes(g.name)) return;
-      t.titles = { ...t.titles, [g.name]: g.title };
+      t.titles = nameMap(t.titles, { [g.name]: g.title });
       return;
     case "folder-move":
       /* A folder is never merged into one that exists — the server refuses it — and guessing it

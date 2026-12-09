@@ -1,0 +1,15 @@
+{
+  "about": "Keys the format does not know are part of the frontmatter and are carried by every writer.",
+  "bom": false,
+  "frontmatter": "title: Plan\ncustom: [1, 2]\nnested:\n  a: b",
+  "body": "\nBody.\n",
+  "title": "Plan",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

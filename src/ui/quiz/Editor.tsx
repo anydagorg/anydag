@@ -26,7 +26,6 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
 
 import { preloadFieldEditor } from "@/blocks";
@@ -54,6 +53,7 @@ import { ownAssets } from "@/render/assets";
 import { useAi } from "@/settings/useAi";
 import { Button, IconButton, Switch } from "@/ui/controls";
 import { startDrag } from "@/ui/pointerDrag";
+import { StateForm } from "@/ui/StateForm";
 
 import { addCards } from "./generate";
 import { GenerateCards } from "./GenerateCards";
@@ -971,7 +971,6 @@ export function QuizEditor({
   onChange,
   target = null,
   onTargetShown,
-  children,
 }: {
   /** The quiz's name: where its pictures are stored and found. */
   name: string;
@@ -985,7 +984,6 @@ export function QuizEditor({
    */
   target?: string | null;
   onTargetShown?(): void;
-  children?: ReactNode;
 }) {
   const quiz = useMemo(() => parseQuiz(text), [text]);
   const shuffleNote = useId();
@@ -1214,12 +1212,11 @@ export function QuizEditor({
   return (
     <FieldHostContext.Provider value={host}>
       <div className="dag-quiz" data-dag-quiz-editor="" ref={root}>
-        <div className="dag-quiz__bar">{children}</div>
         <RichField
           variant="block"
           label="Description"
           shown
-          note="optional, shown beside each question in a run"
+          note="optional, shown under About in a run"
           placeholder="What this quiz is about"
           md={quiz.description}
           className="dag-quiz__description"
@@ -1267,12 +1264,16 @@ export function QuizEditor({
           }}
         />
         {quiz.questions.length === 0 ? (
-          /* An empty quiz opens on the choice itself: the four kinds, each saying what the learner does. */
-          <section className="dag-quiz__first" data-dag-quiz-first="" aria-labelledby="dag-quiz-first-title">
-            <h2 className="dag-quiz__first-title" id="dag-quiz-first-title">
-              Add the first question
-            </h2>
-            <p className="dag-quiz__first-hint">Choose what the learner will do. You can change it later.</p>
+          /* An empty quiz says so in the one state form (#680), and opens on the choice itself: the
+             four kinds, each saying what the learner does. Choosing one writes the first question,
+             its prompt ready to type. */
+          <StateForm
+            heading="h2"
+            title="No questions yet"
+            sentence="Add the first one: choose what the learner will do. You can change it later."
+            data={{ "data-dag-quiz-first": "" }}
+            className="dag-quiz__first"
+          >
             <div className="dag-quiz__first-kinds">
               {KINDS.map((k) => (
                 <KindTile key={k.kind} kind={k.kind} attrs={{ "data-dag-quiz-add-kind": k.kind }} onPick={() => add(k.kind)} />
@@ -1289,7 +1290,7 @@ export function QuizEditor({
                 Or generate flashcards from a topic or a note
               </Button>
             ) : null}
-          </section>
+          </StateForm>
         ) : null}
         <div className="dag-quiz__list" ref={list}>
           {rows.map(({ q, i, key, shown }) => {

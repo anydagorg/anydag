@@ -30,14 +30,21 @@ test.beforeEach(({}, info) => {
 });
 test.afterEach(() => fs.rmSync(file, { force: true }));
 
+/* The lockup is the read-only view's, at the left of its bar: the rows above the editing page carry
+   none (#667), and since #995 neither does the sidebar, whose head is the vault's menu (decision
+   9.1); the Home place is the way home there. A link opened with `?view=1` is where somebody who
+   has never seen the app meets it, so that is where it says its name. */
+const LOCKUP = ".dag-view-bar .dag-lockup";
+
 async function open(page: Page) {
-  await page.goto(`/?board=${name}`);
+  await page.goto(`/?board=${name}&view=1`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  await expect(page.locator(LOCKUP)).toBeVisible();
 }
 
 test("the name is beside the mark in the top left", async ({ page }) => {
   await open(page);
-  const lockup = page.locator(".dag-toolbar .dag-lockup");
+  const lockup = page.locator(LOCKUP);
   await expect(lockup).toBeVisible();
   await expect(lockup.locator(".dag-lockup__name")).toHaveText("AnyDag");
 
@@ -66,7 +73,7 @@ test("the lockup keeps the asset's two ratios at either size", async ({ page }) 
       };
     }, sel);
 
-  const bar = await read(".dag-toolbar .dag-lockup");
+  const bar = await read(LOCKUP);
   expect(bar.mark).toBe(20);
   expect(bar.font).toBeCloseTo((20 * 44) / 64, 2);
   expect(bar.gap).toBeCloseTo((20 * 22) / 64, 2);
@@ -93,6 +100,6 @@ test("a snapshot has no chrome, so the reference baselines never see any of this
      whole commit rests on: none of the 45 reference screenshots may move because of a wordmark. */
   await page.goto(`/?board=${name}&snapshot=1`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
-  await expect(page.locator(".dag-toolbar")).toHaveCount(0);
+  await expect(page.locator("[data-dag-pageheader]")).toHaveCount(0);
   await expect(page.locator(".dag-lockup")).toHaveCount(0);
 });

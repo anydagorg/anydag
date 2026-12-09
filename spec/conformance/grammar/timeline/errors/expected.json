@@ -1,0 +1,47 @@
+{
+  "about": "A milestone, an open range, a date that is not one, and a range that ends before it starts.",
+  "model": "graph",
+  "type": "timeline",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "t1",
+      "kind": "step",
+      "title": "Milestone",
+      "meta": "2026-01-01",
+      "group": "s0",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "edges": [],
+  "groups": [
+    {
+      "id": "s0",
+      "label": "S",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 1
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 3,
+      "col": 1,
+      "code": "E_BAD_DATE",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "col": 15,
+      "code": "E_BAD_DATE",
+      "severity": "error"
+    },
+    {
+      "line": 5,
+      "code": "E_BAD_DATE",
+      "severity": "error"
+    }
+  ]
+}

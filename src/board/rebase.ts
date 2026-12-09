@@ -1,4 +1,5 @@
 import { lcs } from "../note/lcs";
+import type { AttrValue, Attrs } from "./attrs";
 import { locateItems } from "./locate";
 import type { PatchOp } from "./patch";
 import { isItemType } from "./types";
@@ -21,6 +22,18 @@ import { isItemType } from "./types";
  * that would not merge. The caller sends nothing then and says so: the other writer's text is
  * already the file, and overwriting it is the one thing this exists to stop.
  *
+ * **An attribute is a field, and two changes to one field are a conflict too** (#847). An `attrs` op
+ * names the keys it sets, so the other writer's *other* keys stay; but a key the other writer changed
+ * as well — the title retyped in the panel while an agent retitled the item — was simply written over
+ * theirs, and nobody was told. So each key the op sets is compared: the item's value in the text the
+ * edit started from, and in the 409's text. A key they left alone is the edit's to set, and a key both
+ * set to the same value is one change; a key they set to something else refuses the item, like a body
+ * whose lines collided.
+ *
+ * **Unless the person says their own is the one to keep** (#846, *Keep mine*): `mine` takes the edit's
+ * side wherever the two overlap, and still keeps what the other writer did elsewhere in the item —
+ * an agent's new line is not part of what collided, and is not thrown away with it.
+ *
  * No browser, no React, no `@/` aliases: the server bundles `src/board/`.
  */
 
@@ -33,13 +46,38 @@ const MAX_LINES = 3000;
 const bodyOf = (op: PatchOp): { id: string; body: string } | null =>
   "body" in op && typeof op.body === "string" ? { id: op.id, body: op.body } : null;
 
-/** `ops`, written against `from`, made into what to send against `onto`. */
-export function rebaseOps(ops: PatchOp[], from: string, onto: string): Rebased {
-  if (from === onto || !ops.some(bodyOf)) return { ok: true, ops };
-  const bodies = (text: string) => new Map(locateItems(text, isItemType).items.map((it) => [it.id, it.body]));
-  const was = bodies(from);
-  const now = bodies(onto);
+/** The ops that set attributes: every `SetOp` with any. */
+const attrsOf = (op: PatchOp): { id: string; attrs: Record<string, AttrValue | null> } | null =>
+  "attrs" in op && op.attrs && "id" in op ? { id: op.id, attrs: op.attrs } : null;
+
+/** A key both sides set differently: the other writer changed it, and not to what the edit sets. */
+const fieldCollides = (set: Record<string, AttrValue | null>, was: Attrs, now: Attrs): boolean =>
+  Object.entries(set).some(([key, value]) => {
+    const before = was.map[key] ?? null;
+    const theirs = now.map[key] ?? null;
+    return before !== theirs && theirs !== (value ?? null);
+  });
+
+/** `ops`, written against `from`, made into what to send against `onto`; `mine` wins where the two overlap. */
+export function rebaseOps(ops: PatchOp[], from: string, onto: string, mine = false): Rebased {
+  if (from === onto || !ops.some((op) => bodyOf(op) || attrsOf(op))) return { ok: true, ops };
+  const items = (text: string) => new Map(locateItems(text, isItemType).items.map((it) => [it.id, it]));
+  const wasItems = items(from);
+  const nowItems = items(onto);
   const refused: string[] = [];
+  /* A field both set differently (#847): their value is the file, and the edit's is not sent — unless
+     the person chose their own to win (`mine`, *Keep mine*). An item the other writer removed is the patch's own
+     to refuse, as it always was. */
+  if (!mine)
+    for (const op of ops) {
+      const set = attrsOf(op);
+      if (!set) continue;
+      const was = wasItems.get(set.id);
+      const now = nowItems.get(set.id);
+      if (was && now && fieldCollides(set.attrs, was.attrs, now.attrs) && !refused.includes(set.id)) refused.push(set.id);
+    }
+  const was = new Map([...wasItems].map(([id, it]) => [id, it.body]));
+  const now = new Map([...nowItems].map(([id, it]) => [id, it.body]));
   const out = ops.map((op): PatchOp => {
     const set = bodyOf(op);
     if (!set) return op;
@@ -49,9 +87,9 @@ export function rebaseOps(ops: PatchOp[], from: string, onto: string): Rebased {
        place too — writing it back would bring back what they deleted. */
     if (base === undefined) return op;
     const theirs = now.get(set.id);
-    const merged = theirs === undefined ? null : mergeBody(base, set.body, theirs);
+    const merged = theirs === undefined ? null : mergeBody(base, set.body, theirs, mine);
     if (merged === null) {
-      refused.push(set.id);
+      if (!refused.includes(set.id)) refused.push(set.id);
       return op;
     }
     return merged === set.body ? op : { ...op, body: merged };
@@ -99,9 +137,10 @@ const same = (x: Edit, y: Edit): boolean =>
  * range, or two different insertions at the same place. Two sides making the same edit is one edit,
  * so a line both deleted is deleted once.
  *
- * `null` is a real conflict.
+ * `null` is a real conflict — unless `keepMine`, which keeps `ours` where the two overlap and the other
+ * writer's edits everywhere else.
  */
-export function mergeBody(base: string, ours: string, theirs: string): string | null {
+export function mergeBody(base: string, ours: string, theirs: string, keepMine = false): string | null {
   if (ours === theirs || theirs === base) return ours;
   if (ours === base) return theirs;
   const a = base.split("\n");
@@ -110,12 +149,13 @@ export function mergeBody(base: string, ours: string, theirs: string): string | 
   if (Math.max(a.length, o.length, t.length) > MAX_LINES) return null;
 
   const mine = editsOf(a, o);
-  const other = editsOf(a, t).filter((e) => !mine.some((m) => same(m, e)));
-  for (const m of mine)
-    for (const e of other) {
-      const inserts = m.start === m.end && e.start === e.end;
-      if (inserts ? m.start === e.start : m.start < e.end && e.start < m.end) return null;
-    }
+  const overlap = (m: Edit, e: Edit): boolean => {
+    const inserts = m.start === m.end && e.start === e.end;
+    return inserts ? m.start === e.start : m.start < e.end && e.start < m.end;
+  };
+  let other = editsOf(a, t).filter((e) => !mine.some((m) => same(m, e)));
+  if (keepMine) other = other.filter((e) => !mine.some((m) => overlap(m, e)));
+  else if (mine.some((m) => other.some((e) => overlap(m, e)))) return null;
 
   /* By where they start; at one place, an insertion before the range that starts there. */
   const all = [...mine, ...other].sort((x, y) => x.start - y.start || x.end - x.start - (y.end - y.start));

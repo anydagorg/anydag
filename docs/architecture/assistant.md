@@ -8,31 +8,50 @@ A chat about the vault, run on the person's **own** Claude Code,
 OpenCode or Codex — their subscription, signed in on this machine — that answers with `dag:` citations and
 makes and reorganises documents. There is no Ask/Edit switch: the chat's own vault is always read and
 change, every change can be undone, and the scope menu grants another vault Read or Read and change
-(#75). A panel down the right of any page (`space A`, the top
-bar's sparkle) and a full page at `?chat=<id>|new|1` with every chat down the side and the
-chat's change blocks in a Changes column.
+(#75). A panel down the right of any page (`space A`, the window
+row's *Assistant*) and a full page at `?chat=<id>|new|1`. **The page is the chat in the reading column
+under the page's corner, with the field at its foot** (#680, decision 2.4; #1150): the tab says the
+chat's name — renamed from the corner, through `Toolbar`'s `onRename`, which the lock does not take — and has
+*Chats*, every past one in a popover, and *New chat*; *Delete the chat* is in More and asks first.
+**The chat's change blocks are the page's Details** (`src/assistant/Changes.tsx`), drawn in the side
+panel through `DetailsSlot`: open by itself over 1100px, as the column it replaced was, shut below
+until `Ctrl/⌘+Shift+\` or the *Details* row of the corner's `⋯` opens it, and refused there until the first message. **The panel is a tenant of the side panel** (#669,
+decision 2.4; *The side panel* in [`sidebar.md`](sidebar.md)): it shares the window's one right-hand
+column with Details, one at a time, so opening it shuts Details and Details opening shuts it. It has
+no row in the sidebar; its full page is the panel's *Open in Assistant* (`data-dag-assistant-panel-page`)
+or find and run. **Its conversation lives above the panel**: the chat it shows is `panelState`'s, so
+closing it — or Details taking the column — and opening it again on the same document shows the same
+chat, which is read back from the server with any turn still running.
 
-**It can be turned off** from Settings → AI (#296), alone or with every AI feature: the sidebar
-row, the sparkle, `space A` and the panel go, and `?chat=` opens home. See *Turning AI off* in
-[`settings.md`](settings.md).
+**It is off until a person turns AI on** (#1066): a fresh install has no *Assistant* in the window
+row, `space A` and `Ctrl/⌘+J` do nothing of AnyDag's, find and run does not list it, and `?chat=`
+opens home. Settings → AI's master switch brings it, and it can be turned off again there (#296),
+alone or with every AI feature. See *Turning AI off* in [`settings.md`](settings.md).
 
-**The panel's width is pulled at its left edge and remembered.** A 24px grip on the edge — the
-sidebar's shape, a hairline drawn on the border it moves — follows the pointer while it is held and
-settles into `dag:assistant-w` when it is let go; a double-click puts it back to the default 380px.
-`src/assistant/width.ts` owns the range (320–720px, and never more than half the window). For the
-length of the gesture the width is painted as `--assistant-w` on the panel rather than set in React
-state, so the page beside it reflows through the shell's flex row without re-rendering the chat, and
-`App`'s ResizeObserver on `.dag-viewport` moves the canvas's published box with it. The grip is a
-focusable `separator`: Left widens and Right narrows (Shift takes a longer step), and `useEditor`'s
-capture handler leaves its arrows alone (`[data-dag-assistant-grip]`) so a board's selection is not
-nudged instead. The width is the person's, in `PREF_KEYS` beside the inspector's, so a reload reads
-it back; under 720px the panel is the window and the grip is not drawn.
+**The panel's width is the side panel's** (`src/ui/SidePanel.tsx`, `src/ui/sidePanelWidth.ts`): one
+width for both tenants, 360px by default, pulled at the frame's left edge — a 24px grip, the
+sidebar's shape, a hairline drawn on the border it moves — and settled into `dag:side-panel-w` when
+it is let go; a double-click puts it back to the default. The range is 320–720px, and never more than
+half the window. For the length of the gesture the width is painted as `--sidepanel-w` on the frame
+rather than set in React state, so the page beside it reflows through the flex row without
+re-rendering the chat, and `App`'s ResizeObserver on `.dag-viewport` moves the canvas's published box
+with it. The grip is a focusable `separator`: Left widens and Right narrows (Shift takes a longer
+step), and `useEditor`'s capture handler leaves its arrows alone (`[data-dag-sidepanel-grip]`) so a
+board's selection is not nudged instead. Under 720px the panel is the window and the grip is not
+drawn. At 360px the composer's foot is a good deal short of its three choices' natural widths, so the
+model's name takes the room first (#863): the vault chip and the effort give up theirs down to a floor
+that keeps their marks whole, and the model button drops the provider's mark (the name carries the
+harness in its tooltip and label). The model's name is told from its end — the first word never
+shortens (*Sonnet*), and the words after it (*5.5*, *Flash*) go whole, one at a time, when there is no
+room (`.dag-modelpicker__tail` in `01-base.css`: a one-line box whose words wrap out of sight, never
+half a word). The button's accessible name and tooltip carry the whole name.
 
-**The page with no chat is a welcome, not an empty thread.** `?chat=new`, or `?chat=1` in a vault
-with none, draws a short greeting with the composer centred under it, focused, and no title:
-the history's New chat row is the only control that says those words. The first message makes the
-chat, the URL becomes its id, and the page turns into the ordinary thread with the heading showing
-its title and the composer at the foot. **The history is every open vault's**, not only this tab's:
+**The page with no chat is a greeting, not an empty thread.** `?chat=new`, or `?chat=1` in a vault
+with none, says one sentence about what can be asked, in the state form, over the composer, focused;
+the header says *Assistant*. The first message makes the chat, the URL becomes its id, the header
+takes its title and the thread takes the sentence's place. The composer is the same element
+throughout (`ChatSurface` keeps one shape on the page), so nothing re-mounts it under a hand: the
+panel keeps its centred welcome. **The history is every open vault's**, not only this tab's:
 `listChats` asks `/__board/chats?all=1`, so a chat started from the panel of a note in another
 vault is there, and its row names that vault. `Assistant.locate` finds a chat by its id in any open
 vault when the one this tab names does not hold it, which is what lets such a row open and keep
@@ -42,7 +61,7 @@ working.
 document it was chosen on: closing the panel and opening it again on the same document keeps it,
 and moving to another document — another file, a list, Home — starts a new one. So the sparkle on a
 note cannot continue a conversation about another file by mistake, while the older chats stay one
-click away in the page's history, which is never filtered by document. **Opening the panel writes
+click away in the page's *Chats*, which is never filtered by document. **Opening the panel writes
 nothing**: the chat is made by its first message (or by a grant), so an empty one is never saved.
 What the panel holds lives in `src/assistant/panelState.ts` for this window only; a reload starts
 again on a new chat, and none of it is a preference (`test/prefs.test.ts`).
@@ -88,6 +107,42 @@ The chip is `src/assistant/DocChip.tsx`, which knows nothing about why it names 
 subject is a `data-dag-chat-subject` attribute its caller puts on it — so the subject and every `@`
 mention a message carries draw the same chip.
 
+**A chat tied to a task** (#733, *A task handed to an agent* in `tasks-projects-calendar.md`).
+*Hand to the Assistant* on a task (`POST /__board/task/hand`) is a chat whose subject is the task and
+whose `chat.json` says `task: true` (`ChatMeta.task`); the listing gives it as the row's `task`, the
+task's note's name, so the page finds the chat a task has (*Open the chat*). One task has one chat:
+handing it over again, or *Send back…*, continues it, with the line sent as the next message; the
+first message is the brief — the task's number and title, then its description without the log.
+
+- **The order is check, write, then run.** The route refuses before writing a byte when there is no
+  model to run on (409 `no-model`, the sentence the model picker would say), no server port (409
+  `no-server`) or a turn already running in the tied chat (409 `running`); then it writes the task
+  over to `who: assistant` (`takeTask`), and only then starts the turn. A turn that cannot start hands
+  the task straight back saying why.
+- **A turn is tied only while the file says so.** `say()` reads the task when the turn starts:
+  `Live.task` is set only when the chat is a task's and the file's `who:` is `assistant` now, so a
+  message typed in the chat after the task came back is an ordinary turn and hands nothing back. The
+  system prompt adds *This chat works a task* (`taskLines`, `server/chat/prompt.ts`): read the task
+  and its log, add lines with `task_log`, never change its state or `who:`, and end with a short
+  paragraph of what was done. `/__board/task/log` is in `ONE_DOC`, so a line in the subject's log
+  needs no approval; anything outside the task still asks, as in every chat with a subject.
+- **The turn's end hands the task back**, in `end()`, before the turn is dropped: the reply's last
+  paragraph made one plain line (`reportOf`, 280 characters at most) is the log's line, then the
+  task is In review (`giveBack`). Stopped is *Stopped before it finished*; failed says the error
+  after it. The person's *Take back* (`POST /__board/task/back`) writes the hand-back itself and
+  stops the turn (`released`), which then finds the task no longer the Assistant's and writes nothing.
+- **Nothing is left handed to nobody.** `close()` waits for each stopped turn's hand-back, so quitting
+  the app hands a worked task back. A crash cannot, so the server keeps the tasks it is working in
+  its home (`chat-task-hands`: the vault, the task, the chat and this process's pid). When a vault
+  opens (`Session.onOpen`, and at start), a task listed there whose process is gone and whose file
+  still says `assistant` is handed back *Stopped before it finished: the app was closed while it
+  worked*. A pid still alive is another server's turn and is left alone. This is the one write a
+  vault's opening can cause, and it only finishes a hand-over the person started; a vault opened
+  with no such task writes nothing.
+- **An outside agent cannot use the Assistant's name, nor the chat the person's**: `task_take`
+  refuses `assistant`, and `task_take` and `task_hand_back` are in `NEVER_IN_CHAT` — the Assistant
+  is handed and handed back by the app, never by its own tools.
+
 **A message can name a document with `@`** (#324). Typing `@` at the start of a word opens the
 vault's documents, filtered by what follows it with the reference picker's ranking — `rank` in
 `src/refs/rank.ts`, which the note editor's picker imports too, so there is one order and not two.
@@ -102,7 +157,7 @@ how `test/server/chat-live.test.ts` checks the page's chips reached the turn. A 
 message's, not the chat's, so it is not kept in `chat.json`; and it does not widen what the guard
 lets a turn change without asking — the subject's rule still holds.
 
-The composer is one field and one row under it: the scope chip, the model — the provider's mark and
+The composer is one field and one row under it: the scope chip, the model — the provider's mark (not in the side panel) and
 the model's short name, the harness named only inside the open picker — the effort resolved to what
 it will be, `Automatic` when the chat keeps the harness's own, an expand toggle for the field, and
 Send or Stop. The model control is `src/ui/ModelPicker.tsx`, the same picker Settings uses: a search
@@ -243,7 +298,7 @@ Codex's own default. A Codex whose catalog cannot be read is unavailable rather 
 
 Nothing here draws under `?snapshot=1`, and the canvas never learns a chat exists: a turn's writes
 reach an open board through the change feed like any other writer's. Deleting a chat emits a `gone`
-event on the chat stream, so every open history drops the row at once and a page on that chat goes to
+event on the chat stream, so every open list of chats drops the row at once and a page on that chat goes to
 New chat; the panel's open state and the chat it holds are not remembered across a reload (its width
 is, above), and
 Settings → AI holds the default engine and model.

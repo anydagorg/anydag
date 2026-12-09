@@ -1,0 +1,61 @@
+{
+  "about": "Oddity: a merge of the branch you are on makes a commit with the same parent edge twice, and says nothing (#688).",
+  "model": "graph",
+  "type": "gitgraph",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "c0",
+      "kind": "commit",
+      "title": "one",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "c1",
+      "kind": "commit",
+      "title": "merge main",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "c0"
+      },
+      "to": {
+        "node": "c1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "from": {
+        "node": "c0"
+      },
+      "to": {
+        "node": "c1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "lanes": [
+    {
+      "id": "main",
+      "label": "main",
+      "hue": "indigo",
+      "line": 1
+    }
+  ],
+  "diagnostics": []
+}

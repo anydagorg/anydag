@@ -16,10 +16,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
 import { Home } from "../../server/home";
+import { SyncEngine } from "../../server/sync/engine";
 import { TUNE } from "../../server/sync/loop";
 import type { SyncDevices, SyncLinked, SyncPaired, SyncRemotes, SyncStatus } from "../../server/sync/types";
 import { Vault, type Change } from "../../server/vault";
-import { harness, type Harness } from "../../api/test/helpers";
+import { OVERFLOW_AT } from "../../server/watch";
+import { bootDatabaseFirst, harness, type Harness } from "../../api/test/helpers";
 import { PROTOCOL, PROTOCOL_HEADER } from "../../api/protocol/wire";
 import { mintPairCode } from "../../api/server/routes/pair";
 import { makeEnv, NOTE, readText, write, type Env } from "./helpers";
@@ -32,6 +34,8 @@ interface App {
   s: Session;
   call(method: string, route: string, body?: unknown): Promise<{ status: number; json: any }>;
 }
+
+bootDatabaseFirst();
 
 let h: Harness;
 let server: ServerType;
@@ -95,6 +99,15 @@ async function settled(a: App, what = "the loop"): Promise<SyncStatus> {
     return seen.state === "idle" && seen.pending === 0;
   });
   return seen!;
+}
+
+/** A first run's count: it moved, it ended on its total, and the run's end says none. */
+function counted(said: SyncStatus[]): void {
+  const steps = said.flatMap((s) => (s.progress ? [s.progress] : []));
+  expect(steps.length, JSON.stringify(said)).toBeGreaterThan(0);
+  expect(steps.at(-1)!.done).toBe(steps.at(-1)!.total);
+  for (const s of steps) expect(s.done).toBeLessThanOrEqual(s.total);
+  expect(said.at(-1)!.progress).toBeUndefined();
 }
 
 const has = (root: string, rel: string): boolean => fs.existsSync(path.join(root, ...rel.split("/")));
@@ -225,12 +238,38 @@ describe("linking two vaults through /api/sync", () => {
       expect(readText(D.env.root, "plan.md")).toBe(NOTE);
       await heardAll(D.s.vault, D.env.root);
       await pause(DEBOUNCED);
-      expect(said.filter((s) => s.state === "syncing")).toHaveLength(1);
+      /* Once, and then only the first run's count moving (#678): a second run would say it bare. */
+      expect(said.filter((s) => s.state === "syncing" && !s.progress)).toHaveLength(1);
       expect(said.filter((s) => s.linked && s.pending > 0)).toEqual([]);
       expect(said.at(-1)).toMatchObject({ state: "idle", pending: 0 });
+      counted(said);
     } finally {
       spy.mockRestore();
       await D.call("POST", "/api/sync/unlink");
+    }
+  });
+
+  it("an upload's first run says how far it has got, and no later run does (#678)", { timeout: 30_000 }, async () => {
+    const U = app();
+    for (const n of [1, 2, 3]) write(U.env.root, `n${n}.md`, `---\ntitle: N${n}\n---\nText ${n}.\n`);
+    await paired(U);
+    const said: SyncStatus[] = [];
+    const off = await U.s.vault.subscribe((c: Change) => {
+      if (c.type === "sync") said.push(c.status);
+    });
+    try {
+      const got = await U.call("POST", "/api/sync/link", { mode: "upload", passphrase: PASS });
+      expect(got.status, JSON.stringify(got.json)).toBe(200);
+      expect((got.json as SyncLinked).status.progress).toBeUndefined();
+      counted(said);
+      said.length = 0;
+      write(U.env.root, "n4.md", NOTE);
+      await U.call("POST", "/api/sync/now");
+      await settled(U, "U");
+      expect(said.filter((s) => s.progress)).toEqual([]);
+    } finally {
+      off();
+      await U.call("POST", "/api/sync/unlink");
     }
   });
 
@@ -379,6 +418,29 @@ describe("linking two vaults through /api/sync", () => {
     await A.call("POST", "/api/sync/now");
     expect(readText(A.env.root, "both.md")).toContain("And B, at once.");
   });
+
+  it.skipIf(OVERFLOW_AT === null)(
+    "a burst the watcher may have missed changes in makes the next push scan first (#1067)",
+    {
+      timeout: 30_000,
+    },
+    async () => {
+      await settled(B, "B");
+      const scans = vi.spyOn(SyncEngine.prototype, "scan");
+      /* Writers' temp names, which never sync: only the burst can wake the loop. Half as many again as
+         it takes (#1128): the burst is counted from the first watcher, which loses an event now and then
+         (#992), so a burst of exactly `OVERFLOW_AT` can be heard one short and never said. */
+      const temps = Array.from({ length: Math.ceil(OVERFLOW_AT! * 1.5) }, (_, i) => `.burst${i}.${process.pid}.tmp`);
+      try {
+        for (const t of temps) write(B.env.root, t, "");
+        await until("B to scan", () => scans.mock.calls.length > 0, 15_000);
+        await settled(B, "B");
+      } finally {
+        scans.mockRestore();
+        for (const t of temps) fs.rmSync(path.join(B.env.root, t), { force: true });
+      }
+    },
+  );
 
   it("lists the devices, and a revoked device pauses with a reason", { timeout: 15_000 }, async () => {
     const mine = (await B.call("GET", "/api/sync/devices")).json as SyncDevices;

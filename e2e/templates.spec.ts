@@ -3,11 +3,12 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks } from "./header";
 import { lead } from "./keys";
 import { newFile, openSettings } from "./sidebar";
 
 /**
- * Note templates: **New note from template** — the sidebar's New menu, the search card's miss and
+ * Note templates: **New note from template** — the sidebar's New menu, the Search page's miss and
  * the leader key — and what a template is left out of.
  *
  * A template is an ordinary note in the vault's templates folder, which is a *vault* setting, so the
@@ -122,8 +123,10 @@ test("with no title the note starts Untitled, and its title is the first thing a
   await expect.poll(() => fs.existsSync(path.join(dir, "Untitled.md"))).toBe(true);
 });
 
-test("a template that carries a status makes a task, and the template is never on the Tasks page", async ({ page }) => {
-  put(`${tpl}/Chore.md`, "---\nstatus: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n");
+test("a template of kind task makes a task with a number of its own, and the template is never on the Tasks page", async ({
+  page,
+}) => {
+  put(`${tpl}/Chore.md`, "---\nkind: task\nstate: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n");
   await templatesFolder(page, tpl);
   await openAnchor(page);
   await newFile(page, "template");
@@ -132,12 +135,14 @@ test("a template that carries a status makes a task, and the template is never o
   await page.locator(`[data-dag-template="${tpl}/Chore"]`).click();
   await opened(page, `${folder}/Ship it`);
   await expect.poll(() => fs.existsSync(path.join(dir, "Ship it.md"))).toBe(true);
-  expect(read(`${folder}/Ship it.md`)).toMatch(/^---\nstatus: todo\ndue: \d{4}-\d\d-\d\d\nid: \w+\n---\n/);
+  expect(read(`${folder}/Ship it.md`)).toMatch(
+    /^---\nkind: task\nnumber: \d+\nstate: todo\ndue: \d{4}-\d\d-\d\d\nid: \w+\n---\n/,
+  );
 
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${folder}/Ship it"]`)).toBeVisible();
-  /* The template carries a status too, and is not a row. */
+  /* The template says it is a task too, and is not a row. */
   await expect(page.locator(`[data-dag-task-row="${tpl}/Chore"]`)).toHaveCount(0);
 });
 
@@ -185,7 +190,7 @@ test("with no templates it says so, and writes the starters only when asked", as
   expect(read(`${folder}/Retro.md`)).not.toContain("{{");
 });
 
-test("the templates folder is set in Settings, under Files and images", async ({ page }) => {
+test("the templates folder is set in Settings, under Files", async ({ page }) => {
   await openAnchor(page);
   await openSettings(page, "vault-files");
   const field = page.locator("[data-dag-setting-templates]");
@@ -199,10 +204,15 @@ test("the templates folder is set in Settings, under Files and images", async ({
       .map((k) => localStorage.getItem(k)),
   );
   expect(kept).toEqual(["Notes/Mine"]);
-  /* A folder that leaves the vault is refused, and nothing is stored. */
+  /* A folder that leaves the vault is refused under the field, and nothing is stored. */
   await field.fill("../elsewhere");
   await field.press("Enter");
-  await expect(page.locator("[data-dag-setting-templates-problem]")).toBeVisible();
+  const why = page.locator("[data-dag-textfield-problem]");
+  await expect(why).toBeVisible();
+  const ids = (await field.getAttribute("aria-describedby"))?.split(/\s+/) ?? [];
+  const id = ids.at(-1);
+  if (!id) throw new Error("the refused field is not described by its reason");
+  await expect(page.locator(`[id="${id}"]`)).toHaveText("That has to be a folder inside the vault.");
   /* Reset puts it back to the default. */
   await page.locator("[data-dag-setting-reset]").click();
   await expect(field).toHaveValue("");

@@ -1,0 +1,17 @@
+{
+  "about": "A CRLF note.",
+  "bom": false,
+  "frontmatter": "title: Windows\r\ntags: [a]",
+  "body": "\r\nline one\r\nline two\r\n",
+  "title": "Windows",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [
+    "a"
+  ],
+  "refs": [],
+  "math": []
+}

@@ -9,36 +9,53 @@ every gesture on the canvas is a write to it; these are the other thing — pref
 window that no board should carry. `src/settings/store.ts` owns the keys, `Settings.tsx` the modal,
 `tabs.ts` its tabs and `panes/` one file per tab. `saved.ts` is the one announcement a write makes and
 `feedback.tsx` turns it into the tick beside a row, the modal's single polite live region, and the
-toast a reset raises. The gear at the
-sidebar's foot or `ctrl+,` opens it on the last tab this browser had open, and the vault switcher's
-*Vault settings…* on *This vault → General*.
+toast a reset raises. The *Settings* row of the vault's
+menu (decision 9.1) or `ctrl+,` opens it on the last tab this browser had open, the vault switcher's
+*Vault settings…* on *This vault → General*, and a board's `space ?` (and the dock's `⋯`, and find
+and run's *Keyboard shortcuts*) on *You → Keyboard shortcuts*. It is the one door to all of it
+(*Settings* in `DESIGN.md`, which `check:design` holds).
 
 **The tabs are grouped by where each setting is kept**, which is the line the group headings draw.
 *You* is the person's, the same in every vault, kept in the app's home. *This computer* is this
-machine's alone. *This vault* is stored with the vault and switches when it does. *This board* is
-the open board's own file, stored in its frontmatter, and its group is drawn **only while a board is
-open and editable** — not under `?snapshot=1`, and not when the vault is locked. The three
-reference pages are tabs too — so the arrow keys walk them — but they are drawn as quieter links at
-the foot, outside the groups. The grouping itself moved nothing; #191 then moved two things to *You*,
-below.
+machine's alone. *This vault* is stored with the vault and switches when it does. **There is no
+group for one document** (#670): a board's layout, like a task's status or a note's tags, is a property
+of that file, and is changed in its Details (*Details* in `DESIGN.md`). **There is nothing outside the
+three groups** (#678): *Privacy*, *Keyboard shortcuts* and *About* were links at the foot, and are tabs
+of the group each belongs to. The grouping itself moved nothing in storage; #191 moved two things to
+*You*, below. The tab ids did not change with their places or labels, so a remembered tab and a
+request that names one still land.
 
 | Group | Tab | Holds |
 |---|---|---|
-| You | Appearance | the theme, and the **text size** — the person's, in every vault (#191, #325) |
+| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's five places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, Generate flashcards, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
 | | Quizzes | the quiz practice threshold, kept with the practice records in the app's home and written through `/api/practice` |
-| This computer | AI providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
+| | Keyboard shortcuts | every shortcut (`ShortcutList` in `src/edit/Shortcuts.tsx`), whose one home this is: there is no sheet of them over a board |
+| This computer | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
+| | Other calendars | the person's other calendars (#738): each by its name and how its last read went, with *Read again* and *Remove…*; under them a name and an address to add one, or *Choose a file…* to read a calendar file once. The address is a password field, sent once and never shown again: it is kept in the app's home on this machine (`<home>/calendars.json`), never in a vault, never synced, never in the settings bundle. See *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle and one line saying logs are not sent from this version yet, and the choice is kept for the first build that can send them (#326) |
+| | About | the build's `VERSION` and the server's; in the desktop app, also **Updates**: what the check found, when it last got an answer, *Check for updates*, and, when a check failed, a sentence about what to do; and the **Update channel** — Stable, Beta, Nightly, the version's own by default — kept by the shell on this machine (`update-channel.json` in the app's home, never a vault's and never synced), with the confirmation a downgrade asks for (#525; `desktop/updates.ts`, [`desktop.md`](desktop.md)). Not drawn in a browser, or in a desktop run with nothing packaged |
 | This vault | General | the vault's name, location and facts, "When a board has an error", the trash's retention, and Close vault — never deleting the folder |
-| | Files and images | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
+| | Files | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), the **tasks folder** (`dag:tasks-folder`, empty is `Tasks`, made by the first task — *Tasks* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
 | | Tags | the vault's tags (#327): each with its colour (the dot opens the swatches), its name, how many documents carry it or *Unused*, and a quiet `⋯` to rename — onto an existing tag, a merge — or delete. No *New tag*: a tag is created where it is used. Kept in `.anydag/tags.json`, written through the tag routes and never through `PUT /api/vault/settings`; see *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | | Export | the export's PNG detail, paper and margin, where importing is, and the largest attachment and its types this server takes (read-only) |
-| | Sync | the vault's link to a sync server — only when the build's `cloud` switch is on |
+| | Sync | the vault's link to a sync server — only when the build's `cloud` switch is on. Linking is long work (*A link outlives Settings* below) |
 | | Agent access | the command that connects Claude Code, Claude Desktop or another MCP client to this vault, with a **Read only** switch that adds the server's own `--read-only` |
-| This board | Layout | the open board's row width and spacing, written to its frontmatter's `flow:` — drawn only while a board is open and editable |
-| *the foot* | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle and one line saying logs are not sent from this version yet, and the choice is kept for the first build that can send them (#326) |
-| | Keyboard shortcuts | the shortcut sheet's list (`ShortcutList`, one component in both places) |
-| | About | the build's `VERSION` and the server's; in the desktop app, also **Updates**: what the check found, when it last got an answer, *Check for updates*, and, when a check failed, a sentence about what to do; and the **Update channel** — Stable, Beta, Nightly, the version's own by default — kept by the shell on this machine (`update-channel.json` in the app's home, never a vault's and never synced), with the confirmation a downgrade asks for (#525; `desktop/updates.ts`, [`desktop.md`](desktop.md)). Not drawn in a browser, or in a desktop run with nothing packaged |
+
+**Long work lets go of the dialog; a moment of work holds it** (#678, decision 5.0). Saving a key,
+pairing a device, *Sync now* or revoking one stays in the pane that asked. Linking a vault does not:
+see *A link outlives Settings* in [`sync.md`](sync.md).
+
+**A saved copy that could not be read is said once (#851).** `pull()` runs before the app mounts, so
+it cannot draw anything: when the two reads fail it leaves `settingsUnread()` set (`sync.ts`) and the
+app opens on this browser's copy as it always did. `SettingsUnread` (`src/ui/SettingsUnread.tsx`,
+drawn by `Shell`) then says it as a toast in the alert role — *Settings not read. Using this browser's
+copy.* (one line, which the toast never wraps; its title holds the same words) — with **Try again**, which reads the saved copies once more
+(`readSettingsAgain`) and, when they answer, adopts them and loads the page again, because every
+component read its preference from this browser's copy as it mounted and nothing listens for a saved
+one arriving. While they still do not answer the toast stays; its × says it is not wanted again on
+this page. With the settings' sync switched off nothing is read, so nothing is said.
 
 **The theme and the AI choices are the person's (#191).** Both used to be the vault's, so opening a
 second vault changed how the app looked, and the Assistant could start on another provider. Now:
@@ -66,11 +83,13 @@ and it follows them to another browser like the theme. `src/ui/textSize.ts` is t
 read and the write, and the one place that puts `data-dag-text-size` on `<html>`: once from
 `main.tsx` after `pull()`, so the chrome never paints at the old step, and again whenever a
 preference changes. `chrome.css` reads the attribute as `--text-scale` and multiplies two families
-by it — the chrome's own steps (`--chrome-text-*`, the theme's `ui.text.*`) and a note's Markdown
+by it — the chrome's own steps (`--chrome-text-*`, the theme's `ui.text.*`, and with them the row
+heights `--chrome-row-*`, the theme's `ui.row.*`, #663) and a note's Markdown
 ramp (`--chrome-note-*`, the theme's `type.md*`, restated under `.dag-note-view`). **Nothing on the
 diagram surface is in that list**: a board's `.dag-md`, its cards and its edges read `--dag-type-*`
 and `--dag-metric-*` straight from the theme, and the canvas has its own zoom. Two surfaces added
-after the setting are chrome and follow it like the rest: the calendar's small month (#350) and the
+after the setting are chrome and follow it like the rest: the calendar's month to jump to (#350, the
+small month until #741) and the
 Assistant's subject chip (#323). A snapshot reads no
 preference, so its attribute is `default`; a printed note, and the PDF the print dialog makes, puts
 the scale back to 1 with `data-dag-printing`, so what someone keeps is not a picture of this window.
@@ -78,9 +97,33 @@ the scale back to 1 with `data-dag-printing`, so what someone keeps is not a pic
 snapshot, the two fixed-width surfaces above, and that the sidebar, a menu and every Settings tab it
 opens hold at *Large*.
 
-The headings and the words on the tabs are the scopes: *You*, *This computer*, *This vault* and
-*This board*. Each heading is ink, with one short line under it in slate saying what it means — under
-the third, "Saved with <vault name>. Another vault has its own."; under the fourth, "Saved in this board's file. Another board has its own." Every pane repeats its scope in a small pill beside its title, so a tab read on its
+**Which places the sidebar shows is the person's, in every vault (#674).** `dag:sidebar-places` is a
+comma list of the five places that are away — Home, Tasks, Calendar, Quizzes, Graph — stored as what
+is away so a place added later is drawn by default. The column's own `⋯` writes it, and Appearance's
+*Places in the sidebar* draws one switch per place (`data-dag-setting-place`) to bring one back; both
+read it through `usePref`, so the two cannot disagree. A place put away still opens from find and
+run. It is in the person's half of `PREF_KEYS`, so it follows them to another browser, and it is
+never written into the vault: opening a vault still writes no byte of it.
+
+**Which of the sidebar's sections are folded is the person's too (#995).** `dag:sidebar-folded` is a
+comma list of what is folded — `places`, `favourites`, `files` — so a section added later is open by
+default. A section's label folds it (`data-dag-sidebar-fold`); `src/ui/sections.ts` reads and writes
+it through `usePref`. It is in the person's half of `PREF_KEYS`, and never written into the vault.
+
+**Tasks' places and pins are the person's too (#724).** `dag:tasks-open` says whether the Tasks row
+is unfolded to its places — `"0"` is closed, and absent is open, so the week and its count are in
+view for a person who has never touched it. `dag:tasks-pins` is a JSON list of `{kind, id}`: a
+pinned project, by its note's id as the listing reports it so a rename or a move keeps the row, or a
+kept view (#731), by its id in the vault's views. Both are in the person's half of `PREF_KEYS`, the same in every
+vault, and neither is ever written to the vault. `src/ui/taskPins.ts` owns the list and its reading;
+the column's twisty, a project row's *Pin under Tasks* and a kept view write them. What each Tasks
+place remembers of its Filter, Order and Display (`dag:tasks-places`) is neither: this device's
+alone, and never in the account or the vault (*Kept views* in
+[`tasks-projects-calendar.md`](tasks-projects-calendar.md)).
+
+The headings and the words on the tabs are the scopes: *You*, *This computer* and *This vault*.
+Each heading is ink, with one short line under it in slate saying what it means — under
+the third, "Saved with <vault name>. Another vault has its own." Every pane repeats its scope in a small pill beside its title, so a tab read on its
 own (a narrow window shows one at a time) still says where it belongs.
 
 **Facts are not settings.** A row that only shows a value — the vault's name and location, a version,
@@ -129,11 +172,10 @@ Four things about the modal are load-bearing:
   back, and the next closes.
 - **The tab is this browser's** (`dag:settings-tab`, written with `writeLocal`, never synced) and a
   request that names one wins. `dag:chrome` carries `{ what, tab? }` (`src/ui/chrome.ts`), and a
-  request made while the modal is open moves it — the AI tab's *Add a key* opens AI providers, and
-  the board's `⋯` opens *This board → Layout*. `lastTab` maps the ids a version before the scopes
+  request made while the modal is open moves it — the AI tab's *Add a key* opens Providers. `lastTab` maps the ids a version before the scopes
   used: `preferences` and `vault` open General, `agents` opens AI, and anything else that is not a
-  tab opens the first one. A remembered `board-layout` with no editable board open is not drawn and
-  opens the first one too, like any id this page cannot show. Under 720px the modal is the window:
+  tab opens the first one — a remembered `board-layout`, the tab #670 moved to Details, among them.
+  Under 720px the modal is the window:
   the tab list, then one tab with a back arrow.
 
 **Under 720px every control is a finger's.** Each tab is one page with a back arrow to the list, and
@@ -157,26 +199,26 @@ edge (`.dag-prompt`), so a person who has made a prompt card sees where its mode
 the edge and the heading change; the rows inside are every tab's rows. A status is a dot and a word,
 never the word alone: the providers' pills, the model picker's *Ready* / *Not set up*, and Sync's
 *State* (`data-dag-sync-tone`: the sidebar mark's `ok`, `busy`, `warn`, and `off` when nothing is
-linked). `settings-ai-<theme>.png` holds the look in all three themes.
+linked). `settings-ai-<theme>.png` holds the look in all four themes.
 
 **The words name the control.** Every `Field` row gives its name and hint ids and puts them on the
 control as `aria-labelledby`/`aria-describedby`, because a `plain` row is a `<div>` and the visible
-words named nothing (#189). The modal's head is a `<div>`, not a second `<header>`: the page already
+words named nothing (#189). A refused field says why under it, in the words its hint already used,
+through `TextField`'s `problem=`; the input carries `aria-invalid` and its `aria-describedby` gains
+the reason's id, so the sentence a sighted person reads is the sentence a screen reader hears
+(#666). The modal's head is a `<div>`, not a second `<header>`: the page already
 has a banner. The Agent access command wraps in full rather than scrolling sideways where a keyboard
 cannot reach it, and is plain selectable text; the Read only switch is the server's `--read-only`,
 never a flag invented for the page.
 
-**This board → Layout is the one tab that writes a document rather than a preference.** It replaced
-the floating board-settings card in issue #185. *Row width* and *Spacing* are the frontmatter's
-`flow:`, with the same `px` suffix and the words a person knows them by; a live preview lays a few
-token-coloured boxes at the two numbers' own scale in `chrome.css` (no DOM measurement), and the
-foot says "Defaults: 4000 px and 80 px · Use defaults" from `FLOW_DEFAULT`, never literals. A value
-is written when it settles — a pause, Enter, or the field left — through `Editor.setMeta`, so each
-write is one `MetaOp` with the file's sha1 `base` and one undo entry. A number `FLOW_RANGE` will not
-accept is not written; it stays in the box and its row says the range. The old card and its CSS are
-gone; the menu row keeps its `data-dag-board-settings-open` hook because the e2e suite presses it.
+**A board's layout left Settings for its Details (#670).** *This board → Layout* was the one tab that
+wrote a document rather than a preference (it had replaced the floating board-settings card in #185).
+It is now the board's own section of Details, `src/ui/BoardDetails.tsx`, opened by the window row's
+*Details* with nothing selected or by the board's `⋯` → *Layout* (`data-dag-board-layout-open`); see
+*The board's own properties* in [`editing.md`](editing.md). It writes as the tab did, through
+`Editor.setMeta`. Settings holds no document's properties, and `check:design` holds that.
 
-Everything below is from the card's first version, and still holds of the tabs that carry it.
+Everything below is from the image card's first version, and still holds of the tabs that carry it.
 
 **It exists because of a defect with no setting behind it.** A pasted screenshot looked soft, and the
 obvious explanation — compression — was not the cause and never had been: `onPaste` reads the
@@ -237,7 +279,7 @@ Six things are load-bearing:
   key from the start; the window handler's `[data-dag-settings]` branch is what closes it when the
   focus has somehow left.
 
-**Storage — the unused-images row on Files and images — is the one thing in Settings that is not a preference, and it is scoped to a board.**
+**Storage — the unused-images row on Files — is the one thing in Settings that is not a preference, and it is scoped to a board.**
 Deleting an image item removed its fence and left `paste-<sha1>.png` on disk; nothing swept, and only
 deleting a whole board took its `.assets/` with it. `unused` in `server/routes/files.ts` is the rule —
 `GET /__board/assets/unused?name=` counts, `POST /__board/assets/sweep?name=` removes — over the
@@ -274,24 +316,27 @@ access `dag-settings__client*` (`data-dag-agent-client`, `data-dag-agent-clients
 `data-dag-setting-agent-readonly`). The Layout tab added `dag-settings__preview*`,
 `dag-settings__defaults` and `data-dag-board-flow-*`; its two numbers are `--board-flow-width` and
 `--board-flow-gap`, which are not theme tokens — no theme has an opinion about a board's flow — the
-same argument `--inspector-w` makes.
+same argument `--sidepanel-w` makes.
 The phone layout added `dag-settings__feature*` (`data-dag-setting-ai-feature`,
 `data-dag-setting-ai-summary`, `data-dag-setting-ai-back`) and `dag-settings__featureBack`.
 The text size added the control's hook `data-dag-setting-text-size`, the root attribute
 `data-dag-text-size`, the storage key `dag:text-size`, and in `chrome.css` the scale `--text-scale`
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
-note. Those are not theme tokens, like `--board-flow-*` and `--inspector-w`: no theme has an opinion
+note. Those are not theme tokens, like `--board-flow-*` and `--sidepanel-w`: no theme has an opinion
 about how big one person reads.
+The places added one switch per place, `data-dag-setting-place`, over the storage key
+`dag:sidebar-places` (#674).
 `dag-settings__*` is also the vocabulary of other cards (the rewrite
 dialog, the delete questions), so a change to one of its rules is a change to all of them.
-The CSS is chrome and lives in `chrome.css`; it asks the theme for one thing only — `--dag-color-shadow`,
-the translucent elevation colour every dialog and floating card draws with — because a shadow is a
-colour the theme owns while how wide a dialog is is not. In `paper-dark` it is black, so the card sits
-on a dark edge rather than glowing; in `paper` and `neutral` it is a soft tint of ink. The geometry
-is `--dag-ui-elevation-modal`, and the Settings modal, the board browser, the rewrite dialog and the
-welcome card all read it.
+The CSS is chrome and lives in `chrome.css`; beside the colours every card reads, it asks the theme for
+`--dag-color-shadow`, the translucent elevation colour every dialog and floating card draws with —
+because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` and
+`neutral-dark` it is black, so the card sits on a dark edge rather than glowing; in `paper` and
+`neutral` it is a soft tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser
+and the rewrite dialog all read it. What a dialog dims the page with is its own
+role, `--dag-color-scrim` (#684).
 
-**Contrast is a token choice, not a theme edit.** `muted` is 2.6:1 on Neutral's white card and 2.4:1
+**Contrast is a token choice, not a theme edit.** `muted` is 2.8:1 on Neutral's white card and 2.5:1
 on its panel, so text a person must read inside `[data-dag-settings]` — headings, hints,
 descriptions, placeholders and unit suffixes — takes `slate`, which every theme carries. The group
 headings are the exception in the other direction: they are `ink`, because they are the scopes the
@@ -300,8 +345,8 @@ is capped at 68ch with `text-wrap: pretty`. `muted` remains for disabled control
 rest of the chrome followed the same rule in #202 — its keycaps, counts, hints and placeholders take
 `slate`, and `check-literals.mjs` refuses a `muted` text colour there — while only a disabled control,
 a separator or a decorative glyph may keep it. `e2e/settings-contrast.spec.ts` measures every tab, the
-group headers and the Layout pane in all three themes against WCAG,
-`::placeholder` included; no colour in `themes/*/theme.json` changed.
+group headers and the Layout pane in all four themes against WCAG,
+`::placeholder` included; the two Neutrals were recoloured in #708, and the ratios above are theirs.
 
 **Deliberately out**: a lossy quality slider (there is nothing to compress, and the content is text);
 a config file the server reads (it would put a person's preference into every visual baseline, and
@@ -320,8 +365,14 @@ The AI tab opens with **AI features**: a master switch, *Use AI features*, and o
 feature under it — *Prompt cards*, *Change with AI*, *Generate flashcards* and *Assistant* (#296).
 They are the settings object's `features` section, `{ai, prompts, rewrite, flashcards, assistant}`,
 kept in `dag:ai` beside `llm` and `assistant`: the person's, the same in every vault, synced with
-them. Every one defaults to on, so an install that never opens the tab sees nothing change, and a
-missing or junk value reads as on.
+them. **The master is off by default** (#1066) and each feature's own switch is on: a fresh install
+draws no AI entry point, and turning the master on brings all four. A missing or junk value reads as
+that default, and a stored boolean wins over it.
+
+**What an install updated from an earlier version sees** depends on what it had stored. Every write of
+an AI choice stores the whole of `dag:ai`, switches included, so a person who ever picked a model or
+an effort, or touched a switch, since #296 has `ai` stored and keeps it. One who never did has nothing
+stored, and finds the AI features gone until they turn the master on.
 
 - **One rule, one place.** `aiOn(settings, feature)` in `src/settings/aiSwitch.ts` is the master
   *and* the feature's own switch; `useAi()` is the hook over it, and a gesture that is not React — a
@@ -331,21 +382,27 @@ missing or junk value reads as on.
   no page, and the layout closes up: the dock's prompt card button and *Describe a diagram* on an
   empty board; the library's *Generate* entry; the selection bar's sparkle and its model chip, and a
   rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
-  panel; the sidebar's Assistant row, the top bar's sparkle and the side panel, which is shut, not
-  only hidden. `?chat=` with the Assistant off names no page, and home is drawn.
+  panel; the window row's *Assistant* and the Assistant's tenancy of the side panel, which is shut, not
+  only hidden (it has had no sidebar row since #669). `?chat=` with the Assistant off names no page, and home is drawn.
+  Handing a task to the Assistant goes with it (#1075, *A task handed to an agent* in
+  `tasks-projects-calendar.md`).
 - **The chords go with their feature.** `AI_COMMAND` in `src/edit/bindings.ts` names the commands
   that belong to one (`prompt`, `assistant`); `bindingFor` answers nothing for them while it is off,
-  and the which-key overlay and the shortcut sheet drop their rows.
+  and the which-key overlay and the list of shortcuts drop their rows.
 - **Nothing in a vault is written.** A prompt card already in a board is drawn read-only, as a
   snapshot draws it — what was asked, with no model chip and no Generate — and asks the server for
   nothing. Turning a feature off or on changes the person's preference and no file.
+- **A fresh start is this state** (#1066): the master drawn off, the four switches on and disabled
+  under it, no model group, and no Providers tab.
 - **The model groups follow the features that use them.** *Diagrams and flashcards* is drawn while
   prompt cards, Change with AI or Generate flashcards is on; *Assistant* while the Assistant is. With
-  every feature off the tab is the switches alone, and **AI providers** is not drawn
-  (`drawnSections`' `ai`), the way the cloud switch hides Sync. The AI tab itself always stays, since
-  it is where the switches are. Reset AI puts the switches back to on with the model choices.
-- **A snapshot reads none of it**, as it reads no preference: `?snapshot=1` draws every feature on,
-  so a picture of a board with a prompt card is the same on every machine.
+  every feature off the tab is the switches alone, and **Providers** is not drawn
+  (`drawnGroups`' `ai`), the way the cloud switch hides Sync. The AI tab itself always stays, since
+  it is where the switches are. Reset AI puts the switches back to their defaults, the master off,
+  with the model choices.
+- **A snapshot reads none of it**, as it reads no preference: `?snapshot=1` has the defaults, and
+  draws a prompt card read-only as every snapshot does, so a picture of a board with one is the same
+  on every machine.
 
 **Deliberately out**: the server refusing model calls when a feature is off — the switches are the
 page's, and the MCP `generate` tool and the CLI are the person's own agent's (`docs/parity.json`);
@@ -371,7 +428,7 @@ the list in `src/settings/providerNames.ts` because `src/` may not import `plugi
   and how long it took, or the reason it could not, in the same words a prompt card would use.
 - **A key never comes back to the page**; the address and the model do, because neither is a
   secret and the field has to show what is set.
-- **The dot** on the AI providers tab is `needsAttention`: the diagrams' provider (the server's
+- **The dot** on the Providers tab is `needsAttention`: the diagrams' provider (the server's
   default when none is chosen) and the Assistant's when one is chosen. A provider nobody uses is
   not a problem, however unready.
 - **The logos** come from `icons/data/providers.json`, generated beside the brand bundle so opening

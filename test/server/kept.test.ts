@@ -14,7 +14,20 @@ import { Session } from "../../server/context";
 import { Parsed } from "../../server/grammar";
 import type { Entry } from "../../server/parsing";
 import { type Tree, Vault } from "../../server/vault";
-import { BOARD, NOTE, PDF, makeEnv, sleep, sweepTemps, until, write, type Env, watchedFromTheStart } from "./helpers";
+import {
+  BOARD,
+  EVENT_MS,
+  EVENT_TEST_MS,
+  NOTE,
+  PDF,
+  makeEnv,
+  sleep,
+  sweepTemps,
+  until,
+  write,
+  type Env,
+  watchedFromTheStart,
+} from "./helpers";
 
 let env: Env;
 beforeEach(async () => {
@@ -23,7 +36,7 @@ beforeEach(async () => {
   write(env.root, "work/Onboarding.md", NOTE);
   write(env.root, "work/twice.md", "---\ntitle: The md one\n---\n");
   write(env.root, "work/twice.note.md", "---\ntitle: The note.md one\n---\n");
-  write(env.root, "work/deep/task.md", "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\n---\n# Ship\n");
+  write(env.root, "work/deep/task.md", "---\ntitle: Ship\nkind: task\nstate: todo\ndue: 2026-01-02\n---\n# Ship\n");
   write(env.root, "attachments/spec.pdf", PDF);
   write(env.root, "untitled.md", "no frontmatter at all\n");
   /* Watched from the start (`ANYDAG_TEST_WATCH`), the vault began subscribing before these were
@@ -64,7 +77,7 @@ async function same(walks = false): Promise<Tree> {
 
 const at = (rel: string): string => path.join(env.root, ...rel.split("/"));
 
-describe("the kept listing", () => {
+describe("the kept listing", { timeout: EVENT_TEST_MS }, () => {
   it("answers the same tree while nothing moved", async () => {
     const a = await env.vault.tree();
     expect(await env.vault.tree()).toBe(a);
@@ -90,7 +103,7 @@ describe("the kept listing", () => {
     let t = await same();
     expect(t.folders).toEqual(expect.arrayContaining(["new", "new/inner", "moved", "empty"]));
     expect(t.notes).toContain("moved/task");
-    expect(t.tasks["moved/task"]).toEqual({ status: "todo", due: "2026-01-02", body: true, changed: expect.any(Number) });
+    expect(t.tasks["moved/task"]).toEqual({ state: "todo", due: "2026-01-02", body: true, changed: expect.any(Number) });
     fs.rmSync(at("work"), { recursive: true });
     t = await same();
     expect(t.folders).not.toContain("work");
@@ -110,7 +123,7 @@ describe("the kept listing", () => {
 
   it("a text written in place is in the answer once the watcher has said so", async () => {
     fs.writeFileSync(at("work/Onboarding.md"), "---\ntitle: Renamed in place\n---\n");
-    await until(async () => (await env.vault.tree()).titles["work/Onboarding"] === "Renamed in place", 5000, "the new title");
+    await until(async () => (await env.vault.tree()).titles["work/Onboarding"] === "Renamed in place", EVENT_MS, "the new title");
     await same();
   });
 
@@ -118,11 +131,26 @@ describe("the kept listing", () => {
     /* #405: `mkdir -p` made `fresh/inner` before anything watched `fresh`, so nothing watched it. */
     fs.mkdirSync(at("fresh/inner"), { recursive: true });
     write(env.root, "fresh/inner/plan.md", "---\ntitle: First\n---\n");
-    await until(async () => (await env.vault.tree()).titles["fresh/inner/plan"] === "First", 5000, "the new note");
+    await until(async () => (await env.vault.tree()).titles["fresh/inner/plan"] === "First", EVENT_MS, "the new note");
     await sleep(300);
     fs.writeFileSync(at("fresh/inner/plan.md"), "---\ntitle: Second\n---\n");
-    await until(async () => (await env.vault.tree()).titles["fresh/inner/plan"] === "Second", 5000, "the title written in place");
+    await until(
+      async () => (await env.vault.tree()).titles["fresh/inner/plan"] === "Second",
+      EVENT_MS,
+      "the title written in place",
+    );
     await same();
+  });
+
+  it("a name that is a key of `Object.prototype` is a name like any other, before and after (#988)", async () => {
+    write(env.root, "__proto__.md", "---\ntitle: Proto\nkind: project\nstate: active\n---\n");
+    const made = await same();
+    expect(made.titles["__proto__"]).toBe("Proto");
+    expect(made.projects["__proto__"]).toBeDefined();
+    expect(made.titles["valueOf"]).toBeUndefined();
+    expect(made.projects["constructor"]).toBeUndefined();
+    fs.rmSync(at("__proto__.md"));
+    expect(Object.keys((await same()).projects)).toEqual([]);
   });
 
   it("the twin a deleted `plan.md` was hiding is listed in its place", async () => {
@@ -185,7 +213,7 @@ describe("the kept listing", () => {
     // Written in place, as a sync tool might: no folder moves, so the watcher is what says so.
     fs.mkdirSync(at(".anydag/files"), { recursive: true });
     fs.writeFileSync(at(".anydag/files/abcdefghjk.json"), JSON.stringify({ path: "scan.pdf", title: "Scan" }));
-    await until(async () => (await env.vault.tree()).ids["scan.pdf"] === "abcdefghjk", 5000, "the record's id");
+    await until(async () => (await env.vault.tree()).ids["scan.pdf"] === "abcdefghjk", EVENT_MS, "the record's id");
     expect((await env.vault.tree()).titles["scan.pdf"]).toBe("Scan");
     expect(await env.vault.tree()).toEqual(await walked());
   });
@@ -240,20 +268,17 @@ describe("the kept listing", () => {
      project or event — in the kept listing as in the walk, and again when the folder itself moves. */
   it("a template is no task in the kept listing, and a templates folder made by hand is a walk", async () => {
     fs.mkdirSync(at("Templates"));
-    write(env.root, "Templates/daily.md", "---\ntitle: {{date}}\nstatus: todo\n---\n");
+    write(env.root, "Templates/daily.md", "---\ntitle: {{date}}\nkind: task\nstate: todo\n---\n");
     const t = await same(true);
     expect(t.notes).toContain("Templates/daily");
     expect(t.titles["Templates/daily"]).toBe("daily");
     expect(t.tasks["Templates/daily"]).toBeUndefined();
-    let heard!: () => void;
-    const said = new Promise<void>((ok) => {
-      heard = ok;
-    });
+    let said = false;
     await env.vault.subscribeRaw((rels) => {
-      if (rels.includes("Templates/daily.md")) heard();
+      if (rels.includes("Templates/daily.md")) said = true;
     });
-    fs.writeFileSync(at("Templates/daily.md"), "---\ntitle: Day {{date}}\nproject: planning\nstatus: doing\n---\n");
-    await said;
+    fs.writeFileSync(at("Templates/daily.md"), "---\ntitle: Day {{date}}\nproject: planning\nkind: task\nstate: doing\n---\n");
+    await until(() => said, EVENT_MS, "the watcher to say Templates/daily.md moved");
     const after = await same();
     expect(after.tasks["Templates/daily"]).toBeUndefined();
     expect(after.projects["Templates/daily"]).toBeUndefined();
@@ -270,7 +295,7 @@ describe("the kept listing", () => {
   });
 });
 
-describe("the references index over a kept listing", () => {
+describe("the references index over a kept listing", { timeout: EVENT_TEST_MS }, () => {
   const get = async (app: ReturnType<typeof createApp>, route: string) => {
     const res = await app.request(`http://127.0.0.1${route}`, { headers: { "x-anydag-token": "t", host: "127.0.0.1" } });
     return { status: res.status, text: await res.text() };
@@ -290,7 +315,7 @@ describe("the references index over a kept listing", () => {
         const docs = JSON.parse((await get(app, "/__board/index")).text).docs as { name: string; refs: { id: string }[] }[];
         return docs.find((d) => d.name === "untitled")?.refs.some((r) => r.id === target);
       },
-      5000,
+      EVENT_MS,
       "the new link",
     );
   });

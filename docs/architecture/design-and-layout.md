@@ -30,6 +30,17 @@ CLI's exports open `?snapshot=1`, which reads no preference, so they use the app
 unless the URL names one. This is the same refusal as the accent one layer out: a document may not
 decide how its reader sees it, and one vault must look the same board to board.
 
+**Four themes ship, and the two Neutrals are monochrome** (#708, decisions 8.0 to 8.2 of the design
+refresh). Paper (`paper`, *Light*) and Paper Dark (`paper-dark`, *Dark*) keep their warm greys and
+Inter; Neutral (`neutral`) and Neutral Dark (`neutral-dark`) keep the system's typeface and are black,
+white and the greys between. In the Neutrals the accent is ink: the primary action is the darkest
+shape in light and the lightest in dark, with `card` text, and the focus ring, a selected row's
+outline and tick and a link's underline are ink. Danger, warning and success keep their colours and
+are the only hues in the window; the ten diagram hues are greys, so a kind is told by shade, size and
+label. `check-theme` holds every theme to the same roles, and a PDF printed from either dark theme
+opens in the light default, since a dark theme's ink would print as pale text on white
+(`paperTheme()` in `src/theme/useTheme.ts`).
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as
@@ -42,10 +53,16 @@ count may only fall. Every step is the value the chrome already used most, so a 
 a token draws the same. **Motion moved first** (#206): every transition and entrance reads `fast` (120 ms) or
 `base` (160 ms) and the one easing, and a single `prefers-reduced-motion` block — the last rule in
 `chrome.css`, so it outranks a spinner's own `animation` — zeroes both durations with `!important`
-(the theme writes them on `<html>`'s own style) and stops the three spinners. Those, the *Saved*
-tick's fade and the lock pill's shake (#216) have a period, not a duration; they are the five
-transitions the count still allows.
-`e2e/motion.spec.ts` reads the computed durations both ways. **Elevation and layers moved second**
+(the theme writes them on `<html>`'s own style) and stops the three spinners. After #682 the
+arrivals are one rule too: the side panel, a drawer, a sheet, the dock's tray and a toast arrive at
+`base`; a menu, a tooltip and a fill under the pointer at `fast`; a tab, page or view change,
+selecting, typing and a sorted list stay instant. The fill's transition lives on `:hover`, so a
+state change is instant even while the pointer is on it. The panel takes its width in the layout at once
+and moves with `transform`, so the page under it is redrawn once, never per frame. The periods that
+are not arrivals — the three spinners, the *Saved* tick's fade, the lock pill's shake (#216) and a
+new task row's highlight — are chrome-local `--motion-*` names, so every transition and animation
+reads a name and `check-literals` fails a rule that types a time. `e2e/motion.spec.ts` reads the
+computed durations both ways. **Elevation and layers moved second**
 (#206): `chrome.css` has three shadows (`raised` for a lift, `overlay` for a menu, popover or floating
 panel, `modal` for a dialog) and five layers (`chrome`, `popover`, `modal`, `toast`, `tooltip`); the
 local `--elevation` is gone. A `z-index` of 1–9 orders siblings inside one component and is not a
@@ -64,6 +81,15 @@ reads `-leading-*`, and a weight is `regular` or `strong` (500 and 700 became 60
 `button { font: inherit }` is in `base.css` once. What stays typed is not chrome type: the diagram's
 `--dag-type-*` on the pending, error and broken cards and a card's markdown, the lockup's `calc`,
 an `em`. `e2e/type.spec.ts` reads one size for `.dag-more__item` in three menus.
+**A row became a size, and type four voices** (#663, decisions 5.1 and 5.2 of the design refresh,
+#652). `ui.row.list` (36) is a line of a page's list and `ui.row.sidebar` (30) a row of the sidebar
+or a menu, and `ui.row.prop` (32, #670) one property line in Details; the chrome reads them as `--chrome-row-*`, at the person's Text size like the words, and
+under 720px a row is `--dag-ui-control-touch`. `check-literals.mjs` lists every list the chrome draws
+and fails on a row height typed as a number — a task had been 39px and a Home file 30, with nothing
+saying either. The voices are four classes in `chrome/01-base.css` (`dag-voice-title`, `-label`,
+`-row`, `-fact`), told apart by weight and tone; heavy weight inside a list is the current row or
+what needs the person, and nothing else. `e2e/text-size.spec.ts` measures the rows at all three
+steps, and that the sidebar's virtual tree places its rows at the scaled height.
 Which of these a screen should use for what — colour roles with their measured contrast, the type
 scale, the controls, the layers, focus, motion, icons and the voice — is [`DESIGN.md`](../../DESIGN.md)
 at the root, held to the code by `check:design`.
@@ -84,11 +110,28 @@ stopped at its edge, and **the rest of the document `inert`** while it is up —
 and the toast stack, which sits above it. Settings, Feedback, Search and the logs question's *What's
 sent* use it. The read-only lock has no notice to move: #231 made it one pill in the top bar.
 
-**The scrim is `color.shadow`**, because no theme has a colour for one. It is the translucent
-elevation colour every card's shadow is drawn in, dark in every theme; the mixes of `ink` it
+**Empty, failed and loading are one form** (#665, decisions 5.0 and 5.4 of the design refresh). A
+state is a heading that says it, one sentence and at most two actions, at the top of the page's
+reading column where its content would begin — `StateForm` in `src/ui/StateForm.tsx`, with the
+title voice, `slate` body text and the chrome's buttons. No picture, no centred card and no spinner.
+A file that could not be read is a page that keeps its tab; the lost server takes the page; a list
+with nothing in it says so where its rows would begin. **Loading waits for a beat**: the page's
+frame draws at once, its body stays blank for `LOADING_BEAT_MS` (400 ms, beside the tooltip's delay
+in `src/ui/tooltipPlace.ts`) and then one quiet line says what is being read (`LoadingLine`, or
+`PageLoading` for the body). A fast local read shows nothing at all. Work with a length shows a
+count and a bar (`Progress`); a working control says what it is doing in its own words and holds
+its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
+number (#682), `LOADING_BEAT_MS`, read by every page's loading line.
+
+**The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
+theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
+two began as one value, so the split changed nothing on screen. The mixes of `ink` the frame
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,
-whose ink is near white. It is one rule (`.dag-dialog`), so a `color.scrim` is one line if a theme
-ever wants its own.
+whose ink is near white. The frame (`.dag-dialog`) and the flashcards dialog paint it;
+`check-theme.mjs` refuses an opaque one, and `e2e/layers.spec.ts` holds that both read the role and
+not the shadow. **Paper's accent is #235EDF** for the same issue: `accent` is text, and it reads at
+4.5:1 on every ground in every theme (`test/accent-contrast.test.ts`; the ratios are in
+`DESIGN.md`).
 
 **The chrome's buttons are two components** (#207), `Button` and `IconButton` in
 `src/ui/controls.tsx`, beside `Switch`, `Check` and `TextField`. The shell had 42 mixes of height,
@@ -108,6 +151,26 @@ lock's hint). Without a label it renders nothing in development and says why on 
 renders it anyway, since a missing control is worse than an unnamed one. `test/controls-button.test.ts`
 holds the classes, the pass-through of every `data-dag-*` and the refusal.
 
+**A control says its state without a hue** (#666, decision 5.0). A switch was a grey fill off and
+an accent fill on, so in greyscale only the knob's position told them apart; it is now a 1.5px
+outline off (knob left, slate) and a filled `accent` track on (knob right, card), in the same
+32×18 box. **The accent means act, and a segmented switch's chosen view is where you are** (#683,
+decisions 7.0 and 7.1): the chosen view in `dag-tasks__layout-choice` is
+`paper200` with `ink` words — not the toggle above, which is a setting — the current sidebar row is
+`card` with the heavy weight, the current tab is `paper`, and the accent is kept for the primary
+action, the focus ring, a selected row's outline and tick, a drop target and a link. `check:design`
+holds the map's surfaces.
+A check was already an outline against a filled tick and stays so; only its off state became
+transparent inside the outline. A field with focus used the accent ring; it is now a 2px ink border
+whose padding gives back the pixel, so the 30px box does not move. A refused field wears the same
+border and its reason under it (`problem=` on `TextField`), `aria-invalid` and `aria-describedby`
+pointing at the sentence, which is `role="alert"`. `Button` grew `busy` and `busyLabel`: both labels
+sit in one grid cell, so the box is as wide as the longer one before the press and does not jump;
+while busy it is `aria-busy` and disabled. Danger stays its words plus a question before it acts;
+its hue is depth 7. `e2e/controls.spec.ts` reads the computed fill, border and knob; the refused
+field is held in `e2e/board-settings.spec.ts` and `test/controls-textfield.test.ts`; the busy
+width in `e2e/feedback.spec.ts`.
+
 The shell is on them: the sidebar's square tools, its close, the top bar's sidebar toggle,
 Assistant and `⋯`, the home card's *Unlock* and the no-vault card, the dock, the zoom bar, the vault menu's forms and
 *Remove from the list*, the lock's *Unlock*, and every toast's actions and × — the `Toast` takes
@@ -119,7 +182,7 @@ the home card's and the empty board's tiles (a key under each name), Home's *Rec
 soon* rows, the selection bar's labelled *Move*, *To vault* and *Trash* (#215: words in the bar's own
 tool box), and the dock's *Locked* chip (a word and a glyph in
 the dock's own rhythm). Out of scope: the
-buttons inside the diagram, Settings (#186), the page tabs and the problems dock; the other local
+buttons inside the diagram, Settings (#186), the page foot and the problems dock; the other local
 families (`dag-prompt__btn`, `dag-run__button`, `dag-chat-send`…) fold in one screen at a time.
 
 ## Layout, per diagram type

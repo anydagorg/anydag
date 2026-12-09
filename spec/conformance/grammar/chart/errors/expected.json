@@ -1,0 +1,53 @@
+{
+  "about": "A series with too few values, a value that is not a number, and a legend place that does not exist.",
+  "model": "chart",
+  "form": "bar",
+  "stacked": true,
+  "horizontal": true,
+  "values": false,
+  "categories": [
+    "A",
+    "B",
+    "C"
+  ],
+  "series": [
+    {
+      "id": "s1",
+      "title": "One",
+      "values": [
+        1,
+        2,
+        null
+      ],
+      "line": 3
+    },
+    {
+      "id": "s2",
+      "title": "Two",
+      "values": [
+        1,
+        null,
+        3
+      ],
+      "line": 4
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 3,
+      "code": "W_CHART_LENGTH",
+      "severity": "warning"
+    },
+    {
+      "line": 4,
+      "col": 19,
+      "code": "E_CHART_VALUE",
+      "severity": "error"
+    },
+    {
+      "line": 5,
+      "code": "E_BAD_LEGEND",
+      "severity": "error"
+    }
+  ]
+}

@@ -4,7 +4,9 @@ AnyDag works without AI. When you want it, it uses **your own** AI: the Claude C
 are already signed in to on this computer, or an API key you provide. AnyDag has no AI service of its
 own and sends nothing anywhere unless you ask it to.
 
-Choose the provider and model in **Settings → This vault → AI**.
+**The AI features are off until you turn them on**, with **Use AI features** in **Settings → AI**.
+Until then the app shows no Assistant, prompt cards, *Change with AI* or *Generate flashcards*. The
+same tab is where you choose the provider and model.
 
 ## The Assistant
 

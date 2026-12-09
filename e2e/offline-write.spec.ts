@@ -113,6 +113,39 @@ test("a delete while the server is unreachable says so and leaves the item drawn
 });
 
 /*
+ * #430: the server answers, and does not make the write — a disk that refused, a grammar that died.
+ * It used to be read as a write that merely did not land: the card went back and nothing was said, so
+ * the person took the edit for kept. A 5xx is said with *Try again*, which sends it once the server
+ * makes writes again.
+ */
+for (const status of [500, 503]) {
+  test(`a nudge the server answers ${status} goes back, says it was not saved, and Try again makes it`, async ({ page }) => {
+    await open(page);
+    let tried = 0;
+    await page.route("**/__board/patch**", (route) => {
+      tried += 1;
+      return route.fulfill({ status, json: { error: "the disk refused it" } });
+    });
+    const drawn = await item(page).getAttribute("style");
+    const before = fs.readFileSync(file, "utf8");
+
+    const at = (await item(page).boundingBox())!;
+    await page.mouse.click(at.x + 40, at.y + 12);
+    await page.keyboard.press("ArrowRight");
+
+    await expect.poll(() => tried, { timeout: 5_000 }).toBeGreaterThan(0);
+    await expect(notice(page)).toContainText("could not save that change");
+    await expect(item(page)).toHaveAttribute("style", drawn!);
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+
+    await page.unroute("**/__board/patch**");
+    await notice(page).getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => fs.readFileSync(file, "utf8"), { timeout: 5_000 }).not.toBe(before);
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
+
+/*
  * #402: the server answers, but no longer lets this page in — `anydag serve` restarted on the same
  * port with another secret path, under a page left open. The gate's refusal is a `401` with
  * `code: "token"` (`server/app.ts`), fulfilled here by `page.route` for every write, as the restarted
@@ -128,12 +161,11 @@ async function refusePatches(page: Page): Promise<() => number> {
   return () => tried;
 }
 
-test("a nudge the server refuses this page its credential for goes back, says so, and the page says it lost the server", async ({
+test("a nudge the server refuses this page its credential for does not save, and the page says it lost the server", async ({
   page,
 }) => {
   await open(page);
   const tried = await refusePatches(page);
-  const drawn = await item(page).getAttribute("style");
   const before = fs.readFileSync(file, "utf8");
   await expect(page.locator("[data-dag-server-lost]")).toHaveCount(0);
 
@@ -142,13 +174,12 @@ test("a nudge the server refuses this page its credential for goes back, says so
   await page.keyboard.press("ArrowRight");
 
   await expect.poll(tried, { timeout: 5_000 }).toBeGreaterThan(0);
-  await expect(notice(page)).toContainText("no longer lets this page in");
-  await expect(notice(page)).toContainText("not saved");
-  /* The lasting notice: what happened and the way back, there for as long as the page is open. */
+  /* The page state — not a toast — says what happened and that nothing is saved, and takes the
+     page for as long as the server refuses it (#665). The tab and the shell stay. */
   const lost = page.locator("[data-dag-server-lost]");
   await expect(lost).toBeVisible();
-  await expect(lost).toContainText("nothing here is saved");
+  await expect(lost).toContainText("The app lost its server");
+  await expect(lost).toContainText("Nothing here is saved");
   await expect(lost).toHaveAttribute("role", "alert");
-  await expect(item(page)).toHaveAttribute("style", drawn!);
   expect(fs.readFileSync(file, "utf8")).toBe(before);
 });

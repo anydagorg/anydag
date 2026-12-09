@@ -7,7 +7,8 @@ import { lead } from "./keys";
 import { openSettings, openSidebar } from "./sidebar";
 
 /**
- * Turning AI features off (#296): the AI tab's master switch and one switch per feature.
+ * Turning AI features off (#296): the AI tab's master switch and one switch per feature. The master
+ * is off by default (#1066), so a fresh start is the first check, and every other one turns it on.
  *
  * **Off means gone.** Each check looks for the control's absence, not for a disabled look: no dock
  * button, no chord, no selection-bar sparkle, no sidebar row, no page. And it holds the one promise
@@ -18,6 +19,8 @@ import { openSettings, openSidebar } from "./sidebar";
  * page loads. The suite runs with `dag:sync=off` (`global-setup.ts`), so nothing seeded here reaches
  * the server or another spec.
  */
+
+test.use({ ai: true });
 
 const DIR = BOARDS;
 
@@ -61,7 +64,7 @@ type Features = Partial<Record<"ai" | "prompts" | "rewrite" | "flashcards" | "as
 
 /** Start every page of this check with these switches, as the AI tab would have stored them. */
 async function seed(page: Page, features: Features) {
-  await page.addInitScript((f) => localStorage.setItem("dag:ai", JSON.stringify({ features: f })), features);
+  await page.addInitScript((f) => localStorage.setItem("dag:ai", JSON.stringify({ features: f })), { ai: true, ...features });
 }
 
 async function open(page: Page) {
@@ -76,6 +79,59 @@ async function select(page: Page, id: string) {
 }
 
 const prompts = (page: Page) => page.locator('[data-dag-item][data-dag-type="prompt"]');
+
+test.describe("a fresh start", () => {
+  test.use({ ai: false });
+
+  test("draws no AI entry point, and the master switch brings every one and is kept", { tag: "@smoke" }, async ({ page }) => {
+    await open(page);
+    await expect(page.locator("[data-dag-windowrow]")).toBeVisible();
+    await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
+    await expect(page.locator("[data-dag-dock-prompt]")).toHaveCount(0);
+    /* The card in the file is drawn, as what was asked, with nothing to run. */
+    await expect(page.locator(".dag-prompt--still")).toContainText("A browser talking to an API");
+    await expect(page.locator("[data-dag-prompt-go]")).toHaveCount(0);
+    await select(page, "svc");
+    await expect(page.locator("[data-dag-selbar]")).toBeVisible();
+    await expect(page.locator("[data-dag-rewrite-open]")).toHaveCount(0);
+    await expect(page.locator("[data-dag-selbar] [data-dag-model-chip]")).toHaveCount(0);
+
+    await openSettings(page, "ai");
+    const master = page.locator('[data-dag-setting-feature="ai"]');
+    await expect(master).not.toBeChecked();
+    for (const f of ["prompts", "rewrite", "flashcards", "assistant"]) {
+      await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeChecked();
+      await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeDisabled();
+    }
+    await expect(page.locator('[data-dag-settings-tab-button="providers"]')).toHaveCount(0);
+    await expect(page.locator("[data-dag-setting-llm-model]")).toHaveCount(0);
+
+    await master.click();
+    await expect(master).toBeChecked();
+    await expect(page.locator('[data-dag-settings-tab-button="providers"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-dag-dock-prompt]")).toBeVisible();
+    await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible();
+
+    /* The choice is stored, and wins over the default on the next load. */
+    await page.reload();
+    await expect(page.locator("[data-dag-dock-prompt]")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible();
+    expect(fs.readFileSync(board, "utf8")).toBe(BOARD);
+  });
+
+  test("offers no flashcards, and the Assistant's address opens home", async ({ page }) => {
+    await page.goto(`/?quiz=${name}`);
+    /* The suite's first page load can be the dev server's first compile of the quiz editor. */
+    await expect(page.locator("[data-dag-quiz-question]")).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.locator("[data-dag-quiz-add]")).toBeVisible();
+    await expect(page.locator("[data-dag-quiz-generate]")).toHaveCount(0);
+
+    await page.goto("/?chat=new");
+    await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+    await expect(page.locator("[data-dag-assistant-page]")).toHaveCount(0);
+  });
+});
 
 test("the master switch hides every AI surface at once, and brings each back", { tag: "@smoke" }, async ({ page }) => {
   await open(page);
@@ -99,7 +155,6 @@ test("the master switch hides every AI surface at once, and brings each back", {
   await page.keyboard.press("Escape");
 
   await expect(page.locator("[data-dag-dock-prompt]")).toHaveCount(0);
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toHaveCount(0);
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
   /* The card in the file is still drawn: what was asked, with nothing to run. */
   await expect(prompts(page)).toHaveCount(1);
@@ -113,7 +168,7 @@ test("the master switch hides every AI surface at once, and brings each back", {
   await master.click();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-dock-prompt]")).toBeVisible();
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toBeVisible();
+  await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible();
   await expect(page.locator("[data-dag-prompt-go]")).toBeVisible();
 
   /* Turning features off and on wrote nothing to the board. */
@@ -166,7 +221,6 @@ test("the Assistant off: no row, no sparkle, no chord, and its address opens hom
   await page.goto("/?tasks=1");
   await openSidebar(page);
   await expect(page.locator("[data-dag-sidebar-tasks]")).toBeVisible();
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toHaveCount(0);
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
   await page.locator("body").press(" ");
   await page.locator("body").press("a");
@@ -188,14 +242,14 @@ test("the Assistant turned off while its panel is open shuts the panel", async (
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
 });
 
-test("the shortcut sheet does not list a chord whose feature is off", async ({ page }) => {
+test("the list of shortcuts leaves out a chord whose feature is off", async ({ page }) => {
   await seed(page, { ai: false });
   await open(page);
   await page.locator(".dag-viewport").focus();
   await lead(page, "?");
-  const sheet = page.locator("[data-dag-shortcuts]");
-  await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText("A note under the pointer");
-  await expect(sheet).not.toContainText("A prompt card");
-  await expect(sheet).not.toContainText("The Assistant");
+  const list = page.locator('[data-dag-settings-pane="shortcuts"]');
+  await expect(list).toBeVisible();
+  await expect(list).toContainText("A note under the pointer");
+  await expect(list).not.toContainText("A prompt card");
+  await expect(list).not.toContainText("The Assistant");
 });

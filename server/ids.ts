@@ -11,7 +11,7 @@
 import { createHash, randomInt } from "node:crypto";
 
 import { withKeys } from "../src/note/task";
-import { frontBlock } from "../src/note/front";
+import { type FrontRead, readFront } from "../src/note/front";
 
 export const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID = /^[0-9a-z]{10}$/;
@@ -43,7 +43,25 @@ export function derivedId(id: string, rel: string, taken: (x: string) => boolean
   }
 }
 
-const ID_LINE = /^id[ \t]*:[ \t]*(["']?)([^\r\n"']*)\1[ \t]*$/m;
+const ID_LINE = /^id[ \t]*:([^\r\n]*)$/m;
+/**
+ * The value of an `id:` line, as YAML reads it: out of one pair of matching quotes, or bare up to a
+ * comment (a `#` after a blank, #650), trimmed. `null` when a quote is left open or a bare value
+ * holds one: no id of ours looks like that, and such a line was never read as one. Plain string work
+ * rather than one pattern, so a long line costs its length and no more.
+ */
+function idValue(raw: string): string | null {
+  const t = raw.trim();
+  const q = t[0];
+  if (q === '"' || q === "'") {
+    const close = t.indexOf(q, 1);
+    const rest = close < 0 ? "" : t.slice(close + 1).trim();
+    return close < 0 || (rest !== "" && !rest.startsWith("#")) ? null : t.slice(1, close);
+  }
+  const hash = t.search(/[ \t]#/);
+  const value = hash < 0 ? t : t.slice(0, hash).trim();
+  return /["']/.test(value) ? null : value;
+}
 
 /**
  * The frontmatter's `id:`, when it is one of ours; `null` when there is none, and `false` when the
@@ -51,12 +69,17 @@ const ID_LINE = /^id[ \t]*:[ \t]*(["']?)([^\r\n"']*)\1[ \t]*$/m;
  */
 export function frontId(text: string): string | null | false {
   /* Past a byte-order mark: `frontBlock` reads behind one, which hid the id and minted a fresh one (#392). */
-  const m = frontBlock(text);
+  return idOfFront(readFront(text));
+}
+
+/** {@link frontId} over a frontmatter read once (`readFront`). Its `id:` line, never its YAML. */
+export function idOfFront(front: FrontRead): string | null | false {
+  const m = front.block;
   if (!m) return null;
   const line = ID_LINE.exec(m[1]!);
-  if (!line) return null;
-  const value = line[2]!.trim();
-  return validId(value) ? value : false;
+  const value = line ? idValue(line[1]!) : null;
+  if (value === null) return null;
+  return validId(value.trim()) ? value.trim() : false;
 }
 
 /** `text` with `id:` set — one line of the frontmatter, every other byte kept (`withKeys`' rule). */

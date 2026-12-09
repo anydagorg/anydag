@@ -50,7 +50,7 @@ the maintainer sets the label. An issue with no `agent:` label is not ready.
 - Commits and the **PR title** are [Conventional Commits](https://www.conventionalcommits.org/):
   `feat(notes): …`, `fix(canvas): …`, `docs: …`. CI checks the title. Scopes follow the `area:` labels
   (`canvas`, `dsl`, `notes`, `tables`, `quizzes`, `tasks-calendar`, `sync`, `api`, `desktop`, `cli-mcp`,
-  `assistant`, `ci`).
+  `assistant`, `ci`, `core`).
 - The PR description says `Closes #<issue>` for the `status: ready` issue it implements. CI fails a PR
   into `develop` that does not close one.
 - Keep a PR to one issue and one concern. Merges into `develop` are squash merges, so the PR title
@@ -60,12 +60,11 @@ the maintainer sets the label. An issue with no `agent:` label is not ready.
 - Only the owner can merge, so every PR from someone else goes through the owner's review. Address
   review comments with new commits on the same branch; do not force-push over a review in progress.
 - **Land it through the merge queue, never by merging it yourself.** Once a PR is open and its checks
-  are green, label it `queue` (`gh pr edit <n> --add-label queue`) and move on. The queue
-  (`scripts/merge-queue.mjs`, the `merge-queue` skill) brings each PR up to date with `develop` in
-  turn and merges it when its checks pass there. Do not turn on auto-merge, do not update a queued
-  branch from `develop` yourself (the queue does it in order, and an update by hand restarts CI for
-  nothing), and do not `--admin` past a red check: fix the cause, push, and label it again if the
-  queue took it out.
+  are green, add it to GitHub's merge queue (`gh pr merge <n> --auto`) and move on. The queue tests it
+  on top of `develop` and the PRs ahead of it, and lands it as a squash when that is green. Do not
+  update a queued branch from `develop` yourself, and do not `--admin` past a red check: if the queue
+  takes it out (the reason is on the PR's timeline), fix the cause, push, and add it again. A PR that
+  conflicts with `develop` cannot join: merge `develop` in, push, then add it.
 
 ## Before you push
 

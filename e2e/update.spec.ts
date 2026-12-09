@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { openSettings } from "./sidebar";
+import { openSettings, openVaultMenu } from "./sidebar";
 
 /**
  * The Update button beside Settings, and Settings → About's update facts (#268).
@@ -122,8 +122,10 @@ const says = (page: Page, state: State) => page.evaluate((s) => window.shellSays
 
 test("in a browser, with no desktop bridge, there is no Update button", { tag: "@smoke" }, async ({ page }) => {
   await open(page);
-  await expect(page.locator("[data-dag-settings-toggle]")).toBeVisible();
+  await expect(page.locator("[data-dag-sidebar] [data-dag-vault-switcher]")).toBeVisible();
   await expect(button(page)).toHaveCount(0);
+  /* Nothing waits, so the column has no foot at all (#995). */
+  await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot")).toHaveCount(0);
   /* ...and Settings → About has no update facts to show. */
   await openSettings(page, "about");
   await expect(page.locator("[data-dag-setting-version]")).toBeVisible();
@@ -131,9 +133,9 @@ test("in a browser, with no desktop bridge, there is no Update button", { tag: "
   await expect(page.locator("[data-dag-setting-update-channel]")).toHaveCount(0);
 });
 
-test("the button shows only when an update is ready, beside Settings, and a click installs", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("the button shows only when an update is ready, at the column's foot, and a click installs", {
+  tag: ["@smoke", "@J-DESKTOP"],
+}, async ({ page }) => {
   await bridge(page);
   await open(page);
   await expect(button(page)).toHaveCount(0);
@@ -150,12 +152,15 @@ test("the button shows only when an update is ready, beside Settings, and a clic
   await expect(button(page)).toHaveText("Update");
   await expect(button(page)).toHaveAttribute("title", /0\.6\.0/);
 
-  /* Beside Settings: the same row of the foot, to its right, not on top of it. */
-  const settings = (await page.locator("[data-dag-settings-toggle]").boundingBox())!;
-  const update = (await button(page).boundingBox())!;
-  expect(update.x).toBeGreaterThanOrEqual(settings.x + settings.width - 1);
-  expect(Math.abs(update.y + update.height / 2 - (settings.y + settings.height / 2))).toBeLessThan(settings.height / 2);
+  /* The column's foot, under the tree: the one thing housekeeping draws unasked now that Settings is in
+     the vault's menu (#995). */
   await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot").locator("[data-dag-update]")).toHaveCount(1);
+  const tree = (await page.locator("[data-dag-sidebar] .dag-sidebar__tree").boundingBox())!;
+  const update = (await button(page).boundingBox())!;
+  expect(update.y).toBeGreaterThanOrEqual(tree.y + tree.height - 1);
+  await openVaultMenu(page);
+  await expect(page.locator("[data-dag-settings-toggle]")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await button(page).click();
   await expect.poll(() => page.evaluate(() => window.shellHeard)).toEqual(["install"]);

@@ -4,7 +4,7 @@ import { collation } from "@/locale";
 /**
  * What the board list and the sidebar know about a set of files, with no DOM in it.
  *
- * These lived inside `BoardBrowser.tsx` while it was the only surface over them, which meant the only thing that had
+ * These lived inside the search card while it was the only surface over them, which meant the only thing that had
  * ever run them was a Playwright check opening a dialog — and every defect fixed in them along the
  * way (a flat list headed by whole paths, a string sort that put `round-10` before
  * `round-2`, a folder holding only a subfolder called empty, emptiness read off the *filtered*
@@ -41,6 +41,27 @@ export interface Entry {
    * in a key, in a favourite, in every request — and the title is only ever what is drawn.
    */
   title?: string;
+}
+
+/** Every file of a listing as one list of entries, the kinds in the order a search has always listed them. */
+export function entriesOf(
+  lists: {
+    boards: readonly string[];
+    notes: readonly string[];
+    quizzes: readonly string[];
+    tables: readonly string[];
+    files: readonly string[];
+  },
+  titles: Readonly<Record<string, string>>,
+): Entry[] {
+  const of = (kind: FileKind, names: readonly string[]) => names.map((name) => ({ kind, name, title: titles[name] }));
+  return [
+    ...of("board", lists.boards),
+    ...of("note", lists.notes),
+    ...of("quiz", lists.quizzes),
+    ...of("table", lists.tables),
+    ...of("file", lists.files),
+  ];
 }
 
 /** What a row says: the file's title, or the last part of its name for a file nobody titled. */
@@ -230,6 +251,21 @@ export function holds(inside: Contents): string[] {
 
 /** The leaf, which is what a reader is scanning for; the folder is already the heading above it. */
 export const leaf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);
+
+/**
+ * The name to ask for a file called `title` in `folder` (`""` is the top): the title itself, a `/` in
+ * it read as a character and never a folder, and numbered while some file in `taken` already has it,
+ * case aside — one namespace for every kind. The server numbers it too if somebody takes it
+ * meanwhile; finding it here is what lets a row be drawn before the server answers.
+ */
+export function freeName(folder: string | null | undefined, title: string, taken: Iterable<string>): string {
+  const stem = title.replace(/[\\/]+/g, "-");
+  const base = folder ? `${folder}/${stem}` : stem;
+  const known = new Set([...taken].map((n) => n.toLowerCase()));
+  let ask = base;
+  for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
+  return ask;
+}
 
 /** The folder a board sits in, with its trailing slash, kept when it is renamed: renaming is not moving. */
 export const folderOf = (name: string): string => (name.includes("/") ? `${name.slice(0, name.lastIndexOf("/"))}/` : "");

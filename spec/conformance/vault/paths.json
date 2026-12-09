@@ -1,0 +1,162 @@
+{
+  "about": "What a file in a vault is, read off its vault-relative path: its kind and its name (the path without the kind suffix; an attachment keeps its extension). `expected` is null for a file the vault does not list. `types` are the attachment extensions the vault lists, here the default set (`vault.md`).",
+  "types": [
+    "pdf",
+    "doc",
+    "docx",
+    "odt",
+    "rtf",
+    "pages",
+    "epub",
+    "txt",
+    "csv",
+    "tsv",
+    "json",
+    "log",
+    "xls",
+    "xlsx",
+    "ods",
+    "numbers",
+    "ppt",
+    "pptx",
+    "odp",
+    "key",
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "webp",
+    "avif",
+    "svg",
+    "bmp",
+    "heic",
+    "tif",
+    "tiff",
+    "mp3",
+    "wav",
+    "ogg",
+    "m4a",
+    "aac",
+    "flac",
+    "mp4",
+    "webm",
+    "mov",
+    "m4v",
+    "mkv",
+    "avi",
+    "zip",
+    "gz",
+    "tgz",
+    "tar",
+    "rar",
+    "7z"
+  ],
+  "cases": [
+    {
+      "about": "a board",
+      "path": "plan.board.md",
+      "expected": {
+        "kind": "board",
+        "name": "plan"
+      }
+    },
+    {
+      "about": "in a folder",
+      "path": "work/plan.board.md",
+      "expected": {
+        "kind": "board",
+        "name": "work/plan"
+      }
+    },
+    {
+      "about": "suffixes are matched in any case",
+      "path": "Plan.BOARD.MD",
+      "expected": {
+        "kind": "board",
+        "name": "Plan"
+      }
+    },
+    {
+      "about": "a quiz",
+      "path": "deck.quiz.md",
+      "expected": {
+        "kind": "quiz",
+        "name": "deck"
+      }
+    },
+    {
+      "about": "a table",
+      "path": "data.table.md",
+      "expected": {
+        "kind": "table",
+        "name": "data"
+      }
+    },
+    {
+      "about": "any .md is a note",
+      "path": "Meeting notes.md",
+      "expected": {
+        "kind": "note",
+        "name": "Meeting notes"
+      }
+    },
+    {
+      "about": "the older note suffix",
+      "path": "old.note.md",
+      "expected": {
+        "kind": "note",
+        "name": "old"
+      }
+    },
+    {
+      "about": "classification alone reads a bare suffix as a note named `.board`; the vault never lists it, because a name starting with a dot is hidden",
+      "path": ".board.md",
+      "expected": {
+        "kind": "note",
+        "name": ".board"
+      }
+    },
+    {
+      "about": "the longest kind suffix wins",
+      "path": "x.md.board.md",
+      "expected": {
+        "kind": "board",
+        "name": "x.md"
+      }
+    },
+    {
+      "about": "an attachment, by extension",
+      "path": "report.pdf",
+      "expected": {
+        "kind": "file",
+        "name": "report.pdf"
+      }
+    },
+    {
+      "about": "an attachment, extension in any case",
+      "path": "attachments/Q3 report.PDF",
+      "expected": {
+        "kind": "file",
+        "name": "attachments/Q3 report.PDF"
+      }
+    },
+    {
+      "about": "not a listed extension",
+      "path": "script.exe",
+      "expected": null
+    },
+    {
+      "about": "no extension",
+      "path": "README",
+      "expected": null
+    },
+    {
+      "about": "upper-case .md",
+      "path": "notes.MD",
+      "expected": {
+        "kind": "note",
+        "name": "notes"
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@
  *
  * Docked it is a flex child of `.dag-shell` and takes `--sidebar-w`, which the grip paints for the
  * length of a drag and React settles after — named with no `--dag-` prefix for the reason
- * `--inspector-w` has none: `check-theme.mjs` reads that prefix as a theme token. Over the page it is
+ * `--sidepanel-w` has none: `check-theme.mjs` reads that prefix as a theme token. Over the page it is
  * the same column, positioned, which is what makes a peek cost the canvas nothing.
  *
  * `paper100` is DESIGN.md's surface-container, "a recessed strip", and the rows sit on it the way
@@ -28,8 +28,9 @@
      same row (#319). `--sidebar-row` used to live on the tree alone, so a favourite's row fell back
      to `height: auto` — shorter than the 24px tool it holds, which is what made `.dag-sidebar__favs`
      scroll. `Sidebar.tsx` reads it from the tree's computed style to place the rows it has not
-     drawn. The phone's taller row is the sheet's rule below. */
-  --sidebar-row: 30px;
+     drawn — in px, which is why it is registered below. It is the sidebar row (#663), at the
+     person's Text size; the phone's taller row is the sheet's rule below. */
+  --sidebar-row: var(--chrome-row-sidebar);
   height: 100%;
   min-height: 0;
   font-size: var(--chrome-text-md);
@@ -37,6 +38,9 @@
   background: var(--dag-color-paper100);
   border-right: 1px solid var(--dag-color-outline);
 }
+/* Registered as a length so that `getComputedStyle` hands `Sidebar.tsx` the row's px, not the
+   `calc()` the Text size multiplies it by: unregistered, a custom property computes to its text. */
+@property --sidebar-row { syntax: "<length>"; inherits: true; initial-value: 30px; }
 /* `data-sidebar-sized` is React's (a width that is not the default); `data-sidebar-dragging` is the
    grip's, painted for the length of a drag so the column follows the pointer from the first pixel. */
 .dag-shell:is([data-sidebar-sized], [data-sidebar-dragging]) .dag-sidebar { --sidebar-cap: max(232px, 50vw); }
@@ -55,43 +59,36 @@
   border-left: none;
   border-radius: 0 var(--dag-ui-radius-surface) var(--dag-ui-radius-surface) 0;
   box-shadow: var(--dag-ui-elevation-overlay);
-  animation: dag-sidebar-in var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+  animation: dag-sidebar-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @keyframes dag-sidebar-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* Floating, it hangs under a toolbar that already carries the mark and the toggle, so it has no
-   header of its own; the first row gets the room the header's edge would have given it. */
-.dag-sidebar[data-mode="overlay"] { padding-top: 4px; }
-
-/* The header, docked: the toggle's slot, then the mark — the toolbar's own arrangement, on the
-   toolbar's own numbers (16px in, a 30px slot, a 12px gap, a 48px band), so neither moves when the
-   column goes and the toolbar takes over drawing them. */
+/*
+ * The head (#995, decision 9.1): the toggle's slot, the vault's menu, then find and run and New as
+ * two icons. Docked, it is on the window row's numbers (16px in, a 30px slot, a 40px band,
+ * `ui.row.bar`), so the two read as one row across the window and the toggle does not move when the
+ * column goes and the window row takes over its slot (#667). Floating, the window row above has the
+ * toggle, so there is no slot and the head starts at the column's own 8px. It is `position:
+ * relative` so the vault's menu hangs from the head's width — the column's — rather than from the
+ * switcher's, which gives way to the two icons first.
+ */
 .dag-sidebar__head {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   flex: none;
-  height: 48px;
+  height: var(--dag-ui-row-bar);
   padding: 0 8px 0 calc(16px + var(--window-inset));
 }
-/* The logo is a button that goes home: nothing open, the welcome card, as a new history entry.
-   `font: inherit` — a button's own font would otherwise redraw the wordmark. The 4px of air is the
-   same on the toolbar's, so the mark sits exactly where the toolbar draws it when the column goes
-   (`e2e/sidebar.spec.ts` holds the two level), and the hover is the column's own. */
-.dag-sidebar__logo {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding: 4px;
-  font: inherit;
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: none;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-sidebar__logo:hover { background: var(--dag-color-paper200); }
-.dag-sidebar__logo:focus-visible { box-shadow: var(--focus-ring); }
+.dag-sidebar[data-mode="overlay"] .dag-sidebar__head { padding-left: 8px; }
+/* The switcher is as wide as the vault's name, which is what gives way at 232px, to an ellipsis; the
+   two icons keep the row's end and never move. */
+.dag-sidebar__head .dag-vault { position: static; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 0; }
+.dag-sidebar__head > .dag-sidebar-toggle-slot + .dag-vault { margin-left: 4px; }
+.dag-sidebar__head .dag-vault__button { width: auto; max-width: 100%; height: var(--dag-ui-control-md); padding: 0 6px; gap: 6px; }
+.dag-sidebar__head .dag-vault__menu { left: 8px; right: 8px; }
+.dag-sidebar__headtool { flex: none; }
 
 /*
  * The sidebar's one toggle. `Shell` draws it once, over the top-left corner of the
@@ -100,19 +97,24 @@
  * arrangement: it used to jump from the column's right edge to
  * the window's left one and back.
  *
- * `top` centres 30px in the 48px both bars share, and `left` is both bars' 16px of padding; the two
- * rules this is placed against are `.dag-toolbar` and `.dag-sidebar__head`, and moving either one's
+ * `top` centres 30px in the 40px both rows share, and `left` is both rows' 16px of padding; the two
+ * rules this is placed against are `.dag-windowrow` and `.dag-sidebar__head`, and moving either one's
  * padding or height moves the slot out from under the button. `z-index: 1` is for the docked
  * column, which is `position: relative` and drawn first; every scrim is 20 and stays over it.
  * Names grepped first: `dag-sidebar-toggle*` and `data-dag-sidebar-toggle` were nobody's.
  */
-.dag-sidebar-toggle { position: absolute; top: 9px; left: calc(16px + var(--window-inset)); z-index: 1; }
+.dag-sidebar-toggle {
+  position: absolute;
+  top: calc((var(--dag-ui-row-bar) - var(--dag-ui-control-md)) / 2);
+  left: calc(16px + var(--window-inset));
+  z-index: 1;
+}
 .dag-sidebar-toggle:focus-visible { box-shadow: var(--focus-ring); }
 /* Over the docked column's `paper100`, the usual hover fill is the colour already behind it. */
 .dag-sidebar-toggle[data-dag-sidebar-toggle="docked"]:hover { background: var(--dag-color-paper200); }
 .dag-sidebar-toggle-slot { flex: none; width: 30px; height: 30px; }
 
-.dag-sidebar__acts,
+.dag-sidebar__places,
 .dag-sidebar__foot {
   display: flex;
   flex-direction: column;
@@ -120,13 +122,24 @@
   flex: none;
   padding: 4px 8px;
 }
-.dag-sidebar__foot { padding: 8px; border-top: 1px solid var(--dag-color-outlineSoft); }
+/* The foot is drawn only while an update waits (#995): Update, set off from the tree by 8px of air. */
+.dag-sidebar__foot { padding: 8px; }
+/* **When the column is short, the places give way first** (#854, decisions 3.4 and 5.2). The head keeps
+   its height and the tree keeps four rows (below), so what is left of the window is the places': they
+   shrink to what remains, never under two rows, and scroll inside their own box (Tasks open adds four
+   more). The label above them stays where it is. */
+.dag-sidebar__places { flex: 0 1 auto; min-height: calc(var(--sidebar-row) * 2 + 8px); overflow-y: auto; scrollbar-width: thin; }
+/* A folded section keeps its label and nothing under it (#995): `hidden` on a box the rules above
+   give a `display` of its own. */
+.dag-sidebar__places[hidden],
+.dag-sidebar__favs[hidden],
+.dag-sidebar__tree[hidden] { display: none; }
 
 .dag-sidebar__act {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--sidebar-row);
   padding: 0 8px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -138,11 +151,15 @@
   cursor: pointer;
 }
 .dag-sidebar__act > svg { flex: none; }
+/* A badge keeps its width: the row's label takes the room, not the count. */
+.dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
-/* And every keycap on the Tasks page: a menu row's key, the New task row's hints. */
+/* And every keycap on the Tasks page: a menu row's key, the New task row's hints — and a command's
+   chord in find and run. */
 .dag-sidebar__keys kbd,
+.dag-find__keys kbd,
 .dag-tasks-kbd {
   min-width: 18px;
   height: 18px;
@@ -158,21 +175,59 @@
 }
 .dag-sidebar__act:hover .dag-sidebar__keys kbd { color: var(--dag-color-slate); }
 .dag-sidebar__act:hover,
-.dag-sidebar__row:hover,
-.dag-sidebar__account:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-sidebar__row:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
 .dag-sidebar__act:focus-visible,
-.dag-sidebar__row:focus-visible,
-.dag-sidebar__account:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-sidebar__row:focus-visible { box-shadow: var(--focus-ring-inset); }
 
-/* No capitals: DESIGN.md sets nothing in all-caps but a badge. */
+/* No capitals: DESIGN.md sets nothing in all-caps but a badge. The label's word starts 16px in, where
+   a row's mark does: the section is 8px in and its fold button pads the other 8. */
 .dag-sidebar__section {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex: none;
-  margin: 12px 8px 4px 16px;
+  margin: 8px 8px 2px;
 }
-.dag-sidebar__section h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); text-overflow: ellipsis; white-space: nowrap; }
+/* The heading speaks the label voice (`dag-voice-label`, #663): the section's own margin and the fold
+   button's height are the 12px of space above its words, so the heading's own is taken off. */
+.dag-sidebar__section h2 {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/*
+ * The label is the button that folds its section (#995, decision 9.1): the label voice still, a
+ * chevron after the word that shows under the pointer and on focus and stays while the section is
+ * folded, and beside it how many the section holds. 24px tall, the floor every control in the shell
+ * keeps (`touch-targets.spec.ts`).
+ */
+.dag-sidebar__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: var(--dag-ui-control-sm);
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-sidebar__fold > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dag-sidebar__fold:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-sidebar__fold:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-sidebar__fold-count { flex: none; font-weight: var(--dag-ui-weight-regular); }
+.dag-sidebar__fold-chev { flex: none; opacity: 0; }
+.dag-sidebar__fold:hover > .dag-sidebar__fold-chev,
+.dag-sidebar__fold:focus-visible > .dag-sidebar__fold-chev,
+.dag-sidebar__section[data-folded] .dag-sidebar__fold-chev { opacity: 1; }
 /* What the filter holds back, after the heading's word: *Files · tasks hidden*. Regular weight, so
    the section still reads as one heading at a glance. */
 .dag-sidebar__filtered { min-width: 0; overflow: hidden; font-weight: var(--dag-ui-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
@@ -182,15 +237,39 @@
      (`virtual.ts`) and places each by its offset, so `Sidebar.tsx` reads this to know where a line
      it has not drawn would be. The row's height is the column's `--sidebar-row` above. */
   --sidebar-empty: 26px;
-  flex: 1;
-  min-height: 0;
+  /* It takes what is left, and never less than four rows (three on the sheet) with its own padding below them: the tree is
+     the app's main way to move (decision 5.2, *the most rows stay in view*), so it is the places
+     above it that shrink (#854), not it. */
+  flex: 1 1 0;
+  min-height: calc(var(--sidebar-row) * var(--sidebar-tree-rows, 4) + 12px);
   overflow-y: auto;
   padding: 0 8px 8px;
   scrollbar-width: thin;
 }
 .dag-sidebar__line { position: relative; display: block; }
-/* Favourites sit above the tree and do not scroll with it; a long list scrolls on its own. */
-.dag-sidebar__favs { flex: none; max-height: 30%; overflow-y: auto; padding: 0 8px; scrollbar-width: thin; }
+/*
+ * Favourites sit in a raised well above the Files label (#995, decision 9.1): `card` on the column's
+ * `paper100`, ringed in `outlineSoft`, so a pinned file is told from the tree before its label is read.
+ * They do not scroll with the tree; a long list scrolls on its own. On the well's card a row follows
+ * the page's map rather than the strip's: `paper100` under the pointer and `paper200` with the heavy
+ * weight for the open file, since `card` would be the well itself.
+ */
+.dag-sidebar__favs {
+  flex: none;
+  max-height: 30%;
+  overflow-y: auto;
+  margin: 0 8px;
+  padding: 3px;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outlineSoft);
+  border-radius: var(--dag-ui-radius-surface);
+  scrollbar-width: thin;
+}
+.dag-sidebar__favs .dag-sidebar__row:hover { background: var(--dag-color-paper100); }
+.dag-sidebar__favs .dag-sidebar__row--on,
+.dag-sidebar__favs .dag-sidebar__row--on:hover { background: var(--dag-color-paper200); }
+.dag-sidebar__favs .dag-sidebar__line > .dag-sidebar__tools { background: var(--dag-color-paper100); }
+.dag-sidebar__favs .dag-sidebar__line--on > .dag-sidebar__tools { background: var(--dag-color-paper200); }
 
 /*
  * A row's own tools — the folder's `+`, a favourite's star and everybody's `⋯` — on the hovered,
@@ -211,7 +290,48 @@
 }
 .dag-sidebar__line:hover > .dag-sidebar__tools,
 .dag-sidebar__line:focus-within > .dag-sidebar__tools { display: flex; }
-.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-accentSoft); }
+.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-card); }
+/* A selected row's ground is the accent's tint, and its tools sit on that ground — not on the card
+   the current row's tools wear when one row is both. */
+.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__tools { background: var(--dag-color-accentSoft); }
+/* A place's button fills its line, as a file row's `width: 100%` does (#841): the line is a block and a
+   `<button>` is shrink-to-fit, so without this the hover, current and focus grounds stopped at the
+   end of the label. The `aside` — a count — is pushed to the end by the label's `flex: 1`. */
+.dag-sidebar__line > .dag-sidebar__act { width: 100%; }
+/* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
+   the tool rather than under it — the file row's rule, for the same reason. */
+.dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
+/* Tasks' fold control sits beside the ⋯, at the row's end (#724): the row opens the module, the
+   twisty unfolds its places. It leaves room for both, and turns as it opens. **The tooltip's own
+   `span.dag-tip` is the box placed**, not the button: left in the line it adds a line box, and the
+   row grows by a line when the twisty is there. */
+.dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 56px; }
+.dag-sidebar__line--twisty > .dag-tip {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+}
+.dag-sidebar__twisty { color: var(--dag-color-slate); }
+.dag-sidebar__twisty:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
+.dag-sidebar__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-sidebar__twisty svg { transition: transform var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
+.dag-sidebar__twisty[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* The places inside a place (#724, #725): indented, so its mark starts where Tasks' label does; every
+   row of the column has a mark (#995). The count is the badge the Tasks row already uses. */
+.dag-sidebar__taskplaces { display: flex; flex-direction: column; gap: 1px; }
+.dag-sidebar__act--sub { padding-left: 32px; }
+/* Its one menu, hung under the row: Put away (decision 2.1). A card, the arrow keys' own, and
+   Escape puts the focus back on the ⋯. */
+.dag-sidebar__menu.dag-sidebar__menu--place {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 4px;
+  bottom: auto;
+  left: auto;
+  min-width: 168px;
+  z-index: var(--dag-ui-layer-popover);
+}
 /* `IconButton size="sm"`: the size, corner and colour are the component's. The hover is not the
    usual `paper100`, which is the row's own ground under a hovered row, so the tool would vanish. */
 .dag-sidebar__tool:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
@@ -226,7 +346,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: var(--sidebar-row);
   padding: 2px 4px 2px calc(8px + var(--depth, 0) * 16px);
 }
 .dag-sidebar__ask {
@@ -271,8 +391,8 @@
 
 /*
  * A selection: a row picked with ctrl, ⌘ or shift wears the accent's tint and a hairline of
- * the accent — the open file's tint without its cap, so the two read apart when they are one row — and
- * the bar under the tree says how many and what can be done to them.
+ * the accent — apart from the current row's `card` and heavy weight, so the two read apart when
+ * they are one row — and the bar under the tree says how many and what can be done to them.
  */
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row,
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row:hover { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); box-shadow: inset 0 0 0 1px var(--dag-color-accent); }
@@ -386,10 +506,12 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   cursor: pointer;
 }
 .dag-sidebar__row > svg { flex: none; }
-/* The active item on the accent tint, and nothing else: a bar as well as a tint was saying it twice.
-   Ink rather than accent text, because accent on its own tint is the pair DESIGN.md forbids. */
-.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); font-weight: var(--dag-ui-weight-strong); }
-.dag-sidebar__row--on:hover { background: var(--dag-color-accentSoft); }
+/* The open file comes forward to the raised surface (`card`, one step above the strip's
+   `paper100`) and the heavy weight: where you are is grey and weight, never the accent (#683,
+   decisions 7.0 and 7.1). It keeps its card ground under the pointer, so the current row is not
+   mistaken for one being hovered. */
+.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-card); font-weight: var(--dag-ui-weight-strong); }
+.dag-sidebar__row--on:hover { background: var(--dag-color-card); }
 /* The open file's ⋯ is always shown, so its title ends in an ellipsis before it rather than under it.
    A favourite's star sits beside it, and the open row keeps room for both. */
 .dag-sidebar__line--on > .dag-sidebar__row { padding-right: 32px; }
@@ -425,6 +547,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   color: var(--dag-color-slate);
 }
 .dag-sidebar__none { margin: 4px 8px; font-size: var(--chrome-text-sm); line-height: 1.5; color: var(--dag-color-slate); }
+/* Work with a length, in the column: a count and a bar, where the upload was asked for (#665). */
+.dag-sidebar__uploading { margin: 4px 8px; }
 /* A refusal under the tree — an upload, a move to another workspace — set off from the rows above it,
    which otherwise read straight on into it. */
 .dag-sidebar__none[role="alert"] {
@@ -434,82 +558,33 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   color: var(--dag-color-ink);
 }
 /*
- * The list could not be asked for. A card rather than a line because it is the tree's whole state,
- * and the rows this browser already had stay below it dimmed — a server that went quiet is not a
- * reason to take the files away too. Names grepped first: `dag-sidebar__failed*`,
- * `dag-sidebar__retry`, `data-dag-sidebar-failed` and `data-dag-sidebar-stale` were nobody's.
+ * The list could not be asked for: the one state form (#665) at the column's width — `dag-panel__state`
+ * — and not a card of the sidebar's own (#851). It is the tree's whole state, and the rows this browser
+ * already had stay below it dimmed — a server that went quiet is not a reason to take the files away
+ * too. Names grepped first: `dag-sidebar__failed` and `data-dag-sidebar-stale` were nobody's.
  */
-.dag-sidebar__failed {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  align-items: start;
-  gap: 2px 8px;
-  margin: 4px 0 10px;
-  padding: 10px;
-  color: var(--dag-color-ink);
-  background: var(--dag-color-warningSoft);
-  border: 1px solid var(--dag-color-warning);
-  border-radius: var(--dag-ui-radius-control);
+.dag-sidebar__failed { margin: 4px 0 10px; padding-block: var(--dag-ui-space-2); }
+/* A column is not a page: the heading says the state at the size of the rows' own text. */
+.dag-sidebar__failed .dag-state__title,
+.dag-sidebar__refused .dag-state__title { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-title); }
+.dag-sidebar__failed .dag-state__sentence,
+.dag-sidebar__refused .dag-state__sentence { font-size: var(--chrome-text-sm); line-height: 1.4; }
+/* A refused move (#631): the same form under the tree, set off from the rows as the lines there are.
+   It keeps its height — the tree above is what gives way — and a long path wraps rather than leaves. */
+.dag-sidebar__refused {
+  flex: none;
+  margin: 6px 4px 4px;
+  border-top: 1px solid var(--dag-color-outline);
+  overflow-wrap: anywhere;
 }
-.dag-sidebar__failed-mark {
-  grid-column: 1;
-  grid-row: 1 / span 3;
-  margin-top: 1px;
-  color: var(--dag-color-warningText);
-}
-.dag-sidebar__failed-title { grid-column: 2; margin: 0; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); line-height: 1.3; }
-.dag-sidebar__failed-line { grid-column: 2; margin: 0; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-slate); }
-.dag-sidebar__retry {
-  grid-column: 2;
-  justify-self: start;
-  margin-top: 4px;
-  padding: 2px 8px;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-sidebar__retry:hover { background: var(--dag-color-paper200); }
-.dag-sidebar__retry:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-sidebar__tree[data-dag-sidebar-stale] > [role="tree"] > .dag-sidebar__line { opacity: 0.55; }
 
-.dag-sidebar__account-wrap { position: relative; margin-top: 4px; }
-/* Settings and, when a new version waits, the Update button beside it (#268): the row takes what the
-   button leaves, and Settings' label is what gives way. */
-.dag-sidebar__setrow { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-.dag-sidebar__setrow > .dag-sidebar__account-wrap { flex: 1; min-width: 0; margin-top: 0; }
-.dag-sidebar__update { flex: none; }
-.dag-sidebar__account {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  font: inherit;
-  text-align: left;
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: none;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-sidebar__avatar {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-accentSoft);
-}
-.dag-sidebar__who-name { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Update, alone in the foot while a new version waits (#268, #995). */
+.dag-sidebar__update { flex: none; align-self: flex-start; }
+/* Housekeeping's rows in the vault's menu (#995): Settings says its chord at the row's end, as the
+   shortcuts do in find and run. */
+.dag-sidebar__housekeeping .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
+.dag-sidebar__housekeeping .dag-sidebar__keys kbd { font-family: var(--dag-font-sans); }
 .dag-sidebar__menu {
   position: absolute;
   left: 0;
@@ -529,20 +604,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar__menu--row { position: fixed; right: auto; bottom: auto; min-width: 184px; }
 .dag-sidebar__menu-danger:hover { color: var(--dag-color-danger); }
 
-/* Deleting a folder with everything in it: the Settings card's shape, over the whole
-   window rather than over the canvas, because it is asked from the sidebar and the sidebar is not
-   in the canvas. The one card here that dims what is behind it — the rest are things somebody
-   opened to look at, and this is a question the page waits on. Names grepped first: `dag-purge*`
-   and `data-dag-purge*` were nobody's, and `data-dag-sidebar-dialog` is what `Shell` counts as
-   inside the column. */
-/* Two classes deep, because it is worn beside `.dag-settings__scrim`, which is declared further down
-   with one class and so won every tie: this card was `absolute` at 20 for as long as it existed,
-   whatever the rule said, and nothing noticed until the Settings modal (50) opened it. */
-.dag-settings__scrim.dag-purge__scrim {
-  position: fixed;
-  z-index: var(--dag-ui-layer-modal);
-  background: color-mix(in srgb, var(--dag-color-ink) 14%, transparent);
-}
+/* A question that destroys something (deleting a tag, going back a release): the Settings card's
+   shape inside the dialog frame, which dims the page behind it. Names grepped first: `dag-purge*`
+   and `data-dag-purge*` were nobody's. */
 .dag-purge { width: 420px; }
 .dag-purge__mark { flex: none; color: var(--dag-color-danger); }
 .dag-purge .dag-settings__head h2 { overflow-wrap: anywhere; }
@@ -594,8 +658,10 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__name { flex: 1; min-width: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-vault__chev { flex: none; color: var(--dag-color-slate); }
 /* A square where the account's avatar is round: a workspace is a place, the account a person.
-   The tile's two colours are the mark's own custom properties, bound by `Vaults.tsx` from the hue
-   its id hashes to; ink on a tint keeps the letters legible in every theme. */
+   The default mark (#1151) is the vault's two letters on a `card` tile with a hairline `outline`: one
+   step lighter than the sidebar in every theme, so it still shows under the pointer's `paper200`.
+   Regular weight, because in a list only the current vault is heavy (#663), and no hue, because the
+   name beside it already says which vault. */
 .dag-vault__mark {
   flex: none;
   display: inline-flex;
@@ -605,27 +671,39 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   height: 22px;
   border-radius: var(--dag-ui-radius-control);
   font-size: var(--chrome-text-xs);
-  font-weight: var(--dag-ui-weight-strong);
+  font-weight: var(--dag-ui-weight-regular);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
   color: var(--dag-color-ink);
-  background: var(--vault-t);
-  box-shadow: inset 0 0 0 1px var(--vault-h);
+  background: var(--dag-color-card);
+  box-shadow: inset 0 0 0 1px var(--dag-color-outline);
 }
 .dag-vault__menu { top: calc(100% + 4px); bottom: auto; left: 8px; right: 8px; z-index: var(--dag-ui-layer-popover); max-height: 70vh; overflow-y: auto; }
+/* At the foot the switcher has no room below it, so its menu opens upward — the account menu's
+   direction, which the foot has always used. */
+.dag-vault__menu[data-side="up"] { top: auto; bottom: calc(100% + 4px); }
 /* Two classes deep: a menu item's every `span` is `flex: 1`, and the mark is a span. */
 .dag-vault__item > .dag-vault__mark { flex: none; }
-.dag-vault__item { height: auto; min-height: 38px; padding: 4px 8px; }
+.dag-vault__item { height: auto; min-height: var(--chrome-row-list); padding: 4px 8px; }
 .dag-vault__item[aria-checked="true"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
 .dag-vault__item[aria-checked="true"] .dag-vault__title { font-weight: var(--dag-ui-weight-strong); }
 .dag-vault__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-vault__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .dag-vault__item .dag-vault__text > span { flex: none; }
-.dag-vault__title { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+/* Regular: in a list only the current vault is heavy (the `aria-checked` rule above, #663). */
+.dag-vault__title { font-size: var(--chrome-text-md); color: var(--dag-color-ink); }
 .dag-vault__tick { flex: none; color: var(--dag-color-accent); }
 .dag-vault__rule { margin: 4px 0; border: none; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-vault__namebox { padding: 2px 0; }
 .dag-vault__namebox .dag-sidebar__name-input { height: 30px; font-family: var(--dag-font-sans); font-size: var(--chrome-text-md); }
 .dag-vault__problem { margin: 4px 8px; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-dangerText); overflow-wrap: anywhere; }
 .dag-vault__problem code { font-family: var(--dag-font-mono); font-size: var(--chrome-text-xs); color: var(--dag-color-ink); }
+/* An open or a create that did not land, and a list that could not be read: the state form at the
+   size of the menu or the form it is said in. */
+.dag-state.dag-vault__refused { gap: var(--dag-ui-space-1); padding: var(--dag-ui-space-2) var(--dag-ui-space-2) var(--dag-ui-space-1); }
+.dag-vault__refused .dag-state__title { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-title); }
+.dag-vault__refused .dag-state__sentence { font-size: var(--chrome-text-sm); line-height: 1.4; overflow-wrap: anywhere; }
 .dag-vault__line { display: flex; align-items: center; gap: 2px; }
 .dag-vault__line > .dag-vault__item { flex: 1; min-width: 0; }
 .dag-vault__item:disabled { color: var(--dag-color-muted); cursor: default; }
@@ -639,8 +717,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 /*
  * The two first-run forms. The card centres its prose, but a label is not prose: it starts at its
  * field's left edge and sits directly above the control it names, so the two fields read as a form
- * rather than as two captions. The error is always in the flow with its line reserved, so a refusal
- * from the server never moves the actions under the person's pointer.
+ * rather than as two captions.
  */
 .dag-vault__form { display: flex; flex-direction: column; gap: 8px; width: 100%; box-sizing: border-box; padding: 4px 8px 6px; text-align: left; }
 .dag-vault__form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
@@ -650,31 +727,32 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__field-row { display: flex; align-items: center; gap: 6px; }
 .dag-vault__field-row > .dag-sidebar__name-input { flex: 1; min-width: 0; }
 .dag-vault__form-acts { display: flex; gap: 6px; justify-content: flex-end; }
-.dag-vault__form-error { min-height: 17px; margin: 0; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-dangerText); }
 /* The page when no vault is open: the picker alone, on the paper. */
+/* With no vault open the page is the one state form (#665), at the top of the reading column
+   where the vault's files would begin. It has no header, so the form is all the page. */
 .dag-novault {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px;
+  padding: 48px 24px;
   overflow: auto;
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
   font-family: var(--dag-font-sans);
 }
-/* It has no header, so with no title bar (macOS desktop) its top 48px is what drags the window. */
+/* It has no header, so with no title bar (macOS desktop) its top row is what drags the window. */
 [data-dag-window] .dag-novault::before {
   content: "";
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 48px;
+  height: var(--dag-ui-row-bar);
   -webkit-app-region: drag;
 }
-.dag-novault .dag-welcome { position: static; max-width: 460px; width: 100%; }
+.dag-novault .dag-state { padding-top: 0; }
 .dag-novault__recent { display: flex; flex-direction: column; gap: 2px; align-self: stretch; margin-top: 12px; text-align: left; }
 .dag-novault__recent .dag-more__item { width: 100%; }
 
@@ -727,12 +805,13 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   box-shadow: var(--dag-ui-elevation-overlay);
   scrollbar-width: thin;
 }
-.dag-sidebar__filter-head { margin: 2px 6px 4px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+/* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
+.dag-sidebar__filter-head { margin: 2px 6px 4px; }
 .dag-sidebar__filter-row {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 30px;
+  min-height: var(--chrome-row-sidebar);
   padding: 0 6px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -761,11 +840,11 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 .dag-sidebar__filter-row[aria-checked="true"] .dag-sidebar__filter-tick { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
 .dag-sidebar__filter-word { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-sidebar__filter-count { flex: none; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+.dag-sidebar__filter-count { flex: none; font-variant-numeric: tabular-nums; }
 .dag-sidebar__filter-all {
   display: flex;
   align-items: center;
-  min-height: 30px;
+  min-height: var(--chrome-row-sidebar);
   padding: 0 6px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -817,8 +896,6 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
  * finger can hit, and its own way out. The toggle that brings it is the top bar's; the sheet covers
  * it, which is why it has a close button of its own.
  */
-.dag-sidebar__sheethead { display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 8px 4px 0; }
-.dag-sidebar__sheethead .dag-vault { flex: 1; min-width: 0; padding-top: 0; }
 .dag-sidebar__close { flex: none; }
 .dag-sidebar[data-sheet] {
   position: fixed;
@@ -833,15 +910,30 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   box-shadow: none;
   font-size: var(--chrome-text-lg);
   /* The tree and the favourites are one row height here too. */
-  --sidebar-row: 44px;
+  --sidebar-row: var(--dag-ui-control-touch);
+  /* Three of the sheet's 44px rows, not four: the places above the tree already scroll, and a vault of
+     a few files should not hold open room the places could use (#854). */
+  --sidebar-tree-rows: 3;
   animation: dag-sheet-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-@keyframes dag-sheet-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
+@keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* The sheet's head is the desktop's at a finger's size: the vault's menu, find and run and New at
+   44px, then the way out (#995). It stays at the top of the glass when the sheet scrolls, so Settings
+   — in the vault's menu — is always one press away. */
+.dag-sidebar[data-sheet] .dag-sidebar__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: auto;
+  padding: 8px 8px 4px 12px;
+  background: var(--dag-color-paper100);
+}
 .dag-sidebar[data-sheet] .dag-vault__button { height: 44px; }
 .dag-sidebar[data-sheet] .dag-vault__name { font-size: var(--chrome-text-xl); }
 .dag-sidebar[data-sheet] .dag-sidebar__act,
 .dag-sidebar[data-sheet] .dag-sidebar__row,
-.dag-sidebar[data-sheet] .dag-more__item { height: 44px; font-size: var(--chrome-text-lg); gap: 12px; }
+.dag-sidebar[data-sheet] .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); gap: 12px; }
 .dag-sidebar[data-sheet] .dag-sidebar__row { padding-left: calc(10px + var(--depth, 0) * 18px); }
 .dag-sidebar[data-sheet] .dag-sidebar__indent { width: calc(var(--depth, 0) * 18px); left: 10px; }
 .dag-sidebar[data-sheet] .dag-sidebar__section h2,
@@ -849,9 +941,15 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__tools { display: flex; top: 0; background: transparent; }
 /* 44×44 each, even though the ⋯ and the + keep their 14px glyph (#209). */
 .dag-sidebar[data-sheet] .dag-sidebar__tool { width: 44px; height: 44px; }
+/* The fold control is a finger's too, and sits beside the always-drawn ⋯ (#724). */
+.dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-tip { right: 52px; }
+.dag-sidebar[data-sheet] .dag-sidebar__twisty { width: 44px; height: 44px; }
+.dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 100px; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,
-.dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: 44px; font-size: var(--chrome-text-lg); }
+.dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
 .dag-sidebar[data-sheet] .dag-sidebar__row:has(+ .dag-sidebar__tools) { padding-right: 52px; }
+/* A place's ⋯ is always there on a phone, so its row leaves the room too. */
+.dag-sidebar[data-sheet] .dag-sidebar__act:has(+ .dag-sidebar__tools) { padding-right: 52px; }
 .dag-sidebar[data-sheet] .dag-sidebar__tool[data-dag-sidebar-add] { display: none; }
 .dag-sidebar[data-sheet] .dag-sidebar__name-input,
 .dag-sidebar[data-sheet] .dag-sidebar__move { height: 44px; font-size: var(--chrome-text-lg); }
@@ -859,8 +957,14 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__line--ask { padding-block: 0; }
 .dag-sidebar[data-sheet] .dag-sidebar__menu-switch { min-height: 44px; }
 /* Settings shares the foot with Trash and the two cloud rows; it was the one 28px row left. */
-.dag-sidebar[data-sheet] .dag-sidebar__account { min-height: 44px; }
+/* A section's label folds it, so on a phone it is a finger's height too. */
+.dag-sidebar[data-sheet] .dag-sidebar__section { margin: 4px 8px 0; }
+.dag-sidebar[data-sheet] .dag-sidebar__fold { height: var(--dag-ui-control-touch); min-width: var(--dag-ui-control-touch); }
 .dag-sidebar[data-sheet] .dag-sidebar__foot { padding: 8px 12px 16px; }
+/* A window too short for the places' two rows, the tree's rows and the foot (a phone on its side): the
+   sheet scrolls as one column and the foot stays at the glass, so Settings is never below it (#854). */
+.dag-sidebar[data-sheet] { overflow-y: auto; }
+.dag-sidebar[data-sheet] .dag-sidebar__foot { position: sticky; bottom: 0; background: var(--dag-color-paper100); }
 .dag-sidebar[data-sheet] .dag-sidebar__tree { padding-bottom: 12px; }
 /* The selection's bar on a phone, begun by a long press: a finger's size, like the rows. */
 .dag-sidebar[data-sheet] .dag-sidebar__bulk { min-height: 48px; font-size: var(--chrome-text-lg); }
@@ -898,10 +1002,22 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
  * shrink. The controls used to push each other right with `margin-left: auto` one by one; inside the
  * end they are a row with a gap, and the older rules' margins are put back to nothing.
  */
-.dag-toolbar__where { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.dag-toolbar__where { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
 .dag-toolbar__where .dag-toolbar__board { max-width: 100%; }
-.dag-toolbar__end { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
-.dag-toolbar .dag-toolbar__end > * { margin-left: 0; }
+/* A page whose place is its own (#741): the Calendar's range, its arrows and Today, where a name would be. */
+.dag-toolbar__place { display: flex; align-items: center; min-width: 0; }
+/* The page's views follow where it is, and never shrink: the header gives other things up first. */
+.dag-toolbar__views,
+.dag-toolbar__others { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; }
+.dag-toolbar__end { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; margin-left: auto; }
+/* The end in its order: the page's own controls, Display, the main action, More. Each is measured
+   whole by the fold, so each is a box of its own; one with nothing in it takes no gap. */
+.dag-toolbar__own,
+.dag-toolbar__display,
+.dag-toolbar__action,
+.dag-toolbar__more { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; }
+.dag-toolbar__own:empty { display: none; }
+.dag-toolbar .dag-toolbar__end * { margin-left: 0; }
 /* *Link copied*, for a moment after the `⋯`'s Copy link: the menu has shut by then. */
 .dag-toolbar__copied { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 
@@ -922,6 +1038,55 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 .dag-toolbar__name:focus { outline: none; }
 .dag-toolbar__name:focus-visible { box-shadow: var(--focus-ring); }
+
+/*
+ * A header's popover (#668): Display on every page, and Tasks' Filter. A quiet button with its word,
+ * a number after it while options in it are not at rest, and a card under it that holds any control.
+ * Names grepped first: `dag-headerpop*`, `data-dag-display`, `data-dag-tasks-filters*` and
+ * `data-dag-graph-display` were nobody's.
+ */
+.dag-headerpop { position: relative; display: flex; flex: none; }
+.dag-headerpop__toggle { color: var(--dag-color-slate); }
+.dag-headerpop__toggle:hover,
+.dag-headerpop__toggle[aria-expanded="true"],
+.dag-headerpop__toggle[data-on] { color: var(--dag-color-ink); }
+.dag-headerpop__toggle[aria-expanded="true"] { background: var(--dag-color-paper100); }
+.dag-headerpop__held {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: var(--chrome-text-xs);
+  font-weight: var(--dag-ui-weight-strong);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-paper200);
+  border-radius: var(--dag-ui-radius-pill);
+}
+.dag-headerpop__card {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--dag-ui-layer-popover);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dag-ui-space-2);
+  width: max-content;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 120px);
+  padding: var(--dag-ui-space-2);
+  overflow: auto;
+  white-space: normal;
+  scrollbar-width: thin;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+}
+.dag-headerpop__card :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* What the header moved in when it ran out of room (`foldHeader`'s second step), above the rest. */
+.dag-headerpop__folded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2); padding-bottom: var(--dag-ui-space-2); border-bottom: 1px solid var(--dag-color-outlineSoft); }
 
 /* The top bar's `⋯`. Names grepped first: `dag-pagemore*` and `data-dag-page-more*` were nobody's. */
 .dag-pagemore { position: relative; display: flex; flex: none; }
@@ -954,27 +1119,33 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-pagemore__group--narrow { display: none; }
 
 /*
- * The bar on a phone: the sidebar's toggle, the title, and the file's controls as marks a
- * finger can hit — 44px each — with Export folded into the `⋯`. The folders go; the sidebar says
- * where a file is, one press away.
+ * The header on a phone: the title, and the file's controls as marks a finger can hit — 44px each —
+ * with Export folded into the `⋯`. The folders go; the sidebar says where a file is, one press
+ * away. A page's views take a row of their own under it (#667): the one place a header is two lines.
  */
 @media (max-width: 719px) {
   .dag-toolbar { height: 52px; gap: 2px; padding: 0 4px; }
-  .dag-toolbar[data-dag-toolbar-edge] { padding-left: calc(4px + var(--window-inset)); }
-  .dag-toolbar .dag-sidebar-toggle-slot { width: 44px; height: 44px; }
+  .dag-toolbar:has(> .dag-toolbar__views) { flex-wrap: wrap; height: auto; min-height: 52px; }
+  .dag-toolbar:has(> .dag-toolbar__views) > * { min-height: 52px; }
+  .dag-toolbar > .dag-toolbar__views { order: 1; flex: 1 0 100%; overflow-x: auto; }
   .dag-sidebar-toggle { top: 4px; left: calc(4px + var(--window-inset)); }
-  .dag-toolbar .dag-toolbar__logo,
   .dag-toolbar .dag-toolbar__crumbs,
   .dag-toolbar .dag-export { display: none; }
   .dag-toolbar__end { gap: 0; }
   .dag-toolbar__board { height: 44px; padding: 0 6px; font-size: var(--chrome-text-lg); }
   .dag-toolbar__name { height: 44px; font-size: var(--chrome-text-lg); }
-  /* The editor's sparkle is the one mark left at 30px; the practice button and the Tasks
-     List/Board switch are the bar's other controls that did not grow with the rest (#209). */
-  .dag-toolbar .dag-toolbar__assistant { width: 44px; height: 44px; }
-  .dag-toolbar__practice { height: 44px; padding: 0 12px; }
-  .dag-toolbar .dag-tasks__layout { height: 44px; }
+  /* The Tasks List/Board switch is the bar's control that did not grow with the rest (#209). */
   .dag-toolbar .dag-tasks__layout-choice { height: 38px; }
+  /* A popover keeps its mark and a number, and drops its word, as Export does: its name stays its label. */
+  .dag-headerpop__word,
+  .dag-toolbar__display .dag-tasks__line-word { display: none; }
+  .dag-headerpop__toggle,
+  .dag-toolbar__display .dag-tasks__line-button { min-width: 44px; height: 44px; justify-content: center; }
+  /* The card hangs from the whole header, inside the 16px gutters, not from its button: a button
+     near the middle of a phone's line would put half a right-aligned card off the screen. */
+  .dag-toolbar { position: relative; }
+  .dag-headerpop { position: static; }
+  .dag-headerpop__card { top: calc(100% + 4px); left: 16px; right: 16px; width: auto; min-width: 0; max-width: none; }
   .dag-backlinks__word,
   .dag-export__word { display: none; }
   /* The pill drops its word to keep the bar's width for the title, but a reader still needs the
@@ -995,7 +1166,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   .dag-toolbar .dag-backlinks__toggle { justify-content: center; min-width: 44px; height: 44px; padding: 0 8px; border-color: transparent; }
   .dag-pagemore--narrow { display: flex; }
   .dag-pagemore__group--narrow { display: flex; }
-  .dag-pagemore__menu .dag-more__item { height: 44px; font-size: var(--chrome-text-lg); }
+  .dag-pagemore__menu .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
   .dag-pagemore__menu { min-width: 240px; max-width: calc(100vw - 16px); }
   .dag-export__menu,
   .dag-backlinks__list { max-width: calc(100vw - 16px); }

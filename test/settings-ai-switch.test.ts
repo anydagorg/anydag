@@ -4,11 +4,11 @@ import { AI_COMMAND, BINDINGS, bindingFor, bindingOn } from "@/edit/bindings";
 import { aiOn, AI_SWITCHES, anyAiOn } from "@/settings/aiSwitch";
 import { AI, readPref } from "@/settings/prefs";
 import { DEFAULTS, normalise, readSettings, resetSettingsWithUndo, STORE, writeSettings } from "@/settings/store";
-import { drawnSections, SECTIONS } from "@/settings/tabs";
+import { drawnGroups } from "@/settings/tabs";
 
 /**
  * The AI switches (#296): a master switch over one switch per feature, kept with the person's AI
- * choices, and every surface reading `aiOn` for the pair.
+ * choices, and every surface reading `aiOn` for the pair. The master is off by default (#1066).
  */
 
 function stub(store: Record<string, string> = {}) {
@@ -38,17 +38,37 @@ afterEach(() => {
 });
 
 describe("the AI switches", () => {
-  it("are all on by default, so an install that never opens the tab sees nothing change", () => {
-    expect(DEFAULTS.features).toEqual({ ai: true, prompts: true, rewrite: true, flashcards: true, assistant: true });
-    for (const f of AI_SWITCHES) expect(aiOn(readSettings(), f)).toBe(true);
+  it("are off by default through the master, each feature's own switch on", () => {
+    expect(DEFAULTS.features).toEqual({ ai: false, prompts: true, rewrite: true, flashcards: true, assistant: true });
+    for (const f of AI_SWITCHES) expect(aiOn(readSettings(), f)).toBe(false);
+    expect(anyAiOn(readSettings())).toBe(false);
   });
 
-  it("read a missing or junk value as on, and keep a false", () => {
-    const s = normalise({ features: { ai: "no", prompts: false, rewrite: 0, assistant: null } });
-    expect(s.features).toEqual({ ai: true, prompts: false, rewrite: true, flashcards: true, assistant: true });
+  it("bring every feature back with the master alone", () => {
+    const s = writeSettings({ features: { ai: true } });
+    expect(AI_SWITCHES.filter((f) => aiOn(s, f))).toEqual([...AI_SWITCHES]);
+  });
+
+  it("keep a stored choice over the default, on or off", () => {
+    stub({ [AI]: JSON.stringify({ features: { ai: true } }) });
+    expect(readSettings().features.ai).toBe(true);
+    for (const f of AI_SWITCHES) expect(aiOn(readSettings(), f)).toBe(true);
+    stub({ [AI]: JSON.stringify({ features: { ai: false } }) });
+    expect(readSettings().features.ai).toBe(false);
+  });
+
+  it("read stored model choices with no switches as the default", () => {
+    stub({ [AI]: JSON.stringify({ llm: { provider: "claude" } }) });
+    expect(readSettings().features).toEqual(DEFAULTS.features);
+  });
+
+  it("read a missing or junk value as the default, and keep a boolean", () => {
+    const s = normalise({ features: { ai: "yes", prompts: false, rewrite: 0, assistant: null } });
+    expect(s.features).toEqual({ ai: false, prompts: false, rewrite: true, flashcards: true, assistant: true });
   });
 
   it("turn one feature off without touching the others", () => {
+    writeSettings({ features: { ai: true } });
     const s = writeSettings({ features: { rewrite: false } });
     expect(AI_SWITCHES.filter((f) => aiOn(s, f))).toEqual(["prompts", "flashcards", "assistant"]);
   });
@@ -71,18 +91,18 @@ describe("the AI switches", () => {
     expect(store[STORE]).toBeUndefined();
   });
 
-  it("are read as all on under a snapshot, whatever this browser says", () => {
-    writeSettings({ features: { ai: false } });
+  it("are read as the defaults under a snapshot, whatever this browser says", () => {
+    writeSettings({ features: { ai: true } });
     url("?board=demo&snapshot=1");
-    expect(anyAiOn(readSettings())).toBe(true);
+    expect(readSettings().features).toEqual(DEFAULTS.features);
   });
 
-  it("go back to on with the AI tab's reset, and Undo puts them back", () => {
-    writeSettings({ features: { ai: false, prompts: false } });
+  it("go back to the defaults with the AI tab's reset, and Undo puts them back", () => {
+    writeSettings({ features: { ai: true, prompts: false } });
     const undo = resetSettingsWithUndo(["features", "llm", "assistant"]);
     expect(readSettings().features).toEqual(DEFAULTS.features);
     undo();
-    expect(readSettings().features).toMatchObject({ ai: false, prompts: false });
+    expect(readSettings().features).toMatchObject({ ai: true, prompts: false });
   });
 });
 
@@ -110,9 +130,9 @@ describe("the leader chords of an AI feature", () => {
 });
 
 describe("the Settings tabs with AI off", () => {
-  const tabs = (ai: boolean) => drawnSections(SECTIONS, { cloud: true, board: false, ai }).flatMap((g) => g.tabs);
+  const tabs = (ai: boolean) => drawnGroups({ cloud: true, ai }).flatMap((g) => g.tabs);
 
-  it("drop AI providers and keep the AI tab, where the switches are", () => {
+  it("drop Providers and keep the AI tab, where the switches are", () => {
     expect(tabs(true)).toContain("providers");
     expect(tabs(false)).not.toContain("providers");
     expect(tabs(false)).toContain("ai");

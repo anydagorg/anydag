@@ -1,0 +1,85 @@
+{
+  "about": "Whether a vault-relative name is refused for a document or a folder (`expected` true): every platform's rules applied on all, so a vault made on one opens on the others.",
+  "cases": [
+    {
+      "about": "a plain name",
+      "name": "plan",
+      "expected": false
+    },
+    {
+      "about": "spaces and folders",
+      "name": "Meeting notes/Q3 plan",
+      "expected": false
+    },
+    {
+      "about": "empty",
+      "name": "",
+      "expected": true
+    },
+    {
+      "about": "absolute",
+      "name": "/abs",
+      "expected": true
+    },
+    {
+      "about": "an empty segment",
+      "name": "a//b",
+      "expected": true
+    },
+    {
+      "about": "climbs out",
+      "name": "../up",
+      "expected": true
+    },
+    {
+      "about": "a character Windows cannot store",
+      "name": "a:b",
+      "expected": true
+    },
+    {
+      "about": "a Windows device name",
+      "name": "con",
+      "expected": true
+    },
+    {
+      "about": "a device name with an extension",
+      "name": "aux.txt",
+      "expected": true
+    },
+    {
+      "about": "a trailing dot",
+      "name": "trail.",
+      "expected": true
+    },
+    {
+      "about": "a trailing space",
+      "name": "trail ",
+      "expected": true
+    },
+    {
+      "about": "a dot segment is hidden",
+      "name": ".hidden",
+      "expected": true
+    },
+    {
+      "about": "a legacy picture folder",
+      "name": "doc.assets/x",
+      "expected": true
+    },
+    {
+      "about": "node_modules",
+      "name": "node_modules/x",
+      "expected": true
+    },
+    {
+      "about": "a sync tool's conflict copy",
+      "name": "a.sync-conflict-1",
+      "expected": true
+    },
+    {
+      "about": "non-ASCII is fine",
+      "name": "Ünïcødé",
+      "expected": false
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-import { FileText, Home, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { assertNever, type LoadProblem } from "@/board/useBoard";
+
+import { StateForm, type StateAction } from "./StateForm";
 
 /** The document kinds this card stands in for. A file attachment has a page of its own. */
 export type FileProblemKind = "board" | "note" | "quiz" | "table";
@@ -43,7 +44,7 @@ export function fileProblemCopy(kind: FileProblemKind, name: string, problem: Lo
       return {
         title: `There's no ${NOUN[kind]} called ${quoted(name)}`,
         body: "It may have been renamed, moved or trashed.",
-        actions: ["search", "trash", "home"],
+        actions: ["search", "trash"],
       };
     case "unreachable":
       return {
@@ -62,13 +63,15 @@ export function fileProblemCopy(kind: FileProblemKind, name: string, problem: Lo
   }
 }
 
-const ICON = { size: 15, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
 /**
- * The one card a page draws when the file it asked for could not be loaded — a board, note, quiz or
- * table. It replaces the DSL error card a board used to be drawn with, and the one-line notice a
- * note used to say: neither named the next step, and both left the top bar naming a file that was
- * not open.
+ * The page a page draws when the file it asked for could not be loaded — a board, note, quiz or
+ * table. It takes the place of the DSL error card a board used to be drawn with and the one-line
+ * notice a note used to say: both named the failure and neither named a next step. **A failed file
+ * is a page that keeps its tab**, and the words are the one state form every state uses (#665).
+ *
+ * **At most two actions** (decision 5.0): the two that move a person forward. *Go home* is the
+ * app's own way out on every page, so it is not repeated where the file is only missing; *Open as
+ * text* takes its place among the two whenever the bytes arrived.
  *
  * **Details for a bug report is closed, always.** The code and the raw message are what an issue
  * wants and what a person should not have to read to understand what happened; the title, the
@@ -98,55 +101,43 @@ export function FileProblem({
   const copy = fileProblemCopy(kind, name, problem);
   const [textOpen, setTextOpen] = useState(false);
 
-  const acts: Record<FileProblemAction, { label: string; icon: typeof Search; onClick?: () => void }> = {
-    search: { label: "Search for it", icon: Search, onClick: onSearch },
-    trash: { label: "Look in the trash", icon: Trash2, onClick: onTrash },
-    home: { label: "Go home", icon: Home, onClick: onHome },
-    retry: { label: "Try again", icon: RotateCcw, onClick: onRetry },
+  const acts: Record<FileProblemAction, { label: string; onClick?: () => void }> = {
+    search: { label: "Search for it", onClick: onSearch },
+    trash: { label: "Look in the trash", onClick: onTrash },
+    home: { label: "Go home", onClick: onHome },
+    retry: { label: "Try again", onClick: onRetry },
     text: {
       label: textOpen ? "Hide text" : "Open as text",
-      icon: FileText,
       onClick: problem.text === undefined ? undefined : () => setTextOpen((open) => !open),
     },
   };
+  const actions: StateAction[] = copy.actions.flatMap((action) => {
+    const { label, onClick } = acts[action];
+    if (!onClick) return [];
+    return [
+      {
+        label,
+        onClick,
+        data: { "data-dag-file-problem-act": action },
+        expanded: action === "text" ? textOpen : undefined,
+      },
+    ];
+  });
 
   return (
-    /* A div, not a <main>: the page around it owns the one main landmark, and the card is its
+    /* A div, not a <main>: the page around it owns the one main landmark, and the state is its
        content. The section inside is labelled by the title, so it is still a named region. */
     <div className="dag-file-problem" data-dag-file-problem={problem.reason}>
-      <section className="dag-file-problem__card" aria-labelledby="dag-file-problem-title">
-        <h1 className="dag-file-problem__title" id="dag-file-problem-title">
-          {copy.title}
-        </h1>
-        <p className="dag-file-problem__body">{copy.body}</p>
-        <div className="dag-file-problem__acts">
-          {copy.actions.map((action) => {
-            const { label, icon: Icon, onClick } = acts[action];
-            if (!onClick) return null;
-            return (
-              <button
-                key={action}
-                type="button"
-                className="dag-file-problem__act"
-                data-dag-file-problem-act={action}
-                aria-expanded={action === "text" ? textOpen : undefined}
-                onClick={onClick}
-              >
-                <Icon {...ICON} aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+      <StateForm title={copy.title} sentence={copy.body} actions={actions}>
         {textOpen && problem.text !== undefined ? (
-          <pre className="dag-file-problem__text" data-dag-file-problem-text="" tabIndex={0}>
+          <pre className="dag-state__text" data-dag-file-problem-text="" tabIndex={0}>
             {problem.text}
           </pre>
         ) : null}
         {problem.code || problem.message ? (
-          <details className="dag-file-problem__details" data-dag-file-problem-details="">
+          <details className="dag-state__details" data-dag-file-problem-details="">
             <summary>Details for a bug report</summary>
-            <dl className="dag-file-problem__facts">
+            <dl className="dag-state__facts">
               {problem.code ? (
                 <>
                   <dt>Code</dt>
@@ -162,7 +153,7 @@ export function FileProblem({
             </dl>
           </details>
         ) : null}
-      </section>
+      </StateForm>
     </div>
   );
 }

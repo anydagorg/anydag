@@ -5,6 +5,7 @@ import { detectMermaid } from "./mermaid";
 import { isKindAlias, nearest, suggestHue, suggestIcon, suggestKind, suggestPicture } from "./suggest";
 import {
   emptyGraph,
+  holdsEnd,
   HUE_ORDER,
   type Diagnostic,
   type DiagramType,
@@ -72,7 +73,7 @@ export interface Ctx {
   groups: string[];
   lane?: string;
   /** Edge refs are resolved after the whole source is read, so an edge may precede its nodes. */
-  pendingRefs: { ref: Ref; raw: string; line: number }[];
+  pendingRefs: { ref: Ref; raw: string; line: number; col: number }[];
   /**
    * Ids that a statement tried to declare and failed to.
    *
@@ -307,9 +308,9 @@ export function namespaced(cur: Cursor, v: Token): string {
   return value;
 }
 
-function makeRef(ctx: Ctx, raw: string, line: number): Ref {
-  const ref: Ref = { node: raw };
-  ctx.pendingRefs.push({ ref, raw, line });
+function makeRef(ctx: Ctx, t: Token): Ref {
+  const ref: Ref = { node: t.value };
+  ctx.pendingRefs.push({ ref, raw: t.value, line: t.line, col: t.col });
   return ref;
 }
 
@@ -353,6 +354,27 @@ function resolveRefs(ctx: Ctx): void {
   }
 }
 
+/**
+ * An edge that runs between a thing and a group that holds it (`holdsEnd`), reported at the end that
+ * names the group. The edge stays in the model, as an edge to nothing does: the statement is the
+ * author's, `edgeAt` counts the edges on a line, and `layoutGraph` is what leaves it out.
+ */
+function reportOwnGroup(ctx: Ctx): void {
+  const colOf = new Map(ctx.pendingRefs.map((p) => [p.ref, p.col]));
+  for (const e of ctx.graph.edges) {
+    const held = holdsEnd(ctx.graph, e);
+    if (!held) continue;
+    const { group, member } = held;
+    ctx.diag.push({
+      line: e.line,
+      col: colOf.get(e.from.node === group ? e.from : e.to),
+      code: CODES.E_OWN_GROUP,
+      message: `\`${member}\` is inside \`${group}\`, so there is no line to draw between them. Join it to something outside \`${group}\`, or delete the line.`,
+      severity: "error",
+    });
+  }
+}
+
 /** `a & b & c` — several sources or targets in one statement. */
 function refList(cur: Cursor, ctx: Ctx): { refs: Ref[]; ok: boolean } {
   const refs: Ref[] = [];
@@ -363,7 +385,7 @@ function refList(cur: Cursor, ctx: Ctx): { refs: Ref[]; ok: boolean } {
       return { refs, ok: false };
     }
     cur.next();
-    refs.push(makeRef(ctx, t.value, t.line));
+    refs.push(makeRef(ctx, t));
     if (!cur.eat("punct", "&")) return { refs, ok: true };
   }
 }
@@ -382,7 +404,7 @@ function parseEdge(cur: Cursor, ctx: Ctx, first?: Token): boolean {
   const startTok = first ?? cur.peek();
   let left = first
     ? (() => {
-        const refs = [makeRef(ctx, first.value, first.line)];
+        const refs = [makeRef(ctx, first)];
         while (cur.eat("punct", "&")) {
           const t = cur.peek();
           if (t.kind !== "word") {
@@ -390,7 +412,7 @@ function parseEdge(cur: Cursor, ctx: Ctx, first?: Token): boolean {
             return refs;
           }
           cur.next();
-          refs.push(makeRef(ctx, t.value, t.line));
+          refs.push(makeRef(ctx, t));
         }
         return refs;
       })()
@@ -511,11 +533,24 @@ function parseNode(cur: Cursor, ctx: Ctx, kindWord: Token): void {
     }
   }
 
-  if (ctx.graph.nodes.some((n) => n.id === node.id)) {
-    err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${node.id}\``);
-    return;
-  }
+  if (taken(ctx, idTok)) return;
   ctx.graph.nodes.push(node);
+}
+
+/**
+ * Whether a card or a group already has this id, said as `E_DUPLICATE_ID` on the id when one does.
+ *
+ * Cards and groups share one namespace because an edge may end on either, and the layout keys them in
+ * one map. A group that took a card's id, or its own enclosing group's, parsed clean and then made
+ * ELK throw, or made the layout follow a group that was its own parent for ever (#980, #981). The
+ * later declaration is the one refused, as it always was between two cards.
+ */
+function taken(ctx: Ctx, idTok: Token): boolean {
+  const id = idTok.value;
+  const card = ctx.graph.nodes.some((n) => n.id === id);
+  if (!card && !ctx.graph.groups.some((g) => g.id === id)) return false;
+  err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${id}\`: a ${card ? "card" : "group"} already has it`);
+  return true;
 }
 
 function parseGroup(cur: Cursor, ctx: Ctx, word: Token): void {
@@ -529,29 +564,33 @@ function parseGroup(cur: Cursor, ctx: Ctx, word: Token): void {
   const texts = strings(cur, 2);
   const mods = modifiers(cur, ctx);
 
-  ctx.graph.groups.push({
-    id: idTok.value,
-    label: texts[0]?.value ?? idTok.value,
-    sublabel: texts[1]?.value,
-    hue: mods.hue,
-    level: ctx.groups.length,
-    parent: ctx.groups[0],
-    shape: word.value === "system" ? "system" : "group",
-    dir: mods.extra.dir === "TB" ? "DOWN" : mods.extra.dir === "LR" ? "RIGHT" : undefined,
-    x: mods.x,
-    y: mods.y,
-    w: mods.w,
-    h: mods.h,
-    line: word.line,
-  });
+  /* A group whose id is taken is not drawn, and what it holds is kept, in the group around it — where
+     it was written, rather than in a box of the same name somewhere else. */
+  const fresh = !taken(ctx, idTok);
+  if (fresh)
+    ctx.graph.groups.push({
+      id: idTok.value,
+      label: texts[0]?.value ?? idTok.value,
+      sublabel: texts[1]?.value,
+      hue: mods.hue,
+      level: ctx.groups.length,
+      parent: ctx.groups[0],
+      shape: word.value === "system" ? "system" : "group",
+      dir: mods.extra.dir === "TB" ? "DOWN" : mods.extra.dir === "LR" ? "RIGHT" : undefined,
+      x: mods.x,
+      y: mods.y,
+      w: mods.w,
+      h: mods.h,
+      line: word.line,
+    });
 
   if (!cur.eat("punct", "{")) {
     err(ctx, cur.peek(), CODES.E_EXPECTED_BRACE, "expected `{` after a group");
     return;
   }
-  ctx.groups.unshift(idTok.value);
+  if (fresh) ctx.groups.unshift(idTok.value);
   parseBlock(cur, ctx, true);
-  ctx.groups.shift();
+  if (fresh) ctx.groups.shift();
 }
 
 function parseLane(cur: Cursor, ctx: Ctx, word: Token): void {
@@ -565,12 +604,17 @@ function parseLane(cur: Cursor, ctx: Ctx, word: Token): void {
   const texts = strings(cur, 1);
   const mods = modifiers(cur, ctx);
 
-  ctx.graph.lanes.push({
-    id: idTok.value,
-    label: texts[0]?.value ?? idTok.value,
-    hue: mods.hue,
-    line: word.line,
-  });
+  /* A lane written twice is one band, not two (#446): the second is `E_DUPLICATE_ID`, and its steps
+     join the first, rather than leaving it empty above a second band of the same name. */
+  if (ctx.graph.lanes.some((l) => l.id === idTok.value))
+    err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${idTok.value}\`: a lane already has it`);
+  else
+    ctx.graph.lanes.push({
+      id: idTok.value,
+      label: texts[0]?.value ?? idTok.value,
+      hue: mods.hue,
+      line: word.line,
+    });
 
   if (!cur.eat("punct", "{")) {
     err(ctx, cur.peek(), CODES.E_EXPECTED_BRACE, "expected `{` after a lane");
@@ -855,7 +899,7 @@ export function tidy(diag: Diagnostic[]): Diagnostic[] {
    * `calls`. All three describe the pipes. Once the Mermaid sniffer has said *pipes*, and said what
    * to write instead, the other three are three more lines to read before reaching the same fix.
    */
-  const CAUSES: string[] = [CODES.E_MERMAID_SYNTAX, CODES.E_UNESCAPED_QUOTE];
+  const CAUSES: string[] = [CODES.E_MERMAID_SYNTAX, CODES.E_UNESCAPED_QUOTE, CODES.E_UNTERMINATED_STRING];
   const explained = new Set(diag.filter((d) => CAUSES.includes(d.code)).map((d) => d.line));
 
   const seen = new Set<string>();
@@ -903,6 +947,7 @@ export function parseWith(dialect: Dialect, src: string, layout?: "fixed"): Grap
 
   parseBlock(cur, ctx, false);
   resolveRefs(ctx);
+  reportOwnGroup(ctx);
   /* After `finalize`, not before: a dialect's fix-ups often need the derived properties — the ERD
      resolves `fk=<group>` to that group's hue, and a group without an explicit `hue=` does not have
      one until `finalize` hands it the next in the theme's order. */

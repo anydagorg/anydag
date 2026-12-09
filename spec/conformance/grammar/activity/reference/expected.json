@@ -1,0 +1,337 @@
+{
+  "about": "The first `activity` fence of the reference board `activity.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "activity",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "publish",
+      "kind": "action",
+      "title": "Publish this dossier",
+      "meta": "POST /dossiers",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 2
+    },
+    {
+      "id": "topup",
+      "kind": "action",
+      "title": "Top up first",
+      "meta": "credits · checkout",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 3
+    },
+    {
+      "id": "notify",
+      "kind": "action",
+      "title": "Notify the recruiter",
+      "meta": "larkspur-mailer",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 4
+    },
+    {
+      "id": "enough",
+      "kind": "decision",
+      "title": "Enough credits?",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "id": "f1",
+      "kind": "fork",
+      "title": "f1",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "id": "html",
+      "kind": "action",
+      "title": "Render the HTML",
+      "meta": "jinja · inline css",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "id": "pdf",
+      "kind": "action",
+      "title": "Render the PDF",
+      "meta": "weasyprint",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 10
+    },
+    {
+      "id": "charge",
+      "kind": "action",
+      "title": "Charge the credits",
+      "meta": "credit_balance",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 11
+    },
+    {
+      "id": "j1",
+      "kind": "join",
+      "title": "j1",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 12
+    },
+    {
+      "id": "ready",
+      "kind": "action",
+      "title": "Mark it ready",
+      "meta": "status = \"ready\"",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 13
+    },
+    {
+      "id": "__start-0",
+      "kind": "start",
+      "title": "",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 16
+    },
+    {
+      "id": "__end-1",
+      "kind": "end",
+      "title": "",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 18
+    },
+    {
+      "id": "__end-2",
+      "kind": "end",
+      "title": "",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 22
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "__start-0"
+      },
+      "to": {
+        "node": "publish"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "publish"
+      },
+      "to": {
+        "node": "enough"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "enough"
+      },
+      "to": {
+        "node": "topup"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "no",
+      "hue": "teal",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "topup"
+      },
+      "to": {
+        "node": "__end-1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "enough"
+      },
+      "to": {
+        "node": "f1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "yes",
+      "hue": "teal",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "f1"
+      },
+      "to": {
+        "node": "html"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "f1"
+      },
+      "to": {
+        "node": "pdf"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "f1"
+      },
+      "to": {
+        "node": "charge"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "html"
+      },
+      "to": {
+        "node": "j1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-9",
+      "hue": "teal",
+      "line": 21
+    },
+    {
+      "from": {
+        "node": "pdf"
+      },
+      "to": {
+        "node": "j1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-9",
+      "hue": "teal",
+      "line": 21
+    },
+    {
+      "from": {
+        "node": "charge"
+      },
+      "to": {
+        "node": "j1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-9",
+      "hue": "teal",
+      "line": 21
+    },
+    {
+      "from": {
+        "node": "j1"
+      },
+      "to": {
+        "node": "ready"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 22
+    },
+    {
+      "from": {
+        "node": "ready"
+      },
+      "to": {
+        "node": "notify"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 22
+    },
+    {
+      "from": {
+        "node": "notify"
+      },
+      "to": {
+        "node": "__end-2"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 22
+    }
+  ],
+  "lanes": [
+    {
+      "id": "recruiter",
+      "label": "Recruiter",
+      "hue": "ochre",
+      "line": 1
+    },
+    {
+      "id": "hunteros",
+      "label": "HunterOS",
+      "hue": "teal",
+      "line": 6
+    }
+  ],
+  "diagnostics": []
+}

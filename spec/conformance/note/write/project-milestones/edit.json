@@ -1,0 +1,4 @@
+{
+  "about": "Milestones replace the key's lines, whatever their style, with a block list; a name YAML would misread is quoted.",
+  "project": { "milestones": [{ "name": "Beta", "date": "2026-10-01" }, { "name": "Launch: day one" }, { "name": "yes" }] }
+}

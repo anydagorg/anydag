@@ -15,6 +15,9 @@ import { openSidebar } from "./sidebar";
  * Each test writes into a folder of its own, for the suite's eight workers over one `boards/`.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 let folder = "";
 let dir = "";
 let problems: string[] = [];
@@ -86,6 +89,8 @@ test("the top bar's switch and ctrl+shift+L lock and unlock, every tab of the br
   await page.keyboard.press("Control+Shift+L");
   await expect(lock(page)).toHaveAttribute("data-dag-readonly", "on");
   await expect(pill(page)).toHaveText(/Read only/);
+  /* At the end of the window row, where it is seen from every page (#1150). */
+  await expect(page.locator("[data-dag-windowrow] [data-dag-readonly-pill]")).toBeVisible();
   /* The one lock display, with its way out beside it. */
   await expect(page.locator("[data-dag-readonly-unlock]")).toHaveText("Unlock");
   await expect(page.locator("html")).toHaveAttribute("data-dag-locked", "");
@@ -115,7 +120,7 @@ test("the top bar's switch and ctrl+shift+L lock and unlock, every tab of the br
 test("the Read only pill meets 4.5:1 in every theme", async ({ page }) => {
   const { name } = board();
   await lockFirst(page);
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     await page.goto(`/?board=${name}&theme=${theme}`);
     await ready(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -218,9 +223,9 @@ test("the refusal shakes nothing under prefers-reduced-motion", async ({ page })
   await expect(page.locator(".dag-readonly__said")).toHaveText("Read only: unlock to change this.");
 });
 
-test("a locked board is selected and panned, never moved, deleted, pasted onto or typed into", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("a locked board is selected and panned, never moved, deleted, pasted onto or typed into", {
+  tag: ["@smoke", "@J-LOCK"],
+}, async ({ page }) => {
   const { name, file } = board();
   const before = fs.readFileSync(file, "utf8");
   await lockFirst(page);
@@ -342,7 +347,10 @@ test("a locked table is read, and its grid answers a keystroke by drawing the ey
   await page.keyboard.press("Enter");
   await expect(pill(page)).toHaveAttribute("data-dag-readonly-shake", "");
   await expect(page.locator("[data-dag-grid-editing]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-tablepage-new-row]")).toHaveCount(0);
+  await page.locator("[data-dag-page-more]").click();
   await expect(page.locator("[data-dag-tablepage-undo]")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   expect(fs.readFileSync(file, "utf8")).toBe(text);
 });

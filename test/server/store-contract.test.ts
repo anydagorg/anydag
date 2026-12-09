@@ -662,34 +662,37 @@ describe("titles", () => {
 
 describe("tasks, projects and events", () => {
   it("the tree carries each task and only a note is one", async () => {
-    await env.vault.create("todo", "note", "---\ntitle: T\nstatus: todo\ndue: 2026-10-03\n---\n# T\n");
-    await env.vault.create("work/done", "note", "---\nstatus: Done\n---\n");
+    await env.vault.create("todo", "note", "---\ntitle: T\nkind: task\nnumber: 4\nstate: todo\ndue: 2026-10-03\n---\n# T\n");
+    await env.vault.create("work/done", "note", "---\nkind: task\nstate: Done\n---\n");
     await env.vault.create("plain", "note", NOTE);
-    await env.vault.create("plan", "board", "---\ntitle: t\nstatus: todo\n---\n\n```md {#a}\nx\n```\n");
+    /* A note written before #716, with a `status:` and no kind, is a note — and nothing rewrites it. */
+    fs.writeFileSync(path.join(env.root, "old.md"), "---\nstatus: todo\n---\n");
+    await env.vault.create("plan", "board", "---\ntitle: t\nkind: task\nstate: todo\n---\n\n```md {#a}\nx\n```\n");
     expect((await env.vault.tree()).tasks).toEqual({
       /* And what the listing counts beside it: a body, and when the file last changed (#311). */
-      todo: { status: "todo", due: "2026-10-03", body: true, changed: expect.any(Number) },
-      "work/done": { status: "done", changed: expect.any(Number) },
+      todo: { state: "todo", number: 4, due: "2026-10-03", body: true, changed: expect.any(Number) },
+      "work/done": { state: "done", changed: expect.any(Number) },
     });
+    expect(fs.readFileSync(path.join(env.root, "old.md"), "utf8")).toBe("---\nstatus: todo\n---\n");
   });
 
-  it("a status written is listed and one taken out is not", async () => {
+  it("a kind written is listed and one taken out is not", async () => {
     const name = await env.vault.create("n", "note", NOTE);
     expect((await env.vault.tree()).tasks).toEqual({});
-    await env.vault.write(name, "note", "---\nstatus: in-progress\n---\n" + NOTE, null);
-    expect((await env.vault.tree()).tasks).toEqual({ n: { status: "in-progress", body: true, changed: expect.any(Number) } });
+    await env.vault.write(name, "note", "---\nkind: task\nstate: in-progress\n---\n" + NOTE, null);
+    expect((await env.vault.tree()).tasks).toEqual({ n: { state: "in-progress", body: true, changed: expect.any(Number) } });
     await env.vault.write(name, "note", NOTE, null);
     expect((await env.vault.tree()).tasks).toEqual({});
   });
 
   it("the tree counts a task's check items and says when its file changed, and writes neither", async () => {
-    const text = "---\nstatus: todo\n---\n- [x] one\n- [ ] two\n- [X] three\n";
+    const text = "---\nkind: task\nstate: todo\n---\n- [x] one\n- [ ] two\n- [X] three\n";
     await env.vault.create("steps", "note", text);
     const file = path.join(env.root, "steps.md");
     const before = fs.readFileSync(file, "utf8");
     const at = fs.statSync(file).mtimeMs;
     expect((await env.vault.tree()).tasks.steps).toEqual({
-      status: "todo",
+      state: "todo",
       body: true,
       items: { done: 2, total: 3 },
       changed: Math.round(at),
@@ -698,43 +701,63 @@ describe("tasks, projects and events", () => {
   });
 
   it("a task follows its note to a new name", async () => {
-    await env.vault.create("n", "note", "---\nstatus: todo\n---\n");
+    await env.vault.create("n", "note", "---\nkind: task\nnumber: 2\nstate: todo\n---\n");
     const moved = await env.vault.rename("n", "note", "work/n");
-    expect((await env.vault.tree()).tasks).toEqual({ [moved]: { status: "todo", changed: expect.any(Number) } });
+    expect((await env.vault.tree()).tasks).toEqual({ [moved]: { state: "todo", number: 2, changed: expect.any(Number) } });
   });
 
   it("the tree carries each project and only a note is one", async () => {
-    await env.vault.create("work/p/p", "note", "---\ntitle: P\nproject: active\nhue: coral\n---\n");
-    await env.vault.create("work/q/q", "note", "---\nproject: Done\n---\n");
+    await env.vault.create(
+      "work/p/p",
+      "note",
+      "---\ntitle: P\nkind: project\nstate: active\ntarget: 2026-12-01\nmilestones:\n  - Beta, 2026-10-01\n---\n",
+    );
+    await env.vault.create("work/q/q", "note", "---\nkind: Project\nstate: Done\n---\n");
+    /* The old line alone is no project: it is a note in the project it names. */
+    await env.vault.create("work/p/old", "note", "---\nproject: active\n---\n");
     await env.vault.create("work/p/plain", "note", NOTE);
-    await env.vault.create("plan", "board", "---\ntitle: t\nproject: active\n---\n\n```md {#a}\nx\n```\n");
-    expect((await env.vault.tree()).projects).toEqual({
-      "work/p/p": { status: "active", hue: "coral" },
-      "work/q/q": { status: "done" },
+    await env.vault.create("plan", "board", "---\ntitle: t\nkind: project\n---\n\n```md {#a}\nx\n```\n");
+    const tree = await env.vault.tree();
+    expect(tree.projects).toEqual({
+      "work/p/p": { state: "active", target: "2026-12-01", milestones: [{ name: "Beta", date: "2026-10-01" }] },
+      "work/q/q": { state: "done" },
     });
+    expect(tree.joins).toEqual({ "work/p/old": { project: "active" } });
   });
 
-  it("a project written is listed, one taken out is not, and it follows its folder", async () => {
+  it("a project written is listed, one taken out is not, and it follows its file", async () => {
     const name = await env.vault.create("w/n", "note", NOTE);
-    await env.vault.write(name, "note", "---\nproject: paused\n---\n" + NOTE, null);
-    expect((await env.vault.tree()).projects).toEqual({ "w/n": { status: "paused" } });
+    await env.vault.write(name, "note", "---\nkind: project\nstate: paused\n---\n" + NOTE, null);
+    expect((await env.vault.tree()).projects).toEqual({ "w/n": { state: "paused" } });
     await env.vault.moveFolder("w", "x");
-    expect((await env.vault.tree()).projects).toEqual({ "x/n": { status: "paused" } });
+    expect((await env.vault.tree()).projects).toEqual({ "x/n": { state: "paused" } });
     await env.vault.write("x/n", "note", NOTE, null);
     expect((await env.vault.tree()).projects).toEqual({});
+  });
+
+  it("the tree carries what each note says it is in, wherever its file is, and moving it changes nothing", async () => {
+    const task = await env.vault.create("a/far/t", "note", "---\nkind: task\nproject: P\nmilestone: Beta\n---\n");
+    await env.vault.create("e", "note", "---\nstart: 2026-10-12\nproject: P\n---\n");
+    await env.vault.create("p", "note", "---\nkind: project\nproject: Other\n---\n");
+    expect((await env.vault.tree()).joins).toEqual({ [task]: { project: "P", milestone: "Beta" }, e: { project: "P" } });
+    const moved = await env.vault.rename(task, "note", "b/t");
+    expect((await env.vault.tree()).joins).toEqual({ [moved]: { project: "P", milestone: "Beta" }, e: { project: "P" } });
   });
 
   it("the tree carries each event and a task with a start is a task", async () => {
     await env.vault.create("offsite", "note", "---\ntitle: O\nstart: 2026-10-03T09:00+02:00\n---\n");
     await env.vault.create("work/conf", "note", "---\nstart: 2026-10-12\nend: 2026-10-14\n---\n");
-    await env.vault.create("chore", "note", "---\nstatus: todo\nstart: 2026-10-12\n---\n");
+    await env.vault.create("chore", "note", "---\nkind: task\nstate: todo\nstart: 2026-10-12\n---\n");
+    /* A task written before #716 with a start reads as the event it now is (#722 brings it back). */
+    await env.vault.create("old", "note", "---\nstatus: todo\nstart: 2026-10-13\n---\n");
     await env.vault.create("plan", "board", "---\ntitle: t\nstart: 2026-10-12\n---\n\n```md {#a}\nx\n```\n");
     const tree = await env.vault.tree();
     expect(tree.events).toEqual({
       offsite: { start: "2026-10-03T09:00+02:00" },
       "work/conf": { start: "2026-10-12", end: "2026-10-14" },
+      old: { start: "2026-10-13" },
     });
-    expect(tree.tasks).toEqual({ chore: { status: "todo", start: "2026-10-12", changed: expect.any(Number) } });
+    expect(tree.tasks).toEqual({ chore: { state: "todo", start: "2026-10-12", changed: expect.any(Number) } });
   });
 
   it("a start written is listed and one taken out is not", async () => {

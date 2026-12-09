@@ -41,6 +41,47 @@ async function saveSettings(settings: Record<string, unknown>): Promise<void> {
   });
 }
 
+/**
+ * **Whether the saved copy could not be read, said once** (#851). `pull()` runs before the app
+ * mounts, so it cannot draw anything: it leaves the answer here, and `SettingsUnread` (in `Shell`)
+ * says it as a toast once the app is up. What the person sees until then is this browser's copy,
+ * which is what the app is using — the toast says so. A listener is told when it changes.
+ */
+let unread = false;
+let said = false;
+const heard = new Set<() => void>();
+const tell = () => {
+  for (const listen of heard) listen();
+};
+
+/** Whether the saved settings could not be read and nobody has been told yet. */
+export const settingsUnread = (): boolean => unread && !said;
+
+/** The toast's × — or an answer it no longer needs. Said once. */
+export function settingsUnreadSeen(): void {
+  said = true;
+  tell();
+}
+
+/** Listen for `settingsUnread` to change; returns the way to stop. */
+export function onSettingsUnread(listen: () => void): () => void {
+  heard.add(listen);
+  return () => heard.delete(listen);
+}
+
+/**
+ * *Try again* on that toast: read the saved copies once more. When they answer they are adopted — and
+ * the page is loaded again, because every component read its preference from this browser's copy when
+ * it mounted and nothing listens for a saved one arriving (see the top of this file). Resolves `false`
+ * when they still did not answer, and the toast stays.
+ */
+export async function readSettingsAgain(): Promise<boolean> {
+  await pull();
+  if (unread) return false;
+  location.reload();
+  return true;
+}
+
 /** How long after the last change the saved copy is written. */
 const DEBOUNCE = 800;
 
@@ -86,7 +127,8 @@ function adoptVault(b: Record<string, unknown>): void {
  * `null` and `{}` are different answers on purpose — see the server's `GET /api/settings`. A
  * browser that has never saved anything is the case where what is on this machine is the only
  * thing anybody has chosen, and throwing it away to adopt an emptiness nobody picked would lose a
- * person's setup the first time they open the app.
+ * person's setup the first time they open the app. For the vault's half that holds only when this
+ * browser has chosen something there (its stamp): a vault opened and nothing more is not written to.
  *
  * **Last write wins, and the loser is usually the server.** A person toggles the library and
  * reloads before the debounce has fired; the saved copy is still the older one, and adopting it
@@ -106,16 +148,26 @@ export async function pull(): Promise<void> {
     [account, space] = await Promise.all([fetchSettings(), fetchVaultSettings()]);
   } catch {
     /* Offline, or a server that is not answering. The cache is a perfectly good answer and the
-       app must still open: a preference is not worth a blank screen. */
+       app must still open: a preference is not worth a blank screen. It is said once, after the
+       app has mounted (`settingsUnread`). */
     migrateToPerson();
+    unread = true;
+    tell();
     return;
   }
+  unread = false;
+  tell();
 
   if (account === null || atOf(account) < stamp("account")) push("account");
   else adoptAll(account, "account");
 
+  /* **A vault with no saved copy gains one only once this browser has chosen something in it.**
+     Pushing on every first open wrote `.anydag/settings.json` — the defaults, stamped 0 — into a
+     folder the person had only opened, which breaks the rule that opening a vault writes no byte
+     of it (#675). With nothing chosen there is nothing to keep: the defaults are what any browser
+     reads when none is saved, and the first change pushes as every change does. */
   if (space === null) {
-    push("vault");
+    if (stamp("vault") > 0) push("vault");
   } else if (atOf(space) < stamp("vault")) push("vault");
   else adoptVault(space);
 

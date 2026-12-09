@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { pageMore } from "./more";
 import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
 
 /**
@@ -15,6 +14,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * the way a person would meet them — by role and visible words on the Sync fields, and by
  * Playwright's own accessible-name computation on every control of every tab.
  */
+
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
 
 const DIR = BOARDS;
 
@@ -53,13 +55,13 @@ const TABS: SettingsTab[] = [
   "calendar",
   "quizzes",
   "providers",
+  "calendars",
   "vault-general",
   "vault-files",
   "tags",
   "export",
   "sync",
   "agent-access",
-  "board-layout",
   "privacy",
   "shortcuts",
   "about",
@@ -93,7 +95,7 @@ test("every input, select and button on every tab has a name", async ({ page }) 
   for (const tab of TABS) {
     await settingsTab(page, tab);
     /* A hidden control is not in the accessibility tree; what a person can reach is. A reference
-       tab may hold none at all — AI providers outside the desktop app is one line — so what is
+       tab may hold none at all — Providers outside the desktop app is one line — so what is
        checked is every control that is drawn. */
     const controls = page.locator("[data-dag-settings] :is(input, select, button):visible");
     const count = await controls.count();
@@ -117,9 +119,4 @@ test("Settings holds no second banner, and the MCP command wraps in the box", as
 
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
-
-  /* The board's ⋯ opens the same modal on This board → Layout. */
-  await pageMore(page, "data-dag-board-settings-open");
-  await expect(page.locator('[data-dag-settings-pane="board-layout"]')).toBeVisible();
-  await expect(page.locator("[data-dag-settings] header")).toHaveCount(0);
 });

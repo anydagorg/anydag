@@ -14,10 +14,15 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import type { Context, Hono } from "hono";
 
-import { isDay, eventOf, withEvent } from "../../src/note/event";
-import { projectOf, withProject } from "../../src/note/project";
+import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
+import { logStamp, withLogEntry } from "../../src/note/log";
+import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
+import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
+import { detachedText, endKept, occurrences, untilProblem } from "../../src/note/series";
+import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { indexedTask, taskOf, withTask } from "../../src/note/task";
+import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type Task, type TaskChange } from "../../src/note/task";
+import { placeOf, projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -26,7 +31,7 @@ import { endsBeforeItStarts, placed, withTitle, withoutTitle, zoneIn } from "../
 import { type Doc, grammar, type Over, type Parsed } from "../grammar";
 import type { Entry } from "../parsing";
 import { type Listed, listed, overOfVault } from "../upkeep";
-import { anyKind, bodyAs, err, mustExist, mustRead, outsideComponents, recompute, textKind } from "../http";
+import { anyKind, bodyAs, err, Http, mustExist, mustRead, outsideComponents, recompute, textKind, writeEdit } from "../http";
 import { extOf, folderOf, leafOf, titleName, type Kind, type TextKind } from "../names";
 import { paced } from "../pace";
 import { mimeOf } from "../uploads";
@@ -34,21 +39,24 @@ import { Conflict, NotFound, Refused, TAGS_FILE, byKind, type Tree } from "../va
 import { trashAnswer, trashDays } from "../trash";
 import { readPrefs } from "./prefs";
 import { relinking } from "../relink";
+import { keepingMembers, projectName, refuseClash } from "../projects";
 import { graphJson, graphOf } from "../graph";
 import { registryOf } from "../tags";
+import { CountRefused, TASKS_FILE, highestIn, keepCounted, lastOf, mintNumber } from "../tasknumber";
 import {
   CreateBody,
   DeleteBody,
   DraftBody,
   EventBody,
+  OccurrenceBody,
   PatchBody,
-  ProjectBody,
   PutBody,
   QuizBody,
   RenameBody,
   RetitleBody,
   TableBody,
   TaskBody,
+  TaskLogBody,
 } from "../schema/docs";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
@@ -181,7 +189,7 @@ const sameCandidates = (a: readonly WikiCandidate[], b: readonly WikiCandidate[]
   a.length === b.length &&
   a.every((x, i) => {
     const y = b[i]!;
-    return x.id === y.id && x.name === y.name && x.kind === y.kind && x.title === y.title;
+    return x.id === y.id && x.name === y.name && x.kind === y.kind && x.title === y.title && x.task?.number === y.task?.number;
   });
 
 async function indexAnswer(
@@ -201,6 +209,8 @@ async function indexAnswer(
       name: d.name,
       kind: d.kind,
       title: (found.get(d.key)?.title as string | undefined) ?? tree.titles[d.name] ?? null,
+      /* What a `#31` names: a task's number — never a template's, which is no task (#716). */
+      task: inTemplates(d.name, templates) ? null : ((found.get(d.key)?.task as { number?: number } | undefined) ?? null),
     }),
   );
   for (const f of files) fresh.push(f);
@@ -234,6 +244,7 @@ async function indexAnswer(
       title,
       task: (own && f?.task) || null,
       project: (own && f?.project) || null,
+      joins: (own && f?.joins) || null,
       event: (own && f?.event) || null,
       tags: (own && (f?.tags as string[] | undefined)) || null,
       questions: f?.questions ?? null,
@@ -281,10 +292,220 @@ async function corpusAnswer(c: Context, s: Session): Promise<Response> {
 }
 
 /** The zone a time with no offset is read in: the vault's settings, else the app's, else this machine's. */
+/**
+ * The times an occurrence moved alone is given: what the body sends, read in the vault's zone, else
+ * the occurrence's own — an end left out keeping its length when only the start moved.
+ */
+function occurrenceTimes(
+  body: { start?: unknown; end?: unknown },
+  was: { start: string; end?: string },
+  zone: string,
+): { start: string; end: string | null } {
+  try {
+    const start = typeof body.start === "string" ? placed("start", body.start, zone) : was.start;
+    if ("end" in body)
+      return { start, end: body.end === null || body.end === undefined ? null : placed("end", str(body.end), zone) };
+    return { start, end: start === was.start ? (was.end ?? null) : endKept(was, start, zone) };
+  } catch (e) {
+    throw err(400, (e as Error).message);
+  }
+}
+
+/**
+ * The file one occurrence becomes (`detachedText`): the series without its three lines, at `at`, with
+ * its own place when one is sent, and titled as the series — checked as an event is.
+ */
+function occurrenceText(
+  series: string,
+  name: string,
+  at: { start: string; end: string | null },
+  body: { where?: unknown },
+): string {
+  let text = detachedText(series, at);
+  if ("where" in body) text = withEvent(text, { where: whereOf(body.where) ?? null });
+  const occurrence = eventOf(text);
+  if (!occurrence || (at.end !== null && occurrence.end !== at.end))
+    throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
+  if (endsBeforeItStarts(occurrence))
+    throw err(400, `\`${occurrence.end}\` is before \`${occurrence.start}\`: an event ends after it starts`);
+  return titleOf(text) ? text : withTitle(text, leafOf(name), "note");
+}
+
+/**
+ * The second of *this one*'s two writes: the series with the date skipped, over the sha1 it was read
+ * at. Refused, the first — the file `copy` — is taken back, so a copy is never left beside a date the
+ * series still has; and if even that fails, the answer says which two files to look at.
+ */
+async function skipOrTakeBack(s: Session, read: { name: string; text: string; base: string }, next: string, copy: string) {
+  try {
+    await s.vault.write(read.name, "note", next, read.base);
+  } catch (e) {
+    try {
+      await s.vault.delete(copy, "note");
+    } catch {
+      throw err(
+        500,
+        `made \`${copy}\` but could not skip its date in \`${read.name}\`, nor take \`${copy}\` back: delete one of the two`,
+      );
+    }
+    if (e instanceof Conflict)
+      throw err(409, `\`${read.name}\` changed while its occurrence was being moved; nothing was written, try again`, {
+        base: e.base,
+        text: e.text,
+      });
+    throw e;
+  }
+}
+
+/** The `start` and `end` an event write asks for, each read in the vault's zone; `null` takes one out. */
+function timesOf(body: { start?: unknown; end?: unknown }, zone: string): EventChange {
+  const change: EventChange = {};
+  for (const key of ["start", "end"] as const) {
+    if (!(key in body)) continue;
+    const raw = body[key];
+    if (raw === null) {
+      change[key] = null;
+      continue;
+    }
+    try {
+      change[key] = placed(key, raw, zone);
+    } catch (e) {
+      throw err(400, (e as Error).message);
+    }
+  }
+  return change;
+}
+
+/**
+ * What an event write must leave true of the file it wrote: refused with the reason when it does not.
+ * `zone` is the vault's, where a timed start's day is read for a series' `until` (#818).
+ */
+function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChange, series: SeriesChange, zone: string): void {
+  if ((asked.start || asked.end || asked.where || series.repeat) && !event)
+    throw err(400, `\`${name}\` is not an event: give it a start as well`);
+  /* `until:` and `skip:` belong to a series: on an event that does not repeat they would be lines nobody reads. */
+  if ((series.until || series.skip?.length) && !event?.repeat)
+    throw err(400, `\`${name}\` does not repeat: give it a \`repeat\` as well as \`until\` or \`skip\``);
+  if (!event) return;
+  if (asked.end && event.end !== asked.end)
+    throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
+  if ((asked.start || asked.end) && endsBeforeItStarts(event))
+    throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
+  /* A series stops on its first day or after, or it is on no day at all (#818). Refused only where the
+     write can make one: it sets the rule, sets the stop, or moves the start. A file already written
+     that way by hand is still editable in every other line, and still reads as a series on no day. */
+  if (asked.start !== undefined || series.until !== undefined || series.repeat !== undefined) {
+    const problem = untilProblem(event, zone);
+    if (problem) throw err(400, problem);
+  }
+}
+
+/**
+ * The series lines a body asks for, each checked: a `repeat` that is one of the words, an `until`
+ * that is a date, a `skip` of dates. `repeat: null` makes it one event again, its `until` and `skip`
+ * going with it.
+ */
+function seriesChangeOf(body: { repeat?: unknown; until?: unknown; skip?: unknown }): SeriesChange {
+  const out: SeriesChange = {};
+  if ("repeat" in body) {
+    if (body.repeat === null) return { repeat: null, until: null, skip: null };
+    const repeat = repeatOf(body.repeat);
+    if (!repeat)
+      throw err(400, `\`${str(body.repeat)}\` is not a repeat: daily, weekdays, weekly, every N weeks, monthly or yearly`);
+    out.repeat = repeat;
+  }
+  if ("until" in body) {
+    const until = body.until === null ? null : untilOf(body.until);
+    if (until === undefined) throw err(400, `\`${str(body.until)}\` is not a date: write \`until\` YYYY-MM-DD`);
+    out.until = until;
+  }
+  if ("skip" in body) {
+    const raw = body.skip === null ? [] : body.skip;
+    if (!Array.isArray(raw) || raw.some((d) => dueOf(d) === undefined))
+      throw err(400, "`skip` is a list of dates, each YYYY-MM-DD");
+    out.skip = raw.length ? (raw as string[]) : null;
+  }
+  return out;
+}
+
 export function zoneOf(s: Session): string {
   return (
     zoneIn(readPrefs(s, "vault")) ?? zoneIn(readPrefs(s, "app")) ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC"
   );
+}
+
+/** The vault's next task number, never below one a task in it carries (`server/tasknumber.ts`). */
+export async function mint(s: Session): Promise<number> {
+  const floor = highestIn((await s.vault.tree()).tasks);
+  return mintSync(s, floor);
+}
+
+/** {@link mint} with the highest number in the vault already read: one synchronous compare-and-set. */
+export function mintSync(s: Session, highest: number): number {
+  try {
+    return mintNumber(s.vault, highest);
+  } catch (e) {
+    if (e instanceof CountRefused) throw err(409, e.message);
+    throw e;
+  }
+}
+
+/** Keep the vault's count at or above `numbers`, the tasks about to go to the trash. */
+function keepTaskCounted(s: Session, numbers: readonly number[]): void {
+  try {
+    keepCounted(s.vault, numbers);
+  } catch (e) {
+    if (e instanceof CountRefused) throw err(409, e.message);
+    throw e;
+  }
+}
+
+/** `text` with an entry for each of `words` at the end of its log, stamped `at` (`src/note/log.ts`, #717). */
+function logged(text: string, words: readonly string[], at: string): string {
+  return words.reduce((t, w) => withLogEntry(t, { at, text: w }) ?? t, text);
+}
+
+/**
+ * A change to the task note `name`, recomputed over the text that beat it, with the log's lines for
+ * what it changed — the state, the week, the owner (#717, `src/note/tasklog.ts`) — in the same write,
+ * so a line somebody added meanwhile stays above them. `edit` is given the text and the task it holds
+ * (none for a plain note) and gives the text changed. Answers the task as the routes do.
+ */
+export async function taskWrite(
+  s: Session,
+  name: string,
+  edit: (text: string, was: Task | undefined) => string,
+): Promise<{ name: string; task: ReturnType<typeof indexedTask> | null }> {
+  const stamp = logStamp(Date.now(), zoneOf(s));
+  const text = await recompute(
+    s.vault,
+    name,
+    "note",
+    (t) => {
+      const was = taskOf(t);
+      const next = edit(t, was);
+      return logged(next, taskLogWords(was, taskOf(next)), stamp);
+    },
+    "the task",
+  );
+  return { name, task: indexedTask(text, Date.now()) ?? null };
+}
+
+/**
+ * The line a change of project gives a task's log (#717), from the text before to the text after,
+ * with the projects read in `tree`: `Moved to Launch`, `Moved out of Launch` (`placeOf`, #719).
+ */
+function projectMove(tree: Tree): (from: string, to: string) => string | undefined {
+  const names = projectNames(tree.projects, tree.titles);
+  return (from, to) => projectLogWords(placeOf(joinOf(from), names, tree.titles), placeOf(joinOf(to), names, tree.titles));
+}
+
+/** A note just copied: a task in it is given a number of its own, in place of the one it was copied with. */
+async function renumbered(s: Session, name: string): Promise<void> {
+  const v = await s.vault.read(name, "note");
+  if (!v || taskOf(v.text)?.number === undefined) return;
+  const number = await mint(s);
+  await recompute(s.vault, name, "note", (t) => (taskOf(t) ? withTask(t, { number }) : t), "the copy's number");
 }
 
 /**
@@ -296,6 +517,17 @@ export function titled(asked: string, text: string): { name: string; text: strin
   if (!title || asked.startsWith("components/")) return { name: asked, text };
   const name = titleName(title, folderOf(asked));
   return { name, text: leafOf(name) === title ? withoutTitle(text) : text };
+}
+
+/** A new note made with `text`, filed under its title in `asked`'s folder (`titled`): the name it settled on. A name the store refuses is a 400. */
+export async function createTitled(s: Session, asked: string, text: string): Promise<string> {
+  const filed = titled(asked, text);
+  try {
+    return await s.vault.create(filed.name, "note", filed.text);
+  } catch (e) {
+    if (e instanceof Refused) throw err(400, e.message);
+    throw e;
+  }
 }
 
 /**
@@ -357,11 +589,11 @@ async function jsonListPaced(items: readonly object[]): Promise<string> {
 
 /* The listing's JSON, made once per tree: a kept listing answers the same tree while nothing moved,
    and its 9 MB of JSON was most of what a warm `/__board/list` on 50,000 files cost (#280). */
-const listJson = new WeakMap<Tree, { templates: string | null; json: Promise<string> }>();
+const listJson = new WeakMap<Tree, { templates: string | null; taskFolder: string; json: Promise<string> }>();
 
-function listOf(t: Tree, templates: string | null): Promise<string> {
+function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<string> {
   const had = listJson.get(t);
-  if (had && had.templates === templates) return had.json;
+  if (had && had.templates === templates && had.taskFolder === taskFolder) return had.json;
   const json = jsonPaced({
     boards: t.boards,
     folders: t.folders,
@@ -371,9 +603,11 @@ function listOf(t: Tree, templates: string | null): Promise<string> {
     titles: t.titles,
     tasks: t.tasks,
     projects: t.projects,
+    joins: t.joins,
     events: t.events,
     tags: t.tags,
     templates,
+    taskFolder,
     created: t.created,
     quizzes: t.quizzes,
     questions: Object.fromEntries(Object.entries(t.questions).map(([n, q]) => [n, q.length])),
@@ -381,13 +615,28 @@ function listOf(t: Tree, templates: string | null): Promise<string> {
     files: t.files,
     sizes: t.sizes,
   });
-  listJson.set(t, { templates, json });
+  listJson.set(t, { templates, taskFolder, json });
   return json;
+}
+
+/**
+ * The `remind` a body asks for: `undefined` when it names none, `null` to take the line out, else the
+ * value as it is written (`remindOf`). One that does not read is a 400 that says why (#737).
+ */
+function remindAsked(body: { remind?: unknown }): string | null | undefined {
+  if (!("remind" in body) || body.remind === undefined) return undefined;
+  const raw = body.remind;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const problem = remindProblem(raw);
+  if (problem) throw err(400, problem);
+  return remindOf(raw)!;
 }
 
 export function docRoutes(app: Hono, s: Session): void {
   app.get("/__board/list", async (c) =>
-    c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder()), 200, { "content-type": "application/json" }),
+    c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder(), s.vault.tasksFolder()), 200, {
+      "content-type": "application/json",
+    }),
   );
 
   app.get("/__board/get", async (c) => {
@@ -471,7 +720,12 @@ export function docRoutes(app: Hono, s: Session): void {
     if (base !== null && base !== current.base) {
       return c.json({ error: "the board changed underneath this edit", base: current.base, text: current.text }, 409);
     }
-    const { text } = await grammar.patch(current.text, ops);
+    /* An op the board refuses — an id it does not declare, most often an item another writer has
+       just deleted — is a 400 about the edit, as the schema says, not the 404 that means the board
+       is gone: the page draws a missing board for that one (#930, #997). */
+    const { text } = await grammar.patch(current.text, ops).catch((e: unknown) => {
+      throw e instanceof Http && e.status === 404 ? err(400, e.message) : e;
+    });
     try {
       const after = await s.vault.write(name, "board", text, current.base);
       return c.json({ base: after.base, text: after.text });
@@ -498,7 +752,15 @@ export function docRoutes(app: Hono, s: Session): void {
     let text = body.text;
     if (kind === "board") text = await grammar.stamp(text);
     else if (kind === "table") text = (await grammar.table(text, { stamp: true })).text;
+    /* A new task is given the vault's next number in the same write that makes it (#716): whatever
+       `number:` the text came with — a template's, a copy's, a guess — is somebody else's. */ else if (
+      kind === "note" &&
+      taskOf(text)
+    )
+      text = withTask(text, { number: await mint(s) });
     const asked = titled(str(body.name) || kind, text);
+    /* Two projects cannot have one name (#719): a project is called its title, else its file's name. */
+    if (kind === "note" && projectOf(asked.text)) refuseClash(await s.vault.tree(), titleOf(asked.text) ?? leafOf(asked.name));
     let settled: string;
     try {
       settled = await s.vault.create(asked.name, kind, asked.text, typeof body.id === "string" ? { id: body.id } : {});
@@ -520,11 +782,21 @@ export function docRoutes(app: Hono, s: Session): void {
     try {
       if (copy) {
         const settled = await s.vault.rename(name, kind, to, { copy });
+        /* A copy of a task is a new task: it keeps nothing of the number but that it has one (#716). */
+        if (kind === "note") await renumbered(s, settled);
         return c.json({ name: settled, id: await s.vault.peekId(settled, kind) });
       }
-      // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`).
-      const { result: settled, relinked } = await relinking(s, () => s.vault.rename(name, kind, to));
-      return c.json({ name: settled, id: await s.vault.peekId(settled, kind), relinked });
+      /* A project called by its file's name is renamed by renaming the file (#719). */
+      const tree = await s.vault.tree();
+      if (kind === "note" && tree.projects[name] && titleOf((await mustRead(s.vault, name, kind)).text) === undefined)
+        refuseClash(tree, leafOf(to), name);
+      // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`), and a project's
+      // members naming it (`server/projects.ts`).
+      const { result, rejoined } = await keepingMembers(s, name, async () => {
+        const got = await relinking(s, () => s.vault.rename(name, kind, to));
+        return { name: got.result, relinked: got.relinked };
+      });
+      return c.json({ name: result.name, id: await s.vault.peekId(result.name, kind), relinked: result.relinked, rejoined });
     } catch (e) {
       if (e instanceof Refused) throw err(400, e.message);
       throw e;
@@ -538,6 +810,8 @@ export function docRoutes(app: Hono, s: Session): void {
     const name = str(body.name);
     const kind = body.kind;
     await mustExist(s.vault, name, kind);
+    /* A number is never given again, also after its task is trashed: the count is kept above it. */
+    if (kind === "note") keepTaskCounted(s, [(await s.vault.tree()).tasks[name]?.number ?? 0]);
     // Not a delete for good: the file, its images and its id go into the trash entry
     // `trash` names, and `/__board/trash/restore` puts them back. Only the trash deletes for good.
     const entry = await s.vault.trash(name, kind);
@@ -553,10 +827,16 @@ export function docRoutes(app: Hono, s: Session): void {
     const follow = body.follow === true;
     // A new title is a new name to every `[[wikilink]]` that names it by title, and with `follow` a
     // new file name too: either way the links that named it are kept naming it (`server/relink.ts`).
-    const { result, relinked } = await relinking(s, () =>
-      kind === "file" ? retitleFile(s, name, title, follow) : retitleText(s, name, kind, title, follow),
-    );
-    return c.json({ ...result, relinked });
+    /* A project's title is its name, which no other project may have (#719); its members follow it. */
+    const tree = await s.vault.tree();
+    if (kind === "note" && tree.projects[name] && projectName(tree, name) !== title) refuseClash(tree, title, name);
+    const { result, rejoined } = await keepingMembers(s, name, async () => {
+      const got = await relinking(s, () =>
+        kind === "file" ? retitleFile(s, name, title, follow) : retitleText(s, name, kind, title, follow),
+      );
+      return { ...got.result, relinked: got.relinked };
+    });
+    return c.json({ ...result, rejoined });
   });
 
   /* -- a task, a project, an event -------------------------------------------------------------- */
@@ -564,91 +844,150 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/task", async (c) => {
     const body = await bodyAs(c, TaskBody);
     const name = str(body.name);
-    const change: Record<string, string | null> = {};
+    const change: TaskChange = {};
     // Each one read already (`TaskBody`): a field left out is not in `body`.
-    for (const key of ["status", "due", "start", "priority"] as const) if (key in body) change[key] = body[key] ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `status`, `due`, `start` or `priority`");
+    for (const key of ["kind", "state", "due", "start", "priority", "who"] as const)
+      if (key in body) (change as Record<string, unknown>)[key] = body[key] ?? null;
+    /* The project it is in and the milestone it names (#719): two lines of their own, `withJoin`'s. */
+    const join: JoinChange = {};
+    for (const key of ["project", "milestone"] as const) if (key in body) join[key] = body[key] ?? null;
+    if (!Object.keys(change).length && !Object.keys(join).length)
+      throw err(400, "expected `kind`, `state`, `due`, `start`, `priority`, `who`, `project` or `milestone`");
+    /* A state given to a plain note makes it a task, as a status used to. */
+    if (change.state && !("kind" in change)) change.kind = "task";
+    if (change.kind === null) {
+      for (const k of ["state", "due", "start", "priority", "who"] as const) delete change[k];
+      delete join.project;
+      delete join.milestone;
+    }
+    /* Minted once, outside the retries, and only when the task it is for has none: a recomputed edit
+       reuses it rather than spending another. */
+    let number: number | undefined;
+    const tree = await s.vault.tree();
+    const highest = highestIn(tree.tasks);
+    const moved = projectMove(tree);
+    const stamp = logStamp(Date.now(), zoneOf(s));
     const text = await recompute(
       s.vault,
       name,
       "note",
       (t) => {
-        const next = withTask(t, change);
-        if ((change.due || change.start || change.priority) && !taskOf(next))
-          throw err(400, `\`${name}\` is not a task: give it a status as well as a date or a priority`);
-        return next;
+        const was = taskOf(t);
+        const asks =
+          Object.entries(change).some(([k, v]) => k !== "kind" && v !== null) || Object.values(join).some((v) => v !== null);
+        if (!was && !change.kind && asks)
+          throw err(400, `\`${name}\` is not a task: send \`kind: "task"\` or a \`state\` as well`);
+        let next = withTask(t, taskChangeFor(t, change));
+        if (Object.keys(join).length) next = withJoin(next, join);
+        const now = taskOf(next);
+        if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
+        /* The log's lines for a change of state, owner or project, in the same write (#717): recomputed
+           with the rest, so a line somebody added meanwhile stays above them. */
+        const move = was && now ? moved(t, next) : undefined;
+        return logged(next, [...taskLogWords(was, now), ...(move ? [move] : [])], stamp);
       },
-      "the status",
+      "the task",
     );
-    return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
+    return c.json({ name, task: indexedTask(text, Date.now()) ?? null, joins: joinOf(text) ?? null });
   });
 
-  app.post("/__board/project", async (c) => {
-    const body = await bodyAs(c, ProjectBody);
+  app.post("/__board/task/log", async (c) => {
+    // One line at the end of the task's log, a person's or an agent's words (#717): recomputed over
+    // the text that beat it on a conflict, so two lines added at once both land.
+    const body = await bodyAs(c, TaskLogBody);
     const name = str(body.name);
-    const change: Record<string, string | null> = {};
-    // Each one read already (`ProjectBody`): a field left out is not in `body`.
-    if ("status" in body) change.project = body.status ?? null;
-    if ("hue" in body) change.hue = body.hue ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `status` or `hue`");
-    const text = await recompute(
+    const entry = { at: logStamp(Date.now(), zoneOf(s)), text: body.text };
+    await recompute(
       s.vault,
       name,
       "note",
       (t) => {
-        const next = withProject(t, change);
-        if (change.hue && !projectOf(next)) throw err(400, `\`${name}\` is not a project: give it a status as well as a colour`);
-        return next;
+        if (!taskOf(t)) throw err(400, `\`${name}\` is not a task: only a task keeps a log`);
+        return withLogEntry(t, entry) ?? t;
       },
-      "the project",
+      "the log",
     );
-    return c.json({ name, project: projectOf(text) ?? null });
+    return c.json({ name, entry });
+  });
+
+  /* What the next mint would give, read and not written: what a dry run of `anydag tasks convert` shows. */
+  app.get("/__board/task/number", async (c) => {
+    const floor = highestIn((await s.vault.tree()).tasks);
+    const last = lastOf(s.vault.readRaw(TASKS_FILE)?.toString("utf8"));
+    return c.json({ last, next: Math.max(last, floor) + 1 });
+  });
+
+  app.post("/__board/task/number", async (c) => {
+    // A writer that makes a task in its own text — the task's own page — asks for its number here.
+    return c.json({ number: await mint(s) });
   });
 
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
-    const change: Record<string, string | null> = {};
     const zone = zoneOf(s);
-    for (const key of ["start", "end"] as const) {
-      if (!(key in body)) continue;
-      const raw = body[key];
-      if (raw === null) change[key] = null;
-      else {
-        try {
-          change[key] = placed(key, raw, zone);
-        } catch (e) {
-          throw err(400, (e as Error).message);
-        }
-      }
-    }
-    if (!Object.keys(change).length) throw err(400, "expected `start` or `end`");
-    const text = await recompute(
+    const change = timesOf(body, zone);
+    /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
+    if ("where" in body) change.where = whereOf(body.where) ?? null;
+    const series = seriesChangeOf(body);
+    /* A reminder is its own line, written after the event's (`withRemind`, #737). */
+    const remind = remindAsked(body);
+    if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
+      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
+    /* A writer that read the file says so — the calendar, or an agent answering *all* for a series —
+       and a stale read is a 409, at once with another write as after it (`writeEdit`, #907). */
+    const text = await writeEdit(
       s.vault,
       name,
       "note",
       (t) => {
-        if (taskOf(t) && Object.values(change).some((v) => v !== null)) {
-          throw err(400, `\`${name}\` is a task: its dates are its \`start\` and \`due\`, set through /__board/task`);
-        }
+        const other = Object.values(change).some((v) => v !== null) || remind ? otherKind(name, t) : undefined;
+        if (other) throw err(400, other);
         const asked = { ...change };
         const was = eventOf(t);
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
-        const next = withEvent(t, asked);
-        const event = eventOf(next);
-        if (Object.values(asked).some((v) => v !== null) && !event)
-          throw err(400, `\`${name}\` is not an event: give it a start as well as an end`);
-        if (event && asked.end && event.end !== asked.end) {
-          throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
-        }
-        if (event && (asked.start || asked.end) && endsBeforeItStarts(event)) {
-          throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
-        }
+        /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
+           event made a plain note again loses that line with its times — its place stays, unread. */
+        const lines = withSeries(withEvent(t, asked), series);
+        const next = remind === undefined ? lines : withRemind(lines, remind);
+        eventCheck(name, eventOf(next), asked, series, zone);
+        if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
+      body.base,
       "the event",
     );
     return c.json({ name, event: eventOf(text) ?? null });
+  });
+
+  /* One occurrence of a series moved or changed alone — *this one* (#736): two writes, the new file
+     and then the series' `skip:`, and the first taken back when the second is refused, so a copy is
+     never left beside a day the series still has. *All* is the route above, on the series' file. */
+  app.post("/__board/event/occurrence", async (c) => {
+    const body = await bodyAs(c, OccurrenceBody);
+    const name = str(body.name);
+    const date = dueOf(body.date);
+    if (!date) throw err(400, `\`${str(body.date)}\` is not a date: write it YYYY-MM-DD`);
+    const zone = zoneOf(s);
+    const current = await mustRead(s.vault, name, "note");
+    if (body.base != null && body.base !== current.base) throw new Conflict(current.base, current.text);
+    const event = eventOf(current.text);
+    if (!event?.repeat) throw err(400, `\`${name}\` does not repeat: change it with /__board/event`);
+    const was = occurrences(event, date, date, zone).find((o) => o.date === date);
+    if (!was) throw err(400, `\`${name}\` has no occurrence on ${date}`);
+    const remind = remindAsked(body);
+    const detached = occurrenceText(current.text, name, occurrenceTimes(body, was, zone), body);
+    const text = remind === undefined ? detached : withRemind(detached, remind);
+    /* Named after the series' title, and dated: its title says what it is, its name which day. */
+    const copy = await s.vault.create(titleName(`${titleOf(text) ?? leafOf(name)} ${date}`, folderOf(name)), "note", text);
+    await skipOrTakeBack(s, { name, text: current.text, base: current.base }, withSkipped(current.text, event.skip, date), copy);
+    return c.json({
+      name,
+      event: eventOf((await mustRead(s.vault, name, "note")).text) ?? null,
+      copy,
+      id: await s.vault.peekId(copy, "note"),
+      occurrence: eventOf((await mustRead(s.vault, copy, "note")).text),
+    });
   });
 
   /* -- a table ----------------------------------------------------------------------------- */
@@ -770,8 +1109,16 @@ export function docRoutes(app: Hono, s: Session): void {
   });
 }
 
+/** Why a note of another kind takes no event's lines (#719): a task's dates and a project's are its own. */
+function otherKind(name: string, text: string): string | undefined {
+  if (taskOf(text)) return `\`${name}\` is a task: its dates are its \`start\` and \`due\`, set through /__board/task`;
+  if (projectOf(text)) return `\`${name}\` is a project: its date is its \`target\`, set through /__board/project`;
+  return undefined;
+}
+
 /** `/retitle` for a text: the `title:` line, and with `follow` the file renamed to the title. */
-async function retitleText(s: Session, name: string, kind: TextKind, title: string, follow: boolean) {
+
+export async function retitleText(s: Session, name: string, kind: TextKind, title: string, follow: boolean) {
   await mustRead(s.vault, name, kind);
   let settled = name;
   if (follow) {

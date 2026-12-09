@@ -35,7 +35,12 @@ the word "kind". Four things now stand between a wrong word and that:
 - **`ctx.broken`.** An id whose declaration was rejected does not then phantom as `E_UNKNOWN_ID` on
   every correct line that names it. One wrong word costs one error, however much depends on it.
 - **`tidy()`.** Sorted by line — `resolveRefs` appends, so the list used to arrive out of order —
-  deduped, and stripped of the symptoms on any line whose cause is already named.
+  deduped, and stripped of the symptoms on any line whose cause is already named (a Mermaid habit, an
+  unescaped quote, an unterminated string or backtick).
+- **An unclosed backtick** ends at its line (#821). The tokenizer used to step over the newline that
+  stopped the run, so the statement break vanished, the next line was read as part of this one and
+  every later diagnostic was a line short. It now reports `E_UNTERMINATED_STRING` on the backtick and
+  leaves the newline to end the statement. A `"` string is different on purpose: it may span lines.
 - **`W_UNKNOWN_ATTR`.** `modifiers()` swallowed every unknown `key=value` into `extra` and said
   nothing, so `colour=red` produced no diagnostic, and an `x=` on a node the layout places was
   read, kept and ignored. It now names the keys the dialect knows — and, for a coordinate, says
@@ -50,6 +55,22 @@ the word "kind". Four things now stand between a wrong word and that:
   falls back to what it would have had with no `hue=` at all, and the message offers the close
   match a table already has for `icon=` and node kinds — `purple` → `did you mean violet?` — against
   the ten names in `HUE_ORDER`.
+
+**An edge from a thing to a group that holds it is `E_OWN_GROUP`** (#897): a group is a box round its
+members, so there are no two boxes to join, and ELK threw on it, taking the whole drawing with it.
+`holdsEnd` in `src/dsl/ir.ts` is the one question: the parser reports it, the edge stays in the model
+(`edgeAt` counts the edges on a line), `layoutGraph` takes it out before any layout sees it, and a
+link dragged from a card does not take that boundary as a target. A person is told nothing, as for any
+statement that is not drawn; dragging a card out of the group brings the line back.
+
+**A group or a lane whose id is taken is `E_DUPLICATE_ID`** (#446, #980, #981), on the id. Cards and
+groups are one namespace — an edge ends on either, and `layoutGraph` keys both in one map — so a
+group named like a card made ELK throw, and a group nested in a group of its own id became its own
+parent, which the layout's walk up the parents followed for ever on the page's thread. `taken()` in
+`src/dsl/common.ts` refuses the later declaration, as it always had between two cards; a refused
+group's contents stay where they were written, in the group around it, and a refused lane's steps
+join the first lane of that id instead of leaving it an empty band. `chainOf` and `inside` in
+`src/layout/elk.ts` are bounded as well, so a model that slipped past the parser cannot hang a page.
 
 `src/dsl/suggest.ts` is the "did you mean". Edit distance catches typos; a table catches the rest,
 because the mistakes that matter here are semantic, not typographic — `database` is *six* edits from
@@ -88,8 +109,11 @@ server is not answering, and *Try again* asks once), and every other answer or f
 `unreadable` (*Open as text* when the bytes arrived, and go home). `LoadProblem` (`src/board/useBoard.ts`)
 carries the server's message and a code for the closed *Details for a bug report*; nothing outside
 it names `EB_UNREADABLE`, because a code is for an issue rather than for the person in front of the
-screen. A mistake *inside* a board the app could read stays a diagnostic with its line:col. Names
-claimed, grepped first: `dag-file-problem*`, `data-dag-file-problem*`.
+screen. A mistake *inside* a board the app could read stays a diagnostic with its line:col. **The
+page's controls over it are not blank** (#860): each of the four pages gives its `Toolbar` the name that was
+asked for as `title`, with `boardName` `null` and no `kind`, so the tab names the file and the corner
+has its `⋯` but none of a file's own rows (*Rename*, *Copy link*, *Tags…*). Names claimed, grepped first:
+`dag-file-problem*`, `data-dag-file-problem*`.
 
 | Where | Shows |
 |---|---|

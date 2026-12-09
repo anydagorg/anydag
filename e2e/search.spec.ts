@@ -1,15 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
- * Search across the text of every board and note.
+ * Search across the text of every board and note, as a page in a tab (#677).
  *
  * What the work set out to do: **a search returns matches from notes and boards in one list**, and
  * **a board result opens the board centred on the matching element**. A note result opens with the
  * caret on the matching block, which is the same promise made about the other kind of document.
+ * The page is opened from the field's last row with the words carried over; it stays in its tab and
+ * Back returns to it, with its query.
  *
  * Each test owns a folder and a word nobody else on the machine has written, because the suite runs
  * wide over one `boards/` and the index is the whole vault's.
@@ -18,6 +21,8 @@ import { expect, test, type Page } from "./fixture";
 let id = "";
 let folder = "";
 let word = "";
+/** Files a miss made at the vault's top level: removed by their exact path, never a prefix. */
+let made: string[] = [];
 const board = () => `${folder}/plan`;
 const note = () => `${folder}/journal`;
 
@@ -62,18 +67,22 @@ test.beforeEach(({}, info) => {
 });
 test.afterEach(() => {
   fs.rmSync(path.join(BOARDS, folder), { recursive: true, force: true });
+  for (const file of made) if (file.startsWith(`${BOARDS}${path.sep}`)) fs.rmSync(file, { force: true });
+  made = [];
 });
 
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
+/** Open the Search page through the field, as a person does, with `q` in its box. */
 async function searchFor(page: Page, q: string): Promise<void> {
-  await openBoards(page);
-  await page.locator("[data-dag-boards] input").fill(q);
+  await openSearch(page, q);
 }
 
+const input = (page: Page) => page.locator("[data-dag-search-input]");
 const hit = (page: Page, name: string, part: string) => page.locator(`[data-dag-hit="${name}"][data-dag-hit-part="${part}"]`);
+const group = (page: Page, name: string) => page.locator(`[data-dag-search-file="${name}"]`);
 
 /**
  * The words the note marked as found. A CSS highlight, not an attribute — ProseMirror redraws any
@@ -95,10 +104,26 @@ test("one list holds matches from boards and notes, each where the words are", {
   await expect(hit(page, note(), "L11")).toBeVisible();
   /* The words that matched are marked, and only those. */
   await expect(hit(page, board(), "far").locator("mark")).toHaveText([word]);
-  await expect(page.locator(".dag-panel__count")).toContainText("3 in the text");
+  await expect(page.locator("[data-dag-search-count]")).toContainText("3 results");
 });
 
-test("a file that matched by name and in its text is listed once", async ({ page }) => {
+test("the tab says the query, and Back returns to the page with it", { tag: "@smoke" }, async ({ page }) => {
+  await page.goto(`/?board=${board()}`);
+  await ready(page);
+  await searchFor(page, word);
+
+  const tab = page.locator('[data-dag-doctab-kind="search"]');
+  await expect(tab).toHaveText(`Search: ${word}`);
+
+  await hit(page, note(), "L14").click();
+  await expect(page.locator("[data-dag-note-view]")).toBeVisible();
+  await page.locator("[data-dag-history-back]").click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await expect(input(page)).toHaveValue(word);
+  await expect(tab).toHaveText(`Search: ${word}`);
+});
+
+test("a file that matched by name and in its text is listed once, under its passage group", async ({ page }) => {
   const spec = `${folder}/api-spec`;
   fs.writeFileSync(
     path.join(BOARDS, `${spec}.board.md`),
@@ -116,70 +141,75 @@ The API spec lives here.
   await ready(page);
   await searchFor(page, "API spec");
 
-  /* One row, and it says both things. Its block matches are not a second entry under the words. */
-  const row = page.locator(`[data-dag-board="${spec}"]`);
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText("and in the text");
-  await expect(page.locator(`[data-dag-hit="${spec}"]`)).toHaveCount(0);
+  /* One group, one passage, and no second row under *Names*. */
+  await expect(group(page, spec)).toHaveCount(1);
+  await expect(page.locator(`[data-dag-hit="${spec}"]`)).toHaveCount(1);
+  await expect(page.locator(`[data-dag-board="${spec}"]`)).toHaveCount(0);
 });
 
-test("a name that matches nothing is made from the search, in the open folder, and opens", async ({ page }) => {
-  const made = `e2e-made-${id.slice(-8)}`;
+test("the switch by kind narrows the rows and never changes their order", async ({ page }) => {
   await page.goto(`/?board=${board()}`);
   await ready(page);
-  await searchFor(page, made);
+  await searchFor(page, word);
+  await expect(hit(page, board(), "far")).toBeVisible();
+
+  const all = page.locator('[data-dag-search-kind="all"]');
+  await expect(all).toContainText("3");
+  await page.locator('[data-dag-search-kind="board"]').click();
+  await expect(page.locator('[data-dag-hit-kind="board"]')).toHaveCount(1);
+  await expect(page.locator('[data-dag-hit-kind="note"]')).toHaveCount(0);
+
+  await page.locator('[data-dag-search-kind="note"]').click();
+  await expect(page.locator('[data-dag-hit-kind="board"]')).toHaveCount(0);
+  await expect(page.locator('[data-dag-hit-kind="note"]')).toHaveCount(2);
+});
+
+test("a name that matches nothing is made from the page, at the vault's top level, and opens", async ({ page }) => {
+  const madeName = `e2e-made-${id.slice(-8)}`;
+  made.push(path.join(BOARDS, `${madeName}.board.md`));
+  await page.goto(`/?board=${board()}`);
+  await ready(page);
+  await searchFor(page, madeName);
 
   /* What a miss offers, in the order Enter presses: the board first. */
   const offer = page.locator("[data-dag-hits-new-board]");
-  await expect(offer).toBeVisible();
-  await expect(offer).toContainText(made);
+  await expect(offer).toBeVisible({ timeout: 15_000 });
+  await expect(offer).toContainText(madeName);
 
-  await page.press(".dag-panel__input", "Enter");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
-  await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(`${folder}/${made}`);
+  await input(page).press("Enter");
+  await expect(page.locator("[data-dag-search-page]")).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(madeName);
   await expect(page.locator("[data-dag-empty-board]")).toBeVisible();
-  await expect(page.locator("[data-dag-open-boards]")).toContainText(made);
-  expect(fs.existsSync(path.join(BOARDS, folder, `${made}.board.md`))).toBe(true);
+  await expect(frontTitle(page)).toContainText(madeName);
+  expect(fs.existsSync(path.join(BOARDS, `${madeName}.board.md`))).toBe(true);
 });
 
-test("the note offer makes a note in the open folder, with the words as its title", async ({ page }) => {
-  const made = `e2e-note-${id.slice(-8)}`;
+test("the note offer makes a note with the words as its title", async ({ page }) => {
+  const madeName = `e2e-note-${id.slice(-8)}`;
+  made.push(path.join(BOARDS, `${madeName}.md`));
   await page.goto(`/?note=${note()}`);
   await ready(page);
-  await searchFor(page, made);
+  await searchFor(page, madeName);
 
   await page.locator("[data-dag-hits-new-note]").click();
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
-  await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(`${folder}/${made}`);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(made);
+  await expect(page.locator("[data-dag-search-page]")).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(madeName);
+  await expect(frontTitle(page)).toHaveText(madeName);
   /* A note is stored as `.md`; `.note.md` is the other suffix it is read under. */
-  expect(fs.existsSync(path.join(BOARDS, folder, `${made}.md`))).toBe(true);
+  expect(fs.existsSync(path.join(BOARDS, `${madeName}.md`))).toBe(true);
 });
 
-test("the card is as tall as its results, up to its maximum", async ({ page }) => {
-  await page.goto("/?board=demo");
-  await ready(page);
-  await searchFor(page, "zzz-no-such-board-anywhere");
-
-  const offer = page.locator("[data-dag-hits-new-board]");
-  await expect(offer).toBeVisible();
-  const short = (await page.locator(".dag-browser").boundingBox())!.height;
-
-  /* The whole list: more rows than the card may show, so it stops at its ceiling. */
-  await page.fill(".dag-panel__input", "");
-  await expect(page.locator(".dag-board").first()).toBeVisible();
-  const tall = (await page.locator(".dag-browser").boundingBox())!.height;
-
-  expect(short).toBeLessThan(tall);
-  expect(tall).toBeLessThanOrEqual(561);
-});
-
-test("a board result opens the board centred on the matching item, selected", { tag: "@smoke" }, async ({ page }) => {
+test("a board result opens the board centred on the matching item, selected", { tag: ["@smoke", "@J-SEARCH"] }, async ({
+  page,
+}) => {
+  /* Finding is reading: the file the search lands on is what it was. */
+  const planFile = path.join(BOARDS, `${board()}.board.md`);
+  const planBefore = fs.readFileSync(planFile, "utf8");
   await page.goto(`/?board=${board()}`);
   await ready(page);
   await searchFor(page, word);
   await hit(page, board(), "far").click();
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-search-page]")).toHaveCount(0);
 
   const item = page.locator('[data-dag-item="far"]');
   await expect(item).toHaveAttribute("data-dag-selected", "");
@@ -191,6 +221,7 @@ test("a board result opens the board centred on the matching item, selected", { 
   expect(Math.abs(box.y + box.height / 2 - (view.y + view.height / 2))).toBeLessThan(4);
   /* And the part is let go once shown, or the next board opened would go looking for `far` too. */
   await expect(page).not.toHaveURL(/#/);
+  expect(fs.readFileSync(planFile, "utf8")).toBe(planBefore);
 });
 
 test("a result on another board opens that board on the item", async ({ page }) => {
@@ -258,12 +289,12 @@ test("a part the board does not have opens the board as it would open anyway, an
   await expect(page.locator("[data-dag-item][data-dag-selected]")).toHaveCount(0);
 });
 
-test("the list follows an edit made while the card is open", async ({ page }) => {
+test("the list follows an edit made while the page is open", async ({ page }) => {
   await page.goto(`/?board=${board()}`);
   await ready(page);
   await searchFor(page, `${word}later`);
   await expect(page.locator("[data-dag-hits-empty]")).toContainText("matches");
-  /* Written by the other writer, with the card still up: the change feed says so, and the index
+  /* Written by the other writer, with the page still up: the change feed says so, and the index
      asks again. */
   fs.writeFileSync(
     path.join(BOARDS, `${board()}.board.md`),
@@ -275,9 +306,7 @@ test("the list follows an edit made while the card is open", async ({ page }) =>
 test("a word written a moment ago is found by the next query", async ({ page }) => {
   await page.goto(`/?board=${board()}`);
   await ready(page);
-  await openBoards(page);
-  const input = page.locator("[data-dag-boards] input");
-  await input.fill(`${word}fresh`);
+  await searchFor(page, `${word}fresh`);
   await expect(page.locator("[data-dag-hits-empty]")).toContainText("matches");
   /* The other writer, and then a different query at once: the server reads the vault per query, so
      the answer does not wait for the change feed. */
@@ -285,7 +314,7 @@ test("a word written a moment ago is found by the next query", async ({ page }) 
     path.join(BOARDS, `${board()}.board.md`),
     `${BOARD(word)}\n\`\`\`md {#fresh x=0 y=800}\nWritten ${word}fresh just now.\n\`\`\`\n`,
   );
-  await input.fill(`${word}fre`);
+  await input(page).fill(`${word}fre`);
   await expect(hit(page, board(), "fresh")).toBeVisible({ timeout: 10_000 });
 });
 
@@ -297,37 +326,47 @@ test("typing a word is one request to the server, and the page keeps no copy of 
     if (url.pathname === "/__board/search") asked.push(url.searchParams.get("q") ?? "");
     if (url.pathname === "/__board/corpus") corpus.push(url.pathname);
   });
-  await page.goto(`/?board=${board()}`);
-  await ready(page);
-  await openBoards(page);
+  await page.goto("/?search=");
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
   /* A key every 30 ms, well inside the pause that sends a query. */
-  await page.locator("[data-dag-boards] input").pressSequentially(word, { delay: 30 });
+  await input(page).pressSequentially(word, { delay: 30 });
   await expect(hit(page, board(), "far")).toBeVisible();
   expect(asked).toEqual([word]);
   expect(corpus).toEqual([]);
 });
 
-test("Tab never leaves the search: thirty presses, and the focus is in the dialog after each", async ({ page }) => {
+test("Tab reaches every control the pointer reaches, and each shows the one ring", async ({ page }) => {
   await page.goto(`/?board=${board()}`);
   await ready(page);
   await searchFor(page, word);
   await expect(hit(page, board(), "far")).toBeVisible();
-  /* It said `aria-modal="true"` and Tab walked out of it into the sidebar behind (#208). */
-  const inside = () => page.evaluate(() => !!document.activeElement?.closest("[data-dag-boards] [role='dialog']"));
-  for (let i = 0; i < 30; i++) {
+
+  await input(page).focus();
+  /* The clear ×, then the kind switch, then the first result: every one is a real button in the
+     document's tab order, not a div with a click. */
+  for (const selector of ["[data-dag-search-clear]", '[data-dag-search-kind="all"]', '[data-dag-search-kind="board"]']) {
     await page.keyboard.press("Tab");
-    expect(await inside(), `after Tab ${i + 1}`).toBe(true);
+    await expect(page.locator(selector)).toBeFocused();
+    const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
+    expect(ring, selector).not.toBe("none");
   }
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Shift+Tab");
-    expect(await inside(), `after Shift+Tab ${i + 1}`).toBe(true);
+  /* The first row is a `ListRow` whose name is the button: the ring is the row's. */
+  let seen = false;
+  for (let i = 0; i < 8 && !seen; i++) {
+    await page.keyboard.press("Tab");
+    const on = await page.evaluate(() => !!document.activeElement?.closest("[data-dag-hit]"));
+    seen = on;
   }
-  /* And what is behind it cannot be reached at all while it is up. */
-  expect(
-    await page.evaluate(() => (document.querySelector("[data-dag-sidebar-toggle]") as HTMLElement).closest("[inert]") !== null),
-  ).toBe(true);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
-  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length)).toBe(0);
+  expect(seen).toBe(true);
+  const rowRing = await page.evaluate(() => getComputedStyle(document.activeElement!.closest(".dag-listrow")!).boxShadow);
+  expect(rowRing).not.toBe("none");
+});
+
+test("a page with no words says what to do, and is not a list of the vault", async ({ page }) => {
+  await page.goto("/?search=");
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await expect(page.locator("[data-dag-search-empty]")).toContainText("Search the vault");
+  /* The tree is the sidebar's: the page draws no rows until there are words. */
+  await expect(page.locator("[data-dag-search-row]")).toHaveCount(0);
 });

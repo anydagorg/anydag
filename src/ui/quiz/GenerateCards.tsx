@@ -2,6 +2,7 @@ import { LoaderCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { namedListing } from "@/board/nameMap";
 import { assertNever } from "@/board/useBoard";
 import { explainLlmReason, type LlmAction, type LlmReason } from "@/settings/llmReason";
 import { ModelChip } from "@/settings/ModelChip";
@@ -41,7 +42,7 @@ interface NoteChoice {
 async function listNotes(): Promise<NoteChoice[]> {
   const r = await fetch("/__board/list");
   if (!r.ok) throw new Error(`the list of notes did not load (${r.status})`);
-  const d = (await r.json()) as { notes?: string[]; titles?: Record<string, string> };
+  const d = namedListing((await r.json()) as { notes?: string[]; titles?: Record<string, string> });
   return (d.notes ?? [])
     .map((name) => ({ name, label: d.titles?.[name] ? `${d.titles[name]} — ${name}` : name }))
     .sort((a, b) => collation().compare(a.label, b.label));

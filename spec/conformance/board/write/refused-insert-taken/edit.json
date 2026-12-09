@@ -1,0 +1,14 @@
+{
+  "about": "An insert naming an id already on the board is refused.",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "a"
+        },
+        "body": "x"
+      }
+    }
+  ]
+}

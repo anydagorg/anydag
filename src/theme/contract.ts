@@ -53,6 +53,14 @@ interface ThemeColor {
    * instead of the pale halo a light `outlineSoft` made.
    */
   shadow: string;
+  /**
+   * What a dialog dims the page behind it with.
+   *
+   * A role of its own so a theme can tune its shadows without moving its scrim; the two started as
+   * the same value in every theme. Translucent and darker than the paper, for the shadow's reasons:
+   * a mix of `ink` would lighten the page in a dark theme.
+   */
+  scrim: string;
   /** Dashed border of a node we do not own. */
   externalBorder: string;
 
@@ -76,6 +84,22 @@ interface ThemeColor {
 
   /** Border of a node that ended without the outcome (a `muted` state). */
   mutedBorder: string;
+
+  /**
+   * The task screens' marks (#1152, decision T7.1 as amended): the seven state marks and the two
+   * priorities that stand out. Role tokens rather than reads of `success` and `warning`, so a theme
+   * tunes a mark without moving a toast. Each is held to 3:1 against `paper` and `paper100` by
+   * `check:theme`, because a mark is a control a person has to find. Medium and Low keep `slate`.
+   */
+  stateInbox: string;
+  stateBacklog: string;
+  stateTodo: string;
+  stateInProgress: string;
+  stateInReview: string;
+  stateDone: string;
+  stateCancelled: string;
+  priorityUrgent: string;
+  priorityHigh: string;
 
   /** Named hues a group or lane can carry. Ten in `paper`, all one lightness band. */
   hues: Record<string, string>;
@@ -186,7 +210,7 @@ interface ThemeType {
   legend: number;
 
   /**
-   * A chart's six sizes. Identical in all three themes, like `metric.chart`, so `metricsHash()`
+   * A chart's six sizes. Identical in every theme, like `metric.chart`, so `metricsHash()`
    * matches across a theme switch and a cached layout survives it.
    *
    * `chartHero` is the doctrine's floor rather than a suggestion — a hero figure is at least 48px
@@ -374,7 +398,7 @@ export interface ThemeMetric {
    * `w=`/`h=` *are* the box — the author drew it that big. What a theme decides here is what a
    * shape is when nobody said: how tall a button is, how big a sticky note comes out of the pad.
    *
-   * Identical in all three themes on purpose. `metricsHash()` keys the layout cache on the whole
+   * Identical in every theme on purpose. `metricsHash()` keys the layout cache on the whole
    * `metric` block, and `paper-dark` differs from `paper` only in colour, so a figure that
    * drifted between them would re-run every ELK layout on a theme switch to arrive at the same
    * coordinates.
@@ -446,7 +470,7 @@ export interface ThemeMetric {
    * of the block is filled the same way (the gaps, the radii, the marker, the tick budget); a key
    * nothing draws from is a claim, and a claim drifts, so nothing is written here ahead of a reader.
    *
-   * Identical in all three themes, like `sketch` and `seq`: `metricsHash()` keys the layout cache on
+   * Identical in every theme, like `sketch` and `seq`: `metricsHash()` keys the layout cache on
    * the whole `metric` block, and a figure that drifted between two themes that differ only in
    * colour would re-run every layout on a theme switch to arrive at the same coordinates.
    */
@@ -519,7 +543,7 @@ export interface ThemeMetric {
   /**
    * The Graph page (#459): what a file's dot, a link and a name measure, in CSS px on the screen.
    * Read by `src/ui/graph/` only, drawn in WebGL and on a 2D canvas, so no stylesheet reads them.
-   * Identical in all three themes, for `metricsHash()`'s reason.
+   * Identical in every theme, for `metricsHash()`'s reason.
    */
   graph: {
     /** A dot's radius with no link, and what each √link adds, up to `dotMax`, at zoom 1. */
@@ -674,6 +698,17 @@ interface ThemeUi {
   motion: { fast: number; base: number; ease: string };
   /** Control heights, px: small, default, and a finger's (under 720px). */
   control: { sm: number; md: number; touch: number };
+  /**
+   * Row heights, px, at the Default text size (#663, decision 5.1): `list` is a line of a page's list
+   * (a task, a result, a file on Home, a line in the Trash), `sidebar` a row of the sidebar and of a
+   * menu, which are the same row. Both carry `text.md`. The chrome multiplies them by the person's
+   * Text size (`--chrome-row-*`); under 720px a row is `control.touch` instead. `bar` is the window
+   * row's and the page header's height (#667, decisions 3.2 and 5.0): the two rows above every page.
+   * It is not scaled, because the macOS window's traffic lights are centred on it. `prop` is a
+   * property line in Details (#670, decision 5.0): a name on the left and its value on the right,
+   * scaled with the Text size as the list rows are.
+   */
+  row: { list: number; sidebar: number; bar: number; prop: number };
   /** The focus ring: its width and its gap from the control, px. */
   focus: { width: number; offset: number };
   /** Spacing steps, px, on `metric.grid`'s rhythm. */

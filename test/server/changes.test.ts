@@ -3,11 +3,15 @@ import "./sqlite-shim";
 import fs from "node:fs";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import watcher from "@parcel/watcher";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Change, Vault } from "../../server/vault";
+import { unechoed } from "../../server/watch";
 import {
   BOARD,
+  EVENT_MS,
+  EVENT_TEST_MS,
   NOTE,
   PDF,
   QUIZ,
@@ -43,10 +47,11 @@ async function feed() {
 }
 /** The next doc event for `name` that satisfies `ok`. */
 const doc = async (f: Awaited<ReturnType<typeof feed>>, name: string, ok: (d: Doc) => boolean = () => true): Promise<Doc> =>
-  until(() => f.docs(name).find(ok), 5000, `a change to ${name}`);
-const tree = (f: Awaited<ReturnType<typeof feed>>) => until(() => f.events.find((e) => e.type === "tree"), 5000, "a tree change");
+  until(() => f.docs(name).find(ok), EVENT_MS, `a change to ${name}`);
+const tree = (f: Awaited<ReturnType<typeof feed>>) =>
+  until(() => f.events.find((e) => e.type === "tree"), EVENT_MS, "a tree change");
 
-describe("the change feed", () => {
+describe("the change feed", { timeout: EVENT_TEST_MS }, () => {
   it("a write reaches a listener that did not make it, carrying the sha1 and not the text", async () => {
     const name = await env.vault.create("plan", "board", BOARD);
     const f = await feed();
@@ -171,7 +176,11 @@ describe("the change feed", () => {
     write(env.root, "sentinel.board.md", BOARD);
     await doc(f, "sentinel");
     await sleep(300);
-    expect(f.events.filter((e) => e.type === "doc").map((e) => (e as Doc).name)).toEqual(["sentinel"]);
+    /* A change, not a write: one write can be reported by two watcher batches — a create and the
+       change that completes it, 50 ms apart under load — and #405's cover can say a file twice too.
+       A listener takes the echo by its sha1; what this test is about is that nothing the vault keeps
+       for itself is said at all, so it asserts the names, not how many times one was said (#491). */
+    expect(new Set(f.events.filter((e) => e.type === "doc").map((e) => (e as Doc).name))).toEqual(new Set(["sentinel"]));
   });
 
   it("many listeners share the one watcher, and the last to leave stops it", async () => {
@@ -180,11 +189,15 @@ describe("the change feed", () => {
     const offA = await env.vault.subscribe((c) => a.push(c));
     const offB = await env.vault.subscribe((c) => b.push(c));
     write(env.root, "x.board.md", BOARD);
-    await until(() => a.some((c) => c.type === "doc") && b.some((c) => c.type === "doc"));
+    await until(
+      () => a.some((c) => c.type === "doc") && b.some((c) => c.type === "doc"),
+      EVENT_MS,
+      "a change heard by both listeners",
+    );
     offA();
     const before = a.length;
     write(env.root, "y.board.md", BOARD);
-    await until(() => b.some((c) => c.type === "doc" && c.name === "y"));
+    await until(() => b.some((c) => c.type === "doc" && c.name === "y"), EVENT_MS, "a change to y");
     expect(a.length).toBe(before);
     offB();
     const n = b.length;
@@ -207,11 +220,11 @@ describe("the change feed", () => {
     });
     await env.vault.subscribe((c) => heard.push(c));
     write(env.root, "x.board.md", BOARD);
-    await until(() => heard.some((c) => c.type === "doc"));
+    await until(() => heard.some((c) => c.type === "doc"), EVENT_MS, "a change heard past a listener that throws");
   });
 });
 
-describe("a folder made with its parent in one go (#405)", () => {
+describe("a folder made with its parent in one go (#405)", { timeout: EVENT_TEST_MS }, () => {
   /* inotify watches a new folder only once it hears it made, and never looks inside, so what
      `mkdir -p` made beneath it in the same breath was never watched. */
   it("a document written later in a folder made with its parent reaches the feed", async () => {
@@ -247,7 +260,7 @@ describe("a folder made with its parent in one go (#405)", () => {
   });
 });
 
-describe("a folder that goes while the watcher starts (#389)", () => {
+describe("a folder that goes while the watcher starts (#389)", { timeout: EVENT_TEST_MS }, () => {
   /* The watcher walks the vault and then watches each folder it found; one moved in between failed
      the whole subscription, unhandled, and left the vault unwatched. */
   it("does not stop the vault being watched", async () => {
@@ -268,7 +281,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
           const f = await listen(v);
           await sleep(100);
           write(root, `moved/r${round}.board.md`, BOARD);
-          await until(() => f.docs(`moved/r${round}`).length, 5000, `a change in round ${round}`);
+          await until(() => f.docs(`moved/r${round}`).length, EVENT_MS, `a change in round ${round}`);
           f.stop();
         } finally {
           await v.close();
@@ -278,7 +291,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 60_000);
 
   it("a folder a file takes the place of does not stop the vault being watched", async () => {
     /* The same gap, answered ENOTDIR: the watcher walked `work` as a folder and found a file there. */
@@ -298,7 +311,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
           const f = await listen(v);
           await sleep(100);
           write(root, `r${round}.board.md`, BOARD);
-          await until(() => f.docs(`r${round}`).length, 5000, `a change in round ${round}`);
+          await until(() => f.docs(`r${round}`).length, EVENT_MS, `a change in round ${round}`);
           f.stop();
         } finally {
           await v.close();
@@ -308,10 +321,99 @@ describe("a folder that goes while the watcher starts (#389)", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 60_000);
 });
 
-describe("note changes", () => {
+describe("a folder made while the watcher starts (#992)", { timeout: EVENT_TEST_MS }, () => {
+  /* On Linux the watcher walks the vault and then watches each folder it found: a folder made in
+     between was in no walk, and its making reached no watch, so nothing written in it was heard. */
+  it("is watched, and what was written in it is said", async () => {
+    await env.vault.close();
+    const root = fs.mkdtempSync(path.join(path.dirname(env.root), "anydag-vault-"));
+    try {
+      /* A walk and a watch of 2000 folders: long enough for the folders below to land in between. */
+      for (let i = 0; i < 2000; i++) fs.mkdirSync(path.join(root, `d${i}`));
+      for (let round = 0; round < 8; round++) {
+        const v = new Vault(root, env.home);
+        try {
+          const watching = v.watch();
+          const made: string[] = [];
+          for (let n = 0; n < 20; n++) {
+            await sleep(1);
+            write(root, `new${round}-${n}/a/early.board.md`, BOARD);
+            made.push(`new${round}-${n}/a`);
+          }
+          await watching;
+          const f = await listen(v);
+          for (const dir of made) write(root, `${dir}/later.board.md`, BOARD);
+          for (const dir of made) await until(() => f.docs(`${dir}/later`).length, EVENT_MS, `a change in ${dir}`);
+          f.stop();
+        } finally {
+          await v.close();
+        }
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+describe("an event a watcher loses (#992)", { timeout: EVENT_TEST_MS }, () => {
+  /* `@parcel/watcher` copies a watcher's pending events and then clears them under two locks, and
+     what arrives in between is erased (parcel-bundler/watcher#265): "timed out waiting for a change
+     to plan". The window is too narrow to hit on purpose, so the loss is made here — the first
+     watcher of the folder never hears of that document. */
+  it("a write is still said, by the folder's other watcher", async () => {
+    await env.vault.close();
+    const subscribe = watcher.subscribe;
+    const asked: Promise<unknown>[] = [];
+    const v = new Vault(env.root, env.home);
+    const spy = vi.spyOn(watcher, "subscribe").mockImplementation((dir, on, opts) => {
+      if (dir !== v.root) return subscribe(dir, on, opts);
+      const deaf: typeof on = (err, events) =>
+        on(
+          err,
+          events.filter((e) => !e.path.endsWith("plan.board.md")),
+        );
+      const sub = subscribe(dir, asked.length ? on : deaf, opts);
+      asked.push(sub);
+      return sub;
+    });
+    try {
+      const name = await v.create("plan", "board", BOARD);
+      const f = await listen(v);
+      /* The vault hears once its first watcher holds, and this is about the other: it is asked for by
+         then, and may not hold yet on a busy machine. */
+      await Promise.all(asked);
+      const cur = (await v.read(name))!;
+      const after = await v.write(name, "board", `${cur.text}\nmore\n`, cur.base);
+      await until(() => f.docs(name).find((d) => d.sha1 === after.base), EVENT_MS, "a change to plan");
+    } finally {
+      spy.mockRestore();
+      await v.close();
+    }
+  });
+
+  it("an event both watchers heard is said once, and again when the file has moved on", () => {
+    const file = write(env.root, "twice.board.md", BOARD);
+    const batches: string[][] = [];
+    const heard = unechoed((_err, events) => batches.push(events.map((e) => e.type)));
+    heard(0)(null, [{ type: "create", path: file }]);
+    heard(1)(null, [{ type: "create", path: file }]);
+    expect(batches).toEqual([["create"]]);
+    /* The one's next batch is news whatever the file: only the other's can be an echo of it. */
+    heard(1)(null, [{ type: "update", path: file }]);
+    fs.writeFileSync(file, `${BOARD}more\n`);
+    heard(0)(null, [{ type: "update", path: file }]);
+    expect(batches).toEqual([["create"], ["update"], ["update"]]);
+    fs.rmSync(file);
+    heard(1)(null, [{ type: "delete", path: file }]);
+    heard(0)(null, [{ type: "delete", path: file }]);
+    expect(batches).toEqual([["create"], ["update"], ["update"], ["delete"]]);
+  });
+});
+
+describe("note changes", { timeout: EVENT_TEST_MS }, () => {
   it("a note's write says it is a note and carries its title", async () => {
     const name = await env.vault.create("n", "note", "---\ntitle: Before\n---\n# N\n");
     const f = await feed();
@@ -325,10 +427,10 @@ describe("note changes", () => {
     const name = await env.vault.create("n", "note", "# N\n");
     const f = await feed();
     await sleep(100);
-    await env.vault.write(name, "note", "---\nstatus: done\n---\n# N\n", null);
+    await env.vault.write(name, "note", "---\nkind: task\nstate: done\n---\n# N\n", null);
     const got = await doc(f, "n", (d) => !!d.task);
     /* The feed carries what the listing counts beside the frontmatter: a body, and when it changed. */
-    expect(got.task).toEqual({ status: "done", body: true, changed: expect.any(Number) });
+    expect(got.task).toEqual({ state: "done", body: true, changed: expect.any(Number) });
     expect(got.event).toBeNull();
     expect(got.project).toBeNull();
   });
@@ -346,9 +448,20 @@ describe("note changes", () => {
     const name = await env.vault.create("w/n", "note", "# N\n");
     const f = await feed();
     await sleep(100);
-    await env.vault.write(name, "note", "---\nproject: active\nhue: coral\n---\n# N\n", null);
+    await env.vault.write(name, "note", "---\nkind: project\nstate: active\n---\n# N\n", null);
     const got = await doc(f, name, (d) => !!d.project);
-    expect(got.project).toEqual({ status: "active", hue: "coral" });
+    expect(got.project).toEqual({ state: "active" });
+    expect(got.joins).toBeNull();
+  });
+
+  it("says which project the note is in", async () => {
+    const name = await env.vault.create("w/t", "note", "# N\n");
+    const f = await feed();
+    await sleep(100);
+    await env.vault.write(name, "note", "---\nkind: task\nproject: Launch\nmilestone: Beta\n---\n# N\n", null);
+    const got = await doc(f, name, (d) => !!d.joins);
+    expect(got.joins).toEqual({ project: "Launch", milestone: "Beta" });
+    expect(got.project).toBeNull();
   });
 
   it("a note stored as `.note.md` is the same note", async () => {
@@ -361,7 +474,7 @@ describe("note changes", () => {
   });
 });
 
-describe("table and quiz changes", () => {
+describe("table and quiz changes", { timeout: EVENT_TEST_MS }, () => {
   it("a table's write says it is a table, with its title, and no task or question count", async () => {
     const name = await env.vault.create("deals", "table", "## T {#t}\n");
     const f = await feed();
@@ -383,7 +496,7 @@ describe("table and quiz changes", () => {
   });
 });
 
-describe("file changes", () => {
+describe("file changes", { timeout: EVENT_TEST_MS }, () => {
   it("an uploaded file says it is a file, carries its sha1 and title, and moves the tree", async () => {
     const f = await feed();
     await env.vault.putFile("report.pdf", PDF, "Report.pdf");
@@ -410,13 +523,13 @@ describe("file changes", () => {
   });
 });
 
-describe("saved components", () => {
+describe("saved components", { timeout: EVENT_TEST_MS }, () => {
   it("are announced under `components/<name>` and never as part of the tree", async () => {
     const f = await feed();
     await env.vault.create("components/card", "board", "one\n");
     await doc(f, "components/card");
     await env.vault.write("components/card", "board", "two\n", null);
-    await until(() => f.docs("components/card").length >= 2);
+    await until(() => f.docs("components/card").length >= 2, EVENT_MS, "a second change to components/card");
     await env.vault.delete("components/card", "board");
     await doc(f, "components/card", (d) => d.sha1 === null);
     expect(f.events.filter((e) => e.type === "tree")).toEqual([]);

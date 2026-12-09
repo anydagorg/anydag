@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type APIRequestContext, type Page } from "./fixture";
+import { openDisplay } from "./header";
+import { detailsRow, frontTitle, pageMore, toggleDetails } from "./more";
 import { openSidebar } from "./sidebar";
 
 /**
@@ -19,6 +21,9 @@ import { openSidebar } from "./sidebar";
  * Serial, because a vault's newest chat is what the panel opens, and a second worker making chats in
  * it would change which that is. Every note a check makes is named for this run and removed after.
  */
+
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
 
 test.describe.configure({ mode: "serial" });
 
@@ -85,6 +90,12 @@ async function say(page: Page, text: string) {
   await page.locator("[data-dag-chat-input]").press("Enter");
 }
 
+/** Open the page header's *Chats*, where the past ones are. */
+const openChats = (page: Page) => openDisplay(page, "data-dag-chat-chats", "data-dag-chat-history");
+
+/** The page header's name: *Assistant*, or the chat's. */
+const named = (page: Page) => frontTitle(page);
+
 /** The chat the page is on, once the first message has made it. */
 async function chatId(page: Page): Promise<string> {
   await expect(page).toHaveURL(/chat=c[0-9a-z]+/);
@@ -93,10 +104,15 @@ async function chatId(page: Page): Promise<string> {
   return id;
 }
 
-test("the sidebar's Assistant row opens the page, and a first message makes the chat", async ({ page }) => {
+test("the window row's Assistant opens the panel, whose page button opens the page, and a first message makes the chat", async ({
+  page,
+}) => {
   await page.goto("/?tasks=1");
+  /* The Assistant is a tool beside the page (#669): no row in the sidebar, a button in the window row. */
   await openSidebar(page);
-  await page.locator("[data-dag-sidebar-assistant]").click();
+  await expect(page.locator(".dag-sidebar").getByRole("button", { name: "Assistant", exact: true })).toHaveCount(0);
+  await page.locator("[data-dag-assistant-toggle]").click();
+  await page.locator("[data-dag-assistant-panel] [data-dag-assistant-panel-page]").click();
   await expect(page.locator("[data-dag-assistant-page]")).toBeVisible();
   await expect(page).toHaveURL(/chat=/);
 
@@ -110,24 +126,27 @@ test("the sidebar's Assistant row opens the page, and a first message makes the 
   await expect(turn.locator("[data-dag-chat-said]")).toContainText("You said: hello there");
   /* The turn's header names the model that wrote it, which is how a switch shows in the history. */
   await expect(turn.locator("[data-dag-chat-model]")).toContainText(/Claude Code|OpenCode/);
-  /* The history lists it, under today. */
+  /* The header's Chats lists it, under today. */
+  await openChats(page);
   await expect(page.locator(`[data-dag-chat-row="${id}"]`)).toBeVisible();
   await expect(page.locator('[data-dag-chat-day="Today"]')).toBeVisible();
 });
 
-test("a fresh page greets with a centred composer, and a panel chat joins the history", async ({ page }) => {
+test("a fresh page says what to ask over the field at its foot, and a panel chat joins Chats", async ({ page }) => {
   await page.goto("/?chat=new");
   const welcome = page.locator("[data-dag-chat-welcome]");
   const input = page.locator("[data-dag-chat-input]");
   await expect(welcome).toBeVisible();
   await expect(welcome.getByRole("heading", { name: "What can I help you with?" })).toBeVisible();
   await expect(input).toBeFocused();
-  /* One New chat control, not a button and a heading with the same words. */
-  await expect(page.locator("[data-dag-chat-title]")).toHaveCount(0);
-  /* The composer sits in the middle of the main area, not only in the middle of its column. */
-  const area = (await page.locator(".dag-assistant__main").boundingBox())!;
-  const box = (await page.locator("[data-dag-chat-welcome] [data-dag-chat-composer]").boundingBox())!;
+  await expect(named(page)).toHaveText("Assistant");
+  await expect(page.locator("[data-dag-chat-new]")).toHaveText("New chat");
+  /* The field is in the reading column, in the middle of the page, at its foot. */
+  const area = (await page.locator("[data-dag-assistant-page]").boundingBox())!;
+  const box = (await page.locator("[data-dag-assistant-page] [data-dag-chat-composer]").boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - (area.x + area.width / 2))).toBeLessThan(2);
+  expect(box.width).toBeLessThanOrEqual(650);
+  expect(area.y + area.height - (box.y + box.height)).toBeLessThan(24);
 
   /* A conversation held in the panel is a chat in this vault like any other. */
   await page.goto("/?tasks=1");
@@ -141,12 +160,39 @@ test("a fresh page greets with a centred composer, and a panel chat joins the hi
   chats.push(id!);
 
   await page.goto("/?chat=new");
+  await openChats(page);
   const row = page.locator(`[data-dag-chat-row="${id}"]`);
   await expect(row).toBeVisible();
-  await expect(row).not.toHaveAttribute("aria-current", "page");
+  await expect(row).not.toHaveAttribute("aria-current", "true");
   await row.click();
+  await expect(page.locator("[data-dag-chat-history]")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`chat=${id}`));
   await expect(page.locator("[data-dag-chat-asked]")).toHaveText("from a note's panel");
+});
+
+test("the tab names the chat, the corner's More renames it, and Details is what it changed", async ({ page }) => {
+  await page.goto("/?chat=new");
+  /* Nothing to list before the first message: the `⋯`'s Details row is refused (#1150). */
+  await expect(await detailsRow(page)).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await say(page, "name me");
+  await chatId(page);
+  await expect(page.locator("[data-dag-chat-turn]")).toHaveAttribute("data-dag-chat-status", "done");
+
+  const changes = page.locator("[data-dag-sidepanel] [data-dag-chat-changes]");
+  await expect(changes).toBeVisible();
+  await page.locator("[data-dag-chat-changes-close]").click();
+  await expect(changes).toHaveCount(0);
+  await toggleDetails(page);
+  await expect(changes).toBeVisible();
+
+  await pageMore(page, "data-dag-toolbar-rename");
+  const field = page.locator("[data-dag-toolbar-name]");
+  await field.fill("The renamed one");
+  await field.press("Enter");
+  await expect(named(page)).toHaveText("The renamed one");
+  await page.reload();
+  await expect(named(page)).toHaveText("The renamed one");
 });
 
 test("deleting a chat drops its row and lands on New chat", async ({ page }) => {
@@ -154,20 +200,29 @@ test("deleting a chat drops its row and lands on New chat", async ({ page }) => 
   await say(page, "throw this chat away");
   const id = await chatId(page);
   const row = page.locator(`[data-dag-chat-row="${id}"]`);
+  await openChats(page);
   await expect(row).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await page.locator("[data-dag-chat-delete]").click();
+  /* Asked first: keeping it leaves it where it was. */
+  await pageMore(page, "data-dag-chat-delete");
+  await page.locator("[data-dag-chat-delete-keep]").click();
+  await expect(page).toHaveURL(new RegExp(`chat=${id}`));
+  await pageMore(page, "data-dag-chat-delete");
   await page.locator("[data-dag-chat-delete-confirm]").click();
 
   /* The row went with the chat — the list hears the delete's own event — and so did the page. */
-  await expect(row).toHaveCount(0);
   await expect(page).toHaveURL(/chat=new/);
   await expect(page.locator("[data-dag-chat-welcome]")).toBeVisible();
-  await expect(page.locator("[data-dag-chat-title]")).toHaveCount(0);
+  await expect(named(page)).toHaveText("Assistant");
+  await openChats(page);
+  await expect(row).toHaveCount(0);
   await expect(page.locator("[data-dag-chat-missing]")).toHaveCount(0);
 
   /* A reload finds it gone from the list too, not just from the page's state. */
   await page.reload();
+  await openChats(page);
+  await expect(page.locator("[data-dag-chat-history]")).toBeVisible();
   await expect(page.locator(`[data-dag-chat-row="${id}"]`)).toHaveCount(0);
 });
 
@@ -196,7 +251,9 @@ test("an image from elsewhere in a reply is a link, and nothing is fetched until
   expect(asked).toEqual([]);
 });
 
-test("a turn makes a note and a block card; Undo takes it away and Redo brings it back", { tag: "@smoke" }, async ({ page }) => {
+test("a turn makes a note and a block card; Undo takes it away and Redo brings it back", {
+  tag: ["@smoke", "@J-ASSIST"],
+}, async ({ page }) => {
   const name = stem("make");
   await page.goto("/?chat=new");
   await say(page, `note ${name} hi there`);
@@ -224,7 +281,7 @@ test("a turn makes a note and a block card; Undo takes it away and Redo brings i
   expect(fs.existsSync(noteFile(name))).toBe(false);
 });
 
-test("a delete waits on an approval card, and Deny keeps the note", async ({ page }) => {
+test("a delete waits on an approval card, and Deny keeps the note", { tag: ["@smoke", "@J-ASSIST"] }, async ({ page }) => {
   const name = stem("keep");
   fs.writeFileSync(noteFile(name), "---\ntitle: Keep\n---\nkeep me\n");
   await page.goto("/?chat=new");
@@ -360,7 +417,7 @@ test("space A opens the panel on a board and on a note, and again closes it", as
   const note = stem("note");
   fs.writeFileSync(noteFile(note), "---\ntitle: Note\n---\nhi\n");
   await page.goto(`/?note=${note}`);
-  await expect(page.locator("[data-dag-toolbar]")).toBeVisible();
+  await expect(page.locator("[data-dag-pageheader]")).toBeVisible();
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Space");
   await page.keyboard.press("a");
@@ -426,6 +483,34 @@ test("the panel opens on a new chat, keeps it on the same note, and leaves it be
   expect((await rows()).some((row) => row.id === id)).toBe(true);
 });
 
+test("the conversation is kept when Details takes the side panel and gives it back", async ({ page }) => {
+  const b = stem("swap");
+  fs.writeFileSync(path.join(BOARDS, `${b}.board.md`), "---\ntitle: Swap\n---\n\n```md {#card x=0 y=0 w=320}\nCard\n```\n");
+  await page.goto(`/?board=${b}`);
+  const card = page.locator('[data-dag-item="card"]');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+
+  await page.locator("[data-dag-assistant-toggle]").click();
+  const panel = page.locator("[data-dag-assistant-panel]");
+  await say(page, "about this board");
+  await expect(panel.locator("[data-dag-chat-turn]")).toHaveAttribute("data-dag-chat-status", "done");
+  const id = (await panel.locator("[data-dag-chat]").getAttribute("data-dag-chat"))!;
+  expect(id).toMatch(/^c[0-9a-z]+$/);
+  chats.push(id);
+
+  /* One tenant at a time (#669): Details takes the column, and the chat is not drawn beside it. */
+  await toggleDetails(page);
+  await expect(page.locator(".dag-inspector")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  /* Given back, the Assistant shows the same conversation: it is kept above the panel, not in it. */
+  await page.locator("[data-dag-assistant-toggle]").click();
+  await expect(page.locator(".dag-inspector")).toHaveCount(0);
+  await expect(panel.locator("[data-dag-chat]")).toHaveAttribute("data-dag-chat", id);
+  await expect(panel.locator("[data-dag-chat-asked]")).toHaveText("about this board");
+});
+
 test("the panel keeps the chat it opens onto the page", async ({ page }) => {
   await page.goto("/?tasks=1");
   await page.locator("[data-dag-assistant-toggle]").click();
@@ -440,7 +525,8 @@ test("the panel keeps the chat it opens onto the page", async ({ page }) => {
   const id = await chatId(page);
   await expect(page.locator("[data-dag-assistant-panel]")).toHaveCount(0);
   await expect(page.locator("[data-dag-chat-turn] [data-dag-chat-asked]")).toHaveText("from the panel");
-  await expect(page.locator(`[data-dag-chat-row="${id}"]`)).toHaveAttribute("aria-current", "page");
+  await openChats(page);
+  await expect(page.locator(`[data-dag-chat-row="${id}"]`)).toHaveAttribute("aria-current", "true");
 });
 
 test("a board the Assistant makes and embeds in the open note is drawn there, listed, and linked, with no reload", async ({

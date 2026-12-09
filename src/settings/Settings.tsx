@@ -2,12 +2,12 @@ import {
   ArrowLeft,
   Briefcase,
   CalendarDays,
+  CalendarRange,
   GraduationCap,
   Images,
   Info,
   KeyRound,
   Keyboard,
-  LayoutDashboard,
   PackageOpen,
   Plug,
   RefreshCw,
@@ -21,9 +21,9 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { assertNever, type BoardTree } from "@/board/useBoard";
-import type { Board } from "@/board/types";
 import { useFeatures } from "@/features";
 import { ShortcutList } from "@/edit/Shortcuts";
+import type { ChromeAsk } from "@/ui/chrome";
 import { Dialog } from "@/ui/Dialog";
 import { currentOf } from "@/vault/api";
 import { useVaults } from "@/vault/useVaults";
@@ -31,7 +31,6 @@ import { useVaults } from "@/vault/useVaults";
 import { AboutPane } from "./panes/About";
 import { AgentAccessPane } from "./panes/AgentAccess";
 import { AiPane } from "./panes/Ai";
-import { BoardLayoutPane } from "./panes/BoardLayout";
 import { AppearancePane } from "./panes/Appearance";
 import { CalendarPane } from "./panes/Calendar";
 import { ICON } from "./panes/common";
@@ -40,6 +39,7 @@ import { FilesPane } from "./panes/Files";
 import { GeneralPane } from "./panes/General";
 import { ProvidersPane } from "./panes/Providers";
 import { QuizzesPane } from "./panes/Quizzes";
+import { CalendarsPane } from "./panes/Calendars";
 import { SettingsFeedback } from "./feedback";
 import { narrow } from "./narrow";
 import { needsAttention } from "./providerStatus";
@@ -51,17 +51,15 @@ import { SyncPane } from "./panes/Sync";
 import { TagsPane } from "./panes/Tags";
 import {
   SCOPE_LABEL,
-  SECTIONS,
   TABS,
   TAB_LABEL,
-  drawnSections,
+  drawnGroups,
   lastTab,
   rememberTab,
   scopeOf,
   stepTab,
   type SettingsGroup,
   type SettingsTab,
-  type TabGroup,
 } from "./tabs";
 
 const TAB_ICON: Record<SettingsTab, LucideIcon> = {
@@ -69,6 +67,7 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   calendar: CalendarDays,
   quizzes: GraduationCap,
   providers: KeyRound,
+  calendars: CalendarRange,
   "vault-general": Briefcase,
   ai: Sparkles,
   "vault-files": Images,
@@ -76,18 +75,17 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   export: PackageOpen,
   sync: RefreshCw,
   "agent-access": Plug,
-  "board-layout": LayoutDashboard,
   privacy: ShieldCheck,
   shortcuts: Keyboard,
   about: Info,
 };
 
 /**
- * What the *app* does, as opposed to what a board says — a modal whose tabs are grouped by **where
- * each setting is kept**: the person's (*You*), this machine's (*This computer*), the vault's
- * (*This vault*), and the open board's own file (*This board*). The reference pages sit at the foot
- * as quieter links, outside the groups. The board group is drawn only while a board is open and
- * editable, so a remembered `board-layout` tab falls back to the first on any other page.
+ * What the *app* does, as opposed to what a board says — a modal whose tabs are in three groups, by
+ * **where each setting is kept**: the person's (*You*), this machine's (*This computer*), the
+ * vault's (*This vault*). It is the one door to all of them (#678, decisions 2.3 and 4.3): the
+ * vault's menu opens it at *This vault*, and the board's `space ?` at *Keyboard shortcuts*. A
+ * document's own properties are not settings (#670): a board's layout is in the board's Details.
  *
  * It replaced a single card that had grown a section per milestone until the theme, the export
  * scale, the model a prompt card asks and the quiz threshold were one scroll apart. The split is
@@ -121,31 +119,21 @@ export function Settings({
   themeName,
   onTheme,
   boardName,
-  board = null,
-  onMeta,
-  editable = false,
   tab: asked,
   onClose,
 }: {
   themes: string[];
   themeName: string;
   onTheme(name: string): void;
-  /** Whose unused images the Files and images tab offers to remove — never the whole vault's. */
+  /** Whose unused images the Files tab offers to remove — never the whole vault's. */
   boardName: string | null;
-  /** The board Settings is over. Its Layout tab is drawn only when this is set and editable. */
-  board?: Pick<Board, "name" | "flow"> | null;
-  /** `Editor.setMeta`: the Layout tab's one write path — one `MetaOp`, one undo entry. */
-  onMeta?(meta: Record<string, unknown>): Promise<boolean>;
-  /** False on a locked vault, where the board may be read but not written. */
-  editable?: boolean;
-  /** The listing the sidebar draws; the Files and images tab no longer reads it. */
+  /** The listing the sidebar draws; the Files tab no longer reads it. */
   list?: BoardTree;
   /** The tab a request named; otherwise the last one opened. */
   tab?: SettingsTab;
   onClose(): void;
 }) {
-  const boardOpen = board !== null && editable;
-  const [tab, setTabState] = useState<SettingsTab>(() => asked ?? lastTab(boardOpen));
+  const [tab, setTabState] = useState<SettingsTab>(() => asked ?? lastTab());
   /* What the server says this build may show (`src/features.ts`): Sync is its tab. Privacy is drawn
      in every build (#326) — off, its toggle records the choice in this browser and one line says
      logs are not sent from this version yet. A person reads no sign a server exists on a build
@@ -155,10 +143,8 @@ export function Settings({
   /* With every AI feature off (#296) there is nothing for a provider to answer, so its tab goes. */
   const settings = useSettings();
   const ai = anyAiOn(settings);
-  const sections = useMemo(() => drawnSections(SECTIONS, { cloud, board: boardOpen, ai }), [cloud, boardOpen, ai]);
-  const groups = useMemo(() => sections.filter((s): s is TabGroup<SettingsGroup> => s.group !== "foot"), [sections]);
-  const foot = useMemo(() => sections.find((s) => s.group === "foot")?.tabs ?? [], [sections]);
-  const walked = useMemo(() => sections.flatMap((s) => s.tabs), [sections]);
+  const groups = useMemo(() => drawnGroups({ cloud, ai }), [cloud, ai]);
+  const walked = useMemo(() => groups.flatMap((g) => g.tabs), [groups]);
   /* The tab as of the last key, not the last render: focus follows a step a frame later, so a
      second arrow pressed inside that frame still lands on the old button, and must step from the
      new tab rather than from the button it landed on. */
@@ -167,8 +153,7 @@ export function Settings({
     current.current = t;
     setTabState(t);
   }, []);
-  /* A stored tab this page cannot draw — one of the gated ones with the server's switch off, or the
-     board's with no editable board open — moves to the first tab it does draw, once the answer is
+  /* A stored tab this page cannot draw — one of the gated ones with the server's switch off — moves to the first tab it does draw, once the answer is
      known rather than while it is on its way, so a Sync tab asked for at boot is not lost. */
   const known = features !== null;
   useEffect(() => {
@@ -186,10 +171,22 @@ export function Settings({
   useEffect(() => rememberTab(tab), [tab]);
 
   /* A request that names a tab while the modal is already up switches to it: the AI tab's *Add a
-     key* asks for the AI providers tab, which is a different pane now. */
+     key* asks for the Providers tab, which is a different pane now. */
   useEffect(() => {
     if (asked) setTab(asked);
   }, [asked, setTab]);
+  /* Asked of the page while this is up — the toast of a link that ended (#678), which is not inert —
+     even for the tab it was first asked for, which the prop above cannot say twice. */
+  useEffect(() => {
+    const again = (e: Event) => {
+      const { what, tab: named } = (e as CustomEvent<ChromeAsk>).detail;
+      if (what !== "settings" || !named) return;
+      setTab(named);
+      setView("pane");
+    };
+    document.addEventListener("dag:chrome", again);
+    return () => document.removeEventListener("dag:chrome", again);
+  }, [setTab]);
 
   /* The focus starts on the tab that is open, which is also where the arrow keys start from — or,
      on a narrow window showing one tab, on the way back to the list. */
@@ -229,14 +226,12 @@ export function Settings({
         return "Only on this machine.";
       case "vault":
         return `Saved with ${vault.name}. Another vault has its own.`;
-      case "board":
-        return "Saved in this board's file. Another board has its own.";
       default:
         return assertNever(group);
     }
   };
 
-  /* A dot on AI providers when a provider somebody uses cannot answer: the diagrams' provider (the
+  /* A dot on Providers when a provider somebody uses cannot answer: the diagrams' provider (the
      server's default when none is chosen), and the Assistant's when one is chosen. */
   const [llm] = useProviders();
   const attention = needsAttention(llm, [
@@ -244,7 +239,7 @@ export function Settings({
     ...(settings.assistant.provider ? [settings.assistant.provider] : []),
   ]);
 
-  const tabButton = (t: SettingsTab, atFoot = false) => {
+  const tabButton = (t: SettingsTab) => {
     const TabIcon = TAB_ICON[t];
     const on = t === tab;
     return (
@@ -256,7 +251,7 @@ export function Settings({
         aria-selected={on}
         aria-controls={paneId}
         tabIndex={on ? 0 : -1}
-        className={`dag-settings-modal__tab${atFoot ? " dag-settings-modal__tab--foot" : ""}`}
+        className="dag-settings-modal__tab"
         data-dag-settings-tab-button={t}
         onClick={() => {
           setTab(t);
@@ -289,6 +284,8 @@ export function Settings({
         return <QuizzesPane />;
       case "providers":
         return <ProvidersPane />;
+      case "calendars":
+        return <CalendarsPane />;
       case "vault-general":
         return <GeneralPane />;
       case "vault-files":
@@ -301,8 +298,6 @@ export function Settings({
         return <SyncPane />;
       case "agent-access":
         return <AgentAccessPane />;
-      case "board-layout":
-        return board && editable && onMeta ? <BoardLayoutPane board={board} onMeta={onMeta} /> : null;
       case "privacy":
         return <PrivacyPane />;
       case "shortcuts":
@@ -356,13 +351,6 @@ export function Settings({
               </section>
             );
           })}
-          {foot.length > 0 ? (
-            <div className="dag-settings-modal__group dag-settings-modal__foot" data-dag-settings-group="foot">
-              <div role="tablist" aria-orientation="vertical" aria-label="More settings">
-                {foot.map((t) => tabButton(t, true))}
-              </div>
-            </div>
-          ) : null}
         </nav>
 
         <div

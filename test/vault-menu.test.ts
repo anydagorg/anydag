@@ -2,14 +2,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HUE_ORDER } from "@/dsl/ir";
-import { Mark, VaultProblem, monogram, shortPath, vaultHue } from "@/ui/Vaults";
+import { Mark, VaultRefused, monogram, shortPath } from "@/ui/Vaults";
 
 /**
  * The vault switcher tells vaults apart. A name's first letter did not: *vault*, *vault-two* and
  * *Vault (old)* were three V's on one colour, and a screen reader read the home directory before the
  * name. These hold the four pieces that answer it without a browser: the two-letter monogram, the
- * hue from the id, the shortened path, and the refusal's inline code.
+ * quiet tile it sits on, the shortened path, and the refusal's inline code.
  */
 
 describe("a vault's mark", () => {
@@ -22,20 +21,11 @@ describe("a vault's mark", () => {
     expect(monogram("Vault one")).not.toBe(monogram("Vault two"));
   });
 
-  it("takes a hue from the id, the same id always the same one", () => {
-    const id = "0b7c1f6e-vault";
-    expect(vaultHue(id)).toBe(vaultHue(id));
-    expect(HUE_ORDER).toContain(vaultHue(id));
-    expect(new Set(Array.from({ length: 20 }, (_, i) => vaultHue(`vault-${i}`))).size).toBeGreaterThan(1);
-  });
-
-  it("draws the letters on the theme's tint, ringed in its hue", () => {
-    const id = "mark-one";
-    const hue = vaultHue(id);
-    const markup = renderToStaticMarkup(createElement(Mark, { id, name: "vault-two" }));
+  it("draws the letters on a quiet tile, with no hue of its own", () => {
+    const markup = renderToStaticMarkup(createElement(Mark, { name: "vault-two" }));
     expect(markup).toContain(">VT<");
-    expect(markup).toContain(`--vault-h:var(--dag-color-hues-${hue})`);
-    expect(markup).toContain(`--vault-t:var(--dag-tint-${hue})`);
+    expect(markup).toContain('class="dag-vault__mark"');
+    expect(markup).not.toContain("style=");
     expect(markup).not.toMatch(/#[0-9a-f]{3,8}/i);
   });
 });
@@ -55,18 +45,23 @@ describe("a vault's path", () => {
 });
 
 describe("a vault's refusal", () => {
+  const markup = renderToStaticMarkup(
+    createElement(VaultRefused, {
+      title: "Not opened",
+      why: "`/tmp/nope` is not a folder, and `/tmp/other` is not empty",
+      onRetry: () => undefined,
+      onDismiss: () => undefined,
+    }),
+  );
+
   it("draws the server's backticks as inline code", () => {
-    const markup = renderToStaticMarkup(
-      createElement(VaultProblem, { text: "`/tmp/nope` is not a folder, and `/tmp/other` is not empty" }),
-    );
-    expect(markup).toContain("<code>/tmp/nope</code>");
-    expect(markup).toContain("<code>/tmp/other</code>");
+    expect(markup).toContain('<code class="dag-said__code">/tmp/nope</code>');
+    expect(markup).toContain('<code class="dag-said__code">/tmp/other</code>');
     expect(markup).not.toContain("`");
   });
 
-  it("leaves the form's reserved line empty without claiming a problem", () => {
-    const markup = renderToStaticMarkup(createElement(VaultProblem, { text: null, className: "dag-vault__form-error" }));
-    expect(markup).toContain('class="dag-vault__form-error"');
-    expect(markup).not.toContain("data-dag-vault-problem");
+  it("is the one state form, in the alert role, with Try again", () => {
+    expect(markup).toMatch(/<section class="dag-state dag-vault__refused"[^>]*role="alert"/);
+    expect(markup).toContain("Try again");
   });
 });

@@ -14,11 +14,11 @@ import { fileURLToPath } from "node:url";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { type Json, pathOf } from "../openapi/document";
 import { ROUTES, syncDocument } from "../server/openapi";
-import { call, harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, call, harness, type Harness } from "./helpers";
 import { answerProblem } from "./spec";
 
 /* Ajv resolves the schema's `$dynamicRef: "#meta"` to the wrong anchor (onto the object holding it),
@@ -31,12 +31,9 @@ const OAS = JSON.parse(
 ) as Json;
 const ALL = { sync: true, logs: true, feedback: true };
 
+bootDatabaseFirst();
+
 let h: Harness | null = null;
-/* The first harness of a worker migrates the database it then copies (`helpers.ts`), seconds on a
-   busy machine: paid here, as `routes.test.ts` does, and not inside one test's five. */
-beforeAll(async () => {
-  await (await harness()).close();
-}, 60_000);
 afterEach(async () => {
   await h?.close();
   h = null;

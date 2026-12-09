@@ -1,26 +1,19 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { BookOpen, Wand2, X } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 
 import { CodePre } from "@/render/CodeBlock";
-import { INSPECTOR_WIDTH, readPref, writePref } from "@/settings/prefs";
 import type { BoardLink } from "@/board/types";
+import type { Doc } from "@/board/useBoard";
 import { isDiagramType, isLinkType, itemName, type BoardItem, type BoardPage, type ItemType } from "@/board/types";
 import { declaredAt, declaredOn } from "@/dsl/declared";
 import { removeEdge } from "@/dsl/restate";
 import { fromMermaid } from "@/dsl/from-mermaid";
 import { detectMermaid } from "@/dsl/mermaid";
 
+import { useBeforeLock } from "@/settings/lock";
 import { RepairBox } from "@/ui/Problems";
+import { registerPendingWrites } from "@/ui/pendingWrites";
 import type { Problem } from "@/ui/problemList";
 
 import { segOf } from "./pick";
@@ -38,16 +31,6 @@ const DEBOUNCE = 250;
 /* The cheat sheet's examples are what people copy from. One object for the module's life:
    to React a component in it is a type, and a new one every render would remount every block. */
 const SHEET: Components = { pre: CodePre };
-
-/** The range a drag may put the panel's width in; where it is kept is `settings/prefs.ts`. */
-const MIN_W = 280;
-const MAX_W = 900;
-const DEFAULT_W = 400;
-
-function storedWidth(): number {
-  const n = Number(readPref(INSPECTOR_WIDTH));
-  return Number.isFinite(n) && n >= MIN_W && n <= MAX_W ? n : DEFAULT_W;
-}
 
 /**
  * The panel for one item: its problems, its controls, and the few things its fence line says about it.
@@ -94,7 +77,6 @@ export function Inspector({
   onRepair?(fix: Fix): Promise<string | null>;
 }) {
   const [draft, setDraft] = useState(item.body);
-  const [width, setWidth] = useState(storedWidth);
   const [sheet, setSheet] = useState<string | null>(null);
   const [showSheet, setShowSheet] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -105,19 +87,27 @@ export function Inspector({
   /** The body this panel last wrote (or started from), to tell its own echo from a real change. */
   const sent = useRef(item.body);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<{ id: string; body: string } | null>(null);
+  /* What is typed and not yet written, and the board it was typed on: the panel stays mounted across
+     a board switch until `editing` is let go, and then flushes, by which time the page may be on a
+     board with an item of the same id. The words go to the board they were typed on (#589). */
+  const pending = useRef<{ id: string; body: string; on: Doc | null } | null>(null);
   const { setBody } = editor;
 
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const p = pending.current;
-    pending.current = null;
-    if (p) {
+  /* `leaving`: the page is going away, and the write is sent `keepalive` (#930). Resolves once the
+     file holds what was pending — nothing pending is nothing to wait for. */
+  const writePending = useCallback(
+    (leaving: boolean): Promise<unknown> => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const p = pending.current;
+      pending.current = null;
+      if (!p) return Promise.resolve();
       sent.current = p.body;
-      setBody(p.id, p.body);
-    }
-  }, [setBody]);
+      return setBody(p.id, p.body, p.on, leaving);
+    },
+    [setBody],
+  );
+  const flush = useCallback(() => void writePending(false), [writePending]);
 
   /* A different item: write what was pending for the last one, then start from this one. */
   useEffect(() => {
@@ -138,10 +128,37 @@ export function Inspector({
   }, [item.body]);
 
   useEffect(() => () => flush(), [flush]);
+  /* Undo and Redo send what is typed before they choose (#603): pressed inside the quarter second,
+     they took back the edit before this one, and this one's write then cleared the redo stack. */
+  const { holdDraft } = editor;
+  useEffect(() => holdDraft(flush), [holdDraft, flush]);
+
+  /* The lock closes the panel (#848). Before it does, what was typed is written as leaving would
+     write it: the field with the caret is left — a property line is written on its blur — and the
+     source box's draft goes now rather than at the end of its quarter second, when it would be refused. */
+  const root = useRef<HTMLElement>(null);
+  useBeforeLock(() => {
+    const at = document.activeElement;
+    if (at instanceof HTMLElement && root.current?.contains(at)) at.blur();
+    flush();
+  });
+
+  /* The draft's way out when the page goes rather than the panel (#930). A closing window does not
+     unmount React, so the flush above never runs: `pagehide` sends what waits, `keepalive`. And the
+     shell restarting into an update asks every writer first (`src/ui/pendingWrites.ts`). */
+  useEffect(() => {
+    const away = () => void writePending(true);
+    addEventListener("pagehide", away);
+    const unregister = registerPendingWrites(() => writePending(false));
+    return () => {
+      removeEventListener("pagehide", away);
+      unregister();
+    };
+  }, [writePending]);
 
   const onChange = (body: string) => {
     setDraft(body);
-    pending.current = { id: item.id, body };
+    pending.current = { id: item.id, body, on: pending.current?.on ?? editor.ctl.doc() };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, DEBOUNCE);
   };
@@ -166,10 +183,14 @@ export function Inspector({
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    /* Done: Ctrl/⌘+Enter closes the panel. Escape leaves the source for the board and keeps the
+       panel: a docked side panel is not closed by Escape (#681), and as a drawer the window has
+       already closed it. */
     if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       flush();
-      editor.close();
+      if (e.key === "Escape") editor.leave();
+      else editor.close();
       return;
     }
     /* Tab indents — a DSL is written in blocks, and the alternative is Tab leaving the box. */
@@ -258,47 +279,8 @@ export function Inspector({
   const prose = item.type === "md";
   const showSource = !links && !prose && !diagram;
 
-  /* Pulling the panel wider. Painted straight onto the element for the duration — this is the
-     `Viewport` split again — and only the settled value reaches React and `localStorage`. */
-  const onGrip = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const panel = e.currentTarget.parentElement;
-    if (!panel) return;
-    const startX = e.clientX;
-    const startW = panel.getBoundingClientRect().width;
-    let w = startW;
-    const onMove = (ev: PointerEvent) => {
-      w = Math.min(MAX_W, Math.max(MIN_W, startW - (ev.clientX - startX)));
-      panel.style.setProperty("--inspector-w", `${Math.round(w)}px`);
-    };
-    const onUp = () => {
-      removeEventListener("pointermove", onMove);
-      removeEventListener("pointerup", onUp);
-      removeEventListener("pointercancel", onUp);
-      setWidth(Math.round(w));
-      writePref(INSPECTOR_WIDTH, String(Math.round(w)));
-    };
-    addEventListener("pointermove", onMove);
-    addEventListener("pointerup", onUp);
-    addEventListener("pointercancel", onUp);
-  };
-
   return (
-    <aside
-      className="dag-inspector"
-      data-dag-inspector=""
-      aria-label={`Edit ${item.id}`}
-      style={{ "--inspector-w": `${width}px` } as CSSProperties}
-    >
-      <div
-        className="dag-inspector__grip"
-        data-dag-grip=""
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Drag to widen the editor"
-        onPointerDown={onGrip}
-      />
+    <aside ref={root} className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${item.id}`}>
       <header className="dag-inspector__head">
         <span className="dag-inspector__type" data-dag-inspector-type={item.type}>
           {itemName(item.type)}

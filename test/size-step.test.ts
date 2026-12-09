@@ -10,12 +10,13 @@ import { sizeGraph, sizeLabels, sizeNode } from "@/layout/size";
 import { overlaps } from "@/quality/geometry";
 import { scoreGraph } from "@/quality/score";
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import paper from "../themes/paper/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paperDark from "../themes/paper-dark/theme.json";
 
 const T = paper as unknown as Theme;
-const THEMES = { paper, neutral, "paper-dark": paperDark } as unknown as Record<string, Theme>;
+const THEMES = { paper, neutral, "neutral-dark": neutralDark, "paper-dark": paperDark } as unknown as Record<string, Theme>;
 
 /* The unit suite shares modules between files (`isolate: false`), so the measurer goes back. */
 let before: TextMeasurer;

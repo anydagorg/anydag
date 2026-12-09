@@ -49,20 +49,28 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `board_title` · `board_rename` · `board_duplicate` · `board_delete` | a board's title (with `follow`, its name follows) and the file operations |
 | `board_mkdir` · `board_rmdir` · `board_mvdir` | folders; `board_mvdir` moves one whole and refuses a destination that exists; `board_rmdir` moves one to the trash, and one with anything in it only with `recursive` |
 | `note_list` · `note_read` · `note_create` · `note_write` · `note_rename` · `note_duplicate` · `note_delete` · `note_title` | notes, the same way — Markdown, under the same `base` rule |
-| `template_list` · `note_from_template` · `template_starters` | note templates — the notes in the vault's templates folder (`Templates` when it exists); `note_from_template` makes a note from one with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in once, and a template with a `status:` or a `start:` makes a task or an event; `template_starters` writes a Meeting, a Daily and an ADR template **only when the person asked** |
+| `template_list` · `note_from_template` · `template_starters` | note templates — the notes in the vault's templates folder (`Templates` when it exists); `note_from_template` makes a note from one with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in once, and a template with `kind: task` or a `start:` makes a task (with a number of its own) or an event; `template_starters` writes a Meeting, a Daily and an ADR template **only when the person asked** |
 | `quiz_list` · `quiz_read` · `quiz_create` · `quiz_write` · `quiz_rename` · `quiz_duplicate` · `quiz_delete` · `quiz_title` · `quiz_check` | quizzes, the same way, and `quiz_check` for the `EQ_`/`WQ_` codes (with `text`, a draft's) |
 | `quiz_question_set` · `quiz_question_remove` · `quiz_question_move` | **one question at a time** by its `{#id}`, every other byte of the quiz left alone: add or replace one (its Markdown from the `##`, written as given), remove one, reorder — use these rather than `quiz_write` for anything but a new quiz |
 | `quiz_questions` · `quiz_answer` · `quiz_mistakes` · `quiz_threshold` | running one in the conversation: the questions as data, then **only the answers the person gave**; what is still in Mistakes; how many right in a row take one out |
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
-| `task_list` · `task_create` · `task_set` | tasks — notes with a `status:` and maybe a `priority:`, a `due:` and a `start:`; the list narrows to a `project`, a `status` or a `tag` |
-| `event_list` · `event_create` · `event_set` | events — notes with a `start:` and maybe an `end:`; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
-| `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
+| `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
+| `task_take` · `task_hand_back` | a task handed to you: `task_take {name, who}` puts it In progress under your name, `task_hand_back {name, text}` gives it back In review with what you did; `task_list` with a `who` finds yours (`none`: the person's own) |
+| `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared (`task_plan` takes a `state` too, written in the same write: `backlog` with `week: "none"` sends it to Backlog); a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
+| `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
+| `view_list` · `view_read` · `view_keep` · `view_rename` · `view_remove` | kept views — a Filter, an Order and a Display of the vault's tasks under a name, which the app shows as a place of its Tasks module. `view_read` answers one view's tasks as the app draws them, so read it before working from what somebody calls their view; `view_keep` keeps a new one, or changes the one with `id`; `view_remove` only **when asked**, with `confirm` its name — no task is touched |
+| `turn_into` | a note, a task, an event or a project turned into another of the four in one step: only its `kind:` line changes, every other line stays (so turning it back restores it), and what the new kind lacks is filled in — a task's number and state, an event's start at the next whole hour on the task's day; a task made a project takes its sub-tasks as the project's tasks |
+| `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:`, a `where:` (an address, or a link) and a `remind:` (`30m`, `1h`, `1d`: how long before its start, or each occurrence's, the app notifies, while it is open); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
+| `calendar_range` | what a day, a week or a month holds — the calendar's own answer: each day's marks (a deadline, overdue once passed; a project's milestone or target; an event all day), its events by time and where each is from, the tasks picked for it and how many notes were made on it; a day and a week add the week's tasks with no day yet, how many are done, how many wait in Todo, and what next week holds; a month says each week's count instead of picked tasks. Read only, in the vault's time zone |
+| `calendar_list` | the person's other calendars, by name, and when each was last read. With `since` and `until`, `event_list` adds their events as `outside`: not files, and nothing here changes them. **Never an address**: adding, reading again and removing a calendar are the person's, in Settings, and no tool takes or answers one |
+| `event_keep` · `event_follow` | keep an outside event in the vault, so notes on it have a file: `event_keep` with its `calendar` (name or id) and `uid` (from `outside`; a repeating one's `start` too) makes a `kind: event` note with `from:` (the calendar's name) and `uid:`, drawn as one row with it. When `event_list`'s `kept.state` is `moved`, the note keeps its own time until `event_follow` moves it there; `gone` means the calendar dropped it and the note stays |
+| `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
 | `image_add` · `image_get` · `image_unused` · `image_sweep` | a picture beside a board (placed) or a note (kept) — **by `url` when it is on the web**, which the server fetches, rather than its bytes through the conversation; looking at one; the ones nothing names any more |
 | `file_upload` · `file_list` · `file_get` · `file_rename` · `file_duplicate` · `file_title` · `file_delete` | attachments: any file — a PDF, a picture, a sheet — kept beside the boards and notes and referred to by `dag:<id>` (see *Attachments*), given as base64 `data` — for a file of up to about 48 MB — or as an `https://` `url` the server fetches, which is how a bigger one goes (a private address is refused) — and its `sha256` comes back, to prove the bytes arrived; `file_list` says what this vault accepts, `file_get` shows a picture or a text file, and `file_delete` moves it to the trash and says what used it |
-| `trash_list` · `trash_restore` · `trash_delete` · `trash_empty` | what was deleted: **every `*_delete` and `board_rmdir` moves a thing to the trash**, where it stays for `days` (thirty) and `trash_restore` puts it back with its id; `trash_delete` and `trash_empty` delete for good, each with a `confirm` — **ask the person first** |
+| `trash_list` · `trash_restore` · `trash_delete` · `trash_empty` | what was deleted: **every `*_delete` and `board_rmdir` moves a thing to the trash**, where it stays for `days` (thirty) and `trash_restore` puts it back with its id; `trash_delete` and `trash_empty` delete for good, each with a `confirm` — **ask the person first**; give `trash_empty` the `ids` you showed them, so one trashed since stays |
 | `sync_status` · `sync_now` | whether the vault syncs to a sync server and how it is going (`state`, `pending`, `conflicts`, `last`), and a pull-and-push now — **only in builds with the `cloud` switch on: if they are not in the tool list, this build has none**. Pairing and linking are the person's — they take a one-time code and a passphrase, typed in Settings → Sync or `anydag sync` — so there is no tool for either; a vault that is not linked says `unlinked` |
 | `component_delete` | removing a saved component, for good — keeping one is `board_create` under `components/` |
 | `vault_list` · `vault_open` · `vault_create` · `vault_close` · `board_transfer` | the vaults (folders) this app serves, opening a folder as one, making one, closing one — **never deleting its folder** — and moving a file or a whole folder from one vault to another with its id |
@@ -126,6 +134,7 @@ anydag tidy plan                       # straighten it, as `space T` does, and w
 | `anydag sync` | this vault's end-to-end encrypted link to a sync server: `anydag sync status`, `anydag sync now`, `anydag sync devices`; `anydag sync pair <server> <code>` then `anydag sync link --upload`, `--download <remote>` or `--merge <remote>`, which ask for the passphrase with no echo (or `--passphrase-file`) — **the person's to run, never an agent's**, and an upload prints the recovery code once. Only in builds with the `cloud` switch on: an off build answers `anydag sync …` with one line saying so, and lists none of it in `anydag --help` |
 | `anydag snapshot` · `anydag tidy` · `anydag board export` · `anydag note export` | the laid-out page — and a note as a PDF: `anydag note export <name> --format pdf -o notes.pdf`, the page's own print of it, embedded boards and all; `--format zip` is the text with every picture and attachment it names beside it |
 | `anydag vault` | `anydag vault ls`, `open <path>`, `create <parent> <name>`, `close <id>` (`--forget` takes it off the list), and `anydag vault transfer <name> --to <id>` — every other command acts in the vault `--vault <path-or-id>` or `ANYDAG_VAULT` names, else the one opened last; nothing here ever deletes a folder |
+| `anydag tasks convert` | a vault written before `kind:` lines — tasks as `status:`, projects as a folder with a `project: active` note — made the new form: `--dry-run` prints every file and line and writes nothing; a file changed while it ran is skipped and named (exit 3, run it again). It rewrites many files with no undo: **run it only when the person asks**, and show them the dry run first |
 | `anydag settings` | the app's preferences and the vault's, as `key=value` |
 | `anydag telemetry` | whether this install sends anonymous logs and where: `anydag telemetry` says, and `on`, `off` or `ask` change it — **the person's answer, never yours to give**; MCP has no tool for it. Only in builds with the `cloud` switch on, like `anydag sync` |
 | `anydag serve` · `anydag mcp` | serve a vault and the page to a browser; run the MCP server over stdio |
@@ -159,6 +168,10 @@ loop. Writing through the routes works too, and is what the CLI does: `POST /__b
 the server's token (`x-anydag-token`, from `~/.anydag/server.json`); Vite's proxy and
 `anydag` add it for you.
 
+What every file means, byte for byte (frontmatter, fences, attribute lists, ids, line endings, and
+what a writer must leave alone), is the [file-format spec](../../spec/README.md). Read it when you
+write a file directly rather than through a route.
+
 **Deleting a file on disk is for good**: the trash is the server's (`POST /__board/delete` moves a
 document there, and every `rm` and `*_delete` goes through it), and an agent that removes a
 `.board.md` with its own tools has removed it — so delete through the CLI or MCP when you can.
@@ -187,10 +200,11 @@ both and tell the person rather than deleting either.
    anydag board export <name> --item <id> -o out.svg     # one diagram as a standalone SVG
    ```
 
-   Three themes: `paper` is the default, `paper-dark` is the dark one, and `neutral` is
-   cool greys and system fonts. `--theme <name>` renders in another. A theme is the reader's
-   setting, never part of a board: a `theme:` in frontmatter is ignored, so do not write one.
-   They share every metric, so switching costs no re-layout.
+   Four themes: `paper` is the default, `paper-dark` is the dark one, `neutral` is the monochrome
+   light one and `neutral-dark` its dark twin; both Neutrals use system fonts. `--theme <name>`
+   renders in another. A theme is the reader's setting, never part of a board: a `theme:` in
+   frontmatter is ignored, so do not write one. They share every metric, so switching costs no
+   re-layout.
 4. **Read what it printed.** `anydag snapshot` exits `4` when the board has errors and prints one line per
    diagnostic: a stable code, the line in *your* board file, and a message.
 
@@ -380,7 +394,8 @@ diagram around it. One shape alone in a fence *is* the item: its words go inside
 `edges` fence may name the fence's own id (`api.svc --> db`), and a line meets its outline rather
 than the box around it.
 
-The panel opens on **Generate** — the prompt card, below — then **Shapes**, **Objects** and
+The panel opens on **Generate** — the prompt card, below, only while the person has AI features on,
+which is off by default — then **Shapes**, **Objects** and
 **Charts**: the `sketch` vocabulary; the pictures, one `figure` each, on shelves (*Drawn*,
 *Essentials*, then every emoji by what it is); then a working chart of each of the four forms plus
 a bare `series` and `slice` to append to a chart that already exists. *Yours*, *Notes*,
@@ -393,7 +408,9 @@ says how many it left out (`objects`), and `?q=` searches them with everything e
 **A `prompt` fence is a person's request, not content.** It holds a description of a diagram; the
 person presses Generate and a model on the dev server replaces the card with the diagram. If you
 find one on a board, leave it for them — or, if they ask you to draw it, write the diagram yourself
-and delete the card, which is exactly the edit Generate would have made. Never hand-edit a card's
+and delete the card, which is exactly the edit Generate would have made. The app's AI features are off
+until the person turns them on (Settings → AI): until then the card is drawn read-only, with no
+Generate, so do not leave one for them to run. Never hand-edit a card's
 body into DSL in place: it is not parsed as a diagram and will not draw as one.
 
 ## Writing a note
@@ -448,41 +465,82 @@ unwrapped lines), so their edit to one paragraph never shows up in a diff of ano
 a paragraph of yours they edited comes back unwrapped. That is by design. A write of yours while a
 note is open lands in the editor as it stands, and one that crosses theirs is merged line by line.
 
-**A task is a note with a `status:`** — `todo`, `in-progress` or `done` — and an optional `due:`
-date, and nothing else marks one. It is listed with the notes, drawn with its status in the sidebar,
-and gathered on the Tasks page (a list, and a board of three columns); its body is its description,
-written exactly as any note's.
+**A task is a note whose frontmatter says `kind: task`**, and nothing else marks one — **a
+`status:` line means nothing** (a vault that still has them is the person's to bring across, with
+`anydag tasks convert`; do not rewrite them one by one unasked). It has a `number:`, the vault's count for it (said and typed `#31`),
+a `state:`, and may have a `priority:`, a `due:` and a `start:` date, and a `who:`, the agent it is
+handed to. It is listed with the notes, drawn with its state in the sidebar, and gathered on the
+Tasks page (a list, and a board of seven columns); its body is its description, written exactly as
+any note's.
 
     ---
     title: Ship the pricing page
-    status: in-progress
+    kind: task
+    number: 31
+    state: in-progress
     due: 2026-10-03
+    who: claude-code
     ---
     The copy is in [Pricing draft](dag:7q2m9xk4tb).
 
-Write the three words as they are: `doing`, `blocked` or `closed` is not a status, and a note saying
-one is not a task. A `priority:` is `urgent`, `high`, `medium` or `low`, and no line is none; any
-other word is read as none. A `due:` is `YYYY-MM-DD`; a due date without a status is ignored. A `start:`, also
-`YYYY-MM-DD`, is the day it begins, and the calendar spans the task from one to the other. To change
-one without touching the text, `POST /__board/task {name, status?, priority?, due?, start?}` (`null` takes a line
-out, and `status: null` with the others `null` makes it a plain note again) or the `task_set` tool. On a board, a task's embed
-card draws its status as a button that changes the file.
+The seven states, written as they are: `inbox` (captured, not yet decided), `backlog` (worth doing,
+not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person),
+`done`, `cancelled`. `doing` or `blocked` is none of them, and a task saying one is read as `inbox`.
+**Never write a `number:` yourself**: the server gives one, never given twice, when the task is made
+(`task_create`, or `POST /__board/create` with a task's text) or first changed. A `priority:` is
+`urgent`, `high`, `medium` or `low`, and no line is none; any other word is read as none. A `due:` is
+`YYYY-MM-DD`. A `start:`, also `YYYY-MM-DD`, is the day it begins, and the calendar spans the task
+from one to the other. To change one without touching the text, `POST /__board/task {name, kind?,
+state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
+again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
+`task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
+task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
+whether a task is blocked are worked out, never written. **To change what a note is — a note, a
+task, an event or a project — use `turn_into {name, to}`** rather than editing the `kind:` line: it
+fills in what the new kind needs (a number, a state, a start) and turns a task's sub-tasks into a
+project's tasks when a task becomes a project. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+unless you name a folder, and `task_create` with no `state` gives it Inbox — or the project's `backlog`
+when it names a `project`. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
+task is planned for (an ISO week label; in a vault whose weeks start on Sunday or Saturday, the week
+that holds that ISO week's Monday) and `day: 2026-12-04` a pick for today inside it — `task_plan`
+writes both, keeping the day inside the week, and takes a `state` with them. `due:` is a deadline,
+and rare. Never write that a task is carried over: a task planned for a past week, not finished and
+not in `backlog`, reads as carried by itself (`task_week`). **A task keeps a log**, the last section of its file: `## Log`, then one
+line for each entry, `- 2026-12-02 10:05  Todo to In progress` (a date and time in the vault's time
+zone, two spaces, the words). The app writes the lines for a change of state, week, project or `who`; to say
+what you did, `task_log {name, text}` (or `POST /__board/task/log`) adds yours as the file's last line,
+and nothing else changes. Never rewrite the section to add one. **A task handed to you is yours to
+hand back**: take it with `task_take {name, who}` (your own name, like `claude-code`; `assistant` is
+the app's), report with `task_log` as you go, and end with `task_hand_back {name, text}`, `text`
+saying what you did — the app writes the `who:`, the states and its lines, so never edit them by hand.
+A task another agent holds is refused until it is handed back. **`#31` in any note's text links to task 31**: write it bare, as typed, and
+it is a backlink on the task. On a board, a task's embed card draws its state as a button that
+changes the file.
 
-**An event is a note with a `start:` and no `status:`**, and an optional `end:`. A date is all day and
-a time is a time — there is no `all-day:` key — and an all-day `end:` is the last day, inclusive:
+**An event is a note that says `kind: event`**, with a `start:`, an optional `end:` and an optional
+`where:`. A date is all day and a time is a time — there is no `all-day:` key — and an all-day `end:`
+is the last day, inclusive. An event across days is **one** file, drawn on each day:
 
     ---
     title: Team offsite
+    kind: event
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
+    where: 12 Rue Tarik Ibn Ziad
     ---
-    Agenda, the address, who is bringing what.
+    Agenda, who is bringing what.
 
     ---
     title: Conference
+    kind: event
     start: 2026-10-12
     end: 2026-10-14
+    where: https://conf.example.com/live
     ---
+
+`where:` is an address, shown as written, or an `http`/`https` link, which the page opens. A note
+with a `start:` and no `kind:` (written before `kind: event`) is still an event; write the kind on a
+new one, which `event_create` does.
 
 **Through the route, a tool or the CLI, write the time the person asked for and no offset** —
 `2026-10-03T09:00` — and it is written with the offset of **their** time zone on that date: the one
@@ -492,23 +550,40 @@ for `+00:00` on 2026-09-20 — and a wrong guess draws the event an hour off. An
 kept as the moment it names; a time without one is given the zone this machine is in. **In a file
 written by hand, write the offset** (`+02:00`, or `Z`): one without is read as that wall-clock time
 wherever it is viewed. The calendar shows every time in the viewer's zone. An `end:` in the other form from its `start:` is no end; without one, a timed event
-is an hour. A `status:` makes the note a task instead, whose `start:` is its start date.
-`POST /__board/event {name, start?, end?}` or the `event_set` tool changes it without touching the text.
+is an hour, and `event_create` writes that hour as its `end:`. `kind: task` makes the note a task
+instead, whose `start:` is its start date. `POST /__board/event {name, start?, end?, where?}` or the
+`event_set` tool changes it without touching the text; a `start` given to a plain note writes
+`kind: event` too, and `start: null` (`"none"` to the tool) takes it out with the times.
+**An event that repeats is one file, the series**: `repeat:` is `daily`, `weekdays`, `weekly`,
+`every 2 weeks` (any number of weeks), `monthly` or `yearly`; `until:` is the last day it can fall on,
+included; `skip: [2026-12-25]` the days it does not happen. Its first occurrence is its `start:`,
+each keeps that wall-clock time in their zone, `monthly` on the 31st falls on a shorter month's last
+day, and `yearly` on 29 February on 28 February. Never write a file per occurrence. To move one
+day alone, `event_set` with `scope: "this"` and that `date`: it becomes a file of its own and the
+series skips the date, and it may have a `remind` of its own; `scope: "all"` changes the series.
+**An event kept from another calendar** carries `from:` — that calendar's name as Settings shows it,
+never its address — and `uid:`, the outside event's id; make one with `event_keep`, not by hand. Its
+own `start:` and `end:` are its time: a refresh of the calendar never rewrites it.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 
-**A project is a folder holding a note with a `project:`** — `active`, `paused` or `done` — and an
-optional `hue:`, one of the ten hues. The note is the project's description; everything under its
-folder, subfolders included, is in the project, and the Tasks page filters by it. Nothing else joins
-one: a reference to a project's note links to it and does not enrol anything.
+**A project is a note that says `kind: project`**: a `state:` (`planned`, `active`, `paused`, `done`
+or `cancelled`), a `target:` date and `milestones:`, each `Name, YYYY-MM-DD`. The body is its goal in
+words. Its name is its title, and no two projects share one. **A task joins it by a line,
+`project: Launch`**, and names one of its milestones by `milestone:` — the task's file can be
+anywhere, and a folder means nothing. How far along it is comes from its tasks' states, a cancelled
+one not counted (`project_read`).
 
-    work/pricing/pricing.note.md
     ---
-    title: Pricing relaunch
-    project: active
-    hue: coral
+    title: Launch
+    kind: project
+    state: active
+    target: 2026-12-18
+    milestones:
+      - Beta closes, 2026-12-09
+      - Launch review, 2026-12-17
     ---
-    Why we are doing this, and where things are.
+    The spring release: the export fixed, the copy written, five customers heard.
 
 **Any document can carry tags** — a note, a task, an event, a board, a quiz or a table — as a
 frontmatter `tags:` list, beside projects and independent of them:
@@ -525,10 +600,11 @@ the singular `tag:` is not read. Each tag has one of the ten hues, kept with the
 and a rename or a delete rewrites every document) rather than by editing that file. The Tasks
 page, the calendar and search each filter by one tag.
 
-One project note per folder; with two, the first by name is the folder's. A project note at the top
-level makes nothing a project. Nested projects are allowed, and a document's project is the
-innermost. `project_create` writes the note; `POST /__board/project {name, status?,
-hue?}` or `project_set` changes the two lines without touching the text.
+`project_create` writes the note; `project_set` (`POST /__board/project {name, kind?, state?, target?,
+milestones?}`) changes those lines without touching the text; `task_set`'s `project` and `milestone`
+write a task's two lines. **Rename a project with `project_rename`** (the app's title field does the
+same): it rewrites the `project:` line in every one of its tasks too, and says which kept changing. A
+title changed by editing the file leaves its tasks naming the old name.
 
 **A note and a board reference each other by id.** Every board and note has a permanent id — `id:`
 in its frontmatter, written when the app makes the file or the first time something links to it,
@@ -557,7 +633,7 @@ what links to it. A vault's own `[[wikilinks]]` work too, as in Obsidian — `[[
 `[[Projects/Plan#Budget]]`, `[[Plan|the plan]]`, `![[diagram.png]]` — followed by name, counted as
 backlinks, and kept naming their document when it is retitled, renamed or moved — or its folder
 moved — through the app, the CLI or MCP, which rewrite them as Obsidian does (on unless the vault
-turned it off in Settings → This vault → Files and images; the route's answer says `relinked`). A file moved on disk outside
+turned it off in Settings → This vault → Files; the route's answer says `relinked`). A file moved on disk outside
 the app takes its links nowhere. Write one when the folder is somebody's Obsidian vault, and a
 `dag:<id>` link when the target may be moved outside the app. A ` ```note ` fence on a board is something else — the tinted text card — and has
 nothing to do with this. A board and a note cannot share a name in one folder; the
@@ -670,7 +746,8 @@ training, a drill. It is strict Markdown:
       > Multi-version concurrency control: each transaction reads a snapshot, so readers never
       > block writers.
 
-- **A person can have a model write flashcards in the app**: the quiz page's *Generate flashcards*
+- **A person can have a model write flashcards in the app**, once they have turned AI features on
+  (Settings → AI; off by default): the quiz page's *Generate flashcards*
   takes a topic or one of their notes, shows the cards with a box each, and adds only the ones kept.
   You write cards yourself — from a note you read with `note_read`, with `quiz_question_set` — and
   `generate` with `kind: "flashcards"` is for when the person asks for *their* model to do it; show

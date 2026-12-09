@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { clusters, numbered } from "@/graph/clusters";
+import { heldOf } from "@/graph/legend";
 import { groupsOf, shown, type Graph, type Shown } from "@/graph/model";
 import { colours } from "@/graph/palette";
 import { GROUP_BY_LINKS, simForces, type GraphView } from "@/graph/view";
 import { useTabActive, useTabKeep } from "@/ui/tabs/keep";
-import { Button } from "@/ui/controls";
+import { escapeFor } from "@/ui/escape";
+import { DisplayPopover } from "@/ui/HeaderPopover";
+import { LoadingLine, StateForm } from "@/ui/StateForm";
+import type { PageHeader } from "@/ui/Toolbar";
 import { ZoomBar } from "@/ui/ZoomBar";
 import type { Theme } from "@/theme/contract";
 
 import { useGraphData } from "./data";
 import { Find, type FindHandle } from "./Find";
 import { NoWebGL } from "./gl";
-import { lookOf } from "./look";
+import { lookOf, onField } from "./look";
 import { Panel } from "./Panel";
 import { flushView, loadView, saveView } from "./saved";
 import { GraphScene, HEAT, type Kept, type SceneGraph, type SceneGroups } from "./scene";
@@ -55,8 +59,86 @@ const typingIn = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 const forcesKey = (v: GraphView) => JSON.stringify(v.forces);
+const count = (n: number) => n.toLocaleString("en-GB");
 
-export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string): void }) {
+/**
+ * The graph's failed and empty states, and the one line while it is read (#665). A named function
+ * rather than a chain inside the page, so the page keeps one job and the checker one branch per
+ * condition.
+ */
+function GraphState({
+  failed,
+  problem,
+  graph,
+  empty,
+  view,
+  onChange,
+}: {
+  failed: boolean;
+  problem: "version" | "failed" | null | undefined;
+  graph: Graph | null;
+  empty: "vault" | "filtered" | null;
+  view: GraphView | null;
+  onChange(view: GraphView): void;
+}) {
+  if (failed)
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="webgl">
+        <StateForm
+          heading="h2"
+          title="The graph cannot be drawn"
+          sentence="This browser or this machine cannot give it WebGL 2."
+        />
+      </div>
+    );
+  if (problem === "version")
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="version">
+        <StateForm heading="h2" title="This page is older than the server" sentence="Reload it to draw the graph." />
+      </div>
+    );
+  if (problem === "failed" && !graph)
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="failed">
+        <StateForm heading="h2" title="The vault's links did not come" sentence="Trying again in a moment." />
+      </div>
+    );
+  if (empty === "vault")
+    return (
+      <div className="dag-graph__empty" role="status">
+        <StateForm heading="h2" title="Nothing to draw yet" sentence="This vault has no file." />
+      </div>
+    );
+  if (empty === "filtered" && view)
+    return (
+      <div className="dag-graph__empty" role="status">
+        <StateForm
+          heading="h2"
+          title="The filters leave no file"
+          sentence="No file in this vault matches the filters."
+          actions={[{ label: "Show every file", onClick: () => onChange({ ...view, rules: [], orphans: true }) }]}
+        />
+      </div>
+    );
+  if (!graph)
+    return (
+      <div className="dag-graph__empty">
+        <LoadingLine label="Reading the graph…" />
+      </div>
+    );
+  return null;
+}
+
+export function GraphPage({
+  header,
+  theme,
+  onOpen,
+}: {
+  /** The page's controls, which the graph hands its counts, *Find a file* and Display as one corner menu (#668, #1150). */
+  header: PageHeader;
+  theme: Theme;
+  onOpen(id: string): void;
+}) {
   const data = useGraphData();
   const [view, setView] = useState<GraphView | null>(null);
   useEffect(() => {
@@ -96,15 +178,16 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
   const stage = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
-  const panel = useRef<HTMLElement>(null);
   const find = useRef<FindHandle>(null);
+  /* The corner's one button and its menu (#1150): open while it is looked at, and opened by `/`. */
+  const [menu, setMenu] = useState(false);
   const scene = useRef<GraphScene | null>(null);
   const [made, setMade] = useState(0);
   const [failed, setFailed] = useState(false);
   const tab = useTabKeep("graph", () => ({ kept: null as Kept | null }));
   const latest = useRef({ graph, sub, onOpen });
   latest.current = { graph, sub, onOpen };
-  const look = useMemo(() => lookOf(theme), [theme]);
+  const look = useMemo(() => onField(lookOf(theme), location.search), [theme]);
   const lookRef = useRef(look);
   lookRef.current = look;
 
@@ -125,7 +208,8 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
             if (g && v && i < v.n) go(g.ids[v.from[i]!]!);
           },
           zoom: (z) => document.dispatchEvent(new CustomEvent("dag:zoom", { detail: z })),
-          inset: () => (panel.current ? panel.current.offsetWidth + 16 : 0),
+          /* Nothing floats over the paper's top any more: the panel is Display, a popover from the header (#668). */
+          inset: () => 0,
         },
         tab?.kept ?? null,
       );
@@ -244,9 +328,9 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
       else if (e.key === "+" || e.key === "=") s.zoomBy(1.4);
       else if (e.key === "-" || e.key === "_") s.zoomBy(1 / 1.4);
       else if (e.key === "0") s.actual();
-      else if (e.key === "/") find.current?.focus();
+      else if (e.key === "/") toFind(find.current, setMenu);
       else if (e.key === "Escape") {
-        if (!s.letGo()) return;
+        if (!letGoOn(e, s)) return;
         find.current?.clear();
       } else return;
       e.preventDefault();
@@ -270,62 +354,69 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
   const m = sub?.m ?? 0;
   const label = `Graph of the vault: ${n.toLocaleString("en-GB")} files and ${m.toLocaleString("en-GB")} links shown`;
   const empty = graph && view ? (graph.n === 0 ? "vault" : n === 0 ? "filtered" : null) : null;
+  const groupCount = view?.groupBy != null ? (groups?.sizes.length ?? 0) : 0;
+  /* The filters in force, said on Display as a number: they are inside it now. */
+  const held = useMemo(() => (graph && view ? heldOf(graph, view) : 0), [graph, view]);
 
   return (
-    <div className="dag-graph" data-dag-graph-page="">
-      <div ref={stage} className="dag-graph__stage" data-dag-graph="settling">
-        {/* The scene puts its own GL canvas in here, and takes it away when it ends. */}
-        <div ref={surface} className="dag-graph__surface" role="img" aria-label={label} data-dag-graph-surface="" />
-        <canvas ref={labelCanvas} className="dag-graph__labels" aria-hidden="true" />
-        {failed ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="webgl">
-            <p>The graph needs WebGL 2, which this browser or this machine cannot give it.</p>
-          </div>
-        ) : data.problem === "version" ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="version">
-            <p>This page is older than the server. Reload it to draw the graph.</p>
-          </div>
-        ) : data.problem === "failed" && !graph ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="failed">
-            <p>The vault's links did not come. Trying again in a moment.</p>
-          </div>
-        ) : empty === "vault" ? (
-          <div className="dag-graph__empty" role="status">
-            <p>Nothing to draw yet: this vault has no file.</p>
-          </div>
-        ) : empty === "filtered" && view ? (
-          <div className="dag-graph__empty" role="status">
-            <p>The filters leave no file to show.</p>
-            <Button onClick={() => change({ ...view, rules: [], orphans: true })}>Show every file</Button>
-          </div>
-        ) : null}
-        {graph && sub && !failed ? <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} /> : null}
-        {graph && view && !failed ? (
-          <Panel
-            ref={panel}
-            graph={graph}
-            view={view}
-            palette={col?.palette ?? null}
-            shownFiles={n}
-            shownLinks={m}
-            groups={view.groupBy !== null ? (groups?.sizes.length ?? 0) : 0}
-            onView={change}
-            onLayout={changeLayout}
-          />
-        ) : null}
-        {!failed ? (
-          <>
-            <p className="dag-graph__hint" aria-hidden="true">
-              Wheel zooms · drag the paper to move · drag a dot · click opens · F fits
-            </p>
+    <>
+      {header({
+        /* The header's counts, Find a file, Display and More, as one floating button at the corner
+           that opens them as a menu (#1150, decision 3.5). It keeps Display's name and hooks: what
+           it holds is mostly the view, and Find is the first thing in it. */
+        menu:
+          graph && view && sub && !failed
+            ? (rows) => (
+                <DisplayPopover
+                  held={held}
+                  hook={{ button: "data-dag-graph-display", card: "data-dag-graph-panel" }}
+                  title="Display: find a file, and choose what the graph shows (/)"
+                  open={menu}
+                  onOpen={setMenu}
+                  foot={rows}
+                >
+                  <div className="dag-graph__menuhead">
+                    <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} />
+                    <span className="dag-graph__counts" data-dag-graph-counts="">
+                      {count(n)} of {count(graph.n)} files · {count(m)} links
+                      {groupCount ? ` · ${count(groupCount)} groups` : ""}
+                    </span>
+                  </div>
+                  <Panel graph={graph} view={view} palette={col?.palette ?? null} onView={change} onLayout={changeLayout} />
+                </DisplayPopover>
+              )
+            : undefined,
+      })}
+      <div className="dag-graph" data-dag-graph-page="">
+        <div ref={stage} className="dag-graph__stage" data-dag-graph="settling">
+          {/* The scene puts its own GL canvas in here, and takes it away when it ends. */}
+          <div ref={surface} className="dag-graph__surface" role="img" aria-label={label} data-dag-graph-surface="" />
+          <canvas ref={labelCanvas} className="dag-graph__labels" aria-hidden="true" />
+          <GraphState failed={failed} problem={data.problem} graph={graph} empty={empty} view={view} onChange={change} />
+          {/* The hint line went with the floating cards (decision 4.0): the zoom bar stays. */}
+          {!failed ? (
             <ZoomBar
               onZoom={(dir) => scene.current?.zoomBy(dir > 0 ? 1.4 : 1 / 1.4)}
               onFit={() => scene.current?.refit()}
               onActual={() => scene.current?.actual()}
             />
-          </>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </div>
+    </>
   );
+}
+
+/**
+ * `/`: *Find a file*, which lives in the corner's menu (#1150). With the menu shut it opens it, and
+ * the field, its first control, takes the focus as the card opens.
+ */
+function toFind(field: FindHandle | null, openMenu: (open: boolean) => void): void {
+  if (field) field.focus();
+  else openMenu(true);
+}
+
+/** Escape lets go of what is picked only when the press is for what is selected: a tooltip or a drawer has it first (`ui/escape.ts`). */
+function letGoOn(e: KeyboardEvent, s: { letGo(): boolean }): boolean {
+  return escapeFor(e, "selection") && s.letGo();
 }

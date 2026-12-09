@@ -1,0 +1,39 @@
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }

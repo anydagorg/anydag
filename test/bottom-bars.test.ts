@@ -9,8 +9,8 @@ import { CHROME_GAP, placeBottomBars } from "@/ui/bottomBars";
  * the cluster has to move, held here because the browser gate that would otherwise be the only
  * witness is one window size wide.
  *
- * The boxes are the ones measured at 800×700 with the library open: the dock centred on a 528px
- * canvas is `101..428`, and the cluster pinned 12px off its right edge is `360..516` — 68px of the
+ * The boxes are the ones measured at 800×700 with the library open, when it was a 272px panel beside
+ * the drawing: the dock centred on a 528px canvas is `101..428`, and the cluster pinned 12px off its right edge is `360..516` — 68px of the
  * dock covered, and `elementFromPoint` answering with the cluster at the centre of the last two of
  * its nine controls. QA's own run, with the board list docked too, left a 295px canvas and no dock
  * control reachable at all.
@@ -35,7 +35,7 @@ describe("placeBottomBars", () => {
   });
 
   it("still clears a dock wider than the canvas", () => {
-    /* The list and the library both open on a small window: the dock overflows the drawing on both
+    /* Two panels open on a small window: the dock overflows the drawing on both
        sides, and the cluster sits over its right end rather than past it. */
     const wide = { left: -16, right: 311, height: 38 };
     expect(placeBottomBars(wide, { left: 143, right: 299, height: 38 }).lifted).toBe(true);

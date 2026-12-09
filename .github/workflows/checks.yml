@@ -1,8 +1,11 @@
-# The fast tier, and — for a release or a nightly — the api server's own tests.
+# The fast tier, and — for a release or a nightly — the QA suite deep and the api server's own tests.
 #
 # One definition for `ci.yml`, `nightly.yml` and `release.yml`. The fast tier is `npm run checks`
 # (`scripts/checks.sh`: typecheck, lint, the `check:*` contracts, parity and the unit suite): no
 # browser, no network.
+#
+# **The Rust core is a job of its own** (`core`, #640): cargo's checks and the two listings held to
+# each other, on Linux (macOS too once it ships again, #1021).
 #
 # **Its halves run side by side** (#258): `fast tier` is `checks.sh static` (seven seconds behind the
 # install), `unit` is `checks.sh unit`, and the watched store contracts are a job of their own. In
@@ -30,6 +33,10 @@ on:
         description: "Also run the api server's convergence harness and its Postgres suites."
         type: boolean
         default: false
+      qa:
+        description: "Also run the QA suite's properties 10,000 times each, on a random seed."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,7 +59,8 @@ jobs:
       # What `check:duplication` and `check:complexity` compare a change with: the commit the pull
       # request is based on. The step below fetches it; on a push, a nightly or a release it is
       # empty and the checks have no change to measure, which they say rather than guess.
-      ANYDAG_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+      # In GitHub's merge queue, the group's base (#1009).
+      ANYDAG_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,9 +70,9 @@ jobs:
       # have moved since the merge ref was made, and a change is measured against the commit it was
       # written on.
       - name: The base, for the waste checks
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - uses: actions/setup-node@v7
         with:
@@ -88,6 +96,10 @@ jobs:
       # so a red run still says which one went red. The unit suite is the `unit` job's.
       - run: npm run checks -- static
 
+  # The unit suite. On a pull request — in the merge queue too — its `qa/` tests are only those the
+  # change reaches (#828): `scripts/e2e-plan.mjs` reads the journey map (`scripts/journeys.mjs`) and
+  # names them, and `vitest.config.ts` takes them as `QA_SELECT`. A path the map does not know reaches
+  # every one. A push, the nightly and a release run them all; the commit hook does too.
   unit:
     name: unit
     runs-on: ubuntu-latest
@@ -98,10 +110,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+          # The selection is a diff against the pull request's base, which a one-commit clone lacks.
+          fetch-depth: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '0' || '1' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+      - name: The qa/ tests this change reaches
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          # Could not say: every qa/ test runs, which is the safe side.
+          if ! qa="$(ANYDAG_E2E_PLAN_TRACE=0 node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field qa)"; then
+            echo "::warning::could not plan the qa/ tests; running all of them"; qa=all
+          fi
+          ANYDAG_E2E_PLAN_TRACE=0 node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field why || true
+          echo "qa/ tests: $qa"
+          echo "QA_SELECT=$qa" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run checks -- unit
 
@@ -129,9 +156,71 @@ jobs:
           ANYDAG_CLOUD: "on"
         run: npx vitest run test/server
 
+  # The Rust core (#640): its formatter, its lints and its tests, then the binding built and the two
+  # listings held to each other (`test/server/core-listing.test.ts`) on each system the binding is
+  # built for — a stat is the system's, so the equality is proved per system. `ANYDAG_CORE=on` makes
+  # a missing binding a failure there rather than a skip. On Linux the store's contracts then run
+  # with every listing the core's, as the watched job runs them over a kept listing. Linux only for
+  # now (#1021): AnyDag ships for Linux alone, and a macOS runner held up the merge queue for ten
+  # minutes at a time. Put `macos-latest` back in the matrix when macOS ships again. Windows is not
+  # built yet (`docs/architecture/core.md`). The runners carry rustup.
+  core:
+    name: core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: The toolchain
+        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - name: cargo's registry and target folder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}-
+      - name: cargo fmt --check
+        working-directory: core
+        run: cargo fmt --check
+      - name: cargo clippy -D warnings
+        working-directory: core
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: cargo test
+        working-directory: core
+        run: cargo test --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The binding
+        run: node scripts/core.mjs --require
+      - name: The core's listing against the TypeScript's
+        env:
+          ANYDAG_CORE: "on"
+        run: npx vitest run test/server/core-listing.test.ts
+      - name: The store's contracts with the core listing
+        if: runner.os == 'Linux'
+        env:
+          ANYDAG_CORE: "on"
+          ANYDAG_CLOUD: "on"
+        run: npx vitest run test/server
+
   # typescript-eslint's three promise rules (`eslint.config.mjs`) over one program that includes
   # `e2e/` and `desktop/`, which no `tsc` step checks. About 40 s, so it is a job of its own beside the
   # fast tier rather than a step in it, and not in the commit hook.
+  # Its heap limit is in the script (`package.json`, #1031), so this job gets the same as the hook.
   promises:
     name: promises
     runs-on: ubuntu-latest
@@ -148,6 +237,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint:promises
+
+  # The QA suite deep (#827, qa/README.md): every property of `qa/` 10,000 times instead of the
+  # gate's 100, on a seed drawn here rather than the gate's fixed one — so it can find a case no pull
+  # request ran, and a pull request never fails on one. The seed is in the run summary and fast-check
+  # prints it with any failure's shrunk case; `QA_RUNS=10000 QA_SEED=<seed> npm run qa` runs the
+  # same cases again. A failure is a finding: filed, and its case committed as an `it.fails` (QP3).
+  qa:
+    name: qa, 10,000 runs
+    if: inputs.qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # Every `qa/` test, never a pull request's selection (#828). `qa/vitest.config.ts` includes them
+      # all anyway; this says so where the release reads it.
+      QA_SELECT: all
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Every property, 10,000 times, on a random seed
+        run: |
+          seed=$(node -e 'console.log(Math.floor(Math.random() * 2 ** 31))')
+          echo "QA seed \`$seed\` — the same cases again: \`QA_RUNS=10000 QA_SEED=$seed npm run qa\`" >> "$GITHUB_STEP_SUMMARY"
+          QA_SEED="$seed" npm run qa:deep
 
   # The api server is a separate process with its own wire and its own suites, and these are the
   # slow ones: a hundred seeded schedules of two or three devices editing, renaming and going offline

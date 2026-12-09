@@ -1,0 +1,17 @@
+{
+  "about": "A `uid:` YAML reads as a number is not a string, so the event is kept from nothing; a writer quotes one (#739).",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-08T09:00Z\nfrom: Work\nuid: 12345",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-08T09:00Z"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

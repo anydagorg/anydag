@@ -1,0 +1,71 @@
+
+/* The calendar, depth C1: the week sketches the three directions are drawn in. No hue anywhere. */
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.dir.three { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.finding img { aspect-ratio: auto; }
+
+.cw { display: grid; grid-template-rows: 34px minmax(0, 1fr); height: 372px; min-width: 900px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11px/1.35 var(--sans); }
+.cw .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cw .hd b { font-size: 12.5px; }
+.cw .g { flex: 1; }
+.cw .q, .cw .n { color: var(--soft); }
+.cw .n { font-size: 10px; font-weight: 400; }
+.cw .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.cw .pg { width: 96px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.cw .pg i { display: block; width: 55.5%; height: 100%; background: var(--soft); }
+.cw .sw { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 1px; gap: 1px; color: var(--soft); }
+.cw .sw span { padding: 1px 8px; border-radius: 4px; }
+.cw .sw .on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+
+/* A week of hours. */
+.hg { min-width: 0; display: grid; grid-template-rows: 22px auto minmax(0, 1fr); }
+.hg .hh, .hg .ad, .hg .hr { display: grid; grid-template-columns: 38px repeat(7, minmax(0, 1fr)); }
+.hg .hh { align-items: center; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hg .d { padding: 0 6px; }
+.hg .d b { color: var(--fg); font-weight: 600; }
+.hg .d.now, .hg .d.now b { color: var(--fg); font-weight: 700; }
+.hg .ad { border-bottom: 1px solid var(--fill-3); min-height: 20px; }
+.hg .gut { font-size: 9px; color: var(--soft); padding: 3px 4px 0; position: relative; }
+.hg .gut span { position: absolute; right: 5px; }
+.hg .c { border-left: 1px solid var(--line); position: relative; min-width: 0; padding: 1px 0; }
+.hg .hr { overflow: hidden; background: repeating-linear-gradient(to bottom, transparent 0 21px, var(--line) 21px 22px); }
+.chip { display: block; margin: 1px 2px; padding: 0 4px; border-radius: 4px; background: var(--fill-1); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.n { background: none; color: var(--soft); }
+.chip.x { background: none; border: 1px dashed var(--fill-3); }
+.ev { position: absolute; box-sizing: border-box; border-radius: 4px; background: var(--fill-2); border-left: 2px solid var(--soft); padding: 0 4px; font-size: 10px; line-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ev.ext { background: var(--surface); border: 1px dashed var(--fill-3); color: var(--soft); }
+.ev.tb { background: var(--surface); border: 1px solid var(--soft); }
+.nowl { position: absolute; left: 0; right: 0; height: 2px; background: var(--fg); }
+
+/* The marks of a task, as the task module drew them. */
+.cw .s { flex: none; width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.cw .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.cw .s.dn { background: var(--soft); }
+.cw .id { font: 400 10px var(--mono); color: var(--soft); }
+.cw .t { display: flex; gap: 5px; align-items: flex-start; padding: 2px 6px; }
+.cw .t.done { color: var(--soft); }
+.cw .t .w { display: block; font-weight: 600; font-size: 10px; }
+.cw .lh { font: 600 10px/1.4 var(--sans); color: var(--soft); padding: 7px 6px 3px; }
+
+/* B: a week of lists. */
+.pw { display: grid; grid-template-columns: 158px repeat(7, minmax(0, 1fr)); min-height: 0; }
+.pw .ln { background: var(--fill-1); border-right: 1px solid var(--line); }
+.pw .pull { color: var(--soft); padding: 6px 6px 0; display: flex; justify-content: space-between; }
+.pw .dc { border-left: 1px solid var(--line); min-width: 0; padding-bottom: 6px; }
+.pw .dc:nth-child(2) { border-left: 0; }
+.pw .dh { height: 22px; display: flex; gap: 4px; align-items: center; padding: 0 6px; margin-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.pw .dh b { color: var(--fg); font-weight: 600; }
+.pw .dc.now { background: var(--fill-1); }
+.pw .dc.now .dh, .pw .dc.now .dh b { color: var(--fg); font-weight: 700; }
+.pw .e { padding: 2px 6px; }
+.pw .tm { font: 400 10px var(--mono); color: var(--soft); }
+.pw hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.pw .due { margin: 3px 6px; padding: 1px 5px; border: 1px solid var(--fill-3); border-radius: 4px; font-size: 10px; }
+.pw .none { display: block; padding: 2px 6px; color: var(--soft); }
+
+/* C: a list of calendars beside the hours. */
+.yw { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 0; }
+.yw .cl { background: var(--fill-1); border-right: 1px solid var(--line); }
+.yw .ck { display: flex; gap: 6px; align-items: center; padding: 2px 6px; }
+.yw .ck::before { content: ""; width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; background: var(--soft); }
+.yw .ck .n { margin-left: auto; }

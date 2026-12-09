@@ -1,0 +1,9 @@
+{
+  "about": "Removing a question takes it and the blank lines it leaves.",
+  "ops": [
+    {
+      "op": "remove",
+      "id": "a"
+    }
+  ]
+}

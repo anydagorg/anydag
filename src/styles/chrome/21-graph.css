@@ -1,6 +1,7 @@
 /* ---- The Graph page (#459) -------------------------------------------------------------
-   The vault as dots and lines: a WebGL canvas and a canvas of names, under three cards — *Find a
-   file* at the top left, the panel at the top right, the zoom bar at the bottom right. The drawing's
+   The vault as dots and lines: a WebGL canvas and a canvas of names, with the zoom bar at the bottom
+   right. *Find a file* is the page header's field and the panel is its Display (#668): nothing else
+   floats over the paper. The drawing's
    own colours are uniforms the page reads from the theme (`src/ui/graph/look.ts`); this is only the
    chrome round it. Names grepped first: `dag-graph*` and `data-dag-graph*` were nobody's. */
 
@@ -15,24 +16,24 @@
 .dag-graph__gl.is-pan { cursor: grabbing; }
 .dag-graph__labels { pointer-events: none; }
 
-.dag-graph__find,
-.dag-graph__panel {
-  position: absolute;
-  top: var(--dag-ui-space-4);
+/* *Find a file*, the first thing in the corner's menu (#1150); what it finds hangs under it as a card. */
+.dag-graph__find { position: relative; flex: none; width: 220px; }
+.dag-graph__findbox {
+  display: flex;
+  align-items: center;
+  gap: var(--dag-ui-space-2);
+  height: 28px;
+  padding: 0 var(--dag-ui-space-2);
   background: var(--dag-color-card);
   border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-  box-shadow: var(--dag-ui-elevation-raised);
-  z-index: var(--dag-ui-layer-chrome);
+  border-radius: var(--dag-ui-radius-control);
 }
-.dag-graph__find { left: var(--dag-ui-space-4); width: 264px; overflow: hidden; }
-.dag-graph__find:focus-within { border-color: var(--dag-color-accent); }
-.dag-graph__findbox { display: flex; align-items: center; gap: var(--dag-ui-space-2); height: 38px; padding: 0 var(--dag-ui-space-2) 0 var(--dag-ui-space-3); }
+.dag-graph__findbox:focus-within { border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
 .dag-graph__findbox > svg { flex: none; color: var(--dag-color-slate); }
 .dag-graph__findfield {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 26px;
   padding: 0;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -42,7 +43,20 @@
   outline: none;
 }
 .dag-graph__findfield::placeholder { color: var(--dag-color-slate); }
-.dag-graph__matches { padding: var(--dag-ui-space-1); border-top: 1px solid var(--dag-color-outlineSoft); }
+.dag-graph__matches,
+.dag-graph__findhint--none {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: var(--dag-ui-layer-popover);
+  white-space: normal;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+}
+.dag-graph__matches { padding: var(--dag-ui-space-1); }
 .dag-graph__match {
   height: 28px;
   padding: 0 var(--dag-ui-space-2);
@@ -58,19 +72,14 @@
 .dag-graph__match:hover { background: var(--dag-color-paper100); }
 .dag-graph__match[aria-selected="true"] { background: var(--dag-color-accentSoft); }
 .dag-graph__findhint { margin: var(--dag-ui-space-1) var(--dag-ui-space-2); font-size: var(--chrome-text-xs); line-height: var(--dag-ui-leading-xs); color: var(--dag-color-slate); }
-.dag-graph__findhint--none { margin: 0; padding: var(--dag-ui-space-2) var(--dag-ui-space-3); border-top: 1px solid var(--dag-color-outlineSoft); }
+.dag-graph__findhint--none { margin: 0; padding: var(--dag-ui-space-2) var(--dag-ui-space-3); }
 
-.dag-graph__panel {
-  right: var(--dag-ui-space-4);
-  width: 256px;
-  max-height: calc(100% - 88px);
-  padding: var(--dag-ui-space-3) var(--dag-ui-space-3) var(--dag-ui-space-1);
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.dag-graph__title { margin: 0; font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+/* Display's card: what was the floating panel, as wide as it was. */
+.dag-graph__panel { width: 256px; padding: 0 var(--dag-ui-space-1); }
+.dag-graph__panel > .dag-graph__section:first-child { border-top: 0; }
+/* The counts, quiet words under the field. */
 .dag-graph__counts {
-  margin: 0 0 var(--dag-ui-space-2);
+  flex: none;
   font-size: var(--chrome-text-sm);
   line-height: var(--dag-ui-leading-sm);
   color: var(--dag-color-slate);
@@ -200,43 +209,31 @@
 .dag-graph__range:disabled { cursor: default; }
 .dag-graph__reset { margin: var(--dag-ui-space-1) 0 var(--dag-ui-space-2) -6px; }
 
-.dag-graph__find :focus-visible,
 .dag-graph__panel :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dag-graph__panel .dag-graph__row:focus-visible,
 .dag-graph__panel .dag-graph__summary:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-graph__findfield:focus-visible { box-shadow: none; }
 .dag-graph__gl:focus-visible { outline: none; }
 
-.dag-graph__hint {
-  position: absolute;
-  left: var(--dag-ui-space-4);
-  bottom: var(--dag-ui-space-4);
-  margin: 0;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
-  pointer-events: none;
-  z-index: var(--dag-ui-layer-chrome);
-}
+/* A state says itself at the top of the reading column, not in the middle of the page (#665). The
+   form is pointer-events: none through its wrapper so the paper behind still takes a wheel, and its
+   actions are the one thing a press can reach. */
 .dag-graph__empty {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--dag-ui-space-3);
-  padding: var(--dag-ui-space-5);
-  font-size: var(--chrome-text-md);
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: auto;
   color: var(--dag-color-slate);
-  text-align: center;
+  text-align: left;
   pointer-events: none;
 }
-.dag-graph__empty > p { max-width: 360px; margin: 0; }
-.dag-graph__empty > button { pointer-events: auto; }
+.dag-graph__empty .dag-state__acts { pointer-events: auto; }
 
 @media (max-width: 719px) {
-  .dag-graph__find { right: var(--dag-ui-space-4); width: auto; }
-  .dag-graph__panel { top: 72px; width: 232px; max-height: calc(100% - 144px); }
-  .dag-graph__hint { display: none; }
+  /* A phone's field is a finger's; it fills the corner's menu, which is as wide as the window allows (#1150). */
+  .dag-graph__findbox { height: 40px; }
 }
 

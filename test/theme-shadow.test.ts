@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paper from "../themes/paper/theme.json";
@@ -11,9 +12,12 @@ import paper from "../themes/paper/theme.json";
  * The defect this holds: `paper-dark` used `outlineSoft` — a colour *lighter* than the paper — as
  * the shadow, so a 40px blur around the Settings dialog read as a halo. A shadow is depth, which
  * means it must be translucent and it must be darker than the surface it falls on, in every theme.
+ *
+ * The dialog's scrim is a role of its own (#684), so a theme can tune the two apart; the same two
+ * claims hold it.
  */
 
-const THEMES = [paper, neutral, dark] as unknown as Theme[];
+const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
 
 interface Rgba {
   r: number;
@@ -59,6 +63,18 @@ function over(foreground: Rgba, background: Rgba): Rgba {
     a: 1,
   };
 }
+
+describe("the dialog's scrim", () => {
+  it("is translucent and darkens the paper it covers, in every theme", () => {
+    for (const theme of THEMES) {
+      const paper = parse(theme.color.paper);
+      const scrim = parse(theme.color.scrim);
+      expect(scrim.a, `${theme.name} scrim`).toBeGreaterThan(0);
+      expect(scrim.a, `${theme.name} scrim`).toBeLessThan(1);
+      expect(luminance(over(scrim, paper)), `${theme.name} scrim over paper`).toBeLessThan(luminance(paper));
+    }
+  });
+});
 
 describe("the elevation shadow", () => {
   it("is a translucent token in every theme", () => {

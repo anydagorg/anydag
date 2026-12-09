@@ -1,0 +1,18 @@
+{
+  "about": "Before v0.2 a `project:` of active, paused or done made a note a project. Now it is a plain note in the project called `active`, and `hue:` is the author's.",
+  "bom": false,
+  "frontmatter": "title: Pricing\nproject: active\nhue: coral",
+  "body": "",
+  "title": "Pricing",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "joins": {
+    "project": "active"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -14,11 +14,14 @@ rather than a service on another port (`server/grammar.ts`, `server/handle.ts`).
 | `server/app.ts` | the gate — the `Host`, then the token — which vault a request means, the routes, and the built page |
 | `server/context.ts` | the `Session`: the open vaults, `?vault=<id>` through `AsyncLocalStorage`, so no route learned there is more than one |
 | `server/vault.ts` | the store over a folder: every kind listed and foldered, names that are titles, ids in frontmatter, attachments, the watcher |
-| `server/listing.ts` · `list-worker.ts` | the listing as the disk gives it — the walk, every stat and frontmatter read — and the worker it runs on |
+| `server/listing.ts` · `list-worker.ts` · `front-store.ts` | the listing as the disk gives it — the walk, every stat and frontmatter read — the worker it runs on, and what each frontmatter says, kept in `<home>/fronts.sqlite` |
+| `server/core.ts` | the Rust core's binding found and loaded, or not, and `ANYDAG_CORE`: the walk and the listing's stats and reads run in Rust when it is there ([`core.md`](core.md)) |
 | `server/kept.ts` | the listing kept between answers while the vault is watched, and the tree it makes, changed only where something moved |
 | `server/home.ts` | the app's home — `ANYDAG_HOME`, else the platform's data folder — and its `node:sqlite` index |
+| `server/calendars.ts` | the person's other calendars (#738): their addresses in `<home>/calendars.json`, the copy last read of each, and reading them under `server/fetch.ts`'s guard — see the gate below and *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | `server/grammar.ts` · `grammar-worker.ts` | the grammar as function calls, its parse caches, and the worker the whole-vault parses run on: a process, ended when idle |
 | `server/parsing.ts` · `pace.ts` | the texts of `/index` and `/corpus` read, parsed and kept where the grammar runs · a whole-vault loop in slices |
+| `server/parse-farm.ts` | a big cold read's parsing spread over helper processes the worker starts, ended when the read is done (#657) |
 | `server/parse-store.ts` · `searching.ts` | what the grammar parsed, kept in `<home>/parse.sqlite` · a vault's corpus and search, answered in the worker |
 | `server/words.ts` · `upkeep.ts` | the corpus's words, an FTS5 index beside its rows in `parse.sqlite` · that index kept up to date as a watched vault changes |
 | `server/routes/` | one module per family: documents, folders, files, meta, events, vaults, preferences |
@@ -36,10 +39,15 @@ Nine things are load-bearing:
   (`/api/tabs`, `sidebar.md`) and nothing else. Beside it,
   `parse.sqlite` is what the grammar made of each text, a cache by stat and sha1, and the search's FTS5
   index of their words (#267): delete it and the vault is parsed and indexed again, in the
-  background once a watched vault opens, or by the next question. **SQLite is never in the vault**, because a sync tool copies
+  background once a watched vault opens, or by the next question. `fronts.sqlite` is what each text's
+  frontmatter says against the stamp it was read at (#656): delete it and the next listing reads every
+  text again. **SQLite is never in the vault**, because a sync tool copies
   a database while it is written.
 - **Frontmatter wins.** Two files with one id — a copy made in a file manager — keep it for the
-  older by created date, and the copy is given a new id, written into it. A file moved outside the
+  older by created date, and the copy is given a new id: the index's until something links the copy,
+  which writes it in (`mintRow`), since opening a vault never writes a byte of it (#900). A vault that
+  syncs writes it at the listing, as every device does alike (*Two devices settle a duplicate id the
+  same way* in `sync.md`). A file moved outside the
   app keeps its id and the index learns the new path from the watcher.
 - **A folder that went says each document in it went.** A folder moved or removed by another program
   is one watcher event at the folder's own path and none at the files inside it, so the feed only
@@ -64,6 +72,20 @@ Nine things are load-bearing:
   A write that carries the token only as the cookie must also come from the page's own origin
   (#336). The page and its assets at `/` need no credential: they hold no data
   (`test/server/gate.test.ts`, `e2e/credential.spec.ts`).
+  **What the gate does not cover: the one request the server makes on its own** (#738). Every other
+  request this process makes leaves because the person or an agent asked for that one thing (a
+  model, a sync server, a URL `file_upload` was handed). The other calendars are read on their own,
+  when the calendar opens: `server/calendars.ts` fetches each address the person added in Settings
+  through `server/fetch.ts`'s guard — `https:` only, every resolved address public and the connection
+  pinned to it, checked again at each of at most five redirects, 5 MB and 15 s — so the server is
+  never a way to reach this machine's own services or its network, a calendar on the person's own
+  network included. **The address is a secret held like the token**: `<home>/calendars.json`, mode
+  `0600`, never in a vault (so never synced), never in `settings.json` (which is the page's), never
+  in an answer once saved — the routes and `calendar_list` know a calendar by id and name — never in
+  a log, and never in an error, whose sentence is one of `PROBLEMS` and names nothing of it. Adding,
+  reading again and removing are page-only (`docs/parity.json`), and a chat's guard refuses each
+  write, as it refuses every route outside its list. The copy last read is `<home>/calendars/<id>.ics`,
+  rebuildable; `test/server/calendars.test.ts` holds each refusal and each place the address must not be.
 - **One server, several vaults.** Each vault has its own change feed, and `/__board/transfer` moves
   a document or a folder between two open vaults with its id and created date.
 - **Nothing the store may do may block sync**: no single shared index file in
@@ -72,7 +94,8 @@ Nine things are load-bearing:
 - **No request waits behind the listing** (#283). `Vault.tree()` — what `/__board/list`, `/index`,
   `/corpus` and every other whole-vault read start from — walks the folder and reads every text's
   frontmatter on a worker (`server/list-worker.ts`, which keeps each text's frontmatter against its
-  stat, so a second listing reads only what changed), sends it back in parts asked for one at a time,
+  stat, so a second listing reads only what changed — and keeps it in the app's home too, so the first
+  listing of a server started again does, #656), sends it back in parts asked for one at a time,
   and brings the index into line in slices of 8 ms, each its own transaction, handing the thread back
   between them; `/__board/list` writes its 9 MB of JSON a key at a time the same way. On 50,000 files
   the first listing held every request for 5 s, the board the person opened included, and a warm one
@@ -94,6 +117,11 @@ Nine things are load-bearing:
   the index holds at another path — waits for a listing (`row`), off this thread; a rename or a trash
   that meets one walks here (`rowHere`), so the name it settled on cannot be taken in between. The id
   answered is the one the next listing gives the file — see `given` in *Things that will bite*.
+- **The listing's maps by name have no prototype** (`nameMap`, `src/board/nameMap.ts`; #988): a document may be
+  called `valueOf` or `__proto__`, and a plain object answers for the first with a function and loses the
+  second. A copy of one is made the same way — `{ ...map }` gives the prototype back. **The wire loses it
+  too**: `JSON.parse` gives plain objects, so a reader of `/__board/list` makes them again where it reads
+  the answer, with `namedListing` — the page's `treeOf`, the MCP tools' `kit.api` (#1118).
 - **A warm listing costs what changed, not what the vault holds** (#280). `anydag serve` — and so the
   desktop app — watches each vault from the moment it opens it (`Session.watchVaults`), and while the
   watcher runs `Vault` keeps its last listing (`server/kept.ts`): every document with its stat,
@@ -120,6 +148,18 @@ Nine things are load-bearing:
   in-place write the watcher reports anyway. `ANYDAG_TEST_WATCH=1 npx vitest run test/server` runs the
   store's contracts with every vault watched, which CI does beside the fast tier;
   `test/server/kept.test.ts` compares the kept tree with a walk's after each kind of change.
+  **A restart costs a stat per file, not a read** (#656): what the listing's worker keeps of each
+  text's frontmatter is kept in `<home>/fronts.sqlite` too (`server/front-store.ts`), a row per text
+  with the stamp — mtime, size, inode — it was read at, written in one transaction per listing on the
+  worker's own connection. **The connection stays open between listings** (#1045): closing the last one
+  checkpoints the log and syncs the disk, which, done around every write, was most of what a write to a
+  task cost. Its own file rather than a table in `anydag.sqlite`, so a cold listing's
+  50,000 rows never hold the lock the server's thread writes the index under. The first listing of a
+  server started again takes each stored front whose stamp still matches and reads the rest — on
+  50,000 files 6.7 s became 1.5 s (`limits.md`) — and a row another build cut (the listing worker's
+  bundle, hashed) is not trusted. `test/server/front-store.test.ts` holds `/__board/list` and
+  `/__board/index` to what reading every text answers, after files changed every way a stamp can
+  while the server was down.
 - **On Linux a folder made with a folder already in it gets a watcher of its own** (#405). inotify
   watches one folder at a time, and `@parcel/watcher` starts watching a new folder when it hears it
   made, without looking inside: `mkdir -p a/b` left `a/b` unwatched for good, and a file written into
@@ -128,12 +168,61 @@ Nine things are load-bearing:
   (`Vault.cover`), whose own walk watches everything under it — inotify shares a folder's one watch
   between the two, and lets it go with the last — and every file found once it holds is said as made;
   files only (the folder itself is watched) are said as made at once. A cover lasts until its folder
-  goes or the vault closes. **A subscription is begun again when a folder inside it went between the
+  goes or the vault closes. **A folder made while the watcher starts is covered too** (#992): the
+  watcher walks the vault and only then watches each folder its walk found, so a folder made in
+  between was in no walk and its making reached no watch — nothing written in it was ever heard, and
+  a test that made `w/n` just after the vault began watching waited on the feed for good. The folders
+  are read before the subscription and again once it holds (`Vault.coverMade`), and each new one is
+  given a cover. **A subscription is begun again when a folder inside it went between the
   watcher's walk and its watch** (`subscribeAt`, #389): `@parcel/watcher` fails the whole of it with
   ENOENT (ENOTDIR when a file took its name), which left the vault unwatched and the rejection
   unhandled; the folder's going is its own event, so a second walk without it is all it takes —
   once the backend has let the failed walk go, which it does at once when nothing else is watched,
   and keeps by the folder's path while another vault's watcher or a cover holds it.
+- **The watcher's starts and stops take turns** (`server/watch.ts`, #1048). `@parcel/watcher`'s
+  native backend is one for the process and is dropped when its last subscription ends, or when the
+  only one asked for fails; a subscription asked for meanwhile takes the dropped one, **resolves and
+  then hears nothing for good**, so a vault opened as the only other was closed looked watched and
+  never changed on the page. Every subscription and unsubscription goes through that file, one at a
+  time — no slower, as the backend holds one lock across each.
+- **Every folder watched is watched twice** (`server/watch.ts`, #992). `@parcel/watcher` loses
+  events: its debounce thread copies a watcher's pending events and then clears them under two
+  separate locks, and what the watching thread adds in between is erased (parcel-bundler/watcher#265;
+  the fix, #266, unmerged at 2.6.0, the latest). On a busy machine a write now and then reached
+  neither the feed nor the kept listing — the store's tests timed out on it at random in CI. Each
+  watcher has a list of its own and the lists are drained one after another, so a second watcher on
+  the folder (its list its own because it ignores one more path, which nothing makes) still holds
+  what a drain erased from the first. What one says again of a file that is as it was when the other
+  said it is dropped (`unechoed`), so a listener hears a change once. **A subscription resolves once
+  the first holds**, as soon as one would; the second is started in the same turn. It costs no kernel
+  watch (inotify gives a folder one: 5,000 folders take 5,001 watches either way), and on 20,000
+  folders 78 ms after the first's 756 ms, as it reuses the first's walk, and 4 MB. It works around
+  the library rather than mending it: take it out when a release of `@parcel/watcher` drains its
+  list under one lock.
+- **A full inotify queue is said, by us** (`server/watch.ts`, #1067). When the queue holds
+  `fs.inotify.max_queued_events` (16,384 by default) events nobody has read — the server stopped or
+  starved while a checkout, an unpack or a sync lands — the kernel drops what comes next and queues
+  one `IN_Q_OVERFLOW`, which `@parcel/watcher` skips without a word (parcel-bundler/watcher#280, open
+  at 2.6.0): 3,616 of 20,000 files made while the process was stopped were never reported, and nothing
+  said so. A queue that overflowed is read at once when its reader runs again, and comes out as one
+  batch the size of the queue over the kernel events each change took — 16,384 empty files, 8,192
+  written ones, 4,096 saved by a rename — so **an eighth of the queue said within a second**
+  (`burst`, `OVERFLOW_AT`) hands the vault's callback `Overflowed`, as the library's own error would
+  be handed. `Vault.missed` then does what a lost event needs: the kept listing goes (the next listing
+  walks), the feed says `missed` — `dag:resume`, on which the page does what it does
+  after a doze: every open file asks again, every list refetches — and the raw channel wakes sync, whose
+  next push scans first. Said at most once in two seconds, and once more after if it came again.
+  **What it costs**: a burst that big with no overflow is taken for one — a walk, a read of what is
+  open, a scan, which that many changes cost anyway. **What it misses**: an overflow of events that
+  come out as fewer than an eighth — the same few files rewritten in turn, thousands of times — which
+  no bulk copy, checkout or sync makes. **Rejected**: a periodic stat of every file against the kept
+  listing (60–100 ms at 50,000 files each time, and a lost change still waits for the next one); a
+  gap after a burst (the drain itself is the burst; the gap says nothing more); compiling the library
+  with parcel-bundler/watcher#280's fix (a maintainer's decision: a toolchain on every machine, job
+  and release). Take it out when a release reports the overflow. **macOS**: FSEvents' "must scan
+  subdirectories" flag is ignored by the library too, but its queue is the system's, not this
+  process's, and drops only under far heavier load; not handled. **Windows**: the library reports a
+  full buffer (`ERROR_NOTIFY_ENUM_DIR`) as an error, which reaches `Vault.missed` the same way.
 - **`/api/auth/me` answers the one local user, always.** The page's account context is a constant;
   there is no sign-in, no session and no share link. Logs are sent only once the person says yes —
   see *Logs*. Feedback leaves only when the person presses Send, through a relay that alone holds a
@@ -171,6 +260,18 @@ Load-bearing:
   after a read of the vault (a `404` first) stays after it, and its field is `kept` — described,
   handed over as it came. So is a field the handler only coerces (`/__board/delete` echoes `name` as
   sent). A body is an open object, as the handlers read it.
+- **A field of a type its schema does not take is a `400` that names it, before anything reads the
+  body** (#910, #556, #425). `body` and `bodyThen` (`server/schema/fields.ts`) check every field they
+  name — `field`'s and `kept`'s alike — against the JSON types of its own schema, a list's items and an
+  object's named fields with it, in the order the fields are declared: `` `to` is a string, not a
+  number ``, `` `ops[0]` is an object, not a whole number ``. A `null` is a type too, taken only where
+  the schema is `nullable`. Only the type: a string the handler would refuse is still the handler's to
+  refuse, in its own words. So no handler is handed a value it must coerce — `String(x)` once made
+  `false.md` of `name: false`, renamed to `42` and `[object Object]`, and was a 500 on
+  `{"toString": 1}` — and a field whose schema says less than a client sends is the schema to fix
+  (`/__board/generate` takes `model: null`, as the page sends it). Every row that reads a JSON body
+  lists that `400` (`route()` in `row.ts`). `qa/server/refuse.test.ts` holds it over every write route's
+  schema: PR18 bends drawn bodies, and a sweep sends every field as each type it does not take.
 - **`base` and the `409` are what they were.** `base` is read by `baseFrom`, absent or `null` "I have
   not seen it", any other non-string a `400`; a stale one is still `{error, base, text}`, which every
   row that writes under a `base` declares (`conflict`, `ConflictOrRefusal`).
@@ -260,15 +361,19 @@ on, and `scripts/check-skill.mjs` tolerates those names in a table that is drawn
 A **vault** is a folder — Obsidian's word and Obsidian's model. The sidebar's first row
 names the open one and opens the switcher: the recent vaults, *Open folder…*, *Create vault* and
 *Close vault*. Settings → This vault → General says where it is and closes it; its attachments
-folder is on Files and images. The switcher draws each vault as a two-letter monogram on a tint of a
-hue hashed from its id, with its name above the shortened path — so *vault* and *vault-two* are not
-the same V, and a screen reader hears the name rather than the home directory first. *Close vault*
+folder is on Files. The switcher draws each vault as a two-letter monogram on a quiet paper tile (no hue, #1151), with its
+name above the shortened path — so *vault* and *vault-two* are not the same V, and a screen reader hears the name rather than the home directory first. *Close vault*
 says which one it closes.
 
 The first screen before there is a vault at all is `src/ui/Welcome.tsx`'s `NoVault`:
 the recent list, *Open folder…* and *Create vault*, each opening a form that names itself —
 **Open a vault** or **Create a vault** — with its labels above their fields and one filled primary
-action. A refusal from the server is drawn under the form without moving its buttons.
+action. **An open or a create that did not land is the one state form** (`VaultRefused`, #1116) where
+it was asked for — under the form's buttons, under the recent list, in the switcher's menu or Home's
+section — with the server's words, *Try again* and *Dismiss*, and what was typed still in its
+fields; a server that did not answer is said in the app's words (`src/vault/api.ts`). Not a toast:
+the words name whole paths, which one line would cut off. A recent list that could not be read says
+so on the picker, with *Try again*, rather than drawing a page with no vaults.
 
 | Route | Does |
 |---|---|

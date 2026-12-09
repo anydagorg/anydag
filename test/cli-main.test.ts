@@ -304,6 +304,8 @@ describe("trash", () => {
     expect(await main(["trash", "rm", "plan", "--yes"], r.io, env)).toBe(0);
     expect(seen.at(-1)).toMatchObject({ path: "/__board/trash/delete", body: { id: "aaaaaaaaaa" } });
     expect(await main(["trash", "empty", "-y"], r.io, env)).toBe(0);
+    /* Only what it counted, by id: one trashed while it asked stays (#925). */
+    expect(seen.at(-1)).toMatchObject({ path: "/__board/trash/empty", body: { ids: listed.entries.map((e) => e.id) } });
     expect(r.err.at(-1)).toBe("deleted 4 things for good");
   });
 });

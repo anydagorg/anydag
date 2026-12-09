@@ -274,6 +274,75 @@ test("a vault made from the switcher is opened, and the next board is filed in i
   await expect(current(page)).toHaveText(`Made ${id}`);
 });
 
+test("a vault is made, a folder is opened, one is closed and opened again, and only its own marker is ever written", {
+  tag: ["@smoke", "@J-VAULT"],
+}, async ({ page }) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-vault-"));
+  parents.push(parent);
+  /* What is in a folder besides the vault's marker: the files a person put there. */
+  const kept = (dir: string) =>
+    fs
+      .readdirSync(dir)
+      .filter((f) => f !== ".anydag")
+      .sort();
+  await keepDefault(page);
+  await page.goto("/");
+  await openSwitcher(page);
+
+  /* Made from the switcher: a folder with its marker and nothing else, and the tab is in it. */
+  await page.locator("[data-dag-vault-create]").click();
+  await page.locator("[data-dag-vault-create-name]").fill(`Made ${id}`);
+  await page.locator("[data-dag-vault-create-parent]").fill(parent);
+  await page.locator("[data-dag-vault-create-go]").click();
+  const mine = path.join(parent, `Made ${id}`);
+  await expect.poll(() => fs.existsSync(path.join(mine, ".anydag", "vault.json"))).toBe(true);
+  const created = (await listed(page)).find((v) => v.name === `Made ${id}`)!;
+  made.push(created.id);
+  await expect(page).toHaveURL((u) => u.searchParams.get("vault") === created.id);
+  expect(kept(mine)).toEqual([]);
+
+  /* A folder the person already had, with a board in it, opened by its path: the board is the vault's
+     first file, and opening wrote nothing to it but the marker. */
+  const folder = path.join(parent, `typed-${id}`);
+  fs.mkdirSync(folder);
+  const mineBoard = fixture(folder, `old-${id}`, "Old");
+  const bytes = fs.readFileSync(mineBoard, "utf8");
+  await openSwitcher(page);
+  await page.locator("[data-dag-vault-open]").click();
+  await page.locator("[data-dag-vault-open-path]").fill(folder);
+  await page.locator("[data-dag-vault-open-path]").press("Enter");
+  await expect.poll(async () => (await listed(page)).some((v) => v.path === fs.realpathSync(folder))).toBe(true);
+  const typed = (await listed(page)).find((v) => v.path === fs.realpathSync(folder))!;
+  made.push(typed.id);
+  await expect(page).toHaveURL((u) => u.searchParams.get("vault") === typed.id);
+  await openSidebar(page);
+  await expect(fileRow(page, `old-${id}`)).toBeVisible();
+  expect(kept(folder)).toEqual([`old-${id}.board.md`]);
+  expect(fs.readFileSync(mineBoard, "utf8")).toBe(bytes);
+
+  /* Switched: the other vault's files are not here. */
+  await openSwitcher(page);
+  await page.locator(`[data-dag-vault="${created.id}"]`).click();
+  await expect(page).toHaveURL((u) => u.searchParams.get("vault") === created.id);
+  await openSidebar(page);
+  await expect(fileRow(page, `old-${id}`)).toHaveCount(0);
+
+  /* Closed from its Settings tab: the folder and its marker stay, the list keeps it, the tab goes elsewhere. */
+  await openSwitcher(page);
+  await page.locator("[data-dag-vault-settings]").click();
+  await page.locator("[data-dag-vault-close-setting]").click();
+  await expect(page).toHaveURL((u) => !!u.searchParams.get("vault") && u.searchParams.get("vault") !== created.id);
+  expect((await listed(page)).find((v) => v.id === created.id)!.open).toBe(false);
+  expect(fs.existsSync(path.join(mine, ".anydag", "vault.json"))).toBe(true);
+
+  /* And opened again from the list. */
+  await openSwitcher(page);
+  await page.locator(`[data-dag-vault="${created.id}"]`).click();
+  await expect(page).toHaveURL((u) => u.searchParams.get("vault") === created.id);
+  expect((await listed(page)).find((v) => v.id === created.id)!.open).toBe(true);
+  expect(kept(mine)).toEqual([]);
+});
+
 test("a board moves to another vault from its row, keeping its id", async ({ page }) => {
   const other = await vault(page);
   fixture(BOARDS, `home-${id}`, "Home");
@@ -501,7 +570,7 @@ test(
     await page.locator("[data-dag-welcome-create-vault]").click();
     await expect(page.locator("[data-dag-vault-create-form]")).toBeVisible();
     await expect(title).toHaveText("Create a vault");
-    await expect(card.locator(".dag-welcome__hint")).toContainText("Give it a name");
+    await expect(card.locator(".dag-state__sentence")).toContainText("Give it a name");
     const form = page.locator("[data-dag-vault-create-form]");
     const name = page.locator("[data-dag-vault-create-name]");
     const create = page.locator("[data-dag-vault-create-go]");
@@ -545,6 +614,12 @@ test(
     expect(Math.abs(after!.y - before!.y)).toBeLessThan(0.5);
     expect(Math.abs(after!.height - before!.height)).toBeLessThan(0.5);
 
+    /* Try again asks for the same vault again, from what the fields still hold. */
+    const again = page.waitForRequest("**/api/vaults/create");
+    await page.locator("[data-dag-vault-retry]").click();
+    expect((await again).postDataJSON()).toEqual({ parent: "/home/someone", name: `First run ${id}` });
+    await expect(page.locator("[data-dag-vault-problem]")).toContainText("already holds a vault");
+
     /* Escape lets go of the form, and the card goes back to its chooser title. */
     await name.focus();
     await page.keyboard.press("Escape");
@@ -554,6 +629,34 @@ test(
     expect(heard.filter((line) => !line.includes("/api/vaults/create"))).toEqual([]);
   },
 );
+
+/** A list that failed used to draw the picker as if no vault had ever been opened (#1116). */
+test("a vault list that could not be read says so, and Try again lists it", onServerDefault, async ({ page }) => {
+  const recent = {
+    id: "r1",
+    name: "Recent one",
+    path: "/nowhere/recent-one",
+    opened: "2026-01-01T00:00:00Z",
+    open: false,
+    default: false,
+    missing: false,
+  };
+  let answers = false;
+  await page.route("**/api/vaults", (route) =>
+    answers
+      ? route.fulfill({ json: { vaults: [recent], home: "/home/someone" } })
+      : route.fulfill({ status: 500, json: { error: "e2e: unreadable" } }),
+  );
+  await page.goto("/");
+  const unlisted = page.locator("[data-dag-vault-unlisted]");
+  await expect(unlisted).toContainText("could not be listed");
+  /* The list asks once more as it is drawn: that read must have failed too, or it, not the button, lists them. */
+  await page.waitForLoadState("networkidle");
+  answers = true;
+  await unlisted.locator("[data-dag-vault-retry]").click();
+  await expect(page.locator('[data-dag-vault="r1"]')).toBeEnabled();
+  await expect(unlisted).toHaveCount(0);
+});
 
 test("the create form tabs through its fields, Browse, Cancel, then Create", onServerDefault, async ({ page }) => {
   await page.addInitScript(() => {

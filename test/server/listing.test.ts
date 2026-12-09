@@ -6,6 +6,7 @@ import "./sqlite-shim";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setImmediate as yieldNow } from "node:timers/promises";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +29,7 @@ function fill(root: string, elsewhere: string): void {
   write(root, "work/Onboarding.md", NOTE);
   write(root, "work/twice.md", "---\ntitle: The md one\n---\n");
   write(root, "work/twice.note.md", "---\ntitle: The note.md one\n---\n");
-  write(root, "work/deep/task.md", "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\n---\n# Ship\n");
+  write(root, "work/deep/task.md", "---\ntitle: Ship\nkind: task\nstate: todo\ndue: 2026-01-02\n---\n# Ship\n");
   write(root, "work/deep/project.md", "---\nproject: active\nhue: coral\n---\n# P\n");
   write(root, "work/deep/event.md", "---\nstart: 2026-10-12\nend: 2026-10-14\n---\n# E\n");
   write(root, "drill.quiz.md", QUIZ);
@@ -93,7 +94,7 @@ describe("the listing's worker", () => {
     ]);
     expect(inline.titles["work/twice"]).toBe("The md one");
     expect(inline.tasks["work/deep/task"]).toEqual({
-      status: "todo",
+      state: "todo",
       due: "2026-01-02",
       body: true,
       changed: expect.any(Number),
@@ -112,6 +113,26 @@ describe("the listing's worker", () => {
     if (watchedFromTheStart)
       await until(async () => (await env.vault.tree()).titles.a === "Second, and longer", 5000, "the new title");
     expect((await env.vault.tree()).titles.a).toBe("Second, and longer");
+  });
+
+  it("a worker started again lists from the fronts the home kept, on a connection of its own (#656)", async () => {
+    useListWorker(path.join(dir, "list-worker.mjs"));
+    write(env.root, "a.md", "---\ntitle: First\n---\n");
+    expect((await env.vault.tree()).titles.a).toBe("First");
+    await env.vault.close();
+    // The row the worker wrote, its title changed and its stamp left: only the row can answer it.
+    const db = new DatabaseSync(path.join(env.homeDir, "fronts.sqlite"));
+    try {
+      const row = db.prepare("select front from fronts where path = 'a.md'").get() as { front: string };
+      db.prepare("update fronts set front = ? where path = 'a.md'").run(
+        JSON.stringify({ ...JSON.parse(row.front), title: "Kept" }),
+      );
+    } finally {
+      db.close();
+    }
+    env = env.reopen();
+    useListWorker(path.join(dir, "list-worker.mjs"));
+    expect((await env.vault.tree()).titles.a).toBe("Kept");
   });
 });
 

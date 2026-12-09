@@ -1,6 +1,6 @@
 import type { Node } from "@/dsl/ir";
 import { figureParts } from "@/layout/figure";
-import { inkPath } from "@/layout/ink";
+import { inkPath, inkSize } from "@/layout/ink";
 import { outlineOf, textBoxOf, type ShapeKind } from "@/layout/shapes";
 import type { Box } from "@/layout/types";
 import type { Theme } from "@/theme/contract";
@@ -171,10 +171,12 @@ export function Sticky({ node, box }: Props) {
  * pen was told it was drawing.
  */
 export function SketchInk({ node, box }: Props) {
+  const pts = node.pts ?? [];
+  const drawn = inkSize(pts, node.w === undefined ? undefined : box.w, node.h === undefined ? undefined : box.h);
   return (
     <div {...shell(node, box, "ink")}>
       <svg className="dag-sketch__stroke" width={box.w} height={box.h} aria-hidden="true">
-        <path d={inkPath(node.pts ?? [], box.w, box.h)} />
+        <path d={inkPath(pts, drawn.w, drawn.h)} />
       </svg>
     </div>
   );

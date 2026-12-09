@@ -31,7 +31,8 @@ Fifteen things are load-bearing:
   with no id of its own is still written as given, and so is a text that says `id:` itself.
 - **A file moved outside the app keeps its id**, because the id is in it; the index learns the new
   path from the watcher or the next scan. Two files with one id — a copy made in a file manager —
-  leave it with the older by created date, and the copy is given a new one.
+  leave it with the older by created date, and the copy is given a new one — in the index only, until
+  something links the copy; a vault that syncs writes it at once (#900).
 - **An export no longer needs an envelope.** The id used to live in the store, so an export wrote
   `id:` into a frontmatter and the import took it out again (`src/board/envelope.ts`); it is in the
   file now, and the module is what is left of that.
@@ -88,6 +89,14 @@ Fifteen things are load-bearing:
   `/__board/index` on 5,000 notes with thirty links each ran for over four minutes and held the
   server's only thread. `test/wikilinks.test.ts` holds the lookup to the three passes on vaults made
   to collide.
+- **`#31` is a reference by a task's number** (#716). `taskRefsIn` reads `#` and one to nine digits
+  standing on their own — not after a letter, a digit, `_`, `&`, `#`, `/` or `\\`, not before a letter,
+  a digit or `_` — outside code, a link's text and a wikilink (`[[Plan#31]]` is a heading). The remark
+  plugin makes it a link to `task:31` (`data-dag-task-ref`), the editor a `ref` written back as typed,
+  and the index resolves it through the same `WikiIndex` (`task(number)`, the shortest name of two
+  tasks that both carry it), so the task's *Backlinks* line lists the note and a backlink counts it. One
+  that names no task is drawn as the text it is, never as a broken chip. The spec's rule:
+  [`spec/references.md`](../../spec/references.md), *Task numbers*.
 - **One document's references are `GET /__board/refs?name=&kind=`**: its references out, each with
   the document it names (`target`, or `null`), and its backlinks with their type. It is the index read
   for one name, so a client asking about one document is not sent every document's (4.6 KB where
@@ -157,7 +166,7 @@ with `follow`, `/__board/rename` (not a copy), `/__board/mvdir` — runs inside 
 the change broke rewritten through the store under its sha1 base, recomputed on a conflict. The
 arithmetic is `src/refs/relink.ts`, pure and browser-free; the answer carries
 `relinked: {links, files, missed}`, or `null` when the vault has it off (`dag:update-links` = `"0"` in
-`<vault>/.anydag/settings.json`; Settings → This vault → Files and images, on by default). The CLI and MCP have it for nothing,
+`<vault>/.anydag/settings.json`; Settings → This vault → Files, on by default). The CLI and MCP have it for nothing,
 calling those routes. Seven things are load-bearing:
 
 - **The invariant is "names what it named".** A link that resolved to a document before and does not

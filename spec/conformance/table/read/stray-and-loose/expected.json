@@ -1,0 +1,32 @@
+{
+  "about": "A table above the first tab is description (`WT_LOOSE_TABLE`); anything under a tab that is not its table is kept and warned once (`WT_STRAY`).",
+  "frontmatter": null,
+  "description": "Description.\n\n| Loose | table |\n| --- | --- |\n| a | b |",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 7,
+      "columns": [],
+      "rows": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 3,
+      "col": 1,
+      "code": "WT_LOOSE_TABLE",
+      "severity": "warning"
+    },
+    {
+      "line": 9,
+      "col": 1,
+      "code": "WT_STRAY",
+      "severity": "warning",
+      "tab": "t"
+    }
+  ]
+}

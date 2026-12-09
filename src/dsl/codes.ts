@@ -54,6 +54,13 @@ export const CODES = {
   E_MERMAID_SYNTAX: "E_MERMAID_SYNTAX",
   /** An edge names a node the diagram never declares. */
   E_UNKNOWN_ID: "E_UNKNOWN_ID",
+  /**
+   * An edge between a card or a group and a group that holds it — `n0 --> g0` from inside `g0`.
+   *
+   * A group is a box round its members, so there are no two boxes to join: no layout has a place for
+   * the line, and ELK throws on it (#897). The edge is not drawn and the rest of the diagram is.
+   */
+  E_OWN_GROUP: "E_OWN_GROUP",
   /** `a -> ` with nothing after the arrow. */
   E_NO_TARGET: "E_NO_TARGET",
   /** Rows were given to a node kind that has none in this dialect. */
@@ -178,6 +185,12 @@ export const CODES = {
    * bent it.
    */
   WB_BAD_VIA: "WB_BAD_VIA",
+  /**
+   * A fence with no closing line (#644). `WB_` for the reason the three above are: the item is
+   * still read, its body running to the end of the file, but every fence written after it lands
+   * inside it.
+   */
+  WB_OPEN_FENCE: "WB_OPEN_FENCE",
   /* attribute list */
   EB_EXPECTED_ID: "EB_EXPECTED_ID",
   EB_EXPECTED_VALUE: "EB_EXPECTED_VALUE",

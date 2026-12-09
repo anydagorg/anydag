@@ -1,0 +1,19 @@
+{
+  "about": "A flow list, read line by line so a `#` inside it is a tag rather than a YAML comment.",
+  "bom": false,
+  "frontmatter": "tags: [a, b-c, #d]",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [
+    "a",
+    "b-c",
+    "d"
+  ],
+  "refs": [],
+  "math": []
+}

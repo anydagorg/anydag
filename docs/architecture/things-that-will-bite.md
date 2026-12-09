@@ -165,12 +165,13 @@
   and `h` only before there is one. The earlier rule — skip the measurement when `h` is set —
   meant an item with `h=` never reported a size, and `data-dag-ready` waited for it forever. A
   *node* carries the same attribute with the same meaning, in `size.ts` and for every kind.
-- **`pointer-events: none` belongs on what the drag *moves*, not on what was pressed.** A tab
-  being dragged is translated by its `.dag-tab-wrap`, and the rule was written against the
-  `.dag-tab` inside it — so the button stopped answering `elementFromPoint` and the span around it
-  went on answering for every pixel of it. The drop target was therefore always the thing in your
-  hand: the indicator never painted, the drop was refused as a non-move, and nothing anywhere said
-  why. The `pointerup` target is what named it — the wrap, not the tab under the pointer.
+- **`pointer-events: none` belongs on what the drag *moves*, not on what was pressed.** The page
+  strip's tabs were translated by a wrapper span, and the rule was written against the tab inside
+  it — so the button stopped answering `elementFromPoint` and the span around it went on answering
+  for every pixel of it. The drop target was therefore always the thing in your hand: the
+  indicator never painted, the drop was refused as a non-move, and nothing anywhere said why. The
+  `pointerup` target is what named it — the wrapper, not the tab under the pointer. The page foot
+  has no wrapper, so the word the drag moves is the one that takes the rule.
 - **A drag ends on a different element, so the `click` it would suppress never arrives.** Both new
   gestures set a flag on the drop and read it in `onClick`, and clearing it *there* leaks: a
   reorder or a drop into another folder dispatches no `click` at all — a `click` needs the press
@@ -186,7 +187,26 @@
   moment the response lands, but between a commit and that response `board` still describes the
   file as it was. An op built in that window can name an item the previous op deleted, and the
   whole patch is refused. A person cannot type that fast; a test can, so the e2e specs wait on
-  the DOM, not only on the file.
+  the DOM, not only on the file. **A body built in that window is worse, because nothing refuses
+  it**: the body is the whole span between the fences, so a gesture that read the adopted text and
+  sent after the write in flight landed replaced that write's text — Tab, a name, Enter, a name
+  lost the name (#501). `useBoard.ahead()` folds the queue onto the adopted text and `bodyOf` in
+  `useEditor` reads that, so a gesture continues the edit the page itself made; `drawnOf` is the
+  drawn text, for ids that came out of the DOM (a double-click, a drag). And an inline rename waits
+  for the body its gesture wrote (`Renaming.body`) before it measures: a node id is positional, so
+  until the page has adopted that body the id can name a different node — the box would open over
+  the wrong card, and the re-measure would select the name when the right card arrived.
+- **A rule about what exists reads the newest board, not the render that wrote the rule.** The
+  selection is pruned to the ids the file has, and that effect read `board` from its own render.
+  React may flush an older render's passive effect *after* a write's answer has adopted the newer
+  text and a duplicate has selected its copies: the effect then filtered the new selection by the
+  old ids and dropped them for good — the copies were in the file, and nothing was selected (#461).
+  `BoardHandle.latest()` is the board the newest **adoption** parsed, and the prune reads that.
+  **And a read may itself be behind**: a feed refetch's answer is adopted only while the page
+  still holds the version it asked on, and asks again otherwise, so an answer read before the
+  page's own write cannot put the board back a version. `e2e/group.spec.ts` has a check that holds
+  an older read until the duplicate has landed and fails without the change; the repeat run of the
+  duplicate check is what covers the late-effect half.
 - **A gesture that repeats is a gesture that must paint and write separately, and the nudge was
   the one that did not.** `nudge` called `move`, which paints *and* commits — so a held arrow key
   was one `POST /patch` per OS key repeat, about thirty a second — roughly thirty times the
@@ -218,8 +238,8 @@
   before it was the inline input's box, and **`data-dag-group` is on `.dag-item`** — the board-level
   group — as well as on a boundary inside a diagram, so a `closest("[data-dag-group]")` that escapes
   its diagram reports the item as something to drop a card into. Check `src/styles/` *and* `grep`
-  the attribute before adding either. The page strip and the folders added `dag-pagebar`,
-  `dag-folder-row`, `dag-folder__act`, `dag-board__move` and `data-dag-pagebar`, `data-dag-tab-drop`,
+  the attribute before adding either. The page foot and the folders added `dag-pagefoot`,
+  `dag-folder-row`, `dag-folder__act`, `dag-board__move` and `data-dag-pagefoot`, `data-dag-page-drop`,
   `data-dag-folder`, `data-dag-folder-drop`, `data-dag-folder-over`, `data-dag-new-folder`,
   `data-dag-folder-name`, `data-dag-folder-delete`, `data-dag-move`, `data-dag-move-to` — every one
   grepped first, and `dag-strip` rejected again on the way past, `nodes.css` already owning it.
@@ -255,23 +275,29 @@
 - **`typing()` counts a focused `BUTTON` and `SELECT`, so a dialog full of controls cannot use the
   window's Escape.** The chain in `useEditor` is skipped the moment focus lands on anything a person
   could be typing into, which is right and which means the settings card had to take focus and
-  handle its own Escape — stopping it, so the chain's order is still one order. The shortcut sheet
-  has the same shape and has always been closed by its scrim or its button.
+  handle its own Escape — stopping it, so the chain's order is still one order.
 - **A `--dag-*` custom property is a *theme token*, and `check-theme.mjs` reads the prefix
-  literally.** The panel's remembered width is `--inspector-w` for exactly that reason: no theme has
-  an opinion about how wide somebody dragged their editor, and naming it `--dag-inspector-w` demanded
-  a key in all three themes. Same argument as `chrome.css` itself. `--canvas-x` and `--canvas-w`
+  literally.** The side panel's remembered width is `--sidepanel-w` for exactly that reason: no theme has
+  an opinion about how wide somebody dragged it, and naming the editor panel's `--dag-inspector-w`
+  (as it was before #669 made one panel of it) demanded a key in all three themes. Same argument as `chrome.css` itself. `--canvas-x` and `--canvas-w`
   are the second pair to be named this way, for the same reason; `--text-scale`,
   `--chrome-text-*` and `--chrome-note-*` (#325) are the third, because how big a person reads is
   no theme's decision.
+- **The window's width is asked once, of `giveWay`** (#671, `src/ui/giveWay.ts`). Whether the sidebar
+  docks and whether the side panel is a drawer depend on the regions' own widths, not the window's
+  alone, so a media query cannot say it: a second breakpoint beside the rule draws a sidebar the rule
+  stepped aside, or a page under its 560px floor. The stylesheet asks only the phone's `(max-width:
+  719px)`, which `PHONE_UNDER` agrees with; `check:design` holds both. And the widths the rule measures
+  are the regions' as drawn: `sidebarDrawn` mirrors `.dag-sidebar`'s `--sidebar-cap`, so a change to
+  one is a change to the other.
 - **`.dag-body` is not the canvas, and five floating things were positioned as though it were.**
   The dock, the selection bar, the problems dock, the which-key strip and the zoom cluster are
   `position: absolute` inside `.dag-body` — right, because it keeps them out of the flex tree and
   leaves `.dag-viewport`'s `flex: 1; min-width: 0` contract alone — but `.dag-body` spans the board
   list and the panels too. So `left: 50%` was the middle of the *window*: with the list open on a
   1600px screen the dock sat 116px left of the board's middle, and `right: 12px` put the zoom
-  cluster **on top of the library** whenever it was open, over the caption that says what a click
-  does. The selection bar was the visible one — it grew a rewrite field, never shrinks, reaches
+  cluster **on top of the library**, then a panel on the right, whenever it was open, over the
+  caption that says what a click does. The selection bar was the visible one — it grew a rewrite field, never shrinks, reaches
   944px, and on a narrower window it ran off both ends and covered the board list's search
   box. `App` publishes the viewport's box as `--canvas-x`/`--canvas-w` from a ResizeObserver and
   the five rules read `--canvas-mid` and `--canvas-right`; the bar is capped at the canvas and its
@@ -281,17 +307,21 @@
   on `--canvas-mid` and the zoom cluster pinned to `--canvas-right`, and each rule is right on its
   own — but nothing keeps their boxes apart, and below about 690px of canvas they meet: the dock is
   up to 327px wide and the cluster 156, and a centred bar reaches 180px past the middle. An 800×700
-  window with the library open leaves 528px, where the cluster covered the dock's `⋯`; with the
-  board list docked too it leaves 295 against a 327px dock, and `elementFromPoint` answered with the
+  window with the library open, when it was a 272px panel, left 528px, where the cluster covered the
+  dock's `⋯`; with the board list docked too it left 295 against a 327px dock, and `elementFromPoint` answered with the
   cluster at the centre of **all nine** dock controls, while a Playwright click on `⋯` timed out
   saying it intercepted pointer events (#395). A media query cannot see this one either: the canvas
   is the window minus whatever panels are open, not the window. So `useBottomBars`
   (`src/ui/bottomBars.ts`) measures the two boxes and lifts the cluster above the dock by the dock's
   own height — measured, not named, because either bar's width follows what a board can do — and
   `placeBottomBars` is the arithmetic `test/bottom-bars.test.ts` holds. `dock.spec.ts` asks
-  `elementFromPoint` at every control's centre with the library open and again with the board list
-  docked too, and checks that a wide window still has the dock at the drawing's middle and the
-  cluster 12px inside its right edge.
+  `elementFromPoint` at every control's centre with the library's tray open, with the sidebar docked
+  and with the editor panel open too, and checks that a wide window still has the dock at the
+  drawing's middle and the cluster 12px inside its right edge.
+- **A drop is asked about while the tray is still out of the way.** The library's tray steps aside
+  for a drag that leaves it, and comes back the moment the drag ends. `elementFromPoint` at the
+  release, asked after that, answers with the tray for any drop made where it stands, and the drop
+  is thrown away with nothing said. `src/edit/trayDrag.ts` asks first and tidies up second.
 - **A hue is bound, never defaulted in a component.** `hueVars()` sets `--dag-h`/`--dag-t` only when
   an element has a hue, and CSS falls back to `--dag-h-default`. Setting the property to an empty
   string would *not* trigger the `var()` fallback, which is why "bind nothing" is the mechanism.
@@ -335,6 +365,13 @@
   and a reusable workflow's jobs never exist when the job calling them is skipped — either leaves a
   required check "expected" for ever. `ci.yml`'s `CI passed` and `e2e.yml`'s `e2e` always run and decide
   what was owed.
+- **A reusable workflow cannot ask for more permission than its caller's job grants.** `e2e.yml`'s `plan`
+  job gained `pull-requests: read` (#560) while `nightly.yml` and `release.yml` called it with only
+  `contents: read`: GitHub refused the nightly before any job ran — `startup_failure`, no jobs, no
+  annotation — for eighteen nights (#950). Nothing locally fails (actionlint does not compare them), so
+  when a job in `checks.yml`, `e2e.yml` or `desktop-build.yml` asks for a permission, grant it in every
+  caller (`ci.yml`, `nightly.yml`, `release.yml`) in the same commit, and dispatch the nightly on the
+  branch to see it start.
 - **A check that asserts something is absent must be able to find it.** `[data-dag-error]` was
   asserted absent seventeen times while no element carried it, and `reference.spec.ts` asked for
   `.dag-error`, which a broken diagram stopped drawing the moment the problems dock landed. Both
@@ -494,6 +531,14 @@
   render (#303). Nothing the person waits on belongs behind a `lazy`; a quiz form's rich field is
   the one still there (`notes.md`). A chunk a page asks for as it mounts goes through
   `src/ui/chunk.ts` (`chunk()` and `useChunk`), which is `useBlockEditor` made general.
+- **A cold BlockNote chunk is not a lost focus, and a 5 s assertion cannot tell them apart.** The
+  library click test failed with `element(s) not found` on a loaded machine: `CardText` had mounted
+  and the card was selected, so `write` had opened it — but the editor inside was still fetching and
+  building BlockNote, 4–17 s with six workers and six CPU hogs against an assertion's 5 s default.
+  Read the wrapper (`[data-dag-card-text]`) present and `.bn-editor` absent as the chunk on its way,
+  not as a focus that never came; a longer focus timeout would hide a real loss. The card's editor
+  is handed over without `React.lazy` now (`CardFieldEditor`), and `library.spec.ts` waits for the
+  editor itself before it asks for the caret, as the note's checks do.
 - **A component handed to a BlockNote controller is a component type, so it must be the same one
   on every render.** `SideMenuController` draws its `sideMenu` as `<sideMenu />`, and the note editor
   handed it an arrow written in the render: every re-render of the editor — the page re-renders it
@@ -548,7 +593,9 @@
   `setOverrides(new Map())`: the item stayed drawn where it was dropped while the file said
   otherwise. Only the `fetch` is guarded, so a bug in `adopt` is not worded as a dead server; the
   write resolves `null` and `dag:upload-problem` tells the person. Unlike a note's save, a board
-  write is not retried: the file is the document and the person can see what it says.
+  write is not retried by itself: the file is the document and the person can see what it says —
+  but the notice has a *Try again* (#846), which sends the edit again from the version it was typed
+  over (`send`'s `origin`), never from the one the page holds now.
   `e2e/offline-write.spec.ts` fails `/__board/patch` with `page.route` and reads `pageerror`.
 - **A write retried after a 409 is the edit rebased, not the edit again.** `write` adopted the 409's
   text and re-posted the same ops, which is right for an `attrs` op and wrong for a body: the body
@@ -701,6 +748,11 @@
   after the first paint, wiping a pick made in that moment. Both passed alone and failed one run in
   four beside another spec. One listener for the component's life, registered in a
   `useLayoutEffect` and reading a ref, and a reset that skips the list it started with.
+- **A dialog that takes the focus after the paint loses the first key the same way.** A dialog hears
+  Escape only while the focus is inside it, and the frame (`ui/Dialog.tsx`) moved it there in a
+  `useEffect`: drawn first, focused 80 ms later (186 at worst) on a loaded machine, and an Escape in between
+  went to the button that opened it. Settings stayed up in 24 of 200 runs (#1071). It takes the focus
+  in a `useLayoutEffect`; whatever must hear a key on a surface just drawn is set up there.
 - **An embed is a card until the index says what its id is, and a snapshot page has not asked yet.**
   On the editor's page the index is up long before anybody presses Export; under `?snapshot=1`,
   which is how `anydag note export` opens a note, it was not — so the first PDF from a terminal had
@@ -790,10 +842,12 @@
   overlapping spans (#392). `src/board/eol.ts` holds the rule: a `\r` before `\n` is part of the
   break, a BOM at offset 0 is part of no line. `scanFences` and `locateItems` keep both outside every
   offset and hand out LF bodies; every writer (`applyPatch`, `renameItemId`, the repairs, the server's
-  `withKeys`/`withTitle`) puts the mark back and writes the line endings of the block it replaced, or
-  the file's for a new one (`eolAt`, `eolOf`). An offset counted in an LF `body` is not an offset
-  into a CRLF file — use the fence's `bodyStart`/`bodyEnd`. `test/board-eol.test.ts` runs every op
-  against CRLF, mixed and BOM twins of one board and holds each to the LF twin's result.
+  `withKeys`/`withTitle`) splices in the line endings of the block it replaced, or the file's for a
+  new one (`eolAt`, `eolOf`). An offset counted in an LF `body` is not an offset into a CRLF file —
+  use the fence's `bodyStart`/`bodyEnd`. `test/board-eol.test.ts` runs every op against CRLF, mixed
+  and BOM twins of one board and holds each to the LF twin's result. **The file that lands on disk is
+  then LF with no mark**: the store writes every document in `canonical` form (`VaultStore.write`,
+  #649), the rule the file-format spec states, so a CRLF file read in becomes LF on its first write.
 
 - **A board fence's unquoted attribute ends at the `}` that closes the braces.** `src=plan.assets/x.png}`
   is how a regex over the text reads the last attribute of an image fence if `}` is allowed in a
@@ -929,8 +983,19 @@
   starts on a new one too late to see inside it**: `mkdir -p a/b` left `a/b` unwatched until a
   restart, and nothing written there reached an open page (#405). A folder reported made is looked
   into (`Vault.inside`), and one holding a folder gets a subscription of its own (`Vault.cover`).
+  **Its start is a walk and then a watch**, so a folder made between the two was never watched
+  either: the folders are read before and after, and each new one is covered (`coverMade`, #992).
   And a folder that goes between the watcher's walk and its watch, or is replaced by a file, fails
-  the whole subscription, so `subscribeAt` begins it again (#389).
+  the whole subscription, so `subscribeAt` begins it again (#389). **A subscription asked for as
+  the process's last one ends is deaf**: it resolves and hears nothing, so every start and stop goes
+  through `server/watch.ts`, one at a time (#1048). **And it loses events**: what arrives while it
+  drains a watcher's list is erased, so a write now and then was said to nobody and a test waiting
+  on the feed timed out at random (#992). The same file watches every folder twice and drops the
+  echo; never call `watcher.subscribe` anywhere else. **And a full inotify queue is silent**: the
+  library skips the overflow, so changes past 16,384 unread events were lost and nothing said so
+  (#1067). The same file takes a burst of an eighth of the queue within a second for an overflow and
+  hands the callback `Overflowed`; whatever handles a watcher's error must do what `Vault.missed` does
+  — trust nothing kept, tell the page (`dag:resume`), have sync scan — not only drop the listing.
 
 - **BlockNote builds a block's ProseMirror node when the schema is made, and calls its `render` for
   more than the editor.** `noteSchema.blockSpecs` are the processed specs, each carrying the node
@@ -1085,14 +1150,20 @@
   rule further down matches too: the text between them was taken for frontmatter, so the editor, the
   read-only page, search, the index and a print showed only what came after the second rule, and a
   writer (`withTask`, `withTags`, `withTitle`) would have put its line into the person's text (#397).
-  `frontBlock` in `src/note/front.ts` is the one test — a YAML mapping, blank, or a broken block that
-  opens with a `key:` line — and every note-side reader and writer asks it; a new one must not grow
-  its own pattern.
+  `frontBlock` in `src/note/front.ts` is the one test — a YAML mapping, an empty block, blank, or a
+  broken block that opens with a `key:` line — and every note-side reader and writer asks it; a new
+  one must not grow its own pattern. **An empty block is `---\n---`, with nothing between the lines**
+  (#816): Obsidian writes it when every property of a note is removed, and a pattern that waits for
+  a line between the two ran on to the next `---` rule in the body and hid the text above it. The
+  closing line may be the line directly under the opening one, so the group between them is empty. Boards (`locateItems`), quizzes and tables (`leadingFront`) ask it too since #643: each
+  had its own pattern that took any leading pair, and a quiz's and a table's did not look behind a
+  byte-order mark (#460).
 - **A template's `{{…}}` is not YAML, and `yaml` says so on every parse.** `due: {{date}}` is a flow map
   inside a flow map: it parses, and warns ("Keys with collection values will be stringified") through
   `process.emitWarning` — to the server's stderr each time a template's stat moved, and to the page's
   console, where a warning fails every browser spec. Nothing is wrong with the file. Every parser that
-  reads a note's frontmatter (`taskOf`, `eventOf`, `projectOf`, `splitNote`, `titleOf`) passes
+  reads a note's frontmatter (`readFront` in `src/note/front.ts`, which `taskOf`, `eventOf`, `projectOf`
+  and `titleOf` read through since #655, and `splitNote`) passes
   `src/note/quiet.ts`'s `QUIET`, which keeps errors and drops warnings; a new one must too. **And a
   template's own title is the new note's**, so `{{date}}` is what the sidebar would show for it: a
   template is called by its file's name (`Vault.tree`), and `makes` is read off the text *as it would be
@@ -1141,6 +1212,14 @@
   `Reader` now parses a chunk at a time and the worker says it is alive between chunks
   (`Reader.steps`, `{ alive }`), which resets the clock: a grammar stuck on one file is still ended,
   a big vault is not.
+- **A child caught in a loop never hears its channel close, and outlives the process that started
+  it.** The grammar's worker ends itself when its channel closes, and so do the helpers it parses a
+  cold read with (#657, `server/parse-farm.ts`) — but only between two messages: a helper spinning on
+  a pathological text never reads another, and when the server kills the worker past its deadline
+  (`SIGKILL`, no `exit` handler runs) nothing is left to end the helper. So the worker ends its own
+  helpers first: a batch has 45 s, under the server's 60 s, before its helper is killed; a helper
+  with a batch out when the read lets go is killed rather than disconnected; and the worker kills
+  every helper on `exit`. `test/server/parse-farm.test.ts` holds each with a helper that never answers.
 - **A YAML block list may start at column 0, so a key's lines are not only the indented ones.**
   `withKeys` (`src/note/task.ts`, every frontmatter writer's rule) took a key's line and the lines
   indented under it as the key, which is right for a folded title and wrong for `tags:` followed by

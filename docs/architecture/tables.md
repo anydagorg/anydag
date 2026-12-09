@@ -25,9 +25,9 @@ and a link cell holds a URL or a `dag:` reference.
 | Where | What it does with one |
 |---|---|
 | the sidebar | **New** → *Table* makes `untitled` with one tab, two text columns and three rows, and names it in the top bar; a table's row wears a grid; a folder's `+` makes one in the folder |
-| its page, `?table=` | the grid of one tab; the tab's bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo; the tabs along the bottom; Import CSV and Export in the top bar. **No Source**: the file's problems are said where they apply (below) |
+| its page, `?table=` | the grid of one tab, full width; at the end of the facts line over the grid, the page's head (#1150), Export, **Display** (the tab's sort and filter) and **New row**, with Undo, Redo and Import CSV in More; above the grid, as words, how many rows show of how many and how many problems the file has; the tabs in the page foot when there are two. No bar of its own (#680) and **no Source**: the file's problems are said where they apply (below) |
 | a board, or a note, embedding one | a card: its mark, title, tab and row count, then the tab's first rows as the tab shows them — ten on a board, twenty in a note; `#<tab>` picks the tab; Open, or a double-click, opens the table on it |
-| `?view=1` | the grid read-only, the tabs in the strip |
+| `?view=1` | the grid read-only, the tabs in the foot when there are two |
 | a snapshot | every tab, one after another, each under its name |
 | the search | a row is a result, `part` `<tab>/<row>`; it opens the table on that tab with the row marked |
 
@@ -43,6 +43,17 @@ Ten things are load-bearing:
   link column; a value it cannot read stays, drawn red and wavy and warned `WT_CELL`, and sorts after
   every value that reads. Retyping a column never touches a cell — a column made a number shows its
   words as words.
+- **A cell's text reads back exactly as it was typed (#823).** The file has two characters it cannot
+  hold in a cell, `|` and a line break, and writes them `\|` and `<br>`; so a text that holds a
+  `<br>` itself, or a backslash before one of those, needs an escape of its own. `cellSource` and
+  `cellText` in `src/table/parse.ts` are one pair: a backslash run before a `|` loses one, before a
+  `<br>` it is halved (odd keeps the tag as text, even is a break), as CommonMark does a `\\`. A file
+  that held `<br>`, `<br/>`, `\|` or a lone backslash before today reads as it did; only a backslash
+  directly before a `<br>` changed. Both writers (`setCell`, `rowLine`) go through `cellSource`, and
+  a row's cell is **already text** once `parseTable` has read it, so never run `cellText` over a
+  `Row.cells` entry again — a second decode eats a backslash. What a cell does not keep is the white
+  space at either end of a line (the writer trims it), and `test/table-format.test.ts` holds the rest
+  over every short string of the awkward characters.
 - **A write touches the smallest span that means it, and never re-pads.** A cell is its segment of
   its row's line; a row added, moved, removed or resized is that one line; a column renamed or
   retyped is the header line (and the delimiter, where GFM says a number is right-aligned); a column
@@ -67,12 +78,28 @@ Ten things are load-bearing:
 - **A filter rule is written only when the file reads it back as the same rule.** `col=` is *is
   empty* and `col!=` *is not empty*, so a rule with an operator and no value yet has no spelling:
   written, it came back as one of those tests and lost its value field, and **Add a filter** alone
-  rewrote the heading and hid rows (#404). `src/ui/table/filters.ts` holds the card's rules as
+  rewrote the heading and hid rows (#404). `src/ui/table/filters.ts` holds Display's rules as
   drafts, writes the complete ones and nothing else, and `test/table-filter.test.ts` holds each
   choice: "is" on a fresh line keeps the value field, and an unfinished line writes no byte.
 - **The file is kept by `useDocFile`, the quiz's controller** (`src/ui/docFile.ts`, which both pages
   share): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
-  mine* or *Use theirs* when both touched one line, a retry on a backoff. **Undo is a version of the
+  mine* or *Use theirs* when both touched one line, a retry on a backoff. **Both are said as the note's
+  toasts, in the alert role** (`DocSaveToasts`, #849: `data-dag-doc-failed`, `data-dag-doc-conflict` with
+  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **A save
+  the server refuses is an answer, not a wait** (#583): a 404, or the feed's delete, with a change pending
+  keeps what was typed on screen, read only, with the deleted notice's *Restore*, and saves it over the file
+  when it is back (with nothing pending it is the missing card); any other 4xx says *could not be saved* and
+  stops saying it is saving, and the next change tries again. **While it asks, the grid
+  draws what is typed** (#584), and *Keep mine* writes what is on screen. **A page left with
+  text no file has keeps it** — a save that failed, a question unanswered, a write sent on the way out that did
+  not land — until the table is opened again, and the shell says so (*Leaving a page that is not saved* in
+  `notes.md`, #923). **A rename or move from the sidebar carries the page** (#1065, the note's #607):
+  the controller says it holds its file (`holdFile`, `src/ui/carry.ts`), writes what it holds before
+  the file moves, holds every save — and the feed's delete of the old name — until it has, then takes
+  the new name (`rebind`), merging in the `title:` line a rename wrote. `useDocFile` keeps a controller
+  whose name is the one opened, and `TableApp` holds it and keys `TablePage` by its `key`, so the grid,
+  its undo and its selection stay; another table is a new controller and a new page. A save waiting on
+  its retry goes to the new name at once, and a question stays asked, about the moved file. **Undo is a version of the
   file** — `History` from `src/edit/`, holding texts rather than sha1s — and a stack whose top is not
   what the page holds, because another writer's change was adopted, is dropped rather than applied.
 - **A card reads the table's text once, however many show it.** `useTableText` in
@@ -88,9 +115,9 @@ Ten things are load-bearing:
   unknown heading word, a shared tab id, an open code block) and the **file's** (a table above the first
   tab) in a list above the grid; a **column's** (a shared id, a word that is not a type) on a mark in
   its header; a **row's** (a shared id, too many cells) and its **cells'** (`WT_CELL`, also the cell's
-  `title`) on a mark in its gutter. The bar's status says how many in the whole file and its button goes
-  to the first, switching tab, and a tab with problems carries their count on its tab in the strip
-  (`PageBar`'s `flags`, from `countByTab`; the file's own belong to no tab), so one on a tab nobody is
+  `title`) on a mark in its gutter. The line above the grid says how many in the whole file and its button goes
+  to the first, switching tab, and a tab with problems carries their count beside its word in the foot
+  (`PageFoot`'s `flags`, from `countByTab`; the file's own belong to no tab), so one on a tab nobody is
   looking at shows. `WT_NO_ID` and `WT_EMPTY` are not shown: an id is the file's business
   and the empty state has its own button. A row has no `WT_UNKNOWN_ATTR` — its braces are attributes
   only when they hold nothing but an id and a height. Each fix is one `repair` in `problems.ts` over
@@ -112,7 +139,12 @@ as its type reads it; `POST /__board/table {name, base?, ops}` applies ops addre
 `addRow`, `removeRow`, `moveRow`, `rowHeight`, `addColumn`, `setColumn`, `removeColumn`,
 `moveColumn`, `addTab`, `setTab`, `removeTab`, `moveTab`, `importCsv` — through the grammar's
 `/table` (`handle()`, called in-process), recomputing on a conflict when no `base` was sent. `anydag table` and the `table_*` MCP
-tools are that route. `check:skill`'s tenth set holds the skill's code table to `TABLE_CODES`.
+tools are that route. `check:skill`'s tenth set holds the skill's code table to `TABLE_CODES`. A
+writer refuses with a `TableError`: 404 for an id that names nothing, 400 for a write the table will
+not make. **The one such write is a tab's last column while it has rows** (#817): a row is a line of
+the grid and its id is in its first cell, so a grid with no columns would write no rows, and every row
+and its id would go. `removeColumn` refuses it in words, so the page (which asks no confirm for it and
+says the refusal above the grid), the CLI and MCP refuse alike; a tab with no rows can lose it.
 
 Names claimed, grepped first: `dag-grid*`, `dag-tablepage*`, `dag-tablecard*`, `data-dag-grid*`,
 `data-dag-tablepage*`, `data-dag-tablecard`, `data-dag-table` (a search row),

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { pageMore } from "./more";
+import { pageMore, toggleDetails } from "./more";
 
 /**
  * The settings a board and a fence had that only typing reached: `aspect=`, a diagram's own `hue=`,
@@ -162,28 +162,31 @@ test("a diagram with no header keeps the hairline and has no band to tint", asyn
 
 /* -------------------------------------------------------------------------------- flow: */
 
-/** The board's ⋯ menu opens Settings on This board → Layout, never the old floating card. */
+/**
+ * A board's layout is a property of the board, in its Details (#670, decision 2.3): the window row's
+ * Details with nothing selected opens on the board's own properties, and the board's ⋯ → Layout opens
+ * the same. Settings has no tab for it.
+ */
 async function openLayout(page: Page) {
-  await pageMore(page, "data-dag-board-settings-open");
-  await expect(page.locator("[data-dag-settings]")).toBeVisible();
-  await expect(page.locator('[data-dag-settings-tab="board-layout"]')).toBeVisible();
-  await expect(page.locator('[data-dag-settings-pane="board-layout"]')).toBeVisible();
+  await toggleDetails(page);
+  await expect(page.locator('[data-dag-details="board"] [data-dag-details-section="file"]')).toBeVisible();
+  await expect(page.locator("[data-dag-board-flow-width]")).toBeVisible();
 }
 
 test("board layout: the flow is the frontmatter's, and the defaults are not written", async ({ page }) => {
   await open(page);
   await openLayout(page);
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__heading')).toHaveText("This board");
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__note')).toContainText(
-    "Saved in this board's file. Another board has its own.",
-  );
-  /* A theme is the reader's, never the board's (#162): the tab has no control for one. */
+  /* Under the board's title, the file's own section: no settings scope, no heading of its own. */
+  await expect(page.locator('[data-dag-details-section="file"] .dag-details__label')).toHaveText("Settings");
+  /* A theme is the reader's, never the board's (#162): Details has no control for one. */
   await expect(page.locator("[data-dag-board-theme]")).toHaveCount(0);
 
   const width = page.locator("[data-dag-board-flow-width]");
   const gap = page.locator("[data-dag-board-flow-gap]");
   await expect(width).toHaveValue("4000");
   await expect(gap).toHaveValue("80");
+  /* At the defaults there is nothing to put back. */
+  await expect(page.locator("[data-dag-board-flow-defaults]")).toHaveCount(0);
   await width.fill("2400");
   await width.blur();
   await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2400\n/);
@@ -193,33 +196,49 @@ test("board layout: the flow is the frontmatter's, and the defaults are not writ
   await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2400\n {2}gap: 40\n/);
   expect(read()).toContain("title: Settings");
 
-  /* The defaults are not written: Use defaults leaves the block as short as it was. */
+  /* The defaults are not written: Use the default layout leaves the block as short as it was. */
   await page.locator("[data-dag-board-flow-defaults]").click();
   await expect.poll(read, { timeout: 5_000 }).toBe(BOARD);
   await expect(width).toHaveValue("4000");
   await expect(gap).toHaveValue("80");
 });
 
-test("a flow number the control may not write is refused in the row, with the range", async ({ page }) => {
+test("the board's ⋯ → Layout opens Details on the board's layout, and Settings has no tab for it", async ({ page }) => {
+  await open(page);
+  await pageMore(page, "data-dag-board-layout-open");
+  await expect(page.locator("[data-dag-board-flow-width]")).toBeVisible();
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveAttribute("data-dag-sidepanel", "details");
+  await page.keyboard.press("Control+Comma");
+  await expect(page.locator("[data-dag-settings]")).toBeVisible();
+  await expect(page.locator('[data-dag-settings-tab-button="board-layout"]')).toHaveCount(0);
+  await expect(page.locator('[data-dag-settings-group="board"]')).toHaveCount(0);
+});
+
+test("a flow number the control may not write is refused in its line, with the range", async ({ page }) => {
   await open(page);
   await openLayout(page);
   const width = page.locator("[data-dag-board-flow-width]");
   await width.fill("12");
   await width.blur();
-  await expect(page.locator("[data-dag-board-flow-bad]")).toContainText("320");
+  const why = page.locator('[data-dag-board-flow-problem="width"]');
+  await expect(why).toContainText("320");
+  await expect(width).toHaveAttribute("aria-invalid", "true");
+  const id = await width.getAttribute("aria-describedby");
+  if (!id) throw new Error("the refused field is not described by its reason");
+  await expect(page.locator(`[id="${id}"]`)).toHaveText(await why.innerText());
   await expect(width).toHaveValue("12");
   expect(read()).toBe(BOARD);
 });
 
-test("Escape closes Settings and leaves the board as it was", async ({ page }) => {
+test("Details' button shuts the board's properties and leaves the board as it was", async ({ page }) => {
   await open(page);
   await openLayout(page);
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+  await toggleDetails(page);
+  await expect(page.locator("[data-dag-details]")).toHaveCount(0);
   expect(read()).toBe(BOARD);
 });
 
-test("a width written in Layout survives a reload, and ctrl+Z on the board takes the next one back", async ({ page }) => {
+test("a width written in Details survives a reload, and ctrl+Z on the board takes the next one back", async ({ page }) => {
   await open(page);
   await openLayout(page);
   const width = page.locator("[data-dag-board-flow-width]");
@@ -228,8 +247,6 @@ test("a width written in Layout survives a reload, and ctrl+Z on the board takes
   await width.blur();
   await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2400\n/);
 
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
   await page.reload();
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 
@@ -242,11 +259,53 @@ test("a width written in Layout survives a reload, and ctrl+Z on the board takes
   await width.fill("2600");
   await width.blur();
   await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2600\n/);
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
   await page.locator(".dag-viewport").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Control+z");
   await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2400\n/);
+});
+
+/**
+ * Another writer changes the file while the page cannot hear about it (`body-race.spec.ts`'s way):
+ * the feed's refetch is held until the returned function lets it go, so the next write from Details
+ * carries a stale `base` and meets the 409.
+ */
+async function external(page: Page, text: string): Promise<() => Promise<void>> {
+  const asked: Promise<void>[] = [];
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/__board/get*", (route) => {
+    const sent = held.then(() => route.continue());
+    asked.push(sent);
+    return sent;
+  });
+  fs.writeFileSync(file, text);
+  await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  return async () => {
+    release();
+    await Promise.all(asked);
+    await page.unroute("**/__board/get*");
+  };
+}
+
+test("a layout written from Details over another writer's change meets the 409 and keeps both", async ({ page }) => {
+  await open(page);
+  await openLayout(page);
+  let refused = 0;
+  page.on("response", (r) => {
+    if (r.url().includes("/__board/patch") && r.status() === 409) refused += 1;
+  });
+  /* The agent adds a card to the diagram while the page is a round trip behind. */
+  const theirs = BOARD.replace('store db "Database"\n', 'store db "Database"\nqueue jobs "Jobs"\n');
+  const done = await external(page, theirs);
+  const width = page.locator("[data-dag-board-flow-width]");
+  await width.fill("2400");
+  await width.blur();
+  await expect.poll(read, { timeout: 5_000 }).toMatch(/flow:\n {2}width: 2400\n/);
+  expect(refused).toBeGreaterThan(0);
+  expect(read()).toContain('queue jobs "Jobs"');
+  await done();
 });
 
 /* -------------------------------------------------------------------------- repairs */

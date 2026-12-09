@@ -1,0 +1,159 @@
+{
+  "about": "Groups nesting, and the shared arrows: each draws its own dash, head and tail, and a chain or a `&` makes one edge per hop.",
+  "model": "graph",
+  "type": "activity",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "action",
+      "title": "A",
+      "group": "outer",
+      "hue": "teal",
+      "line": 2
+    },
+    {
+      "id": "b",
+      "kind": "action",
+      "title": "B",
+      "group": "inner",
+      "hue": "indigo",
+      "line": 4
+    },
+    {
+      "id": "c",
+      "kind": "decision",
+      "title": "C",
+      "line": 7
+    },
+    {
+      "id": "d",
+      "kind": "action",
+      "title": "D",
+      "line": 8
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "calls",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 10
+    },
+    {
+      "from": {
+        "node": "c"
+      },
+      "to": {
+        "node": "d"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 11
+    },
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "d"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-4",
+      "hue": "teal",
+      "line": 12
+    },
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "d"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-4",
+      "hue": "indigo",
+      "line": 12
+    },
+    {
+      "from": {
+        "node": "d"
+      },
+      "to": {
+        "node": "a"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 13
+    },
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "two",
+      "label2": "hops",
+      "hue": "teal",
+      "line": 13
+    }
+  ],
+  "groups": [
+    {
+      "id": "outer",
+      "label": "Outer",
+      "level": 0,
+      "shape": "group",
+      "hue": "teal",
+      "line": 1
+    },
+    {
+      "id": "inner",
+      "label": "Inner",
+      "parent": "outer",
+      "level": 1,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 3
+    }
+  ],
+  "diagnostics": []
+}

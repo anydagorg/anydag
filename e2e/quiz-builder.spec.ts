@@ -13,6 +13,9 @@ import { expect, type Locator, type Page, test } from "./fixture";
  * Nothing here answers a question, so nothing is recorded; each check writes into a folder of its own.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 let folder = "";
 let dir = "";
 let problems: string[] = [];
@@ -102,7 +105,7 @@ test("an empty quiz opens on the four kinds, and choosing one writes the first q
   const name = write("empty", "---\ntitle: Empty\n---\n");
   await page.goto(`/?quiz=${name}`);
   const first = page.locator("[data-dag-quiz-first]");
-  await expect(first).toContainText("Add the first question");
+  await expect(first).toContainText("No questions yet");
   await expect(first.locator("[data-dag-quiz-add-kind]")).toHaveCount(4);
   /* No foot while the tiles are the way in. */
   await expect(page.locator("[data-dag-quiz-add]")).toHaveCount(0);

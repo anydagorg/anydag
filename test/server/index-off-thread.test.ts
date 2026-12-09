@@ -16,8 +16,9 @@ import { indexTexts, resolveWikiRefs, type Ref } from "../../src/refs/extract";
 import { leafOf } from "../../server/names";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
-import { useGrammarWorker, WorkerProcess } from "../../server/grammar";
-import type { Entry, Meta } from "../../server/parsing";
+import { endGrammarWorker, useGrammarWorker, WorkerProcess } from "../../server/grammar";
+import { Farm, HELPER } from "../../server/parse-farm";
+import { type Entry, type Meta, PARSE, type Read, Reader, type Step } from "../../server/parsing";
 import { byKind, textKey } from "../../server/vault";
 import { BOARD, NOTE, PDF, QUIZ, TABLE, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
@@ -90,6 +91,7 @@ async function before(): Promise<{ index: Record<string, unknown>[]; corpus: Rec
           title: f.title ?? tree.titles[d.name] ?? leafOf(d.name),
           task: f.task ?? null,
           project: f.project ?? null,
+          joins: f.joins ?? null,
           event: f.event ?? null,
           tags: f.tags ?? null,
           questions: f.questions ?? null,
@@ -125,6 +127,65 @@ async function before(): Promise<{ index: Record<string, unknown>[]; corpus: Rec
       }),
     ],
   };
+}
+
+/**
+ * `n` texts with ids of their own, enough for a cold read to farm (#657): every kind, and in them
+ * what the grammar reads — links of each sort, tasks, projects, events, tags, a front matter in CRLF
+ * or after a BOM, an empty text, one that is only front matter.
+ */
+function many(n: number): void {
+  const id = (i: number) => (1000000000 + i).toString(36).padStart(10, "0").slice(-10);
+  for (let i = 0; i < n; i++) {
+    const head = `---\nid: ${id(i)}\n`;
+    switch (i % 12) {
+      case 0:
+        write(
+          env.root,
+          `many/b${i}.board.md`,
+          `${head}title: Board ${i}\n---\n\n\`\`\`md {#c${i}}\nsee [[n${i + 1}]] and [x](dag:${id(i + 2)})\n\`\`\`\n`,
+        );
+        break;
+      case 1:
+        write(env.root, `many/q${i}.quiz.md`, QUIZ.replace("---\n", head));
+        break;
+      case 2:
+        write(env.root, `many/t${i}.table.md`, TABLE.replace("---\n", head));
+        break;
+      case 3:
+        write(
+          env.root,
+          `many/n${i}.md`,
+          `${head}status: todo\ndue: 2026-0${(i % 9) + 1}-02\nproject: "[[n${i + 1}]]"\n---\n# Task ${i}\n`,
+        );
+        break;
+      case 4:
+        write(
+          env.root,
+          `many/n${i}.md`,
+          `${head}start: 2026-10-12T09:00\nend: 2026-10-12T10:00\ntags: [a, b/c]\n---\nAn event, #tag${i % 5}.\n`,
+        );
+        break;
+      case 5:
+        write(env.root, `many/n${i}.md`, `${head}---\n`.replaceAll("\n", "\r\n") + `Line [[n${i - 1}|alias]] ![[n${i - 2}]]\r\n`);
+        break;
+      case 6:
+        write(env.root, `many/n${i}.md`, `\ufeff${head}title: "Ünïcode ${i}"\n---\n## Ünïcode $x^2$ [[Nowhere]]\n`);
+        break;
+      case 7:
+        write(env.root, `many/n${i}.md`, "");
+        break;
+      case 8:
+        write(env.root, `many/n${i}.note.md`, `${head}kind: project\n---\n`);
+        break;
+      default:
+        write(
+          env.root,
+          `many/n${i}.md`,
+          `${head}---\n# N${i}\n\nharbour ${i} [[n${i + 1}]] [[b${i - (i % 12)}]]\n\n- [ ] a list\n`,
+        );
+    }
+  }
 }
 
 /** A change from outside the app, one of each sort: a text edited, one removed, one added. */
@@ -351,6 +412,114 @@ describe("the index and the corpus on the grammar's worker", () => {
       await t.close();
     }
   }, 60_000);
+
+  /** A read driven as the worker drives it (`drive`): each batch out with a helper awaited; `look` between steps. */
+  async function driven(steps: Generator<Step, Read>, look: () => void): Promise<Read> {
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+      look();
+      if (r.value) await r.value;
+    }
+  }
+
+  it("parse a big cold read across helpers, keeping and answering what one process does (#657)", async () => {
+    many(1600);
+    const { entries } = await entriesOf();
+    expect(entries.length).toBe(1600);
+    const homes = [0, 1].map(() => fs.mkdtempSync(path.join(os.tmpdir(), "anydag-farm-home-")));
+    /* Each doc as its bytes: an answer is the same only if every doc's JSON is. */
+    const bytes = (r: Read) => Object.fromEntries(r.fresh.map(([k, d]) => [k, JSON.stringify(d)]));
+    try {
+      for (const question of ["index", "corpus"] as const) {
+        const alone = Reader.of(env.root, question, homes[0]).read(entries, null);
+        const farm = new Farm(path.join(dir, "grammar-worker.mjs"), 3, PARSE);
+        farm.hold();
+        const helpers = new Set<number>();
+        let farmed: Read;
+        try {
+          farmed = await driven(Reader.of(env.root, question, homes[1]).steps(entries, null, true, undefined, farm), () => {
+            for (const pid of farm.pids) helpers.add(pid);
+          });
+        } finally {
+          farm.release();
+        }
+        // Spread over the three, with nothing failed over to this thread.
+        expect(helpers.size).toBe(3);
+        expect(farm.farmed).toBeGreaterThanOrEqual(10);
+        expect(farm.fellBack).toBe(0);
+        expect(farm.pids).toEqual([]);
+        expect(farmed.parsed).toBe(true);
+        expect(farmed.missing).toEqual(alone.missing);
+        expect(farmed.fresh.length).toBe(alone.fresh.length);
+        expect(bytes(farmed)).toEqual(bytes(alone));
+        // What it kept: a reader started again answers every doc from the shelf, the same.
+        const kept = Reader.of(env.root, question, homes[1]).read(entries, null);
+        expect(kept.parsed).toBe(false);
+        expect(bytes(kept)).toEqual(bytes(alone));
+      }
+    } finally {
+      for (const h of homes) fs.rmSync(h, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("answer /__board/index and /__board/corpus in the same bytes parsed by one process and by three (#657)", async () => {
+    await fill();
+    many(1600);
+    const was = process.env.ANYDAG_GRAMMAR_WORKERS;
+    const text = async (route: string) => {
+      const res = await appOf().request(`http://127.0.0.1${route}`, { headers: { "x-anydag-token": "t", host: "127.0.0.1" } });
+      expect(res.status).toBe(200);
+      return res.text();
+    };
+    /* The helpers alive now, where the platform lists processes with their arguments. */
+    const helpersNow = (): string[] => {
+      if (process.platform !== "linux") return [];
+      const out: string[] = [];
+      for (const pid of fs.readdirSync("/proc")) {
+        try {
+          const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8");
+          if (cmd.includes(dir) && cmd.includes(HELPER)) out.push(pid);
+        } catch {
+          /* gone, or not a process */
+        }
+      }
+      return out;
+    };
+    /* A helper of the test before can outlive its farm by a moment: the farm forgets it on close, and
+       it leaves once its channel's `disconnect` reaches it, which a loaded runner can delay past the
+       first look (#713). Only a helper started while this test runs is this test's. */
+    const earlier = new Set(helpersNow());
+    const seen = new Set<string>();
+    const look = () => {
+      for (const pid of helpersNow()) if (!earlier.has(pid)) seen.add(pid);
+    };
+    try {
+      process.env.ANYDAG_GRAMMAR_WORKERS = "1";
+      useGrammarWorker(path.join(dir, "grammar-worker.mjs"));
+      const looking = setInterval(look, 25);
+      const one = [await text("/__board/index"), await text("/__board/corpus")];
+      clearInterval(looking);
+      expect(seen.size).toBe(0);
+      // Nothing kept of what was parsed: every text parsed again, by three. The same home, so every id minted is the same.
+      await endGrammarWorker();
+      for (const f of fs.readdirSync(env.homeDir)) if (f.startsWith("parse.sqlite")) fs.rmSync(path.join(env.homeDir, f));
+      process.env.ANYDAG_GRAMMAR_WORKERS = "3";
+      useGrammarWorker(path.join(dir, "grammar-worker.mjs"));
+      const looking3 = setInterval(look, 25);
+      const three = [await text("/__board/index"), await text("/__board/corpus")];
+      clearInterval(looking3);
+      if (process.platform === "linux") expect(seen.size).toBeGreaterThanOrEqual(3);
+      expect(three[0]).toBe(one[0]);
+      expect(three[1]).toBe(one[1]);
+      const want = await before();
+      expect(JSON.parse(one[0]!).docs).toEqual(want.index);
+      expect(JSON.parse(one[1]!).docs).toEqual(want.corpus);
+    } finally {
+      if (was === undefined) delete process.env.ANYDAG_GRAMMAR_WORKERS;
+      else process.env.ANYDAG_GRAMMAR_WORKERS = was;
+    }
+  }, 120_000);
 
   it("send an answer bigger than one part in parts, and all of it arrives", async () => {
     for (let i = 0; i < 1500; i++)

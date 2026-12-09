@@ -52,7 +52,7 @@ title: Callouts on a board
 \`\`\`
 `;
 
-const THEMES = ["paper", "neutral", "paper-dark"] as const;
+const THEMES = ["paper", "neutral", "neutral-dark", "paper-dark"] as const;
 
 let note = "";
 let board = "";
@@ -150,7 +150,7 @@ test("a board's text card draws its callouts", async ({ page }) => {
 
 test("a note's PDF draws its callouts, the shut one shut", async ({ page }) => {
   await ready(page, `/?note=${note}`);
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toBeVisible({ timeout: 15_000 });
   /* The print dialog is nothing a test can press: what it would have been handed is read instead. */
   await page.evaluate(() => {
     const w = window as unknown as { __printed: unknown[] };

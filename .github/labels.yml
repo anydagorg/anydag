@@ -74,6 +74,9 @@
 - name: "area: ci"
   color: "5319e7"
   description: "Workflows, checks, releases and repository tooling"
+- name: "area: core"
+  color: "5C6472"
+  description: "The Rust core engine (core/) and its Node binding"
 
 # --- How a bug is qualified ---------------------------------------------------------------------
 # Applied at triage, from the bug form's *AnyDag version* field and from what the report says. They

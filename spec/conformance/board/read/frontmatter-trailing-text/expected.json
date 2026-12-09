@@ -1,0 +1,45 @@
+{
+  "about": "A closing `---` with text after it on its line closes no frontmatter, so the pair and what follows are loose prose (#643).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 1,
+      "attrs": [],
+      "body": "---\ntitle: X\n---abc",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "hi",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

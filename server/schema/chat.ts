@@ -52,7 +52,7 @@ const mentionsOf = (v: unknown): { name: string; kind: DocKind }[] | undefined =
 const Doc = z.object({ name: z.string().min(1), kind: z.enum(DOC_KINDS) });
 const need = (what: string, description: string) => field(z.string().min(1), description, (v) => required(v, what), "read");
 const Id = () => need("id", "The chat's id.");
-const providerField = (description: string) => field(z.enum(PROVIDERS), description, providerOf, "skip");
+export const providerField = (description: string) => field(z.enum(PROVIDERS), description, providerOf, "skip");
 
 export const NewChatBody = body(
   "NewChatBody",
@@ -166,7 +166,7 @@ export const AccessBody = body(
 
 // -- the answers -------------------------------------------------------------------------------
 
-const Chat = named(
+export const Chat = named(
   "Chat",
   "A chat's `chat.json`, as this server answers it: each `grant:<vault>` key is a grant given here (`null` taken back).",
   z.looseObject({
@@ -178,10 +178,11 @@ const Chat = named(
     provider: z.enum(PROVIDERS),
     model: z.string(),
     effort: z.string().optional(),
+    task: about("The chat was started from its subject, a task handed to the Assistant (#733).", z.boolean().optional()),
   }),
 );
 
-const Turn = named(
+export const Turn = named(
   "Turn",
   "One message and what answered it: its steps, the blocks it changed things in, its status.",
   z.looseObject({ v: z.literal(1), id: z.string(), chat: z.string(), text: z.string(), status: z.string() }),
@@ -196,6 +197,7 @@ const ChatRow = z.object({
   provider: z.enum(PROVIDERS),
   model: z.string(),
   running: z.boolean(),
+  task: about("The task this chat works, by its note's name: a chat *Hand to* started (#733).", z.string().optional()),
 });
 
 const Ok = z.object({ ok: z.literal(true) });

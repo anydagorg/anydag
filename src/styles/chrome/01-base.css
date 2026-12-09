@@ -48,6 +48,64 @@
 }
 
 /*
+ * ---- A row is a size (#663, decision 5.1) -------------------------------------------
+ *
+ * Two rows carry most of the app. A **list row**, `ui.row.list` (36px): a line of a page's list — a
+ * task, a result, a file on Home, a line in the Trash. A **sidebar row**, `ui.row.sidebar` (30px): a
+ * row of the sidebar, and a menu's row, which is the same row on a raised card. Both carry the row
+ * voice below (13px). They scale with the person's Text size exactly as the words in them do, so a
+ * Large row is as roomy around its words as a Default one. There is no density setting: with three
+ * text sizes it would be nine combinations to keep right.
+ *
+ * **A row's height in `chrome/` reads one of these**, never a number: `check-literals.mjs` holds
+ * the rows it lists to it. Under 720px a row is `--dag-ui-control-touch` (44px) instead, unscaled,
+ * as a finger is the same size whatever the words are.
+ */
+:root {
+  --chrome-row-list: calc(var(--dag-ui-row-list) * var(--text-scale));
+  --chrome-row-sidebar: calc(var(--dag-ui-row-sidebar) * var(--text-scale));
+  /* A property line in Details (#670): its name on the left, its value on the right. */
+  --chrome-row-prop: calc(var(--dag-ui-row-prop) * var(--text-scale));
+}
+
+/*
+ * ---- One reading column (#675, decision 4.0) -----------------------------------------
+ *
+ * Text pages share one column, 650px wide and centred in what the page has, the same at 1440, 1024
+ * and 390px: Home, and the state form every empty, failed and refused page says itself in. **The
+ * width is written here once**; `check-design.mjs` refuses `650px` anywhere else in `chrome/`.
+ */
+:root { --chrome-column: 650px; }
+
+/*
+ * A list drawn as a board (#994) is not a text page: it takes the page's whole width, and each of its
+ * open columns is this wide. DESIGN.md's *A list drawn as a board*; `check-design.mjs` holds it.
+ */
+:root { --chrome-board-column: 272px; }
+
+/*
+ * ---- Type has four voices (#663, decision 5.2) -----------------------------------------
+ *
+ * Each with one job, told apart by weight and tone rather than by size, and all from the steps the
+ * scale already has. **Heavy weight inside a list means one thing**: the current row, or something
+ * that needs the person. Nothing else in a list is heavy, and nothing is set in capitals.
+ *
+ * - `dag-voice-title`: once per page, 20px; `dag-voice-title--file` is a file's own title, 26px.
+ * - `dag-voice-label`: a section's label, 11px, heavy and quiet, with 12px of space above it. It
+ *   divides a list without a rule.
+ * - `dag-voice-row`: a row, 13px, regular. A row's own rule may say the same (`.dag-sidebar__row`).
+ * - `dag-voice-fact`: a fact beside a row (a date, a count, a kind), 12px, quiet.
+ *
+ * Quiet is `slate`, never `muted`, which is not a text colour (`check-literals.mjs`). A part's own
+ * rule may lay a voice out (an ellipsis, a margin) but does not set its size, weight or tone.
+ */
+.dag-voice-title { margin: 0; font-size: var(--chrome-text-title); line-height: var(--dag-ui-leading-title); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-voice-title--file { font-size: var(--chrome-text-display); line-height: var(--dag-ui-leading-display); }
+.dag-voice-label { margin: var(--dag-ui-space-3) 0 0; font-size: var(--chrome-text-xs); line-height: var(--dag-ui-leading-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+.dag-voice-row { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-regular); }
+.dag-voice-fact { font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
+
+/*
  * Elevation is three tokens (`ui.elevation.raised`, `overlay`, `modal`), each drawn in the theme's
  * `color.shadow` and the same geometry on every theme: a small lift, a menu or floating panel, a
  * dialog. A layer is one of five (`ui.layer`: chrome 10, popover 20, modal 30, toast 40, tooltip 50);
@@ -72,7 +130,7 @@
  * arrive wearing the browser's own black one. `:where()` keeps this at no specificity: every rule
  * below still wins, and a row that needs the inset ring says so itself.
  */
-:where(.dag-toolbar, .dag-sidebar, .dag-pagebar, .dag-doctabs, .dag-dock, .dag-zoombar)
+:where(.dag-toolbar, .dag-sidebar, .dag-pagefoot, .dag-windowrow, .dag-dock, .dag-zoombar, .dag-library)
   :where(button, a[href], input, select, textarea, summary):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -83,44 +141,45 @@
  * the window has no title bar of its own (`desktop/main.ts`, #78). `src/ui/windowInset.ts` puts
  * `data-dag-window="inset"` on the root there, and takes it off in full screen, where the lights
  * are not drawn. Everywhere else it is nothing. What is pushed right by it is whatever sits at the
- * window's left edge in the top 48px: the sidebar's toggle, the sidebar's head, and the toolbar
+ * window's left edge in the top row: the sidebar's toggle, the sidebar's head, and the window row
  * while the column is away. No `--dag-` prefix: that is the theme's (`check-theme.mjs`).
  */
 :root { --window-inset: 0px; }
 :root[data-dag-window="inset"] { --window-inset: 64px; }
 
 /*
- * The page's header is the top edge of the page, not a strip laid over it (#78). It has no rule
- * under it and the page's own ground, so the title reads as the page's and the sidebar's head
- * beside it reads as the same row. The height stays 48px: `pages.spec.ts` measures this element to
- * know where the board starts, and `box-sizing: border-box` means the rule never counted.
+ * The page header (#667): the second of the two rows above every page, under the window row, and
+ * the page's own — where it is, its views, Display, the main action, More. 40px (`ui.row.bar`) and
+ * one line: it never wraps, and gives things up in `foldHeader`'s order instead (`Toolbar.tsx`).
+ * The page's ground, with a quiet rule under it, so the header reads as the top of the page and the
+ * window row above it as the window's. `pages.spec.ts` measures this element to know where the
+ * board starts, and `box-sizing: border-box` keeps the rule inside the 40px.
  */
 .dag-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 48px;
-  padding: 0 16px;
+  gap: var(--dag-ui-space-2);
+  height: var(--dag-ui-row-bar);
+  padding: 0 var(--dag-ui-space-3);
   flex: none;
+  box-sizing: border-box;
+  white-space: nowrap;
   background: var(--dag-color-paper);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
   font-size: var(--chrome-text-md);
 }
-/* At the window's left edge — the column away — it keeps clear of the traffic lights. */
-.dag-toolbar[data-dag-toolbar-edge] { padding-left: calc(16px + var(--window-inset)); }
 
 /*
- * With no title bar, the window is dragged by its top row: the header and the sidebar's head.
+ * With no title bar, the window is dragged by its top row: the window row and the sidebar's head.
  * Everything in them that takes a press is cut out of the region, or Electron would take the
- * press for a drag. The toggle is drawn over the head rather than in it, so it is named too.
+ * press for a drag. The toggle is drawn over the head rather than in it, so it is named too. The
+ * page header under them is the page's, and does not drag.
  */
-[data-dag-window] :is(.dag-toolbar, .dag-sidebar__head) { -webkit-app-region: drag; }
-[data-dag-window] :is(.dag-toolbar, .dag-sidebar__head) :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]),
+[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) { -webkit-app-region: drag; }
+[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]),
 [data-dag-window] .dag-sidebar-toggle { -webkit-app-region: no-drag; }
 .dag-toolbar__title { font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
 .dag-toolbar__spacer { flex: 1; }
-/* The two arrows that walk the window's history. No rule of their own: an `IconButton` is the
-   tool the bar already draws, and the pair is a group so a screen reader hears what they are. */
-.dag-toolbar__history { display: flex; align-items: center; gap: 2px; flex: none; margin-right: 2px; }
 
 /* The board's name, and the control that lists the rest. One thing rather than the name beside a
    `PanelLeft` toggle, because there is no column to toggle — and the name is where a
@@ -176,6 +235,14 @@
 .dag-select:focus-visible { outline: none; border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
 .dag-select:disabled { opacity: 0.55; cursor: default; }
 
+/*
+ * Off is an outline and on is a fill (#666, decision 5.0): the track's shape says which, before a
+ * theme gives either a hue. The knob carries the second half — a quiet dot on the left when off, a
+ * filled disc at the right when on — so the state survives greyscale, colour blindness and a
+ * printer. A toggle is a setting, not the header's segmented switch: its on track keeps the accent
+ * (#683, decision 7.1 names the segmented choice for `paper200`). The input's own box stays 32×18;
+ * the border is inside it.
+ */
 .dag-switch {
   appearance: none;
   position: relative;
@@ -183,7 +250,8 @@
   width: 32px;
   height: 18px;
   margin: 0;
-  background: var(--dag-color-outline);
+  background: transparent;
+  border: 1.5px solid var(--dag-color-mutedBorder);
   border-radius: var(--dag-ui-radius-pill);
   cursor: pointer;
   transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
@@ -191,20 +259,24 @@
 .dag-switch::before {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  background: var(--dag-color-card);
+  top: 1px;
+  left: 1px;
+  width: 13px;
+  height: 13px;
+  background: var(--dag-color-slate);
   border-radius: 50%;
-  box-shadow: var(--dag-ui-elevation-raised);
   transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-.dag-switch:checked { background: var(--dag-color-accent); }
-.dag-switch:checked::before { transform: translateX(14px); }
+.dag-switch:checked { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
+.dag-switch:checked::before {
+  background: var(--dag-color-card);
+  box-shadow: var(--dag-ui-elevation-raised);
+  transform: translateX(14px);
+}
 .dag-switch:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dag-switch:disabled { opacity: 0.55; cursor: default; }
 
+/* Off is an outline box, on is a filled one with a tick: two means, so no hue is load-bearing. */
 .dag-check {
   appearance: none;
   flex: none;
@@ -213,7 +285,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  background: var(--dag-color-card);
+  background: transparent;
   border: 1.5px solid var(--dag-color-mutedBorder);
   border-radius: 4px; /* a 16px box: the control corner would make it a circle */
   cursor: pointer;
@@ -248,9 +320,17 @@
   border: 1px solid var(--dag-color-outline);
   border-radius: var(--dag-ui-radius-control);
 }
+/*
+ * A field says focus with **a heavier border**, not the ring (#666, decision 5.0), because the field
+ * is the thing typed in and the ring's 2px gap would move the control's own edge. It is ink, a
+ * weight rather than a hue, and the padding gives back the pixel the border takes so the 30px box
+ * and its words do not move. A refused value wears the same heavy border: the sentence under it
+ * says what is wrong, and the border says *look here* without a colour.
+ */
+.dag-textfield:focus-within,
+.dag-textfield--refused { border-width: 2px; border-color: var(--dag-color-ink); padding: 0 9px; box-shadow: none; }
 .dag-textfield--wide { width: 240px; }
-.dag-textfield:hover { border-color: var(--dag-color-mutedBorder); }
-.dag-textfield:focus-within { border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
+.dag-textfield:hover:not(:focus-within):not(.dag-textfield--refused) { border-color: var(--dag-color-mutedBorder); }
 .dag-textfield > input {
   flex: 1;
   min-width: 0;
@@ -268,6 +348,19 @@
 .dag-textfield > input[type="number"] { -moz-appearance: textfield; }
 .dag-textfield > input::-webkit-inner-spin-button, .dag-textfield > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .dag-textfield__suffix { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+/*
+ * The reason a value was refused, under the field it belongs to (#666). It is heavy ink and a
+ * sentence, never a red edge: the same words a hint would use, in the place the eye already is.
+ */
+.dag-textfield-wrap { display: inline-flex; flex-direction: column; align-items: stretch; gap: 5px; max-width: 100%; min-width: 0; }
+.dag-textfield__problem {
+  max-width: 68ch;
+  font-size: var(--chrome-text-sm);
+  line-height: 1.45;
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  text-wrap: pretty;
+}
 
 /*
  * The model picker (`src/ui/ModelPicker.tsx`): one control for the three places a model was chosen.
@@ -299,7 +392,17 @@
   box-shadow: var(--focus-ring);
 }
 .dag-modelpicker__button:disabled { opacity: 0.55; cursor: default; }
-.dag-modelpicker__current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+/* The name is two parts: the model's first word, which stays whole while there is any room, and the rest
+   (a version, a size), which goes a word at a time from the end: the tail is one line tall and its words
+   wrap, so one that does not fit drops out of sight rather than showing as half of itself. The grid is
+   what says so to the layout: the tail's track can shrink to nothing, so the button's least width
+   (`min-content`) is the first word and its natural width is the whole name. The full name is the
+   button's tooltip and label. The tail is a pixel wider than its track, which the name's own box
+   clips: a name that fits exactly would otherwise wrap its last word on a rounding of a sixty-fourth. */
+.dag-modelpicker__current { flex: 1; min-width: min-content; display: grid; grid-template-columns: auto minmax(0, auto); justify-content: start; overflow: hidden; white-space: nowrap; text-align: left; line-height: 1.3; }
+.dag-modelpicker__head { min-width: auto; }
+.dag-modelpicker__tail { min-width: 0; width: calc(100% + 1px); height: 1.3em; display: flex; flex-wrap: wrap; column-gap: 0.28em; overflow: hidden; }
+.dag-modelpicker__tail > :first-child { height: 1.3em; }
 .dag-modelpicker__chevron { flex: none; color: var(--dag-color-slate); }
 .dag-provider-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--dag-color-slate); }
 .dag-provider-mark--name { width: auto; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); white-space: nowrap; }
@@ -370,7 +473,7 @@
 /* The picker is opened from Settings, so at phone width its list is a finger's too. */
 @media (max-width: 719px) {
   .dag-modelpicker__searchInput { height: 44px; }
-  .dag-modelpicker__option { min-height: 44px; }
+  .dag-modelpicker__option { min-height: var(--dag-ui-control-touch); }
   .dag-modelpicker__back { min-height: 44px; }
   .dag-modelpicker__customInput { height: 44px; }
   .dag-modelpicker__popover .dag-button { height: 44px; }
@@ -468,6 +571,16 @@
 .dag-button:hover:not(:disabled) { background: var(--dag-color-paper100); border-color: var(--dag-color-mutedBorder); }
 .dag-button:focus-visible { outline: none; border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
 .dag-button:disabled { opacity: 0.5; cursor: default; }
+/*
+ * A busy button holds its width and says what it is doing (#666, decision 5.0). Both the label and
+ * the words it says while busy sit in one grid cell; the one that is not showing is `hidden` to the
+ * eye but still laid out, so the box is as wide as its longest label from the first frame and does
+ * not jump when the work starts or ends. `busyLabel=` is what makes the reservation.
+ */
+.dag-button--holds { display: inline-grid; align-items: center; justify-items: center; }
+.dag-button--holds > .dag-button__label { grid-area: 1 / 1; }
+.dag-button--busy > .dag-button__label--idle,
+.dag-button__label--hidden { visibility: hidden; }
 .dag-button--sm { gap: 4px; height: var(--dag-ui-control-sm); padding: 0 8px; font-size: var(--chrome-text-sm); }
 .dag-button--touch { gap: 8px; height: var(--dag-ui-control-touch); padding: 0 16px; }
 /* No box: words that act, where a row of bordered buttons would be louder than what they act on. */

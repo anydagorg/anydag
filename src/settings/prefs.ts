@@ -71,6 +71,36 @@ export const SIDEBAR_WIDTH = "dag:sidebar-w";
  */
 export const FAVOURITES = "dag:favourites";
 /**
+ * Which of the sidebar's five places are put away — a comma list of what is away, so a place added
+ * later is shown by default (#674). **The person's, in every vault, and in `PREF_KEYS`**: the
+ * places are the app's rather than a folder's, so putting Tasks away on the laptop puts it away on
+ * the phone too. `src/ui/places.ts` owns the list and the reading; a snapshot reads none of it.
+ */
+export const PLACES_AWAY = "dag:sidebar-places";
+/**
+ * Whether the Tasks row in the sidebar is unfolded to its places (#724, decision T4.1). `"0"` is
+ * closed; absent is open, so the week and its count are in view for a person who has never touched
+ * it. **The person's, in every vault, and in `PREF_KEYS`**, `PLACES_AWAY`'s reason: the row's shape
+ * is how this person works, and it is the same in every vault. A snapshot reads none of it.
+ * `src/ui/taskPlaces.ts` owns what the rows are; the column reads this one.
+ */
+export const TASKS_OPEN = "dag:tasks-open";
+/**
+ * Which of the sidebar's sections are folded to their label (#995, decision 9.1): a comma list of
+ * `places`, `favourites` and `files`, stored as what is folded so a section added later is open by
+ * default. **The person's, in every vault, and in `PREF_KEYS`**, `TASKS_OPEN`'s reason: the column's
+ * shape is how this person works. `src/ui/sections.ts` owns the list and the reading; a snapshot
+ * reads none of it.
+ */
+export const SECTIONS_FOLDED = "dag:sidebar-folded";
+/**
+ * The projects pinned under Tasks (#724, decision T4.1): a JSON list of `{kind, id}`, stored by the
+ * project note's id as the listing reports it, so a rename or a move keeps the row. **The person's,
+ * in every vault, and in `PREF_KEYS`**, `PLACES_AWAY`'s reason — which shortcuts somebody keeps is
+ * theirs. A kept view (#731) joins the same list with its own kind.
+ */
+export const TASKS_PINS = "dag:tasks-pins";
+/**
  * Which folders in the sidebar are open — **this browser's, and deliberately not in `PREF_KEYS`.**
  *
  * View state, like a scroll position: a laptop and a phone have no reason to agree on which
@@ -100,23 +130,44 @@ export const FILE_LIST = "dag:file-list";
  */
 export const RECENT_FILES = "dag:recent-files";
 /**
- * Whether the Tasks page is a list or a board — this browser's for `SIDEBAR_FOLDERS`'s
- * reason: which way somebody looks at their tasks is view state, and not something to write to the
- * settings that travel every time they switch.
+ * Whether the Tasks page was a list or a board, before each place remembered its own
+ * (`TASKS_PLACES`, #731): this browser's for `SIDEBAR_FOLDERS`'s reason. Read as what All tasks
+ * opens as until it has a memory; nothing writes it.
  */
 export const TASKS_VIEW = "dag:tasks-view";
-/**
- * Which tab of the Tasks page is pressed — *Open*, *Done* or *All* (#311). `TASKS_VIEW`'s reason:
- * which of their tasks somebody is looking at is view state, this browser's, not in `PREF_KEYS`.
- */
-export const TASKS_TAB = "dag:tasks-tab";
 /**
  * How the Tasks page's list is ordered, grouped and drawn — the Order and Display menus (#311), one
  * JSON object read by `displayOf` in `src/ui/taskView.ts`. **The person's, in every vault**, for
  * `CALENDAR_HIDE`'s reason: how somebody likes their tasks laid out is theirs, not one folder's, and
- * it is never written to a vault file. Absent is the default: grouped by status, by due date.
+ * it is never written to a vault file. Absent is the default: grouped by status, by due date. Each
+ * place remembers its own now (`TASKS_PLACES`, #731); this is what one opens as until it does.
  */
 export const TASKS_DISPLAY = "dag:tasks-display";
+/**
+ * What each place of the Tasks module remembers of its Filter, Order and Display (#731, decision
+ * T4.3): All tasks, This week and each kept view that was changed here, one JSON object read by
+ * `src/ui/viewMemory.ts`. **This browser's and this vault's, and deliberately not in `PREF_KEYS`**:
+ * how a place was left is view state of this device, it names this vault's notes by id, and
+ * remembering it writes nothing to the vault — only *Keep view* does. A place with nothing here
+ * opens as `TASKS_VIEW` and `TASKS_DISPLAY`, which held one view for all of them, said.
+ */
+export const TASKS_PLACES = "dag:tasks-places";
+/**
+ * How each board of tasks was left (#732): the columns folded or opened by hand, by place, and
+ * whether a project's page is a list or a board — the layout of All tasks and of a kept view is
+ * their view's own (`TASKS_PLACES`). One JSON object read by `placeViewsOf` in
+ * `src/ui/taskLayout.ts`. **This browser's and this vault's, and not in `PREF_KEYS`**, for
+ * `TASKS_PLACES`'s reason: it is view state of this device, a project is named by its note's id, and
+ * a snapshot reads none of it.
+ */
+export const TASKS_BOARDS = "dag:tasks-boards";
+
+/**
+ * Whether a project's page folds the milestones whose every task is finished (#728, decision T5.3):
+ * `"0"` once somebody turns Display's *Fold finished milestones* off, absent while it is on. **The
+ * person's, in every vault**, for {@link TASKS_DISPLAY}'s reason, and a snapshot reads none of it.
+ */
+export const PROJECT_FOLD = "dag:project-fold";
 /** Whether a task's properties are beside its text or folded into a line above it (#311): this browser's view. */
 export const TASK_PANEL = "dag:task-panel";
 
@@ -158,10 +209,40 @@ export const TIME_ZONE = "dag:time-zone";
  */
 export const TIME_ZONE_SEEN = "dag:time-zone-seen";
 /**
- * Which view a bare `?calendar=1` opens, and how many days a run of days is — this
- * browser's, for `TASKS_VIEW`'s reason: which way somebody looks at their time is view state.
+ * Which range a bare `?calendar=1` opens — Day, Week or Month, as `{"view": …}` — this browser's,
+ * for `TASKS_VIEW`'s reason: which way somebody looks at their time is view state. An older app
+ * wrote *Rows* or *Days* with a count here; both open the week now (`viewOf`).
  */
 export const CALENDAR_VIEW = "dag:calendar-view";
+/**
+ * How a week and a day are drawn (#743, decision C3.2), each remembered on its own: `hours` once
+ * somebody chooses *Hours* in Display, absent for *List*. **This browser's, not in `PREF_KEYS`**, for
+ * {@link CALENDAR_VIEW}'s reason: which way somebody looks at their time is view state. Written with
+ * {@link writeLocal}.
+ */
+export const CALENDAR_WEEK_LAYOUT = "dag:calendar-week-layout";
+export const CALENDAR_DAY_LAYOUT = "dag:calendar-day-layout";
+/**
+ * The other calendars the calendar is not showing (#741): a JSON list of their ids. **This
+ * browser's, not in `PREF_KEYS`**: the calendars themselves are this computer's (#738), kept in the
+ * app's home and never synced, so which of them are drawn cannot follow the person either. Written
+ * with {@link writeLocal}. A list of what is off, so a calendar added later is shown.
+ */
+export const CALENDAR_OUTSIDE_OFF = "dag:calendar-outside-off";
+/**
+ * The reminders this browser has shown in this vault (#737), as `{id: moment}`: what keeps a reload in
+ * the same minute, or a second tab, from showing one again. **Not a preference** and kept per vault,
+ * since an id names one of its notes; written with {@link writeLocal}, so it never travels.
+ */
+export const REMINDERS_SHOWN = "dag:reminders-shown";
+
+/**
+ * Whether this browser has asked for permission to notify (#737): `"1"` once it has. **Not a
+ * preference**, and this browser's alone: the page asks once, at the first event with a reminder, and
+ * never again on a load, whatever the answer — a refusal is the browser's to remember and Settings
+ * says it.
+ */
+export const NOTIFY_ASKED = "dag:notify-asked";
 /**
  * The folder a vault puts new attachments in, relative to its root (`attachments` when unset). The
  * vault's: it travels in the vault's bundle, `<vault>/.anydag/settings.json`, which the server reads
@@ -176,6 +257,13 @@ export const ATTACHMENTS = "dag:attachments";
  */
 export const TEMPLATES = "dag:templates";
 /**
+ * The folder a vault's new tasks are made in, relative to its root (#716). Unset, it is `Tasks`,
+ * which the first task made creates — never opening the vault. The vault's, for `TEMPLATES`'s reason:
+ * the server reads it out of the vault's bundle, because an agent's `task_create` files a task there
+ * too. A task's folder means nothing: moving the file changes nothing about the task.
+ */
+export const TASKS_FOLDER = "dag:tasks-folder";
+/**
  * Whether renaming or moving a document rewrites the `[[wikilinks]]` that name it, Obsidian's
  * *Automatically update internal links*: `"0"` for off, anything else — absent included — on. The
  * vault's, for `ATTACHMENTS`'s reason: the server reads it out of the vault's bundle on every rename
@@ -183,17 +271,15 @@ export const TEMPLATES = "dag:templates";
  */
 export const UPDATE_LINKS = "dag:update-links";
 /**
- * How wide somebody dragged the editor panel. It had a sibling, `dag:inspector-mode` — which half,
- * Properties or Source, was showing — retired with the Source tab (#145); a value left behind in a
- * browser or a home is read by nothing.
+ * How wide somebody dragged the side panel, Details or the Assistant (#669): one width for both
+ * tenants, so switching between them never moves the page. The person's, in every vault: it says
+ * how this person reads beside a page, not what the vault holds. `src/ui/sidePanelWidth.ts` owns the
+ * bounds and the accessor. It replaced two keys, `dag:inspector-w` (the board's editor panel) and
+ * `dag:assistant-w` (the Assistant's), when the two became one panel; a value left behind in a
+ * browser or a home is read by nothing. The editor panel had a sibling before that,
+ * `dag:inspector-mode`, retired with the Source tab (#145).
  */
-export const INSPECTOR_WIDTH = "dag:inspector-w";
-/**
- * How wide somebody dragged the Assistant's panel. The person's, in every vault, for
- * {@link INSPECTOR_WIDTH}'s reason: it says how this person reads beside a page, not what the vault
- * holds. `src/assistant/width.ts` owns the bounds and the accessor.
- */
-export const ASSISTANT_WIDTH = "dag:assistant-w";
+export const SIDE_PANEL_WIDTH = "dag:side-panel-w";
 
 /**
  * Every preference that is not the settings object.
@@ -207,18 +293,23 @@ export const PREF_KEYS = [
   TEXT_SIZE,
   AI,
   LIBRARY,
-  INSPECTOR_WIDTH,
-  ASSISTANT_WIDTH,
+  SIDE_PANEL_WIDTH,
   SIDEBAR,
   SIDEBAR_WIDTH,
+  PLACES_AWAY,
+  TASKS_OPEN,
+  SECTIONS_FOLDED,
+  TASKS_PINS,
   FAVOURITES,
   CALENDAR_HIDE,
   TASKS_DISPLAY,
+  PROJECT_FOLD,
   WEEK_START,
   TIME_ZONE,
   TIME_ZONE_SEEN,
   ATTACHMENTS,
   TEMPLATES,
+  TASKS_FOLDER,
   UPDATE_LINKS,
 ] as const;
 
@@ -228,7 +319,7 @@ export const PREF_KEYS = [
  * out of the vault's bundle. Everything else in `PREF_KEYS` is the person's, the same in every vault:
  * how the window is laid out, the theme and the AI choices (#191).
  */
-export const VAULT_PREF_KEYS = [FAVOURITES, ATTACHMENTS, TEMPLATES, UPDATE_LINKS] as const;
+export const VAULT_PREF_KEYS = [FAVOURITES, ATTACHMENTS, TEMPLATES, TASKS_FOLDER, UPDATE_LINKS] as const;
 export const ACCOUNT_PREF_KEYS = PREF_KEYS.filter((k) => !(VAULT_PREF_KEYS as readonly string[]).includes(k));
 
 /**
@@ -249,9 +340,12 @@ const PER_VAULT = new Set<string>([
   "dag:settings",
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
+  TASKS_PLACES,
+  TASKS_BOARDS,
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,
+  REMINDERS_SHOWN,
 ]);
 
 /** Where `key` is kept in `localStorage` for this tab: scoped to the vault when it is a vault's. */

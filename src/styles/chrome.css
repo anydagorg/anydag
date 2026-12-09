@@ -3,7 +3,7 @@
  * of 9,500 lines that four commits in ten touched, which made it where parallel branches collided.
  *
  * **The order below is the cascade.** It is the order the rules had in the one file, and a later
- * rule still wins a tie, so a part is never moved up the list to make it win: `22-motion.css` is
+ * rule still wins a tie, so a part is never moved up the list to make it win: `24-motion.css` is
  * last on purpose (see its head). A new area is a new numbered file, imported here in its place;
  * `scripts/check-literals.mjs` refuses a file under `chrome/` that is not imported, or an import of
  * one that is not there, and it reads them all, in this order, as the chrome. What the chrome may
@@ -30,4 +30,10 @@
 @import "./chrome/19-trash.css";
 @import "./chrome/20-assistant.css";
 @import "./chrome/21-graph.css";
-@import "./chrome/22-motion.css";
+@import "./chrome/22-details.css";
+@import "./chrome/22-task-moves.css";
+@import "./chrome/23-projects.css";
+@import "./chrome/24-calendar-card.css";
+@import "./chrome/24-motion.css";
+@import "./chrome/25-calendar-moves.css";
+@import "./chrome/26-page-corner.css";

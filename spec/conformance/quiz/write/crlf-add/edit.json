@@ -1,0 +1,9 @@
+{
+  "about": "A question added to a CRLF quiz: the whole quiz is written LF, and no line keeps a CR (#649).",
+  "ops": [
+    {
+      "op": "set",
+      "markdown": "## B? {#b}\n- [x] y\n- [ ] n\n"
+    }
+  ]
+}

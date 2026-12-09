@@ -64,7 +64,9 @@ test("shows no question on Home before a file opens", async ({ page }) => {
   expect(server.events).toEqual([]);
 });
 
-test("asks after a file opens, sends nothing before, and a no is the end of it", { tag: "@smoke" }, async ({ page }) => {
+test("asks after a file opens, sends nothing before, and a no is the end of it", { tag: ["@smoke", "@J-SETTINGS"] }, async ({
+  page,
+}) => {
   const server = await fakeServer(page, null);
   await open(page);
   const ask = page.locator("[data-dag-telemetry-ask]");
@@ -102,7 +104,10 @@ test("once asked, the question stays until it is answered, wherever the person g
   const ask = page.locator("[data-dag-telemetry-ask]");
   await expect(ask).toBeVisible({ timeout: 6_000 });
   /* Home is not a file, and still the toast does not leave and come back. */
-  await page.locator("[data-dag-sidebar-home]:visible, [data-dag-toolbar-home]:visible").first().click();
+  /* The column's Home place: the page header has no logo (#667, #995), and the suite starts with the
+     column away. */
+  await page.keyboard.press("Control+Backslash");
+  await page.locator('[data-dag-sidebar] [data-dag-sidebar-place="home"]').click();
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(ask).toBeVisible();
   expect(server.puts).toEqual([]);

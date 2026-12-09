@@ -1,0 +1,10 @@
+{
+  "about": "Moving a tab.",
+  "ops": [
+    {
+      "op": "moveTab",
+      "tab": "other",
+      "before": "deals"
+    }
+  ]
+}

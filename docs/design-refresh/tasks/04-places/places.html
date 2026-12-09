@@ -1,0 +1,276 @@
+<title>AnyDag Tasks Places</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each frame is a viewport scaled to its column; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 10px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 680px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; margin: 20px 0 16px; }
+.cap { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.hl { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 8px 0 10px; text-wrap: balance; }
+
+
+/* The task module, depth T1: the findings and the window sketch the directions are drawn in. No hue anywhere. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+h3 .tag { vertical-align: 2px; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.finding h3 { display: flex; gap: 8px; align-items: baseline; }
+.finding p { font-size: 14px; margin-bottom: 0; }
+.finding img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; }
+.num { flex: none; font: 600 12px var(--sans); color: var(--soft); border: 1px solid var(--fill-3); border-radius: 999px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+
+.tk { display: grid; grid-template-columns: 172px minmax(0, 1fr); height: 344px; min-width: 760px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11.5px/1.4 var(--sans); }
+.tk .sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 1px; min-width: 0; }
+.tk .r { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.tk .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk .n { color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.tk .sb .cur { background: var(--surface); font-weight: 600; }
+.tk .lab { font: 600 9.5px/1.4 var(--sans); color: var(--soft); padding: 9px 6px 2px; }
+.tk .fld { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 6px; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--soft); }
+.tk .kb { font: 600 9px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.tk .rt { display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; }
+.tk .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .hd b { font-size: 12.5px; }
+.tk .q { color: var(--soft); }
+.tk .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.tk .pg { width: 110px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.tk .pg i { display: block; width: 55.5%; height: 100%; background: var(--strong); }
+.tk .ls { overflow: hidden; }
+.tk .bd { display: flex; gap: 6px; align-items: center; height: 24px; padding: 0 12px; font-weight: 600; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tk .bd .f { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.tk .tr { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .tr .f { color: var(--soft); font-size: 10.5px; }
+.tk .tr .w { font-weight: 600; font-size: 10.5px; }
+.tk .tr.done .g { color: var(--soft); }
+.tk .tr.pull { color: var(--soft); border-bottom: 0; }
+.tk .id { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tk .s { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.tk .s.bk { border-style: dashed; }
+.tk .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.tk .s.dn { background: var(--soft); }
+.tk .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }
+
+/* The task module, depth T3: a list small enough to sit in an option, the project card and the map of kinds. No hue. */
+.tk.mini { display: block; height: auto; min-width: 0; margin: 8px 0 10px; }
+.tk.mini .hd { height: 30px; }
+.tk.mini .ls .tr:last-child { border-bottom: 0; }
+.tk.mini .tr .g { overflow: hidden; text-overflow: ellipsis; }
+.m.card .prog { display: flex; align-items: center; gap: 8px; color: var(--soft); margin: 0 0 10px; }
+.m.card .pg { width: 120px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.m.card .pg i { display: block; height: 100%; background: var(--strong); }
+.m.card .ms { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; margin: 8px 0 5px; }
+.m.card .ms span { color: var(--soft); font-size: 11px; }
+.map { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px 0 4px; }
+.map .nd rect { fill: var(--surface); stroke: var(--fill-3); stroke-width: 1.2; }
+.map text { font-family: var(--sans); text-anchor: middle; fill: var(--fg); }
+.map .nm { font-size: 15px; font-weight: 600; }
+.map .sb { font-size: 11.5px; fill: var(--soft); font-family: var(--mono); }
+.map .lb { font-size: 11.5px; fill: var(--soft); }
+.map .ar { fill: none; stroke: var(--soft); stroke-width: 1.3; }
+.map .ah { fill: var(--soft); }
+
+/* The task module, depth T4: a sidebar row inside a place, the header's switch, the task pane and the board. No hue. */
+.tk .sb .r.in { padding-left: 20px; }
+.tk .sb .r.soft { color: var(--soft); margin-top: 6px; }
+.tk .sw { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tk .sw span { padding: 2px 8px; color: var(--soft); }
+.tk .sw .on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.tk .rt { position: relative; }
+.tk .spl { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
+.tk .tr.sel { background: var(--fill-2); font-weight: 600; }
+.tk .pane { border-left: 1px solid var(--line); padding: 12px 18px; min-width: 0; overflow: hidden; }
+.tk .pane .pt { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.tk .pane .pt .id { width: auto; }
+.tk .pane .pl { color: var(--soft); font-size: 10.5px; margin: 3px 0 9px; }
+.tk .pane p { margin: 0 0 7px; font-size: 11.5px; max-width: none; }
+.tk .pane .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.tk .c.on { background: var(--soft); }
+.tk .pane .sec { font-weight: 600; margin: 11px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tk .pane .lg { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 1px 0; color: var(--soft); }
+.tk .pane .lg.say { color: var(--fg); }
+.tk .pane .lg span { color: var(--soft); }
+.tk .peek { position: absolute; top: 34px; right: 0; bottom: 0; width: 340px; background: var(--surface); border-left: 1.5px solid var(--fill-3); }
+.tk .peek .pane { border-left: 0; }
+.tk .full { display: grid; justify-content: center; }
+.tk .full .pane { width: 440px; border-left: 0; }
+.brd { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; font: 400 10.5px/1.35 var(--sans); color: var(--fg); }
+.brd .col { display: grid; gap: 4px; align-content: start; min-height: 150px; min-width: 0; padding: 6px; border-radius: 8px; background: var(--fill-1); }
+.brd .col > b { padding: 1px 2px 3px; }
+.brd .n { color: var(--soft); font-weight: 400; }
+.brd .cd { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow-wrap: anywhere; }
+.brd .id { display: block; font: 400 10px var(--mono); color: var(--soft); }
+</style>
+
+<div class="wrap">
+  <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · the task module, depth T4 · 4 December 2026</p>
+  <h1>The places</h1>
+  <p class="lede">The model is agreed. This depth is where it lives in the app: which places the module has, where they sit, how a task opens, how a view is kept and what shapes a list takes. The screens themselves are the next depth.</p>
+
+  <h2>Settled with no fork</h2>
+  <div class="scroll"><table>
+    <tr><th>Place</th><th>Holds</th><th>Note</th></tr>
+    <tr><td>Inbox</td><td>What was captured and not yet decided: the tasks in state Inbox</td><td>Each is sent to Todo, to Backlog or cancelled; the place is meant to be empty</td></tr><tr><td>This week</td><td>The plan: Today, Left this week, Carried over, Done this week</td><td>Where the module opens</td></tr><tr><td>All tasks</td><td>Every task, grouped by state. Backlog is one of its bands</td><td>The tracker: Filter, Order and Display</td></tr><tr><td>Projects</td><td>Every project with its state, target date and progress</td><td>A project opens as a page: its goal, its milestones and its tasks</td></tr><tr><td>A kept view</td><td>A filter, an order and a display, under a name</td><td>Decision 3</td></tr>
+  </table></div>
+  <div class="grid three" style="margin-top:14px">
+    <div class="box"><h3>A task lands where it was made</h3><p>Made from anywhere, it lands in Inbox. Made in This week, it is in Todo and in this week. Made in a project, it is in that project's Backlog.</p></div>
+    <div class="box"><h3>A task is still a file</h3><p>A new one is made in one folder, <code>Tasks/</code> unless the vault says otherwise, named after its title as a note is. It can be moved anywhere and nothing changes.</p></div>
+    <div class="box"><h3>Home and the calendar read the plan</h3><p>Home's Today is today's picks and today's events, then how many are left this week. The calendar draws a task on its day and a deadline on its due date.</p></div>
+  </div>
+
+  <h2>Decision 1: where the places sit</h2>
+  <p>Depth 2 agreed a sidebar of five named places, then the files. Tasks is one of the five.</p>
+
+  <h3>A. In the sidebar, under Tasks <span class="tag">Recommended</span></h3>
+  <div class="scroll"><div class="tk" style="height:420px" role="img" aria-label="The sidebar with Tasks opened: Inbox, This week, All tasks, Projects, then a pinned project and a pinned view."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div><div class="r in"><span class="g">Inbox</span><span class="n">2</span></div><div class="r cur in"><span class="g">This week</span><span class="n">4</span></div><div class="r in"><span class="g">All tasks</span><span class="n"></span></div><div class="r in"><span class="g">Projects</span><span class="n"></span></div><div class="r in"><span class="g">Launch</span><span class="n">3 of 8</span></div><div class="r in"><span class="g">Overdue</span><span class="n">1</span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div><div class="lab">Files</div><div class="r"><span class="g">Meetings</span><span class="n"></span></div><div class="r"><span class="g">Notes</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div></div><div class="rt"><div class="hd"><b>This week</b><span class="q">30 Nov to 6 Dec</span><span class="g"></span><span class="q">Display</span><span class="pb">New task</span></div><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch · High</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div></div></div></div></div>
+  <div class="note"><p>The Tasks row opens like a folder: Inbox, This week, All tasks and Projects, then whatever is pinned, a project or a kept view. Closed, it is one row. <b>Optimises for</b> one click to the week from anywhere, and an Inbox count that is always in view.</p>
+    <p class="soft"><b>Costs:</b> Linear's sidebar. Four to eight more rows above the files, and it amends decision 2.1: one of the five places has places inside it.</p></div>
+
+  <h3 style="margin-top:22px">B. In the page's header</h3>
+  <div class="scroll"><div class="tk" style="height:300px" role="img" aria-label="Tasks as one sidebar row, with its places as a switch in the page header."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r cur"><span class="g">Tasks</span><span class="n">2</span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div><div class="lab">Files</div><div class="r"><span class="g">Meetings</span><span class="n"></span></div><div class="r"><span class="g">Notes</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div></div><div class="rt"><div class="hd"><b>Tasks</b><span class="sw"><span>Inbox 2</span><span class="on">This week</span><span>All</span><span>Projects</span></span><span class="q">Views</span><span class="g"></span><span class="q">Display</span><span class="pb">New task</span></div><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch · High</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div></div></div></div></div>
+  <div class="note"><p>Tasks stays one row. Its places are a switch in the header, as depth 4 drew <i>Open, Done, All</i>, and kept views are a menu beside it.</p>
+    <p class="soft"><b>Costs:</b> the sidebar stays as agreed. Every place is two clicks from a note, a pinned project has nowhere to be, and the header carries six things before Display.</p></div>
+
+  <h3 style="margin-top:22px">C. The sidebar follows the place</h3>
+  <div class="scroll"><div class="tk" style="height:420px" role="img" aria-label="The sidebar's lower list holding the tracker's places in place of the files."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r cur"><span class="g">Tasks</span><span class="n"></span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div><div class="lab">Tasks</div><div class="r"><span class="g">Inbox</span><span class="n">2</span></div><div class="r cur"><span class="g">This week</span><span class="n">4</span></div><div class="r"><span class="g">All tasks</span><span class="n"></span></div><div class="lab">Projects</div><div class="r"><span class="g">Launch</span><span class="n">3 of 8</span></div><div class="r"><span class="g">Site</span><span class="n">1 of 4</span></div><div class="lab">Views</div><div class="r"><span class="g">Overdue</span><span class="n">1</span></div><div class="r soft"><span class="g">Show files</span><span class="n"></span></div></div><div class="rt"><div class="hd"><b>This week</b><span class="q">30 Nov to 6 Dec</span><span class="g"></span><span class="q">Display</span><span class="pb">New task</span></div><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch · High</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div></div></div></div></div>
+  <div class="note"><p>While Tasks is open, the sidebar's lower list is the tracker's: places, projects and views where the files were.</p>
+    <p class="soft"><b>Costs:</b> room for every project and view. It is a mode: the files are gone while tasks are open, and a note cannot be dragged onto a project.</p></div>
+
+  <h2>Decision 2: opening a task</h2>
+  <p>Finding 5: today a click replaces the list with the task.</p>
+
+  <h3>A. Beside the list <span class="tag">Recommended</span></h3>
+  <div class="scroll"><div class="tk" style="height:300px" role="img" aria-label="The list narrowed to marks, numbers and titles, with the chosen task open beside it."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div><div class="r in"><span class="g">Inbox</span><span class="n">2</span></div><div class="r cur in"><span class="g">This week</span><span class="n">4</span></div><div class="r in"><span class="g">All tasks</span><span class="n"></span></div><div class="r in"><span class="g">Projects</span><span class="n"></span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div></div><div class="rt"><div class="hd"><b>This week</b><span class="q">30 Nov to 6 Dec</span><span class="g"></span><span class="q">Display</span><span class="pb">New task</span></div><div class="spl"><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr sel"><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span></div></div><div class="pane"><div class="pt"><span class="s ip"></span><span class="id">#31</span><b>Interview customers</b></div>
+<div class="pl">In progress · High · Launch · today</div>
+<p>Five calls about the export, to hear where people get stuck.</p>
+<div class="chk"><span class="c on"></span>Pick five customers</div><div class="chk"><span class="c"></span>Write the questions</div>
+<div class="sec">Log</div>
+<div class="lg"><span>2 Dec</span>Todo to In progress</div><div class="lg say"><span>3 Dec</span>Two calls done. Both stopped at the CSV step.</div></div></div></div></div></div>
+  <div class="note"><p>The page splits. The list narrows to marks, numbers and titles, and the task takes the rest at reading width. J and K walk the list and the task follows. Enter opens it as a page in its own tab.</p>
+    <p class="soft"><b>Costs:</b> a mail client's layout. The list loses its facts while a task is open, and when the page is under about 900 px the task opens as a page instead.</p></div>
+
+  <h3 style="margin-top:22px">B. A sheet over the list</h3>
+  <div class="scroll"><div class="tk" style="height:300px" role="img" aria-label="The list at full width with a sheet holding the task over its right half."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div><div class="r in"><span class="g">Inbox</span><span class="n">2</span></div><div class="r cur in"><span class="g">This week</span><span class="n">4</span></div><div class="r in"><span class="g">All tasks</span><span class="n"></span></div><div class="r in"><span class="g">Projects</span><span class="n"></span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div></div><div class="rt"><div class="hd"><b>This week</b><span class="q">30 Nov to 6 Dec</span><span class="g"></span><span class="q">Display</span><span class="pb">New task</span></div><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch · High</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div><div class="peek"><div class="pane"><div class="pt"><span class="s ip"></span><span class="id">#31</span><b>Interview customers</b></div>
+<div class="pl">In progress · High · Launch · today</div>
+<p>Five calls about the export, to hear where people get stuck.</p>
+<div class="chk"><span class="c on"></span>Pick five customers</div><div class="chk"><span class="c"></span>Write the questions</div>
+<div class="sec">Log</div>
+<div class="lg"><span>2 Dec</span>Todo to In progress</div><div class="lg say"><span>3 Dec</span>Two calls done. Both stopped at the CSV step.</div></div></div></div></div></div></div>
+  <div class="note"><p>The list keeps its width and a sheet with the task comes over its right half.</p>
+    <p class="soft"><b>Costs:</b> Linear's peek and Notion's side peek. Nothing reflows. The sheet covers the facts of every row, and it is a third thing at the right edge beside Details and the Assistant.</p></div>
+
+  <h3 style="margin-top:22px">C. A page of its own</h3>
+  <div class="scroll"><div class="tk" style="height:300px" role="img" aria-label="The task as a page of its own, with its place in the list said in the header."><div class="sb"><div class="r"><b class="g">Studio</b></div><div class="fld"><span>Find or run</span><span class="kb">Ctrl K</span></div><div class="r"><span class="g">Home</span><span class="n"></span></div><div class="r"><span class="g">Tasks</span><span class="n"></span></div><div class="r in"><span class="g">Inbox</span><span class="n">2</span></div><div class="r cur in"><span class="g">This week</span><span class="n">4</span></div><div class="r in"><span class="g">All tasks</span><span class="n"></span></div><div class="r in"><span class="g">Projects</span><span class="n"></span></div><div class="r"><span class="g">Calendar</span><span class="n"></span></div><div class="r"><span class="g">Quizzes</span><span class="n"></span></div><div class="r"><span class="g">Graph</span><span class="n"></span></div></div><div class="rt"><div class="hd"><span class="q">This week</span><span class="q">/</span><b>#31</b><span class="g"></span><span class="q">1 of 4</span><span class="q">More</span></div><div class="full"><div class="pane"><div class="pt"><span class="s ip"></span><span class="id">#31</span><b>Interview customers</b></div>
+<div class="pl">In progress · High · Launch · today</div>
+<p>Five calls about the export, to hear where people get stuck.</p>
+<div class="chk"><span class="c on"></span>Pick five customers</div><div class="chk"><span class="c"></span>Write the questions</div>
+<div class="sec">Log</div>
+<div class="lg"><span>2 Dec</span>Todo to In progress</div><div class="lg say"><span>3 Dec</span>Two calls done. Both stopped at the CSV step.</div></div></div></div></div></div>
+  <div class="note"><p>As today, and as Linear and GitHub open an issue: the task replaces the list, and the header says <i>1 of 4</i> with J and K to step.</p>
+    <p class="soft"><b>Costs:</b> the most room for the task. Finding 5 stands.</p></div>
+
+  <h2>Decision 3: how a view is kept</h2>
+  <p>Finding 6: today a filter is forgotten when the page is left.</p>
+  <div class="dir">
+    <div class="box rec"><h3>A. A name, kept in the vault <span class="tag">Recommended</span></h3><div class="tk mini"><div class="hd"><b>Launch, high</b><span class=q>a kept view of All tasks</span></div><div class="ls"><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>High</span></div></div></div><p>Every place remembers its own Filter, Order and Display. <i>Keep view</i> gives the current one a name; it is found in find and run and can be pinned under Tasks. The names are kept in the vault's settings folder beside the tags, so they sync and an agent can list them.</p><p class="soft">Linear's custom views. A list of views to look after.</p></div>
+    <div class="box"><h3>B. Remembered, not named</h3><div class="tk mini"><div class="hd"><b>All tasks</b><span class=q>Project is Launch, Priority is High</span></div><div class="ls"><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>High</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>High</span></div></div></div><p>Each place remembers the last Filter, Order and Display it had, and that is all.</p><p class="soft">Nothing to manage. One filter per place, so <i>Launch, high</i> and <i>Overdue</i> cannot both be kept.</p></div>
+    <div class="box"><h3>C. A view is a file</h3><pre class="src">---
+title: Launch, high
+kind: view
+of: tasks
+filter: project is Launch, priority is high
+group: state
+---</pre><p>A view is a document in the tree. It can be linked, moved into a folder and embedded in a note.</p><p class="soft">Obsidian's Bases and Notion's linked database. The most a view can be, and a new kind of file to parse, edit and give to an agent. Nothing in A prevents it later.</p></div>
+  </div>
+
+  <h2>Decision 4: the shapes a list takes</h2>
+  <div class="grid two">
+    <div><h3>A. A list, and a board <span class="tag">Recommended</span></h3><div class="brd" role="img" aria-label="The Launch project as a board: a column for each state, a card for each task."><div class="col"><b>Backlog <span class="n">1</span></b><div class="cd"><span class="id">#34</span>Record the demo</div></div><div class="col"><b>Todo <span class="n">2</span></b><div class="cd"><span class="id">#33</span>Write the copy</div><div class="cd"><span class="id">#30</span>Send the release note</div></div><div class="col"><b>In progress <span class="n">1</span></b><div class="cd"><span class="id">#31</span>Interview customers</div></div><div class="col"><b>In review <span class="n">1</span></b><div class="cd"><span class="id">#28</span>Draft the pricing page</div></div><div class="col"><b>Done <span class="n">3</span></b><div class="cd"><span class="id">#24</span>Book the room</div><div class="cd"><span class="id">#21</span>Choose the date</div><div class="cd"><span class="id">#19</span>Write the brief</div></div></div></div>
+    <div class="note"><p>Display offers <i>List</i> or <i>Board</i> in All tasks, in a project and in a kept view. A board's columns are the states, a card is a task, and dragging a card changes its state. Empty columns fold to their heading. This week stays a list: its bands are days, not states.</p>
+      <p class="soft">Linear's and GitHub Projects' two layouts. A second layout to draw, to key and to keep in step with the list.</p></div>
+  </div>
+  <div class="dir" style="margin-top:14px">
+    <div class="box"><h3>B. A list only</h3><p>One layout everywhere, grouped by state.</p><p class="soft">The least to build. How the work is spread across the states is read from band counts, and a state is changed by a key or a menu, never by a drag.</p></div>
+    <div class="box"><h3>C. A list, a board and a timeline</h3><p>A third layout: projects and their milestones along dates.</p><p class="soft">Linear's timeline. It suits many projects with dates; one person's vault has a few, and the calendar already shows a target date.</p></div>
+  </div>
+
+  <h2>What is asked</h2>
+  <ol>
+    <li><b>Where the places sit.</b> In the sidebar under Tasks; in the page's header; or the sidebar follows the place. Recommended: <b>in the sidebar, under Tasks</b>.</li>
+    <li><b>Opening a task.</b> Beside the list; a sheet over the list; or a page of its own. Recommended: <b>beside the list</b>.</li>
+    <li><b>How a view is kept.</b> A name kept in the vault; remembered and not named; or a view is a file. Recommended: <b>a name, kept in the vault</b>.</li>
+    <li><b>The shapes a list takes.</b> A list and a board; a list only; or a list, a board and a timeline. Recommended: <b>a list and a board</b>.</li>
+  </ol>
+</div>

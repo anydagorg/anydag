@@ -1,9 +1,8 @@
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
 import { removeRefs } from "../dsl/restate";
 import { serializeAttrs, str, type Attrs, type AttrValue } from "./attrs";
 import { BOM, eolAt, eolOf, lf, withEol } from "./eol";
-import { rewriteFenceAttrs } from "./fences";
+import { rewriteFenceAttrs, type RawFence } from "./fences";
+import { withMeta } from "./meta";
 import { locateItems, renderFence, type Located } from "./locate";
 import { isItemType, isLinkType } from "./types";
 
@@ -19,7 +18,9 @@ import { isItemType, isLinkType } from "./types";
  * a paste. Anything larger and a drag would show up in a diff as a rewrite of the whole board.
  *
  * Four kinds of op, all addressed by the id `parseBoard` shows — which for an anonymous item is the
- * auto id, and `locateItems` is what makes those two agree.
+ * auto id, and `locateItems` is what makes those two agree. **Every id in a patch is read from the
+ * text the patch was made against**: an auto id is a place, so an op that runs after another has
+ * written follows the block it named (`Marks`), never the name again (#901).
  *
  * **The file's line endings and BOM are the file's** (`eol.ts`). A body in an op is read as LF
  * whatever it was sent as; what is written takes the line endings of the block it replaces, or the
@@ -80,7 +81,7 @@ export interface InsertOp {
  * are one action, and one ctrl+Z should take back both.
  *
  * Keys the board does not know are preserved: this merges into what is there rather than replacing
- * it, and the YAML is written back whole.
+ * it, and changes only the lines of the keys it sets (`meta.ts`, #648).
  */
 export interface MetaOp {
   meta: Record<string, unknown>;
@@ -149,6 +150,12 @@ export function withId(attrs: Record<string, AttrValue>, id: string): Attrs {
   return { map: Object.fromEntries([["id", id], ...rest]), order: ["id", ...rest.map(([k]) => k)] };
 }
 
+/** Where an op writes, as an offset into the text it came in: an append writes past everything. */
+function writesAt(op: PatchOp, byId: ReadonlyMap<string, Located>): number {
+  if (!isInsert(op)) return byId.get((op as SetOp).id)!.start;
+  return op.after === undefined ? Infinity : byId.get(op.after)!.end;
+}
+
 /**
  * Apply every op, or none.
  *
@@ -157,39 +164,13 @@ export function withId(attrs: Record<string, AttrValue>, id: string): Attrs {
  * `locateItems` at the top stay valid for every op that has not run yet.
  */
 /**
- * Merge keys into the document's frontmatter, writing the block back whole.
- *
- * `bodyStart` is the length of the block `locateItems` matched, so the slice before it is exactly
- * the frontmatter — including the one newline the regex takes after the closing `---`. A file with
- * no frontmatter grows one, separated from the body by a blank line the way every board here is
- * written. Either way it goes behind a BOM (`docStart`), in the line endings of the block it
- * replaces or, for a new one, of the file.
+ * An unclosed fence with a new body: the text after the old body is the file's final line break or
+ * nothing. A fence whose opener's break was the file's last had no body line, and keeps a final
+ * break after its new one.
  */
-function withMeta(
-  text: string,
-  { docStart, bodyStart, frontmatter: yaml }: { docStart: number; bodyStart: number; frontmatter: string | null },
-  patch: Record<string, unknown>,
-): string {
-  let meta: Record<string, unknown> = {};
-  if (yaml !== null) {
-    try {
-      meta = (parseYaml(yaml) as Record<string, unknown> | null) ?? {};
-    } catch {
-      /* Unparseable frontmatter is already an `EB_FRONTMATTER` error on the board. Replacing it
-         here would throw away whatever the author was in the middle of writing. */
-      return text;
-    }
-  }
-  for (const [k, v] of Object.entries(patch)) {
-    if (v === null) delete meta[k];
-    else meta[k] = v;
-  }
-  const head = text.slice(0, docStart);
-  const body = text.slice(bodyStart);
-  if (Object.keys(meta).length === 0) return yaml === null ? text : head + body.replace(/^(?:\r?\n)+/, "");
-  const eol = yaml === null ? eolOf(text) : eolAt(text, docStart);
-  const block = withEol(`---\n${stringifyYaml(meta)}---\n`, eol);
-  return yaml === null ? `${head}${block}${eol}${body}` : head + block + body;
+function unclosedBody(out: string, fence: RawFence, written: string, eol: string): string {
+  const empty = fence.bodyEnd === fence.bodyStart && fence.bodyStart === out.length;
+  return out.slice(0, fence.bodyStart) + written + (empty && written ? eol : out.slice(fence.bodyEnd));
 }
 
 export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
@@ -231,7 +212,7 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
    * order the auto-flow would have used.
    */
   const isAppend = (op: PatchOp): boolean => isInsert(op) && op.after === undefined;
-  const at = (op: PatchOp): number => (isInsert(op) ? byId.get(op.after!)!.end : byId.get((op as SetOp).id)!.start);
+  const at = (op: PatchOp): number => writesAt(op, byId);
   /* `MoveOp` joins neither bucket: it touches two places, not one, so it cannot carry a single
      offset into this sort the way every other op here can — see `applyMove`. It runs in its own
      pass below, after everything with a single offset and before the frontmatter. */
@@ -244,11 +225,15 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
     ...ops.filter(isAppend),
   ];
 
+  const marks = markMoves(ops, byId);
+
   /* Line endings are read off the text as it came in: every offset below is into it, and an op
      only ever writes over its own block. */
   const fileEol = eolOf(text);
   let out = text;
+  const follow = follower(marks);
   for (const op of ordered) {
+    follow(out.length, at(op));
     if (isInsert(op)) {
       const { type, attrs, body } = op.insert;
       if (op.after === undefined) {
@@ -322,9 +307,10 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
       const written = withEol(sent, eol);
       const bodyStart = fence.bodyStart;
       if (!fence.closed) {
-        /* An unclosed fence runs to the end of the file, so the body is everything after the open
-           line — and when the open line is the last line, there is not even a newline yet. */
-        out = bodyStart > fence.openEnd ? out.slice(0, bodyStart) + written : `${out}${eol}${written}`;
+        /* An unclosed fence runs to the end of the file. What follows its body is the file's final
+           line break, if it has one, and it stays (#645); when the open line is the last line, the
+           body goes after its break, or after a new one. */
+        out = bodyStart > fence.openEnd ? unclosedBody(out, fence, written, eol) : `${out}${eol}${written}`;
       } else {
         const closeStart = out.lastIndexOf("\n", fence.blockEnd - 1) + 1;
         /* Zero body lines and one empty body line both read back as `""`; only the offsets tell
@@ -347,7 +333,8 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
   /* Moves, each against the board as the previous one left it — see `applyMove`. Frontmatter is
      last of all: it sits before every item, so writing it earlier would move every offset the
      moves above still had to read. */
-  for (const op of ops) if (isMove(op)) out = applyMove(out, op);
+  follow(out.length, Infinity);
+  for (const op of ops) if (isMove(op)) out = applyMove(out, op, marks);
   for (const op of ops) if (isMeta(op)) out = withMeta(out, located, op.meta);
 
   const gone = new Set(ops.filter(isRemove).map((op) => op.id));
@@ -395,62 +382,118 @@ function dropLinks(text: string, gone: ReadonlySet<string>): string {
 }
 
 /**
- * Where a move's cut item is going: the target item, and which side of it.
- *
- * `"front"`/`"back"` resolve against `candidates` — every OTHER item already on the mover's page,
- * in file order — so the caller decides what "other items" means once and this stays pure. `null`
- * means there is nothing to reorder against: a solo item on its page, or a named target that is
- * not (any more) on the board.
+ * Where each block a move names starts, in the text as it now stands. `md-2` is "the second `md`
+ * without a name", so after any write it may be another card: a move follows the block's offset
+ * through the writes instead. A block this patch removes has no mark.
  */
-function moveTarget(move: MoveTarget, page: string, candidates: Located[]): { item: Located; side: "before" | "after" } | null {
+type Marks = Map<string, number>;
+
+function markMoves(ops: PatchOp[], byId: ReadonlyMap<string, Located>): Marks {
+  const named = ops
+    .filter(isMove)
+    .flatMap((op) => [op.id, ...(typeof op.move === "string" ? [] : ["before" in op.move ? op.move.before : op.move.after])]);
+  const marks: Marks = new Map(named.map((id) => [id, byId.get(id)!.start]));
+  for (const op of ops.filter(isRemove)) marks.delete(op.id);
+  return marks;
+}
+
+/** Move every mark at or past `from` by `by` characters. */
+function shift(marks: Marks, from: number, by: number): void {
+  for (const [id, at] of marks) if (at >= from) marks.set(id, at + by);
+}
+
+/**
+ * Told the text's length and where each op writes, before it does: what the op before wrote moved
+ * every mark past the place it wrote at.
+ */
+function follower(marks: Marks): (length: number, at: number) => void {
+  let last = { length: 0, at: Infinity };
+  return (length, at) => {
+    shift(marks, last.at + 1, length - last.length);
+    last = { length, at };
+  };
+}
+
+const pageOf = (it: Located): string => str(it.attrs, "page") ?? "page-1";
+
+/**
+ * Where a move's item is going: the target item, and which side of it. `null` means there is nothing
+ * to reorder against: a solo item on its page, a target that is the mover, or one this patch removed.
+ */
+function moveTarget(
+  move: MoveTarget,
+  mover: Located,
+  items: Located[],
+  holding: (id: string) => Located | undefined,
+): { item: Located; side: "before" | "after" } | null {
   if (typeof move === "string") {
-    const onPage = candidates.filter((it) => (str(it.attrs, "page") ?? "page-1") === page);
+    const onPage = items.filter((it) => it !== mover && pageOf(it) === pageOf(mover));
     if (onPage.length === 0) return null;
     return move === "front" ? { item: onPage[onPage.length - 1]!, side: "after" } : { item: onPage[0]!, side: "before" };
   }
-  if ("before" in move) {
-    const item = candidates.find((it) => it.id === move.before);
-    return item ? { item, side: "before" } : null;
-  }
-  const item = candidates.find((it) => it.id === move.after);
-  return item ? { item, side: "after" } : null;
+  const item = holding("before" in move ? move.before : move.after);
+  return item && item !== mover ? { item, side: "before" in move ? "before" : "after" } : null;
+}
+
+/**
+ * The block as it is written in its new place. An item nobody named — or one named by its place
+ * because its `#id` was taken — has the id it was asked for written down, the same rule `SetOp`
+ * follows when a drag pins an unnamed item: reordering the file changes which anonymous item is met
+ * first, and without this the mover and its neighbour could trade identities.
+ */
+function movedBlock(text: string, mover: Located, id: string, eol: string): string {
+  if (mover.prose) return renderFence("md", serializeAttrs(withId({}, id)), mover.body, eol);
+  if (str(mover.attrs, "id") === id) return text.slice(mover.start, mover.end);
+  const attrs = attrsOf(mover);
+  attrs.map.id = id;
+  if (!attrs.order.includes("id")) attrs.order.unshift("id");
+  return renderFence(mover.type, serializeAttrs(attrs), mover.body, eol);
 }
 
 /**
  * Cut one item's whole block out and paste it back in — front, back, or beside a named item.
  *
  * Every other writer in this file earns its "descending offset" sort because it touches exactly one
- * place; a move touches two, on either side of each other, so no single offset can stand for it in
- * that sort without risking a still-to-run op shifting the *other* end first. Re-parsing instead:
- * one `locateItems` finds the block to cut and where it can go, a second finds the target's
- * boundary in the text the cut left behind. Ids are stable across both by construction — that is
- * the whole of what `locateItems` promises — so this is the plain answer rather than the clever
- * one, and it is cheap enough that a board file never notices.
+ * place; a move touches two, on either side of each other. Both are found in the text as it stands,
+ * **before anything is cut** — looking for the target afterwards named it by a place the cut had
+ * just changed (#901) — and the later of the two is written first, so the earlier offset still
+ * holds.
  */
-function applyMove(text: string, op: MoveOp): string {
-  const before = locateItems(text, isItemType);
-  const mover = before.items.find((it) => it.id === op.id);
-  if (!mover) return text;
+function applyMove(text: string, op: MoveOp, marks: Marks): string {
+  const { items } = locateItems(text, isItemType);
+  const holding = (id: string): Located | undefined => {
+    const at = marks.get(id);
+    return at === undefined ? undefined : items.find((it) => it.start <= at && at < it.end);
+  };
+  const mover = holding(op.id);
+  const target = mover && moveTarget(op.move, mover, items, holding);
+  if (!mover || !target) return text;
 
   const eol = eolAt(text, mover.start);
-  const cut = join(text.slice(0, mover.start), text.slice(mover.end), eol);
-  const after = locateItems(cut, isItemType);
-  const target = moveTarget(op.move, str(mover.attrs, "page") ?? "page-1", after.items);
-  if (!target) return text;
-
-  /* An anonymous item keeps the id it was parsed with, written down now — the same rule `SetOp`
-     follows when a drag pins an unnamed item. Reordering the file changes which anonymous item is
-     encountered first; without this the mover and whoever now stands where it used to could
-     silently trade identities the next time the board is parsed. */
-  let block = text.slice(mover.start, mover.end);
-  if (mover.prose) block = renderFence("md", serializeAttrs(withId({}, mover.id)), mover.body, eol);
-  else if (!("id" in mover.attrs.map)) {
-    const attrs = attrsOf(mover);
-    attrs.map.id = mover.id;
-    attrs.order.unshift("id");
-    block = renderFence(mover.type, serializeAttrs(attrs), mover.body, eol);
-  }
-
+  const block = movedBlock(text, mover, op.id, eol);
   const at = target.side === "after" ? target.item.end : target.item.start;
-  return join(join(cut.slice(0, at), block, eol), cut.slice(at), eol);
+  let out = text;
+  let landed = 0;
+  const cut = (): void => {
+    const next = join(out.slice(0, mover.start), out.slice(mover.end), eol);
+    shift(marks, mover.start + 1, next.length - out.length);
+    if (landed > mover.start) landed += next.length - out.length;
+    out = next;
+  };
+  const paste = (): void => {
+    const head = join(out.slice(0, at), block, eol);
+    const next = join(head, out.slice(at), eol);
+    shift(marks, at, next.length - out.length);
+    landed = head.length - block.length;
+    out = next;
+  };
+  if (at >= mover.end) {
+    paste();
+    cut();
+  } else {
+    cut();
+    paste();
+  }
+  marks.set(op.id, landed);
+  return out;
 }

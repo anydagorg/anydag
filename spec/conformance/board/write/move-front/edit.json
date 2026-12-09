@@ -1,0 +1,9 @@
+{
+  "about": "Moving an item to the front puts its block after the last item on its page: the file's order is the drawing order.",
+  "ops": [
+    {
+      "id": "a",
+      "move": "front"
+    }
+  ]
+}

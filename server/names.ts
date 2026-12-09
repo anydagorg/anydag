@@ -14,6 +14,8 @@
 
 import { DEFAULT_TYPES } from "./uploads";
 
+export { nameMap } from "../src/board/nameMap";
+
 export type TextKind = "board" | "note" | "quiz" | "table";
 export type Kind = TextKind | "file";
 

@@ -164,18 +164,21 @@ release to the next.
 
 #### <a id="merge-queue-wait"></a>Merge queue wait
 
-For each pull request **merged in the window** that carried the `queue` label, the time from the
-**last `labeled queue` event before its merge** to the merge; median and p90 in minutes. This is the
-time the queue held it, not the time it spent being reviewed.
+For each pull request **merged in the window** that joined the merge queue, the time from the
+**last time it joined before its merge** to the merge; median and p90 in minutes. This is the time
+the queue held it, not the time it spent being reviewed. Joining is the `labeled queue` event of the
+local queue (`scripts/merge-queue.mjs`, 2026-11-18 to 2026-12-07), or the `added_to_merge_queue`
+event of GitHub's own merge queue, which replaced it when the repository moved to an organization
+(#1009).
 
-The same section counts the pull requests the queue **took out**, and why: each comment the queue
-leaves on a pull request begins `Left the merge queue: <reason>.`, and a comment in the window is one
-ejection with that reason. A pull request that was ejected and later relabelled and merged counts as
-an ejection — the queue did take it out — and its wait is measured from the last label before the
-merge. A draft, a policy failure, a failed check and a conflict are separate reasons.
+The same section counts the pull requests the queue **took out**, and why. The local queue left a
+comment beginning `Left the merge queue: <reason>.`; GitHub's queue leaves a
+`removed_from_merge_queue` event, counted unless the pull request then merged without joining
+again. A pull request that was ejected and later merged counts as an ejection — the queue did take
+it out — and its wait is measured from the last time it joined before the merge.
 
-Rolling: the same over the seven days ending at the tag. When no pull request in the window carried
-the label, the row says n/a (no pull request carried the queue label in the window); the queue
+Rolling: the same over the seven days ending at the tag. When no pull request in the window joined
+the queue, the row says n/a (no pull request joined the merge queue in the window); the queue
 began on 2026-11-18, so every backfilled release is n/a, not zero. **Polarity: lower is better.**
 
 ### Stability
@@ -302,22 +305,33 @@ token cannot read the alerts API, the row is `n/a` with that reason. **Polarity:
 
 #### <a id="duplication-and-complexity"></a>Duplication and complexity
 
-`n/a` until [#526](https://github.com/mouhcineToumi/anydag/issues/526) lands: the clone percentage
+`n/a` until [#526](https://github.com/anydagorg/anydag/issues/526) lands: the clone percentage
 and the functions over the complexity threshold, measured on the release tree, with the same window
 and rolling values. The row says `n/a (depends on #526)` rather than 0, because a release with no
 measurement is not a release with no duplication.
 
 #### <a id="security-backlog"></a>Security backlog
 
-`n/a` until [#112](https://github.com/mouhcineToumi/anydag/issues/112) lands: open findings by
+`n/a` until [#112](https://github.com/anydagorg/anydag/issues/112) lands: open findings by
 severity (counts only) and the median days to fix a high one. **The repository is public, so the
 report publishes counts only** — never a finding, its package, its file or its reproduction. A finding
 is reported privately under [`SECURITY.md`](../../SECURITY.md), not in an issue.
 
 #### <a id="visual-review"></a>Visual review
 
-`n/a` until [#528](https://github.com/mouhcineToumi/anydag/issues/528) lands: UI regressions flagged
+`n/a` until [#528](https://github.com/anydagorg/anydag/issues/528) lands: UI regressions flagged
 per release and how many were fixed before the release.
+
+#### <a id="journeys-baselined"></a>Journeys baselined
+
+How many of the QA baseline's journeys of phase 1 (`qa/workflows.md`, twenty-six) are **baselined**:
+each of the six checks of *The bar* (`qa/README.md`, B1–B6) passes or has a written exception. A
+point-in-time count at the tag, read from the journey map as the release was tagged —
+`scripts/journeys.mjs`, whose `bar` records per journey the checks it clears and the issue that
+holds each exception (#828). The report adds a table under *Code and test quality*: each journey with
+the checks it is still missing and its exceptions. Higher is better; the baseline is done when it is
+twenty-six (*Stable means* in `qa/README.md`). The rolling value is the median count of this week's
+releases. `n/a` for a release tagged before the map existed.
 
 ### Performance — the release bench
 
@@ -333,7 +347,7 @@ at 0.8.0. Rolling: the median of the release values in the seven days ending at 
 
 #### <a id="interaction-latency"></a>Interaction latency, `edit.*`
 
-`n/a` until [#527](https://github.com/mouhcineToumi/anydag/issues/527) lands: the `edit.*` rows
+`n/a` until [#527](https://github.com/anydagorg/anydag/issues/527) lands: the `edit.*` rows
 measured on the release tree, lower is better.
 
 ### Workflow (GitHub issues)
@@ -412,10 +426,10 @@ commits are excluded — the queue's update-branch merge is not the author's wor
 commit of a pull request is not "after" anything. The rate is reworked ÷ pull requests closed in the
 window.
 
-Beside it, **merge-queue conflict resolutions**: queue-labelled pull requests with a merge commit
-whose committer is not `GitHub`. GitHub's update-branch merge is committed by GitHub; a conflict
-resolution the queue's skill pushes is committed by the person, and is a second kind of rework the
-commit count would miss.
+Beside it, **merge-queue conflict resolutions**: pull requests that joined the queue with a merge
+commit whose committer is not `GitHub`. GitHub's update-branch merge is committed by GitHub; a
+conflict resolved by hand (by the local queue's skill until #1009, by the author since) is committed
+by the person, and is a second kind of rework the commit count would miss.
 
 Rolling: the same over the seven days ending at the tag. **Polarity: lower is better.**
 

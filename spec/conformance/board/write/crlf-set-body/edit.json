@@ -1,0 +1,9 @@
+{
+  "about": "A CRLF board with a body set is written LF, every line (#649).",
+  "ops": [
+    {
+      "id": "a",
+      "body": "new\nbody"
+    }
+  ]
+}

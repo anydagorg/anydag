@@ -1,0 +1,127 @@
+{
+  "about": "A fork and a join around two actions, between a start and an end.",
+  "model": "graph",
+  "type": "activity",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "title": "",
+      "line": 1
+    },
+    {
+      "id": "f",
+      "kind": "fork",
+      "title": "f",
+      "line": 2
+    },
+    {
+      "id": "a",
+      "kind": "action",
+      "title": "Pack",
+      "line": 3
+    },
+    {
+      "id": "b",
+      "kind": "action",
+      "title": "Bill",
+      "line": 4
+    },
+    {
+      "id": "j",
+      "kind": "join",
+      "title": "j",
+      "line": 5
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "title": "",
+      "line": 6
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "s"
+      },
+      "to": {
+        "node": "f"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 7
+    },
+    {
+      "from": {
+        "node": "f"
+      },
+      "to": {
+        "node": "a"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "f"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "j"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-4",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "j"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "bus": "bus-4",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "j"
+      },
+      "to": {
+        "node": "e"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 10
+    }
+  ],
+  "diagnostics": []
+}

@@ -8,7 +8,7 @@ import type { Hono } from "hono";
 
 import type { Session } from "../context";
 import { bodyAs, err } from "../http";
-import { TrashIdBody } from "../schema/folders";
+import { TrashEmptyBody, TrashIdBody } from "../schema/folders";
 import { live, trashAnswer, trashDays } from "../trash";
 import { NotFound } from "../vault";
 
@@ -49,9 +49,14 @@ export function trashRoutes(app: Hono, s: Session): void {
     return c.json({ id });
   });
 
+  /* With `ids`, only those go: the ones the person was asked about. An entry trashed after they were
+     counted — another tab, an agent, the CLI — stays in the trash (#925). Without, everything live. */
   app.post("/__board/trash/empty", async (c) => {
+    const body = await bodyAs(c, TrashEmptyBody);
+    const asked = Array.isArray(body.ids) ? new Set(body.ids.filter((id): id is string => typeof id === "string")) : null;
     const ids: string[] = [];
     for (const entry of await live(s.vault, trashDays())) {
+      if (asked && !asked.has(entry.id)) continue;
       try {
         await s.vault.forget(entry.id);
         ids.push(entry.id);

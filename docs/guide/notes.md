@@ -18,7 +18,7 @@ another app keeps its formatting.
 ## Linking notes together
 
 Type `[[` and the name of another note, board, quiz or table to link to it. Links are kept by an
-id, not by name, so **renaming or moving a file never breaks a link to it**. Settings → This vault → Files and images decides
+id, not by name, so **renaming or moving a file never breaks a link to it**. Settings → This vault → Files decides
 whether a rename also updates the `[[wikilinks]]` that name it.
 
 Each document lists its **backlinks**, the other documents that link to it, in its top bar. Over
@@ -46,7 +46,7 @@ video as a card you can open in place.
 
 ## Tasks and events are notes too
 
-Turn any note into a task (the `⋯` menu → *Make it a task*) and it gets a status and a due date. A
+Turn any note into a task (the `⋯` menu → *Turn into a task*) and it gets a status and a due date. A
 note with a start time is an event on the calendar. See [Tasks, projects and the calendar](tasks-and-calendar.md).
 
 ## Exporting

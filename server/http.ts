@@ -52,9 +52,11 @@ export async function bodyOf(c: Context): Promise<Record<string, unknown>> {
 
 /**
  * The JSON body read through its schema (`server/schema/`), the one the OpenAPI document is generated
- * from: `bodyOf`, then each field by the route's own check, which refuses as the route did. A field's
- * reader throws its `Http` itself, so the first refusal in the order the fields are declared is the
- * one sent; an issue zod finds on its own (none of `field`'s) is a 400 with zod's sentence.
+ * from: `bodyOf`; then every field's type, a field of a type its schema does not take a 400 naming it
+ * (`body` in `server/schema/fields.ts`); then each field by the route's own check, which refuses as the
+ * route did. A field's reader throws its `Http` itself, so the first refusal in the order the fields
+ * are declared is the one sent; an issue zod finds on its own (none of `field`'s) is a 400 with zod's
+ * sentence.
  */
 export async function bodyAs<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
   const raw = await bodyOf(c);
@@ -138,4 +140,25 @@ export async function recompute(
     }
   }
   throw err(409, `\`${name}\` kept changing underneath ${what}; try again`);
+}
+
+/**
+ * Write `edit(text)` for a writer that may say what it read. With a `base` it is **one conditional
+ * write** over that text: a file that has moved, before this or while it writes, is a `Conflict` with
+ * the text that won, and nothing is redone over it (#907). With none it is {@link recompute}.
+ */
+export async function writeEdit(
+  vault: Vault,
+  name: string,
+  kind: TextKind,
+  edit: (text: string) => string,
+  base: string | null | undefined,
+  what?: string,
+): Promise<string> {
+  if (base == null) return recompute(vault, name, kind, edit, what);
+  const current = await mustRead(vault, name, kind);
+  if (base !== current.base) throw new Conflict(current.base, current.text);
+  const text = edit(current.text);
+  if (text !== current.text) await vault.write(name, kind, text, base);
+  return text;
 }

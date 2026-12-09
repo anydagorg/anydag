@@ -1,10 +1,10 @@
 import fs from "node:fs";
 
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { attachmentUrl, GitHub, GitHubError } from "../server/github";
 import { issueBody, issueTitle } from "../server/routes/feedback";
-import { harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, harness, type Harness } from "./helpers";
 
 /**
  * `POST /v1/feedback`: open, capped, rate-limited, every upload before the issue, and nothing kept.
@@ -19,11 +19,11 @@ const TOKEN = "github_pat_for_the_tests";
    `X-Forwarded-For`, which the server reads only from a proxy it was told to trust. */
 const FEEDBACK = {
   ANYDAG_API_FEEDBACK_GITHUB_TOKEN: TOKEN,
-  ANYDAG_API_FEEDBACK_REPO: "mouhcineToumi/anydag",
+  ANYDAG_API_FEEDBACK_REPO: "anydagorg/anydag",
   ANYDAG_API_TRUST_PROXY: "1",
 };
 const REPO_ID = 1043219876;
-const ISSUE = "https://github.com/mouhcineToumi/anydag/issues/4242";
+const ISSUE = "https://github.com/anydagorg/anydag/issues/4242";
 
 interface Seen {
   method: string;
@@ -43,8 +43,8 @@ function fakeGitHub(fail: { upload?: number; uploadAt?: number; issue?: number }
     const body =
       typeof init?.body === "string" ? init.body : init?.body ? `<${(init.body as Uint8Array).byteLength} bytes>` : null;
     seen.push({ method, url, auth: headers.get("authorization"), body });
-    if (method === "GET" && url === "https://api.github.com/repos/mouhcineToumi/anydag")
-      return Response.json({ id: REPO_ID, full_name: "mouhcineToumi/anydag" });
+    if (method === "GET" && url === "https://api.github.com/repos/anydagorg/anydag")
+      return Response.json({ id: REPO_ID, full_name: "anydagorg/anydag" });
     if (method === "POST" && url.startsWith("https://uploads.github.com/user-attachments/assets?")) {
       uploads++;
       if (fail.upload && (fail.uploadAt ?? 1) === uploads) return Response.json({ message: "nope" }, { status: fail.upload });
@@ -58,7 +58,7 @@ function fakeGitHub(fail: { upload?: number; uploadAt?: number; issue?: number }
         { status: 201 },
       );
     }
-    if (method === "POST" && url === "https://api.github.com/repos/mouhcineToumi/anydag/issues") {
+    if (method === "POST" && url === "https://api.github.com/repos/anydagorg/anydag/issues") {
       if (fail.issue) return Response.json({ message: "nope" }, { status: fail.issue });
       return Response.json({ number: 4242, html_url: ISSUE }, { status: 201 });
     }
@@ -94,18 +94,23 @@ const MP4 = new Uint8Array(64).fill(7);
 
 /* Each test opens its own PGlite database, which takes seconds on a busy machine. Past vitest's five,
    the test fails and `afterEach` closes a database still opening, so every test after it fails too
-   (#234). A slow machine should make this suite slow, not red. */
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
-/* The unit suite shares a worker between files (`isolate: false`), so the next file gets the defaults back. */
-afterAll(() => vi.resetConfig());
+   (#234). A slow machine should make this suite slow, not red.
+
+   The limit is on the `describe` and on the hook, not in `vi.setConfig`: that call edits the worker
+   state `vi` was made with, and the unit suite shares a worker between files (`isolate: false`), so it
+   holds only for the files in a worker's first batch. For any later file it changes nothing, and the
+   test gets vitest's 5 s (#945, #236). The same applies to `vi.resetConfig`, so neither is used. */
+const SLOW_MS = 30_000;
+
+bootDatabaseFirst();
 
 let h: Harness | null = null;
 afterEach(async () => {
   await h?.close();
   h = null;
-});
+}, SLOW_MS);
 
-describe("/v1/feedback", () => {
+describe("/v1/feedback", { timeout: SLOW_MS }, () => {
   it("uploads every file, then makes one labelled issue, and keeps nothing", async () => {
     const gh = fakeGitHub();
     h = await harness("pglite", FEEDBACK, { fetch: gh.fetch });
@@ -127,10 +132,10 @@ describe("/v1/feedback", () => {
     expect(await res.json()).toEqual({ url: ISSUE });
 
     expect(gh.seen.map((s) => `${s.method} ${s.url.split("?")[0]}`)).toEqual([
-      "GET https://api.github.com/repos/mouhcineToumi/anydag",
+      "GET https://api.github.com/repos/anydagorg/anydag",
       "POST https://uploads.github.com/user-attachments/assets",
       "POST https://uploads.github.com/user-attachments/assets",
-      "POST https://api.github.com/repos/mouhcineToumi/anydag/issues",
+      "POST https://api.github.com/repos/anydagorg/anydag/issues",
     ]);
     for (const s of gh.seen) expect(s.auth).toBe(`Bearer ${TOKEN}`);
     const upload = new URL(gh.seen[1]!.url);

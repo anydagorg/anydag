@@ -1,0 +1,42 @@
+{
+  "about": "A key may hold upper-case letters anywhere, so `fooBar=1` is the key `fooBar`, kept as an unknown key (#646).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ],
+        [
+          "fooBar",
+          1
+        ],
+        [
+          "Title",
+          "x"
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

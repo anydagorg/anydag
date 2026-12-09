@@ -15,14 +15,30 @@
  * server goes without saying so, its channel closing all the same. What it parsed is kept in the
  * app's home (`server/parse-store.ts`), so the next one starts from there.
  *
+ * **A big cold read is parsed by several processes** (#657): this one reads, hashes and keeps every
+ * text, and the farm's helpers — this same file started again with `HELPER` — parse them
+ * (`server/parse-farm.ts`), and end when the read is done.
+ *
  * Built beside each bundle that serves (`server/build.mjs`, `cli/build.mjs`); where there is no
  * built worker — the unit suite, which runs the TypeScript — the calls are made inline instead.
  */
 
 import { setImmediate as yieldNow } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { handle } from "./handle";
-import { type Entry, type FileMeta, type Meta, type ReadAsk, type ReadPart, Reader, readParts } from "./parsing";
+import { Farm, farmWidth, HELPER, serveHelper } from "./parse-farm";
+import {
+  type Entry,
+  type FileMeta,
+  type Meta,
+  PARSE,
+  type ReadAsk,
+  type ReadPart,
+  Reader,
+  readParts,
+  type Step,
+} from "./parsing";
 import { catchUp, corpusParts, searchOver } from "./searching";
 
 interface Ask {
@@ -36,6 +52,12 @@ interface Ask {
 const post = (m: unknown): void => {
   if (process.connected) process.send!(m);
 };
+
+/**
+ * The helpers a question's read may parse with: as many processes as `farmWidth` says, started by
+ * the first read that needs them and ended when no read holds them.
+ */
+const farm = new Farm(fileURLToPath(import.meta.url), farmWidth(), PARSE);
 
 /** One `Reader` per cache the server's thread holds, by its number. */
 const readers = new Map<number, Reader>();
@@ -144,9 +166,9 @@ const ALIVE_MS = 5_000;
  * yet (#267); and it stops — `undefined` — once a question waits for the same reader, which goes on
  * from the rows the chunks already kept, at a question's pace.
  */
-async function drive<T>(id: number, steps: Generator<void, T>): Promise<T>;
-async function drive<T>(id: number, steps: Generator<void, T>, background: Reader): Promise<T | undefined>;
-async function drive<T>(id: number, steps: Generator<void, T>, background: Reader | null = null): Promise<T | undefined> {
+async function drive<T>(id: number, steps: Generator<Step, T>): Promise<T>;
+async function drive<T>(id: number, steps: Generator<Step, T>, background: Reader): Promise<T | undefined>;
+async function drive<T>(id: number, steps: Generator<Step, T>, background: Reader | null = null): Promise<T | undefined> {
   for (;;) {
     while (background) {
       if (queued.has(background)) {
@@ -165,8 +187,20 @@ async function drive<T>(id: number, steps: Generator<void, T>, background: Reade
     }
     const r = steps.next();
     if (r.done) return r.value;
+    // A batch out with a helper: the thread is free while it is parsed (`Farm`).
+    if (r.value) await r.value;
     post({ id, alive: true } satisfies ReadPart);
     await yieldNow();
+  }
+}
+
+/** A question's read, which may farm: the helpers it starts are held until it is done (`Farm.release`). */
+async function farmed<T>(run: () => Promise<T>): Promise<T> {
+  farm.hold();
+  try {
+    return await run();
+  } finally {
+    farm.release();
   }
 }
 
@@ -195,7 +229,7 @@ async function read(m: Extract<ReadAsk, { read: number }>): Promise<void> {
       let streamed = false;
       try {
         if (!want) {
-          const done = await drive(id, reader.steps(got.entries, m.since));
+          const done = await farmed(() => drive(id, reader.steps(got.entries, m.since, true, undefined, farm)));
           sending.set(
             id,
             readParts(id, done, (k) => reader.bytes(k)),
@@ -204,7 +238,7 @@ async function read(m: Extract<ReadAsk, { read: number }>): Promise<void> {
           streamed = true;
           return;
         }
-        const done = await drive(id, catchUp(reader, got.entries));
+        const done = await farmed(() => drive(id, catchUp(reader, got.entries, undefined, farm)));
         if ("corpus" in want) {
           sending.set(id, corpusParts(id, reader, done, got.entries, got.meta, files));
           answering.set(id, reader);
@@ -227,23 +261,30 @@ async function read(m: Extract<ReadAsk, { read: number }>): Promise<void> {
   send(id);
 }
 
-/* The body is one try/catch whose handler only sends a string, so this listener cannot reject. */
-// eslint-disable-next-line @typescript-eslint/no-misused-promises
-process.on("message", async (m: Ask | ReadAsk) => {
-  if ("read" in m) return read(m);
-  if ("next" in m) return send(m.next);
-  if ("abandon" in m) return sent(m.abandon);
-  if ("forget" in m) {
-    readers.delete(m.forget);
-    return;
-  }
-  const { id, method, route, query, body } = m;
-  try {
-    const answer = await handle({ method, route, query: new URLSearchParams(query), body });
-    post({ id, answer });
-  } catch (e) {
-    post({ id, error: (e as Error)?.stack ?? String(e) });
-  }
-});
+if (process.argv.includes(HELPER)) serveHelper(PARSE);
+else serve();
 
-process.on("disconnect", () => process.exit(0));
+function serve(): void {
+  /* The body is one try/catch whose handler only sends a string, so this listener cannot reject. */
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  process.on("message", async (m: Ask | ReadAsk) => {
+    if ("read" in m) return read(m);
+    if ("next" in m) return send(m.next);
+    if ("abandon" in m) return sent(m.abandon);
+    if ("forget" in m) {
+      readers.delete(m.forget);
+      return;
+    }
+    const { id, method, route, query, body } = m;
+    try {
+      const answer = await handle({ method, route, query: new URLSearchParams(query), body });
+      post({ id, answer });
+    } catch (e) {
+      post({ id, error: (e as Error)?.stack ?? String(e) });
+    }
+  });
+
+  process.on("disconnect", () => process.exit(0));
+  // A helper is ended with the worker, even one caught in a loop that would never hear its channel close.
+  process.on("exit", () => farm.kill());
+}

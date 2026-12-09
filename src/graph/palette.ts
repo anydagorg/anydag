@@ -3,7 +3,7 @@
  * list of theme token names. A slot is never a colour — the renderer resolves the tokens of the
  * theme it draws in (`--dag-color-<token>`), so a theme change re-colours nothing here.
  *
- * A value's own hue when it has one (a tag's, a project's), slate for a `plain` one (a note among the
+ * A value's own hue when it has one (a tag's), slate for a `plain` one (a note among the
  * kinds), else the ten theme hues (`HUE_ORDER`) handed out from the commonest value down, skipping
  * the hues values already own; the rest slate, and "none" muted. No field is known by name: a caller
  * may hand its own hues for a field's values (`own`); the kinds' come from the server, on the wire.

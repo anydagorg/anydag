@@ -23,10 +23,10 @@ does about it.
 | `api/protocol/logs.ts` | what an anonymous log may hold: `EVENTS`, `scrub`, `cleanEvent` and `cleanBatch` (see [`logs.md`](logs.md)) |
 | `api/server/` | the server: `anydag-api serve`, the routes under `/v1`, `Meta` (`meta/pg.ts`) and `DiskBlobs`, pairing, quotas and the history allowance, the usage ledger, `/metrics`, the collector (`gc.ts`), the admin CLI (`cli.ts`), the feature switches |
 | `server/sync/engine.ts` | one pull, push or resync at a time: decisions per key, merges, conflict copies, renames recognised |
-| `server/sync/loop.ts` · `link.ts` | one loop per linked vault (catch-up, poke or a 30 s poll, a 2 s/10 s debounce on raw watcher events that are not sync's own writes) · pair, link, unlink, devices |
+| `server/sync/loop.ts` · `link.ts` | one loop per linked vault (catch-up, poke or a 30 s poll, a 2 s/10 s debounce on raw watcher events that are not sync's own writes, and a scan before the push when the watcher may have missed changes, #1067) · pair, link, unlink, devices |
 | `server/sync/echo.ts` | what the engine last wrote at each path, so the watcher's report of it wakes nothing |
 | `server/routes/sync.ts` | `GET /api/sync`, `POST /api/sync/{pair,link,unlink,now}`, `GET /api/sync/{remotes,devices}`, `POST /api/sync/devices/revoke` — the contract is `server/sync/types.ts` |
-| `src/sync/` · `src/settings/panes/Sync.tsx` | the status hook and the calls · Settings → Sync |
+| `src/sync/` · `src/settings/panes/Sync.tsx` | the status hook, the calls, and the link that outlives Settings (`work.ts`, `WorkNotice.tsx`) · Settings → Sync |
 
 | Run | Does |
 |---|---|
@@ -67,7 +67,11 @@ Seventeen things are load-bearing:
   one. Text merges with `merge3` first; a merged board, quiz or table that would not parse is not a
   merge; `.anydag/settings.json` and `.anydag/tags.json` — the vault's tag list and their colours,
   *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) — merge by key
-  (`src/settings/merge.ts`), so two devices recolouring two tags both keep their change.
+  (`src/settings/merge.ts`), so two devices recolouring two tags both keep their change, as
+  `.anydag/views.json`, the kept views of the tasks (#731), merges view by view; and
+  `.anydag/tasks.json`, the vault's task count (#716), keeps the larger `last` of the two, so the
+  count never goes back. Two devices that each made a task while apart can still give it the same
+  number: the spec's open question 13.
 - **Two devices settle a duplicate id the same way**: the known path only in a vault that has never
   synced (`syncs:<vault>` in the index), else the earlier `created`, else the path in code-point
   order, so a file-manager copy made in its original's second is decided by path: a rule reading
@@ -156,12 +160,48 @@ Vite strips the `node:` prefix from a built-in it does not know, and the sync cl
 with *Failed to load url sqlite* whenever they shared a worker with another file.
 
 Names claimed, grepped first: `dag-sync-row`, `dag-sync__*`, `dag-sync-spin`, `data-dag-sync-*`, the
-Settings tab `sync`, and the event `dag:vault-sync` (in `test/prefs.test.ts`'s list).
+Settings tab `sync`, the event `dag:vault-sync` (in `test/prefs.test.ts`'s list) and the tab's
+`sessionStorage` key `dag:sync-work`.
 
 **Out, and why:** hosting it (the api server's own file is [`api.md`](api.md), and whoever wants it
 runs it); billing (the usage ledger and `/metrics` are in place for when it is decided); chunking a
 large file; sharing a vault between accounts; history a person can browse; and real-time co-editing,
 which the file model cannot be.
+
+## A link outlives Settings
+
+Linking a vault — upload, download, merge — can take minutes, and used to be the Sync pane's: closing
+Settings left nothing to say how it went, and an upload's recovery code went with the form (#678,
+decision 5.0). It belongs to the page now. `src/sync/work.ts` is the one link in flight, a module
+store the pane (`startLink`, `useSyncWork`), the sidebar's sync row and `SyncWorkNotice` all read;
+the request to `POST /api/sync/link` is made there, and nothing about it is unmounted with the dialog.
+Pairing, *Sync now*, revoking and unlinking are a moment of work and stay in the pane.
+
+- **The count is the server's.** A link's first run — `First` in `loop.ts` is `upload`, `resync` or
+  `merge` — is the one run whose status carries `progress: {done, total}` (the engine's `onProgress`:
+  every file of a push, every entry of a resync). It is said on the feed at most every 200 ms, its
+  last step always, and the run's end says none. The pane draws it as steps in words with a bar; the
+  sidebar's row says `Uploading… 12 of 28`, from the first moment, linked or not.
+- **The end is said once, where nobody is looking.** The Sync pane holds `useWatchingWork` while it
+  is drawn; a link that ends with no pane watching raises `SyncWorkNotice`'s toast
+  (`data-dag-sync-ended`), `danger` for a failure, with *Show the code* or *Open Sync*. A first run
+  that stopped short (offline, paused, an error) is reported as that (`firstRun` in `status.ts`),
+  though the loop goes on trying. A failure the pane has shown is forgotten when the pane goes, so
+  the next opening is a clean form.
+- **The recovery code is held in memory alone** until it has been typed back in the pane. Until then
+  the sidebar's row says *Save the recovery code*, and no other link starts. A reload loses it, and
+  the next page says so once (the passphrase still opens the vault).
+- **A download or a merge takes the page with it.** It gives the vault the remote's id
+  (`Session.rekeyVault`), whose close says `dag:vault-gone` while the files are still on their way.
+  `leaveGoneVault` reads what `work.ts` keeps in `sessionStorage` (`dag:sync-work`: the kind, the
+  vault it started in and the one it ends in, **never a secret**), and, when the vault gone is the
+  one it started in, waits for the server to open the vault under its new id, and
+  goes there rather than home; the new page watches the vault's status to the end and reports it. An
+  upload the server answers with another id (the id was taken) is not carried this way: the page
+  goes home, and says the recovery code was not shown.
+
+`test/sync-work.test.ts` holds the store, `test/sync-page.test.ts` its words, and
+`e2e/sync.spec.ts` closes Settings under a link and waits for the report.
 
 ## What the server cannot forge
 

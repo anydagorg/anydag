@@ -40,7 +40,10 @@ the app's home).
 - `npm ci` — install (Node ≥ 24.7); it also installs the git hooks.
 - `npm run dev` — Vite + the local server. `npm run desktop:dev` — the Electron app.
 - `npm run checks` — the fast tier: Biome lint and format check, knip, typechecks, the `check:*` contracts, parity, the
-  unit suite. No browser, about half a minute. **Run it before every push**; it is also the pre-commit hook.
+  unit suite with the QA suite's properties (`qa/`, 100 runs on a fixed seed). No browser, about half a minute. **Run it
+  before every push**; it is also the pre-commit hook.
+- `npm run qa` — the QA suite alone; `npm run qa:deep` — 10,000 runs a property on a random seed, the nightly's.
+  `QA_RUNS` and `QA_SEED` replay a run; a counterexample becomes an `it.fails` and an issue (`qa/README.md`).
 - `ANYDAG_CLOUD_BUILD=on|off` and `ANYDAG_CLOUD=on|off` — the build's feature switch (`server/features.ts`,
   see *Feature switches* in `docs/architecture/server.md`): whether the app carries the features that talk to
   an AnyDag server (sync, anonymous logs, feedback). Off unless a build says on — no release does — and the
@@ -49,11 +52,16 @@ the app's home).
 - `npm run e2e:smoke` / `npm run e2e:docker` — the Playwright suite's smoke tier / all of it, in the
   pinned Playwright Docker image, screenshots compared. `npm run e2e:local` is the host browser and
   compares none (see *Gate* below).
+- `npm run core:build` — build the Rust core's binding (`core/`) when `cargo` is there, and say the TypeScript runs when
+  it is not; `npm run core:check` is its `fmt`, `clippy` and `test`. `ANYDAG_CORE=on|off` (unset: on when the binding is
+  beside the bundle) — see [`core.md`](docs/architecture/core.md).
 - `npm run parity` — redraw `docs/PARITY.md` after touching `docs/parity.json`.
 - `npm run openapi` — regenerate `docs/api/*.openapi.json` and their references after changing a route
   of the api server or the local server (`check:openapi` fails until you do; *The OpenAPI document* in
   `api.md`, *The local OpenAPI document* in `server.md`).
 - `node scripts/snapshot.mjs <board>` — render a board and print its diagnostics.
+- `npm run site:pictures` — redraw the landing page's pictures from the showcase vaults, in the Playwright image (`site/README.md`).
+- `npm run site:colours` — write the landing page's colours from the two Paper themes (`check:site-colours` holds them); `npm run site:check` — the page in a browser, by hand (`site/README.md`).
 - `node scripts/bench.mjs [--quick]` — measure memory, CPU and timings on synthetic vaults (`docs/architecture/limits.md`).
 - `node scripts/release-report.mjs <version>` — write and print a stable release's development health report (`docs/metrics/README.md`).
 - `node scripts/visual-review.mjs <pr>` / `--all` — the local, agent-driven visual review of a pull request's chrome, or
@@ -86,6 +94,7 @@ the app's home).
 | `cli/` | `anydag`: arguments, finding the server, commands as op lists | the disk: every read and write is a route |
 | `server/` | the local server: token and `Host` gate, vault store, home and SQLite index, routes, MCP tools, `chat/`, `sync/` | React, the DOM |
 | `desktop/` | the Electron shell: server child, `anydag://`, windows, dialogs, updates | the vault's format |
+| `core/` | the Rust core: `anydag-core` (the vault's walk and listing today, the index, search and sync later) and its napi binding | Node and a JavaScript value (the binding's), what a frontmatter says, the index, ids, the wire |
 | `api/` | the api server: the self-hostable sync server and the wire/crypto protocol shared with the client, plus logs and the feedback relay; `api/openapi/`, the OpenAPI builder every spec shares | a path, a byte of plaintext |
 
 
@@ -120,7 +129,7 @@ One line each; the full account with the defect that found it is in
 - **Opening a vault never writes a byte of it**; an id is minted only when something links the file.
 - **Every write carries a sha1 `base`**; a stale one is a 409 with the text that replaced it.
 - **A board file may be CRLF, mixed, or start with a BOM** (`src/board/eol.ts`): offsets stop short
-  of the `\r`, bodies are LF, and a writer puts back the mark and the line endings it found (#391, #392).
+  of the `\r` and bodies are LF (#391, #392). **What the store writes is LF with no BOM** (`canonical`, #649).
 - **Undo is a version of the file**, not an inverse op. Gestures paint, then commit once.
 - **The board is one round trip stale after a write** — e2e specs wait on the DOM, not only the file.
 - **BlockNote never parses or writes a byte of a note** — `src/note/markdown.ts` (remark) does. See
@@ -132,6 +141,8 @@ One line each; the full account with the defect that found it is in
   a host, filled by streams nobody let go of, froze every request (`desktop/forward.ts`, #123).
 - **A process keeps the memory its V8 heap grew into**, even collected, even a worker thread's after
   it ends: work whose memory must come back runs in a process that exits (the grammar's worker, #279).
+- **The Rust core's listing must equal the TypeScript's to the byte** ([`core.md`](docs/architecture/core.md)): strings
+  compare as UTF-16, a stat is libuv's doubles, and what a frontmatter says is read in TypeScript either way.
 - **The token and the `Host` are the whole security model** — both checked on every API request; a
   browser on `anydag serve` gets the cookie bound to a per-launch secret path (`/s/<secret>/`, #339),
   never on `/`, since a cookie reaches every port; a script that `fetch`es the server needs
@@ -144,6 +155,8 @@ One line each; the full account with the defect that found it is in
   `npm run e2e:docker -- --update-snapshots=all`, read a sample, and commit the images on their own.
 - **Measure flakes at no more workers than the machine has cores.**
 - **The unit suite shares modules between files** (`isolate: false`): put back any global you stub.
+- **A new e2e spec or `qa/` test is a line in the journey map, `scripts/journeys.mjs`, in the same
+  commit**: the pull request and the merge queue select by it (#828), and `test/journeys.test.ts` fails on one of no journey.
 - **A new route, command or MCP tool is a line in `docs/parity.json` in the same commit**; a new local
   route is also a row in `server/schema/`, its body read through `bodyAs` (*The local OpenAPI document*).
 - **`check:skill` holds `skills/anydag/SKILL.md` to the code**; in its *Through MCP* section any
@@ -163,25 +176,30 @@ One line each; the full account with the defect that found it is in
 | tasks, projects, the calendar, time zones | [`tasks-projects-calendar.md`](docs/architecture/tasks-projects-calendar.md) |
 | quizzes · tables · attachments | [`quizzes.md`](docs/architecture/quizzes.md) · [`tables.md`](docs/architecture/tables.md) · [`attachments.md`](docs/architecture/attachments.md) |
 | ids, `dag:` references, embeds, backlinks, wikilinks, `?view=1` | [`references.md`](docs/architecture/references.md) |
+| what a file in a vault means, for a reader or writer that is not this code | [`spec/`](spec/README.md) and its conformance suite |
 | search · the trash · the lock | [`search.md`](docs/architecture/search.md) · [`trash.md`](docs/architecture/trash.md) · [`lock.md`](docs/architecture/lock.md) |
 | the graph view: `/__board/graph`, its fields, the view model | [`graph.md`](docs/architecture/graph.md) |
 | settings and preferences | [`settings.md`](docs/architecture/settings.md) |
 | prompt cards, rewriting a diagram with a model | [`prompt-cards.md`](docs/architecture/prompt-cards.md) |
 | the `anydag` CLI, the MCP server, `docs/parity.json` | [`cli.md`](docs/architecture/cli.md) |
 | the local server, vaults, the token gate | [`server.md`](docs/architecture/server.md) |
+| the Rust core (`core/`), its binding, `ANYDAG_CORE`, the listing in Rust | [`core.md`](docs/architecture/core.md) |
 | the Electron shell, packaging, signing | [`desktop.md`](docs/architecture/desktop.md) |
 | the api server, its features, config and deployment, its OpenAPI document | [`api.md`](docs/architecture/api.md), [`sync.md`](docs/architecture/sync.md) (the client half) |
 | sync (client) | [`sync.md`](docs/architecture/sync.md) |
 | the Assistant (chat) | [`assistant.md`](docs/architecture/assistant.md) |
 | anonymous logs | [`logs.md`](docs/architecture/logs.md) |
 | Send feedback, the feedback relay | [`feedback.md`](docs/architecture/feedback.md) |
+| the QA baseline: the promises, journeys, state machines and properties, and the bar a feature is held to | [`qa/README.md`](qa/README.md), then [`promises.md`](qa/promises.md), [`workflows.md`](qa/workflows.md), [`state-machines.md`](qa/state-machines.md), [`properties.md`](qa/properties.md) |
 | the gate, CI, releases | [`gate-and-releases.md`](docs/architecture/gate-and-releases.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), `docs/RELEASING.md` |
 | the development health report per release | [`docs/metrics/README.md`](docs/metrics/README.md), `scripts/release-report.mjs` |
 | resource use, limits, `scripts/bench.mjs` and its nightly guards | [`limits.md`](docs/architecture/limits.md) |
 
 Section names in italics inside those files (*Picking a node*, *The time zone*) are listed with their
 file in the index at the foot of [`docs/architecture/README.md`](docs/architecture/README.md).
-Other reference material: `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
+Other reference material: [`spec/`](spec/README.md) (the file formats as a versioned, descriptive spec,
+with a language-neutral conformance suite that `test/spec-conformance.test.ts` holds to the parsers, and
+`test/spec-grammars.test.ts` to the fourteen grammars: a change to how a file or a fence reads or writes is a change to it), `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
 card's system prompt), `docs/parity.json` and `docs/PARITY.md`, `skills/anydag/` (the agent skill),
 `icons/README.md`, `desktop/README.md`, `site/README.md` (the landing page at anydag.com).
 
@@ -189,7 +207,7 @@ card's system prompt), `docs/parity.json` and `docs/PARITY.md`, `skills/anydag/`
 
 The pre-commit hook first runs `scripts/secrets.sh` (gitleaks over the staged change; CI's `secrets`
 job and the nightly run it too). `npm run checks` is the fast tier (Biome lint and format check, knip, typecheck of all three tsconfigs, `check:version`,
-`check:case`, `check:theme`, `check:literals`, `check:icons`, `check:skill`, `check:design`, `check:openapi`,
+`check:case`, `check:theme`, `check:literals`, `check:icons`, `check:skill`, `check:design`, `check:states`, `check:site-colours`, `check:openapi`,
 `check:duplication`, `check:complexity`, `test/parity.test.ts`, vitest). It needs no browser and is the pre-commit hook. Pre-push runs `npm run lint:promises` and the
 store's contracts over a watched vault (about 30 s, the two checks only CI used to run). The
 Playwright suite is the slow tier and runs in the pinned Docker image, locally (`npm run e2e:docker`)
@@ -201,7 +219,8 @@ a push); `ANYDAG_PREPUSH_E2E=1 git push` runs a pull request's selection before 
 
 Only pick up an issue labelled `status: ready`; branch from `develop` as `feat/<issue>-<slug>`,
 `fix/…`, `docs/…` and so on; open the PR against `develop` with a Conventional Commits title and
-`Closes #<issue>`. When it is green, label it `queue`: the merge queue lands it
-(*The merge queue* in `gate-and-releases.md`); never merge it or update it from `develop` yourself.
+`Closes #<issue>`. When it is green, add it to GitHub's merge queue (`gh pr merge <n> --auto`): the
+queue lands it (*The merge queue* in `gate-and-releases.md`); never merge it around the queue or
+update a queued branch from `develop` yourself.
 Never commit to `main` or `develop` directly. The full rules are in
 [`AGENTS.md`](AGENTS.md) (short) and [`CONTRIBUTING.md`](CONTRIBUTING.md) (complete).

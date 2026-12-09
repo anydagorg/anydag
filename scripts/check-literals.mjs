@@ -139,8 +139,78 @@ const STRUCTURAL = {
   "border-radius": /^(?:0|inherit|initial|unset|50%)$/,
   "box-shadow": /^(?:none|inherit|initial|unset)$/, // and see `isRing` below
   "z-index": /^(?:auto|-?\d)$/,
-  transition: /^(?:none|inherit|initial|unset)$|^(?:(?!\d*\.?\d+m?s\b).)*$/,
+  transition: /^(?:none|inherit|initial|unset)$/,
 };
+/* A transition and an animation read a movement name, never a number typed beside one: the two
+   arrival durations are `--dag-ui-motion-fast`/`-base`, the one easing is `-ease`, and the periods
+   that are not arrivals are the six chrome-local names in `24-motion.css` (#682, #733). Only those are
+   allowed — a `var(--motion-…)` is not a licence to add a third duration under another name — and
+   the declaration itself is checked against its value. */
+const MOTION_PART = "src/styles/chrome/24-motion.css";
+const PERIODS = {
+  "--motion-spin": "0.9s",
+  "--motion-spin-sync": "1.2s",
+  "--motion-saved": "1.5s",
+  "--motion-shake": "0.32s",
+  "--motion-fresh": "1.6s",
+  "--motion-turn": "2.4s",
+};
+const MOTION = new Set([
+  "var(--dag-ui-motion-fast)",
+  "var(--dag-ui-motion-base)",
+  "var(--dag-ui-motion-ease)",
+  ...Object.keys(PERIODS).map((name) => `var(${name})`),
+]);
+const MOTION_REF = /var\(--[a-z0-9-]+\)/gi;
+const TYPES_TIME = /\b\d*\.?\d+m?s\b/;
+const MOTION_DECL = /(--motion-[a-z0-9-]+)\s*:\s*([^;{}]+)/g;
+const MOTION_PROPS =
+  /(?<![\w-])(transition|transition-duration|transition-delay|animation|animation-duration|animation-delay)\s*:\s*([^;{}]+)/g;
+
+/* A declared `--motion-*` is one of the six, in `24-motion.css`, with the value the chrome already
+   used. Anything else is a third duration under a new name, the hole the old check left open. The
+   scan covers every stylesheet under `src/styles`, not only the chrome's: the diagram surface may
+   not declare one either. */
+for (const file of walk("src/styles", (name) => name.endsWith(".css"))) {
+  const text = strip(fs.readFileSync(path.join(root, file), "utf8"), ".css");
+  for (const m of text.matchAll(MOTION_DECL)) {
+    const name = m[1];
+    const value = m[2].trim().replace(/\s*!important$/, "");
+    const line = text.slice(0, m.index).split("\n").length;
+    if (!(name in PERIODS)) {
+      findings.push({ file, line, what: "a motion name", text: `${name} is not one of the six periods` });
+    } else if (file !== MOTION_PART) {
+      findings.push({ file, line, what: "a motion name", text: `${name} is declared outside ${MOTION_PART}` });
+    } else if (value !== PERIODS[name]) {
+      findings.push({ file, line, what: "a motion name", text: `${name} is ${PERIODS[name]} — got ${value}` });
+    }
+  }
+}
+
+/* Every time-bearing declaration reads one of those names and types no time. The longhands are read
+   too: a scan of the shorthands alone never saw `transition-duration: 300ms`. */
+for (const file of CHROME_PARTS) {
+  const text = strip(fs.readFileSync(path.join(root, file), "utf8"), ".css");
+  for (const m of text.matchAll(MOTION_PROPS)) {
+    const value = m[2].trim().replace(/\s*!important$/, "");
+    if (STRUCTURAL.transition.test(value)) continue;
+    const line = text.slice(0, m.index).split("\n").length;
+    const refs = [...value.matchAll(MOTION_REF)].map((ref) => ref[0]);
+    const unknown = refs.filter((ref) => !MOTION.has(ref));
+    if (unknown.length) {
+      findings.push({
+        file,
+        line,
+        what: "a motion value",
+        text: `${m[1]}: ${value} — ${unknown.join(", ")} is not a motion name`,
+      });
+    } else if (TYPES_TIME.test(value)) {
+      findings.push({ file, line, what: "a motion value", text: `${m[1]}: ${value} — types a time` });
+    } else if (refs.length === 0) {
+      findings.push({ file, line, what: "a motion value", text: `${m[1]}: ${value} — reads no motion name` });
+    }
+  }
+}
 /* A shadow part that is not elevation: the focus rings (`--focus-ring*` are built from `--dag-ui-focus-*`),
    an inset shadow, and a ring or a bar, which has no blur (`0 0 0 2px accentSoft`, `0 2px 0 accent`). */
 const isRing = (v) => {
@@ -165,15 +235,12 @@ const isRing = (v) => {
 };
 const chromeCounts = Object.fromEntries(Object.keys(STRUCTURAL).map((k) => [k, 0]));
 const chromeText = CHROME_PARTS.map((f) => strip(fs.readFileSync(path.join(root, f), "utf8"), ".css")).join("\n");
-for (const m of chromeText.matchAll(
-  /(?<![\w-])(font-size|border-radius|box-shadow|z-index|transition|animation)\s*:\s*([^;{}]+)/g,
-)) {
-  const prop = m[1] === "animation" ? "transition" : m[1];
+for (const m of chromeText.matchAll(/(?<![\w-])(font-size|border-radius|box-shadow|z-index)\s*:\s*([^;{}]+)/g)) {
   const value = m[2].trim().replace(/\s*!important$/, "");
   if (value.includes("var(--dag-ui-") || value.includes("var(--chrome-")) continue;
-  if (STRUCTURAL[prop].test(value)) continue;
-  if (prop === "box-shadow" && isRing(value)) continue;
-  chromeCounts[prop] += 1;
+  if (STRUCTURAL[m[1]].test(value)) continue;
+  if (m[1] === "box-shadow" && isRing(value)) continue;
+  chromeCounts[m[1]] += 1;
 }
 const chromeAllowed = JSON.parse(fs.readFileSync(path.join(root, CHROME_ALLOW), "utf8"));
 const lowered = [];
@@ -274,5 +341,113 @@ if (mutedFindings.length) {
   process.exit(1);
 }
 
+/* 6. A row is a size (#663). The lists below are every list the chrome draws today, and a row's
+      height in any of them reads `--chrome-row-list` or `--chrome-row-sidebar` (the theme's
+      `ui.row.*` at the person's Text size), the sidebar's `--sidebar-row`, which is the second, or
+      `--dag-ui-control-touch` under 720px: never a number, which is how a task came to be 39px and
+      the sidebar 30 with nothing saying either. A row is named by its class, or by its class in a
+      context when the class alone is also something else (the calendar's kind is a chip on the
+      page and a row in its menu). A new list adds its row here. */
+const CHROME_ROWS = [
+  /* Sidebar rows, and a menu's, which are the same row on a raised card. */
+  ".dag-sidebar__row",
+  ".dag-sidebar__act",
+  ".dag-sidebar__line--ask",
+  ".dag-sidebar__filter-row",
+  ".dag-sidebar__filter-all",
+  ".dag-vault__item",
+  ".dag-more__item",
+  ".dag-tagedit__opt",
+  ".dag-calendar__display .dag-calendar__kind",
+  ".dag-modelpicker__option",
+  ".dag-board",
+  /* List rows: a task, a result, a file on Home, a line in the Trash, and the one they are (#664). */
+  ".dag-listrow",
+  ".dag-tasks__row",
+  ".dag-tasks-new__row",
+  ".dag-home__row",
+  ".dag-trash__row",
+  ".dag-quizzes__row",
+  /* Find and run's rows (#676): list rows, laid out by the field. */
+  ".dag-find__row",
+  /* A property line in Details (#670): `--chrome-row-prop`. */
+  ".dag-propline",
+  /* A day's rows on the Calendar (#742): a sidebar row in a week's column, a list row in a line. */
+  ".dag-cal-row",
+];
+/** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
+const bare = (selector) =>
+  selector
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/::?[a-z-]+(?:\((?:[^()]|\([^()]*\))*\))?/g, "")
+    .replace(/\s*([>+~])\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+/** True when one selector of a list draws one of the rows: its last compound carries the row's class. */
+const drawsRow = (selector, row) => {
+  /* A pseudo-element is a box of its own (a rule drawn above a row), not the row. */
+  if (/::|:(?:before|after)\b/.test(selector)) return false;
+  const words = bare(selector).split(" ");
+  const subject = words.at(-1)?.match(/\.[\w-]+/g) ?? [];
+  const need = row.split(" ");
+  if (!subject.includes(need.at(-1))) return false;
+  /* A row named in a context: each word before it is somewhere before the subject, in order. */
+  let at = 0;
+  for (const word of need.slice(0, -1)) {
+    const found = words.slice(at, -1).findIndex((w) => (w.match(/\.[\w-]+/g) ?? []).includes(word));
+    if (found === -1) return false;
+    at += found + 1;
+  }
+  return true;
+};
+/** A length typed into a value, once every `var(…)` in it (nested or not) is taken out. */
+const typesLength = (value) => {
+  let v = value;
+  for (let last = ""; last !== v; ) {
+    last = v;
+    v = v.replace(/var\([^()]*\)/g, "");
+  }
+  return /(?<![\w-])\d*\.?\d+(?:px|r?em|vh|%)/.test(v);
+};
+const rowFindings = [];
+const rowSeen = new Set();
+for (const part of CHROME_PARTS) {
+  for (const rule of cssRules(fs.readFileSync(path.join(root, part), "utf8"))) {
+    if (rule.selector.startsWith("@")) continue;
+    const rows = CHROME_ROWS.filter((row) => rule.selector.split(",").some((s) => drawsRow(s, row)));
+    if (!rows.length) continue;
+    for (const row of rows) rowSeen.add(row);
+    for (const m of rule.decls.matchAll(/(?<![\w-])((?:min-)?height)\s*:\s*([^;]+)/g)) {
+      if (typesLength(m[2]))
+        rowFindings.push({
+          file: part,
+          line: rule.line,
+          what: `a row's ${m[1]}`,
+          text: `${rule.selector} { ${m[1]}: ${m[2].trim()} }`,
+        });
+    }
+  }
+}
+for (const row of CHROME_ROWS.filter((r) => !rowSeen.has(r)))
+  rowFindings.push({
+    file: "scripts/check-literals.mjs",
+    line: 0,
+    what: "stale row",
+    text: `${row} is drawn by no rule in chrome/`,
+  });
+if (rowFindings.length) {
+  console.error(`${rowFindings.length} row height(s) typed in the chrome:\n`);
+  let last = "";
+  for (const f of rowFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+    if (f.file !== last) console.error(`  ${f.file}`), (last = f.file);
+    console.error(`    ${String(f.line).padStart(4)}  ${f.what.padEnd(18)} ${f.text}`);
+  }
+  console.error(
+    "\nA row is var(--chrome-row-list) or var(--chrome-row-sidebar), and var(--dag-ui-control-touch) under 720px (DESIGN.md, *Space*).",
+  );
+  process.exit(1);
+}
+
 console.log("ok: no hardcoded colours, lengths or svg style values on the diagram surface");
 console.log("ok: no muted text in the chrome outside the allowlist");
+console.log(`ok: the ${CHROME_ROWS.length} rows of the chrome's lists read a row size`);

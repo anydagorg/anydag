@@ -1,0 +1,15 @@
+{
+  "about": "An insert with no `after` goes at the end, one blank line after the last block, the id first.",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "new",
+          "x": 1
+        },
+        "body": "appended"
+      }
+    }
+  ]
+}

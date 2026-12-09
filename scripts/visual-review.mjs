@@ -10,8 +10,8 @@
  *
  * The pixel comparison in CI stays the gate: it catches a change nobody meant. This is for the
  * change somebody did mean — a baseline regenerated and committed, a new surface — which passes every
- * check whether it looks right or not. It runs **locally, not in CI**, the way the merge queue does
- * (`scripts/merge-queue.mjs`): no workflow runs an agent and no secret is needed. The driver is the
+ * check whether it looks right or not. It runs **locally, not in CI**: no workflow runs an agent
+ * and no secret is needed. The driver is the
  * `visual-review` skill (`.claude/skills/visual-review/SKILL.md`), in the maintainer's own Claude
  * Code or OpenCode, and this script does everything that is not judgement:
  *
@@ -43,6 +43,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { compare, decode, encode } from "./lib/png.mjs";
+import { lock } from "./lib/lock.mjs";
 
 /** The paths whose change can change how the chrome looks: a pull request touching none is skipped. */
 export const CHROME = [
@@ -128,9 +129,10 @@ export function checkReview(review, surfaces) {
 /** `surfaces--settings-tags-paper-dark` → `Settings tags · dark` — what a person calls it. */
 export function label(name) {
   const [, rest = name] = name.split("--");
-  const dark = rest.endsWith("-paper-dark");
-  const bare = rest.replace(/-(paper-dark|paper|neutral)$/, "");
-  const theme = dark ? "dark" : rest.endsWith("-neutral") ? "neutral" : "light";
+  const neutralDark = rest.endsWith("-neutral-dark");
+  const dark = neutralDark || rest.endsWith("-paper-dark");
+  const bare = rest.replace(/-(neutral-dark|paper-dark|paper|neutral)$/, "");
+  const theme = neutralDark ? "neutral dark" : dark ? "dark" : rest.endsWith("-neutral") ? "neutral" : "light";
   const words = bare.replace(/-/g, " ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)} · ${theme}`;
 }
@@ -239,19 +241,8 @@ function stateDir() {
   return dir;
 }
 
-function lock() {
-  const file = path.join(stateDir(), "lock");
-  try {
-    const pid = Number(fs.readFileSync(file, "utf8"));
-    process.kill(pid, 0);
-    say(`already running (pid ${pid})`);
-    process.exit(1);
-  } catch {
-    /* no lock, or its runner is gone */
-  }
-  fs.writeFileSync(file, String(process.pid));
-  process.on("exit", () => fs.rmSync(file, { force: true }));
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130));
+function takeLock() {
+  lock(path.join(stateDir(), "lock"), say);
 }
 
 /* ── Capture ────────────────────────────────────────────────────────────────────────────────── */
@@ -336,7 +327,7 @@ function capture(n, { fresh }) {
       return summary(kept, manifestPath);
     }
   }
-  lock();
+  takeLock();
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const failed = [];
@@ -398,7 +389,7 @@ function audit(ref) {
   if (remote === "origin" && branch.length) git(["fetch", "--quiet", "origin", branch.join("/")]);
   const sha = git(["rev-parse", `${ref}^{commit}`]);
   const dir = path.join(stateDir(), `audit-${new Date().toISOString().slice(0, 10)}-${sha.slice(0, 7)}`);
-  lock();
+  takeLock();
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const after = render(worktree("head", sha), path.join(dir, "after"), "after");

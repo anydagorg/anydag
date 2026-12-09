@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findFile, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
+import { holdFirstPut, renameRow, writesOf } from "./moves";
 import { newFile, openSidebar } from "./sidebar";
+import { frontTitle } from "./more";
 
 /**
  * Notes: a second kind of file beside the boards, written in a block editor.
@@ -77,7 +79,9 @@ async function endOf(page: Page, text: string) {
   await page.keyboard.press("End");
 }
 
-test("typing rewrites the block it is in and leaves every other byte alone", { tag: "@smoke" }, async ({ page }) => {
+test("typing rewrites the block it is in and leaves every other byte alone", { tag: ["@smoke", "@J-NOTES"] }, async ({
+  page,
+}) => {
   await open(page);
   await endOf(page, "The second paragraph.");
   await page.keyboard.type(" Typed by a person.");
@@ -249,14 +253,10 @@ test("empty lines made between two paragraphs are still there after leaving the 
   const lines = "The first paragraph.\n\n&nbsp;\n\n&nbsp;\n\n&nbsp;\n\nThe second paragraph.\n";
   await expect.poll(read, { timeout: 5_000 }).toBe(lines);
 
-  /* Another note, from the list, and back the same way. */
-  await openBoards(page);
-  await page.fill(".dag-panel__input", name);
-  await page.locator(`[data-dag-note="${name}-other"]`).click();
+  /* Another note, from find and run, and back the same way. */
+  await findFile(page, `${name}-other`);
   await expect(block(page, "Another note.")).toBeVisible();
-  await openBoards(page);
-  await page.fill(".dag-panel__input", name);
-  await page.locator(`[data-dag-note="${name}"]`).click();
+  await findFile(page, name);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   await expect(block(page, "The second paragraph.")).toBeVisible();
   await expect(blocks).toHaveCount(5);
@@ -276,6 +276,23 @@ test("a note another tool wrote with several blank lines opens as its paragraphs
   /* Blank lines are one break in Markdown, so they open as one, as every other page draws them. */
   await expect(page.locator(".bn-block-outer")).toHaveCount(3);
   await block(page, "The second paragraph.").click();
+  await page.waitForTimeout(800);
+  await page.goto("about:blank");
+  await page.waitForTimeout(400);
+  expect(read()).toBe(md);
+  expect(fs.statSync(file).mtimeMs).toBe(before);
+});
+
+test("a note whose properties were all removed opens with the text under an empty block", async ({ page }) => {
+  /* Obsidian leaves `---\n---` when a note's last property goes. The reader used to run to the next
+     `---` rule in the body, so the heading and the line above the rule were frontmatter, off screen. */
+  const md = "---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore text after the rule.\n";
+  fs.writeFileSync(file, md);
+  const before = fs.statSync(file).mtimeMs;
+  await open(page);
+  await expect(block(page, "Meeting")).toBeVisible();
+  await expect(block(page, "Agenda: budget")).toBeVisible();
+  await expect(block(page, "More text after the rule.")).toBeVisible();
   await page.waitForTimeout(800);
   await page.goto("about:blank");
   await page.waitForTimeout(400);
@@ -398,6 +415,44 @@ test("an outside write to a note of one paragraph lands, and leaving does not pu
   expect(read()).toBe("---\ntitle: One line\n---\nWritten elsewhere.\n\nAnd a second.\n");
 });
 
+test("of two outside writes close together, the newer stays on the page when the older one's read answers last (#1002)", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(block(page, "The last paragraph.")).toBeVisible();
+  /* The page's reads of the first write are answered only once the second write is on the page. */
+  let release = () => {};
+  const released = new Promise<void>((r) => (release = r));
+  let holding = true;
+  let held = 0;
+  const answered: Promise<unknown>[] = [];
+  await page.route(
+    (url) => url.pathname === "/__board/get" && url.searchParams.get("name") === name,
+    async (route) => {
+      if (!holding) return route.continue();
+      held++;
+      const res = await route.fetch();
+      const body = await res.text();
+      await released;
+      answered.push(route.fulfill({ response: res, body }));
+    },
+  );
+  fs.writeFileSync(file, read().replace("The last paragraph.", "The last paragraph, first."));
+  await expect.poll(() => held).toBeGreaterThan(0);
+  /* Long enough for a second reader of the same change to have asked too. */
+  await page.waitForTimeout(300);
+  holding = false;
+  fs.writeFileSync(file, read().replace("The last paragraph, first.", "The last paragraph, second."));
+  await expect(block(page, "The last paragraph, second.")).toBeVisible({ timeout: 10_000 });
+  release();
+  await expect.poll(() => answered.length).toBe(held);
+  await Promise.all(answered);
+  /* The answers have been handled once the page has drawn two frames after them. */
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(block(page, "The last paragraph, second.")).toBeVisible();
+  await expect(page.locator(".bn-block-content", { hasText: "The last paragraph, first." })).toHaveCount(0);
+});
+
 test("two writers on different blocks are merged", { tag: "@smoke" }, async ({ page }) => {
   await open(page);
   await endOf(page, "The second paragraph.");
@@ -411,6 +466,60 @@ test("two writers on different blocks are merged", { tag: "@smoke" }, async ({ p
   await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
   /* The 409 is the answer this check is about, and Chromium logs any 4xx in its own words. */
   problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("what is typed while a save that merges is out is kept, and saved next (#884)", async ({ page }) => {
+  await open(page);
+  /* The first save is held open, and the file is written elsewhere on another block meanwhile: it is
+     answered 409, merged, and written again while the person goes on typing. */
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  let out = false;
+  await page.route("**/__board/put?*", async (route) => {
+    if (out) return route.fallback();
+    out = true;
+    fs.writeFileSync(file, NOTE.replace("The last paragraph.", "Theirs."));
+    await held;
+    await route.fallback();
+  });
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Mine.");
+  await expect.poll(() => out, { timeout: 5_000 }).toBe(true);
+  await page.keyboard.type(" More.");
+  release();
+  const both = NOTE.replace("The second paragraph.", "The second paragraph. Mine. More.").replace(
+    "The last paragraph.",
+    "Theirs.",
+  );
+  await expect.poll(read, { timeout: 10_000 }).toBe(both);
+  await expect(block(page, "The second paragraph. Mine. More.")).toBeVisible();
+  await expect(block(page, "Theirs.")).toBeVisible();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("an outside write after a refused save keeps what was typed, and saves both (#887)", async ({ page }) => {
+  await open(page);
+  /* The first save is refused for good (413 is not retried); the file is then written elsewhere on
+     another block. The page holds text no save wrote, so it saves over the write, merged. */
+  let refused = false;
+  await page.route("**/__board/put?*", async (route) => {
+    if (refused) return route.fallback();
+    refused = true;
+    await route.fulfill({ status: 413, contentType: "application/json", body: '{"error":"too large"}' });
+  });
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Mine.");
+  await expect.poll(() => refused, { timeout: 5_000 }).toBe(true);
+  expect(read()).toBe(NOTE);
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "Theirs."));
+  const both = NOTE.replace("The second paragraph.", "The second paragraph. Mine.").replace("The last paragraph.", "Theirs.");
+  await expect.poll(read, { timeout: 10_000 }).toBe(both);
+  await expect(block(page, "The second paragraph. Mine.")).toBeVisible();
+  await expect(block(page, "Theirs.")).toBeVisible();
+  problems = problems.filter((p) => !/status of (409|413)/.test(p));
 });
 
 test("two writers on the same block are asked, and 'use theirs' takes theirs", async ({ page }) => {
@@ -428,23 +537,106 @@ test("two writers on the same block are asked, and 'use theirs' takes theirs", a
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
-test("the list shows a note beside the boards, and opens either", async ({ page }) => {
+/** A conflict on the last paragraph, then the file written again while the question stands, read by the page. */
+async function writtenWhileAsked(page: Page, again: string): Promise<void> {
   await open(page);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("A note");
-  await openBoards(page);
-  const row = page.locator(`[data-dag-note="${name}"]`);
-  await expect(row).toHaveAttribute("aria-current", "true");
-  await page.fill(".dag-panel__input", name);
-  await expect(page.locator("[data-dag-note]")).toHaveCount(1);
-  await page.fill(".dag-panel__input", "");
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "The last paragraph, theirs."));
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  const reread = page.waitForResponse((r) => r.url().includes("/__board/get?"), { timeout: 10_000 });
+  fs.writeFileSync(file, again);
+  await reread;
+  /* The person's text is still what the editor holds, and the question still stands. */
+  await expect(block(page, "The last paragraph. Mine.")).toBeVisible();
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible();
+}
+
+test("an outside write while a note asks keeps the person's text, and 'keep mine' writes it over the newest file (#588)", async ({
+  page,
+}) => {
+  const again = NOTE.replace("The last paragraph.", "The last paragraph, theirs again.");
+  await writtenWhileAsked(page, again);
+  await page.locator("[data-dag-note-keep]").click();
+  await expect.poll(read, { timeout: 10_000 }).toBe(NOTE.replace("The last paragraph.", "The last paragraph. Mine."));
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("an outside write while a note asks is what 'use theirs' takes (#588, F-16)", async ({ page }) => {
+  const again = NOTE.replace("The last paragraph.", "The last paragraph, theirs again.");
+  await writtenWhileAsked(page, again);
+  await page.locator("[data-dag-note-theirs]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  await expect(block(page, "The last paragraph, theirs again.")).toBeVisible();
+  expect(read()).toBe(again);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("a note left while it asks keep mine or use theirs keeps the text, says so, and asks again when opened (#923)", async ({
+  page,
+}) => {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  const theirs = NOTE.replace("The last paragraph.", "The last paragraph, theirs.");
+  fs.writeFileSync(file, theirs);
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  /* Another file in the same tab: the note's page goes, with the question unanswered. */
+  await findFile(page, "demo");
+  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  const notice = page.locator(`[data-dag-unsaved="${name}"]`);
+  await expect(notice).toBeVisible();
+  expect(read()).toBe(theirs);
+  /* Opened again, the text is back and meets the other writer's change again: the page asks. */
+  await notice.locator("[data-dag-unsaved-open]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  await expect(notice).toHaveCount(0);
+  await page.locator("[data-dag-note-keep]").click();
+  await expect.poll(read, { timeout: 10_000 }).toContain("The last paragraph. Mine.");
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("a note whose save was refused, its window closed, offers what was typed the next time and saves it (#923)", async ({
+  page,
+}) => {
+  await page.route("**/__board/put?*", (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "refused" }) }),
+  );
+  await open(page);
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Kept.");
+  await expect(page.locator("[data-dag-note-failed]")).toBeVisible({ timeout: 10_000 });
+  /* The window goes — a new page load is the same `pagehide` — with the save still refused. (The
+     `keepalive` write sent as it goes is not the page's any more, and a route does not see it: the
+     file may hold the text already, and the notice is said either way.) */
+  await page.goto("/?board=demo");
+  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  const notice = page.locator(`[data-dag-unsaved="${name}"]`);
+  await expect(notice).toBeVisible();
+  await page.unroute("**/__board/put?*");
+  await notice.locator("[data-dag-unsaved-open]").click();
+  await expect.poll(read, { timeout: 10_000 }).toBe(NOTE.replace("The second paragraph.", "The second paragraph. Kept."));
+  await expect(notice).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 400/.test(p));
+});
+
+test("find and run lists a note beside the boards, and opens either", async ({ page }) => {
+  await open(page);
+  await expect(frontTitle(page)).toHaveText("A note");
+  const input = await findIn(page, name);
+  const row = page.locator(`[data-dag-find-file="${name}"]`);
+  await expect(row).toHaveCount(1);
+  await expect(row.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-current", "true");
   /* From a note to a board: a different page altogether, with the canvas back. */
-  await page.locator('[data-dag-board="demo"]').click();
+  await input.fill("demo");
+  await page.locator('[data-dag-find-file="demo"]').click();
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   await expect(page.locator(".dag-viewport")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("note")).toBeNull();
-  /* And back, from the board's own list. */
-  await openBoards(page);
-  await page.locator(`[data-dag-note="${name}"]`).click();
+  /* And back, from the same field. */
+  await findFile(page, name);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   expect(new URL(page.url()).searchParams.get("board")).toBeNull();
   await expect(block(page, "The second paragraph.")).toBeVisible();
@@ -497,7 +689,7 @@ test("New note makes one, opens it, and names it in its own title", { tag: "@smo
   await expect
     .poll(() => fs.existsSync(created) && fs.readFileSync(created, "utf8"), { timeout: 5_000 })
     .toMatch(/^---\nid: [0-9a-z]{10}\n---\n$/);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(`${name}-new`);
+  await expect(frontTitle(page)).toHaveText(`${name}-new`);
 });
 
 test("the title at the top of a note is its name, and the editor stays up while the file follows it", async ({ page }, info) => {
@@ -525,7 +717,7 @@ test("the title at the top of a note is its name, and the editor stays up while 
   expect(text).toContain("The first paragraph, wrapped at a column\nthe way every file here is wrapped, with _underscores_.");
   expect(fs.existsSync(file)).toBe(false);
   expect(await page.evaluate(() => (document.querySelector(".bn-editor") as HTMLElement & { dagMark?: number }).dagMark)).toBe(1);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(named);
+  await expect(frontTitle(page)).toHaveText(named);
   await expect(page.locator("[data-dag-note-conflict], [data-dag-note-failed]")).toHaveCount(0);
 });
 
@@ -589,17 +781,141 @@ test("renaming the open note from the sidebar follows it, and deleting it leaves
   await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 10_000 });
 });
 
-test("space O opens the list while the caret is not in the text, and is a space while it is", async ({ page }) => {
+/*
+ * #607: the open note renamed or moved from the sidebar. The page is keyed by name, so it used to
+ * remount under the new one, and whatever it held — a save in flight, one waiting on its retry, a
+ * question not answered — went to the old name, which answered 404, or was dropped.
+ */
+
+test("a save in flight when the open note is renamed from the sidebar lands in the renamed file (#607)", async ({ page }) => {
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Typed before the rename.");
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, `${name}-renamed`);
+  /* A fix that saves first is waiting on the held request. */
+  await page.waitForTimeout(500);
+  put.release();
+
+  const renamed = path.join(DIR, `${name}-renamed.note.md`);
+  made.push(renamed);
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("Typed before the rename.");
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${name}-renamed`);
+  /* The page kept its editor and holds the text, and what is typed next goes to the new name. */
+  await endOf(page, "Typed before the rename.");
+  await page.keyboard.type(" And after.");
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("Typed before the rename. And after.");
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a save waiting on its retry when the open note is moved into a folder goes to the moved file (#607)", async ({ page }) => {
+  const folder = `${name}-dir`;
+  fs.mkdirSync(path.join(DIR, folder), { recursive: true });
+  const writes = writesOf(page);
+  /* The old name never takes a save: one waiting on its retry must not end there, or nowhere. */
+  let refused = 0;
+  await page.route("**/__board/put?*", (route) =>
+    new URL(route.request().url()).searchParams.get("name") === name
+      ? (refused++, route.fulfill({ status: 503, body: "restarting" }))
+      : route.fallback(),
+  );
+  try {
+    await open(page);
+    await endOf(page, "The last paragraph.");
+    await page.keyboard.type(" Kept through the move.");
+    await expect(page.locator("[data-dag-note-failed]")).toBeVisible();
+
+    await openSidebar(page);
+    await clickOnHover(page, `[data-dag-sidebar-file="${name}"]`, `[data-dag-sidebar-more="${name}"]`);
+    await page.locator('[data-dag-sidebar-menu-item="move"]').click();
+    await page.locator("[data-dag-sidebar-move-to]").selectOption(folder);
+
+    const moved = path.join(DIR, folder, `${name}.note.md`);
+    await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+    await expect
+      .poll(() => fs.readFileSync(moved, "utf8"), { timeout: 20_000 })
+      .toContain("The last paragraph. Kept through the move.");
+    expect(fs.readFileSync(moved, "utf8")).toBe(
+      NOTE.replace("The last paragraph.", "The last paragraph. Kept through the move."),
+    );
+    await expect(page.locator("[data-dag-note-failed]")).toHaveCount(0);
+    expect(refused).toBeGreaterThan(0);
+    expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+  } finally {
+    fs.rmSync(path.join(DIR, folder), { recursive: true, force: true });
+  }
+  problems = problems.filter((p) => !/status of 503/.test(p));
+});
+
+test("a save in flight when the open note's folder is renamed from the sidebar lands in the note's new place (#607)", async ({
+  page,
+}) => {
+  const folder = `${name}-dir`;
+  const inner = `${folder}/inner`;
+  fs.mkdirSync(path.join(DIR, folder), { recursive: true });
+  fs.writeFileSync(path.join(DIR, folder, "inner.note.md"), NOTE);
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  try {
+    await open(page, inner);
+    await endOf(page, "The last paragraph.");
+    await page.keyboard.type(" Typed before the folder moved.");
+    await put.sent;
+
+    await renameRow(page, `[data-dag-sidebar-folder="${folder}"]`, folder, `${folder}-renamed`);
+    await page.waitForTimeout(500);
+    put.release();
+
+    const moved = path.join(DIR, `${folder}-renamed`, "inner.note.md");
+    await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain("Typed before the folder moved.");
+    await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${folder}-renamed/inner`);
+    expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${inner}`);
+  } finally {
+    fs.rmSync(path.join(DIR, folder), { recursive: true, force: true });
+    fs.rmSync(path.join(DIR, `${folder}-renamed`), { recursive: true, force: true });
+  }
+});
+
+test("a question not answered when the open note is renamed from the sidebar is still asked, and 'keep mine' writes the renamed file (#607)", async ({
+  page,
+}) => {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "The last paragraph, theirs."));
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, `${name}-renamed`);
+  const renamed = path.join(DIR, `${name}-renamed.note.md`);
+  made.push(renamed);
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${name}-renamed`);
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible();
+  await expect(block(page, "The last paragraph. Mine.")).toBeVisible();
+
+  await page.locator("[data-dag-note-keep]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("The last paragraph. Mine.");
+  expect(fs.existsSync(file)).toBe(false);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("space O opens find and run while the caret is not in the text, and is a space while it is", async ({ page }) => {
   await open(page);
   await endOf(page, "The second paragraph.");
   await page.keyboard.type(" o");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
   await expect.poll(read, { timeout: 5_000 }).toContain("The second paragraph. o");
   /* Out of the text: a press on the margin beside the page. */
   await page.mouse.click(20, 600);
   await page.keyboard.press(" ");
   await page.keyboard.press("o");
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
 });
 
 /*
@@ -607,7 +923,7 @@ test("space O opens the list while the caret is not in the text, and is a space 
  * as Notion puts a page's properties under its name.
  */
 test("a task's title has Untitled as its placeholder, and its properties are beside it or under it", async ({ page }) => {
-  fs.writeFileSync(file, "---\ntitle: Untitled\nstatus: todo\n---\n");
+  fs.writeFileSync(file, "---\ntitle: Untitled\nkind: task\nstate: todo\n---\n");
   await open(page);
   const title = page.locator("textarea[data-dag-note-title]");
   await expect(title).toHaveValue("");
@@ -652,7 +968,7 @@ test("a snapshot draws the note read-only, with no editor", async ({ page }) => 
   await expect(page.locator("[data-dag-note-title]")).toHaveCount(0);
   await expect(page.locator(".dag-note-view__page.dag-md h1")).toHaveText("The plan");
   await expect(page.locator(".bn-editor")).toHaveCount(0);
-  await expect(page.locator(".dag-toolbar")).toHaveCount(0);
+  await expect(page.locator("[data-dag-pageheader]")).toHaveCount(0);
 });
 
 test("with nothing open, the welcome card starts a note", async ({ page }) => {
@@ -672,4 +988,80 @@ test("with nothing open, the welcome card starts a note", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(title).not.toBeFocused();
   expect(fs.readFileSync(path.join(DIR, `${made_}.md`), "utf8")).toMatch(/^---\nid: [0-9a-z]{10}\n---\n$/);
+});
+
+/* #853: a note sent to the trash from elsewhere is a problem — the alert role, a ×, a next step —
+   and what is on screen stays, so the next step can keep it. */
+
+/** Typed and written, then sent to the trash the way another tab or an agent would send it. */
+async function typedThenDeleted(page: Page, typed: string) {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(` ${typed}`);
+  await expect.poll(read, { timeout: 5_000 }).toContain(typed);
+  const gone = await page.request.post("/__board/delete", { data: { name, kind: "note" } });
+  expect(gone.ok()).toBe(true);
+  const toast = page.locator("[data-dag-note-deleted]");
+  await expect(toast).toBeVisible({ timeout: 10_000 });
+  await expect(toast).toHaveAttribute("role", "alert");
+  await expect(toast.locator("[data-dag-toast-dismiss]")).toBeVisible();
+  await expect(block(page, typed)).toBeVisible();
+  return toast;
+}
+
+/** What the trash holds of this note, emptied for good so a run leaves nothing behind. */
+async function forgetTrashed(page: Page) {
+  const list = (await (await page.request.get("/__board/trash")).json()) as { entries: { id: string; name: string }[] };
+  for (const e of list.entries) if (e.name === name) await page.request.post("/__board/trash/delete", { data: { id: e.id } });
+}
+
+test("a note deleted elsewhere offers Restore, which takes it back and keeps what is on screen", async ({ page }) => {
+  const toast = await typedThenDeleted(page, "Typed-restore.");
+  expect(fs.existsSync(file)).toBe(false);
+  await toast.locator("[data-dag-note-restore]").click();
+  await expect(toast).toHaveCount(0);
+  await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true);
+  expect(read()).toContain("The last paragraph. Typed-restore.");
+  /* The page is live again: a keystroke is written to the restored file. */
+  await endOf(page, "Typed-restore.");
+  await page.keyboard.type(" More.");
+  await expect.poll(read, { timeout: 5_000 }).toContain("Typed-restore. More.");
+  await forgetTrashed(page);
+});
+
+test("a note deleted elsewhere offers Save as a new note, which writes what is on screen", async ({ page }) => {
+  /* A new note is filed under its title, so this one's is its own: the page opens on that file. */
+  const title = `Saved ${name}`;
+  fs.writeFileSync(file, NOTE.replace("title: A note", `title: ${title}`));
+  const saved = path.join(DIR, `${title}.md`);
+  made.push(saved);
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Typed-new.");
+  /* Not waited for: the delete may land before the quarter-second save, and the text is still on screen. */
+  const gone = await page.request.post("/__board/delete", { data: { name, kind: "note" } });
+  expect(gone.ok()).toBe(true);
+  const toast = page.locator("[data-dag-note-deleted]");
+  await expect(toast).toBeVisible({ timeout: 10_000 });
+  await expect(toast).toHaveAttribute("role", "alert");
+  await expect(block(page, "Typed-new.")).toBeVisible();
+  await toast.locator("[data-dag-note-save-new]").click();
+  await expect(toast).toHaveCount(0);
+  await expect.poll(() => fs.existsSync(saved), { timeout: 10_000 }).toBe(true);
+  expect(fs.readFileSync(saved, "utf8")).toContain("The last paragraph. Typed-new.");
+  /* The page is that new note, and the old file is still in the trash, not on disk. */
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 10_000 }).toBe(title);
+  await expect(block(page, "Typed-new.")).toBeVisible();
+  expect(fs.existsSync(file)).toBe(false);
+  await forgetTrashed(page);
+  /* The save that was on its way when the file went met a 404, and Chromium logs any 4xx in its own words. */
+  problems = problems.filter((p) => !/status of 404/.test(p));
+});
+
+test("the × puts the deleted notice away and the text stays", async ({ page }) => {
+  const toast = await typedThenDeleted(page, "Typed-away.");
+  await toast.locator("[data-dag-toast-dismiss]").click();
+  await expect(toast).toHaveCount(0);
+  await expect(block(page, "Typed-away.")).toBeVisible();
+  await forgetTrashed(page);
 });

@@ -148,6 +148,40 @@ describe("arch errors", () => {
     expect(g.diagnostics.some((d) => d.code === CODES.E_DUPLICATE_ID)).toBe(true);
   });
 
+  /* #446, #980, #981: a group shares the cards' namespace, since an edge may end on either. The later
+     declaration is refused on its id, and what it holds is kept, in the group around it. */
+  it("rejects a group whose id a group, or a card, already has", () => {
+    const g = parseDiagram("arch", 'group g "One" {\n  service a\n}\ngroup g "Two" {\n  service b\n}')!;
+    const dup = g.diagnostics.filter((d) => d.code === CODES.E_DUPLICATE_ID);
+    expect(dup.map((d) => [d.line, d.col])).toEqual([[4, 7]]);
+    expect(g.groups.map((x) => x.label)).toEqual(["One"]);
+    expect(g.nodes.map((n) => [n.id, n.group])).toEqual([
+      ["a", "g"],
+      ["b", undefined],
+    ]);
+
+    const nested = parseDiagram("arch", 'group a "A" {\n  group a "A2" {\n    service x\n  }\n}')!;
+    expect(nested.diagnostics.map((d) => [d.code, d.line, d.col])).toEqual([[CODES.E_DUPLICATE_ID, 2, 9]]);
+    expect(nested.groups).toHaveLength(1);
+    expect(nested.nodes.map((n) => [n.id, n.group])).toEqual([["x", "a"]]);
+
+    const card = parseDiagram("arch", 'service a\ngroup a "A" {\n  service x\n}')!;
+    expect(card.diagnostics.map((d) => [d.code, d.line])).toEqual([[CODES.E_DUPLICATE_ID, 2]]);
+    expect(card.groups).toEqual([]);
+    expect(card.nodes.map((n) => n.id)).toEqual(["a", "x"]);
+  });
+
+  it("rejects a lane whose id a lane already has, and keeps its steps in the first", () => {
+    const g = parseDiagram("flow", 'lane pl "First" {\n  step s1\n}\nlane pl "Second" {\n  step s2\n}\nstep s3')!;
+    expect(g.diagnostics.map((d) => [d.code, d.line, d.col])).toEqual([[CODES.E_DUPLICATE_ID, 4, 6]]);
+    expect(g.lanes.map((l) => l.label)).toEqual(["First"]);
+    expect(g.nodes.map((n) => [n.id, n.lane])).toEqual([
+      ["s1", "pl"],
+      ["s2", "pl"],
+      ["s3", undefined],
+    ]);
+  });
+
   it("warns when a row does not exist", () => {
     const g = parseDiagram("arch", `service a "A" {\n  p "port"\n}\nservice b "B"\na.q --> b`)!;
     /* The code is what a fix loop branches on; the sentence is free to be reworded. */

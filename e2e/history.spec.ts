@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findFile } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { openSidebar } from "./sidebar";
@@ -77,18 +77,17 @@ async function openA(page: Page): Promise<void> {
   await expect(fileRow(page, "a")).toHaveCount(1, { timeout: 10_000 });
 }
 
-/** A is open; B comes from a row, C from the search — the ways this app opens a file. */
+/** A is open; B comes from a row, C from find and run — the ways this app opens a file. */
 async function openABC(page: Page): Promise<void> {
   await fileRow(page, "b").click();
   await expect(item(page, "b")).toBeVisible({ timeout: 10_000 });
 
-  await openBoards(page);
-  await page.locator(`[data-dag-board="${name("c")}"]`).click();
+  await findFile(page, name("c"));
   await expect(item(page, "c")).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => here(page)).toBe(name("c"));
 }
 
-test("A, then B, then C: Back twice is A, and Forward is B", { tag: "@smoke" }, async ({ page }) => {
+test("A, then B, then C: Back twice is A, and Forward is B", { tag: ["@smoke", "@J-SHELL"] }, async ({ page }) => {
   await openA(page);
   await expect(back(page)).toBeDisabled();
   await expect(forward(page)).toBeDisabled();
@@ -149,8 +148,7 @@ test("a trashed file in the history is skipped, and home stands where it was", a
 
 test("going back from a note with unsaved typing saves it first", async ({ page }) => {
   await openA(page);
-  await openBoards(page);
-  await page.locator(`[data-dag-note="${name("idea")}"]`).click();
+  await findFile(page, name("idea"));
   await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
   const note = path.join(BOARDS, folder, "idea.note.md");
 

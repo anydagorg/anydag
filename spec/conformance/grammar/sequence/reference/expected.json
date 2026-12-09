@@ -1,0 +1,171 @@
+{
+  "about": "The first `sequence` fence of the reference board `sequence.board.md`, a real diagram that parses clean.",
+  "model": "sequence",
+  "participants": [
+    {
+      "id": "learner",
+      "kind": "person",
+      "title": "Learner",
+      "meta": "signed in",
+      "hue": "violet",
+      "line": 1
+    },
+    {
+      "id": "web",
+      "kind": "participant",
+      "title": "larkspur-web",
+      "meta": "react 19",
+      "icon": "layout",
+      "hue": "teal",
+      "line": 2
+    },
+    {
+      "id": "api",
+      "kind": "participant",
+      "title": "larkspur-api",
+      "meta": "fastapi",
+      "icon": "server",
+      "hue": "teal",
+      "line": 3
+    },
+    {
+      "id": "auth",
+      "kind": "participant",
+      "title": "Firebase Auth",
+      "meta": "admin sdk",
+      "icon": "key-round",
+      "hue": "spruce",
+      "line": 4
+    },
+    {
+      "id": "store",
+      "kind": "participant",
+      "title": "Firestore",
+      "meta": "larkspur-dev",
+      "icon": "database",
+      "hue": "spruce",
+      "line": 5
+    }
+  ],
+  "events": [
+    {
+      "t": "msg",
+      "from": "learner",
+      "to": "web",
+      "text": "submit an answer",
+      "style": "call",
+      "line": 7
+    },
+    {
+      "t": "activate",
+      "who": "web",
+      "line": 8
+    },
+    {
+      "t": "msg",
+      "from": "web",
+      "to": "api",
+      "text": "POST /attempt · id token",
+      "style": "call",
+      "mono": true,
+      "line": 9
+    },
+    {
+      "t": "activate",
+      "who": "api",
+      "line": 10
+    },
+    {
+      "t": "msg",
+      "from": "api",
+      "to": "auth",
+      "text": "verify the token",
+      "style": "call",
+      "line": 11
+    },
+    {
+      "t": "msg",
+      "from": "auth",
+      "to": "api",
+      "text": "uid",
+      "style": "return",
+      "mono": true,
+      "line": 12
+    },
+    {
+      "t": "fragment",
+      "kind": "alt",
+      "branches": [
+        {
+          "label": "the answer is correct",
+          "events": [
+            {
+              "t": "msg",
+              "from": "api",
+              "to": "store",
+              "text": "write progress · cleared",
+              "style": "call",
+              "mono": true,
+              "line": 15
+            },
+            {
+              "t": "msg",
+              "from": "store",
+              "to": "api",
+              "text": "ok",
+              "style": "return",
+              "mono": true,
+              "line": 16
+            },
+            {
+              "t": "msg",
+              "from": "api",
+              "to": "web",
+              "text": "201 · node cleared",
+              "style": "return",
+              "mono": true,
+              "line": 17
+            }
+          ],
+          "line": 14
+        },
+        {
+          "label": "it is wrong",
+          "events": [
+            {
+              "t": "msg",
+              "from": "api",
+              "to": "web",
+              "text": "200 · not yet",
+              "style": "return",
+              "mono": true,
+              "line": 19
+            }
+          ],
+          "line": 18
+        }
+      ],
+      "line": 14,
+      "end": 20
+    },
+    {
+      "t": "deactivate",
+      "who": "api",
+      "line": 22
+    },
+    {
+      "t": "msg",
+      "from": "web",
+      "to": "learner",
+      "text": "render the result",
+      "style": "return",
+      "line": 23
+    },
+    {
+      "t": "deactivate",
+      "who": "web",
+      "line": 24
+    }
+  ],
+  "diagnostics": []
+}

@@ -12,7 +12,8 @@ import type { Settings } from "./store";
  *   board, the library's *Generate* entry, and running a card.
  * - `rewrite`: *Change with AI* in the selection bar, its model chip and its dialog.
  * - `flashcards`: *Generate flashcards* in the quiz editor.
- * - `assistant`: the sidebar's entry, the top bar's sparkle, `space A`, the panel and the page.
+ * - `assistant`: the window row's *Assistant*, `space A`, the side panel's Assistant and the page, and
+ *   handing a task to it (*Hand to*, *Hand to the Assistant*, *Open the chat*, *Send back…* to it).
  *
  * No React here, so the rule is a unit test; `useAi.ts` is the hook over it.
  */
@@ -44,7 +45,7 @@ export function aiOn(s: Pick<Settings, "features">, feature: AiSwitch): boolean 
   return s.features.ai && s.features[feature];
 }
 
-/** Whether any AI feature is drawn: what the AI providers tab and the model pickers are for. */
+/** Whether any AI feature is drawn: what the Providers tab and the model pickers are for. */
 export function anyAiOn(s: Pick<Settings, "features">): boolean {
   return AI_SWITCHES.some((f) => aiOn(s, f));
 }

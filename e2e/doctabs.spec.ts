@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { openSidebar } from "./sidebar";
@@ -59,15 +59,20 @@ async function openA(page: Page): Promise<void> {
   await expect(fileRow(page, "b")).toHaveCount(1, { timeout: 10_000 });
 }
 
-test("one document draws no strip; a middle click on a row opens a tab behind, and its tab brings it forward", async ({
+test("one document is one tab, with no close; a middle click on a row opens a tab behind, and its tab brings it forward", async ({
   page,
 }) => {
   await openA(page);
-  await expect(strip(page)).toHaveCount(0);
+  /* The strip is drawn from one tab (#667): nothing moves when the second opens. */
+  await expect(strip(page)).toBeVisible();
+  await expect(tabs(page)).toHaveText(["A"]);
+  await expect(page.locator("[data-dag-doctab-close]")).toHaveCount(0);
+  const top = (await page.locator(".dag-docs__page:not([data-dag-docs-away]) .dag-viewport").boundingBox())!.y;
 
   await fileRow(page, "b").click({ button: "middle" });
   await expect(tabs(page)).toHaveCount(2);
   await expect(front(page)).toHaveText("A");
+  expect((await page.locator(".dag-docs__page:not([data-dag-docs-away]) .dag-viewport").boundingBox())!.y).toBe(top);
   /* Behind: the window is still on A, and B is not drawn. */
   expect(here(page)).toBe(name("a"));
   await expect(item(page, "a")).toBeVisible();
@@ -86,7 +91,7 @@ test("one document draws no strip; a middle click on a row opens a tab behind, a
   await expect(front(page)).toHaveText("B");
 });
 
-test("closing the tab in front shows its neighbour, and the last one left takes the strip away", async ({ page }) => {
+test("closing the tab in front shows its neighbour, and the last one left cannot be closed", async ({ page }) => {
   await openA(page);
   await fileRow(page, "b").click({ button: "middle" });
   await tabNamed(page, "B").click();
@@ -95,28 +100,29 @@ test("closing the tab in front shows its neighbour, and the last one left takes 
   await page.locator(`[data-dag-doctab-close]`).nth(1).click();
   await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
   expect(here(page)).toBe(name("a"));
-  await expect(strip(page)).toHaveCount(0);
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(page.locator("[data-dag-doctab-close]")).toHaveCount(0);
 
   /* A middle click on a tab closes it, as in a browser — and one in the background leaves the page alone. */
   await fileRow(page, "c").click({ button: "middle" });
   await expect(tabs(page)).toHaveCount(2);
   await tabNamed(page, "C").click({ button: "middle" });
-  await expect(strip(page)).toHaveCount(0);
+  await expect(tabs(page)).toHaveText(["A"]);
   expect(here(page)).toBe(name("a"));
 });
 
-test("Ctrl/⌘ and a click on a search hit opens it behind, and with Shift as well in front", async ({ page }) => {
+test("Ctrl/⌘ and a click on a find-and-run row opens it behind, and with Shift as well in front", async ({ page }) => {
   await openA(page);
   const mod = process.platform === "darwin" ? "Meta" : "Control";
 
-  await openBoards(page);
-  await page.locator(`[data-dag-board="${name("b")}"]`).click({ modifiers: [mod] });
+  await findIn(page, name("b"));
+  await page.locator(`[data-dag-find-file="${name("b")}"]`).click({ modifiers: [mod] });
   await expect(tabs(page)).toHaveCount(2);
   await expect(front(page)).toHaveText("A");
   expect(here(page)).toBe(name("a"));
 
-  await openBoards(page);
-  await page.locator(`[data-dag-board="${name("c")}"]`).click({ modifiers: [mod, "Shift"] });
+  await findIn(page, name("c"));
+  await page.locator(`[data-dag-find-file="${name("c")}"]`).click({ modifiers: [mod, "Shift"] });
   await expect(tabs(page)).toHaveCount(3);
   await expect(item(page, "c")).toBeVisible({ timeout: 10_000 });
   await expect(front(page)).toHaveText("C");

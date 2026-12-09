@@ -9,8 +9,7 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * Text in Settings, measured rather than eyeballed.
  *
  * `--dag-color-muted` is 2.6:1 on Neutral's white card and 2.4:1 on its side panel, so anything a
- * person must read there is painted with `slate` instead. This walks every tab in every theme —
- * including This board → Layout, which is drawn because the fixture opens a board — and computes
+ * person must read there is painted with `slate` instead. This walks every tab in every theme and computes
  * the WCAG contrast of each visible text node against the nearest opaque background behind it — the
  * same thing axe reports, without a dependency the project would have to carry. Placeholders are
  * measured through `getComputedStyle(input, "::placeholder")`, because that colour does not appear
@@ -20,6 +19,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * skipped: WCAG exempts them, and the app fades them with `opacity`, which would make a measured
  * ratio say less about the token than about the fade.
  */
+
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
 
 const BOARD = `---
 title: Settings contrast scratch
@@ -179,7 +181,7 @@ test("text in Settings meets contrast in every theme", async ({ page }) => {
   /* Warm and dark as well as the default, because the token is the same and the surfaces are not:
      `slate` is 6.3:1 on Neutral's white and 5.8:1 on its panel, but it is the pair of values in a
      theme that decides, so each folder is measured in its own right. */
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     let placeholders = 0;
     await open(page, theme);
     await openSettings(page);
@@ -187,11 +189,11 @@ test("text in Settings meets contrast in every theme", async ({ page }) => {
     const tabs = await page
       .locator("[data-dag-settings-tab-button]")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-settings-tab-button") as SettingsTab));
-    /* The cloud switch is on in the suite, so Privacy and Sync are drawn; both are checked. The
-       fixture opens a board, so This board → Layout is drawn and walked too. */
+    /* The cloud switch is on in the suite, so Privacy and Sync are drawn; both are checked. A board's
+       Layout is not among them though the fixture opens a board: it is in the board's Details (#670). */
     expect(tabs).toContain("vault-general");
     expect(tabs).toContain("export");
-    expect(tabs).toContain("board-layout");
+    expect(tabs).not.toContain("board-layout");
 
     /* The group headers are ink now, and the line under each is slate: both must clear 4.5:1 on the
        panel behind them, in every theme. */

@@ -109,6 +109,51 @@ describe("parseTable", () => {
     expect(cellSource("a | b\nc")).toBe("a \\| b<br>c");
   });
 
+  it("writes a literal <br> and a backslash so they read back as typed (#823)", () => {
+    expect(cellSource("Use <br> for a break")).toBe("Use \\<br> for a break");
+    expect(cellText("Use \\<br> for a break")).toBe("Use <br> for a break");
+    expect(cellSource("C:\\path \\| not a pipe")).toBe("C:\\path \\\\| not a pipe");
+    expect(cellSource("a\\\nb")).toBe("a\\\\<br>b");
+    expect(cellText("a\\\\<br>b")).toBe("a\\\nb");
+    /* What files hold today keeps its reading: a break, an escaped pipe, a lone backslash. */
+    expect(cellText("a<BR/>b<br />c <br\t>d")).toBe("a\nb\nc \nd");
+    expect(cellText("a\\|b \\\\|c C:\\dir\\sub")).toBe("a|b \\|c C:\\dir\\sub");
+  });
+
+  it("reads any text back from the cell it was written to, for every short string over the awkward characters", () => {
+    const alphabet = ["\\", "|", "<", ">", "br", "/", " ", "\n", "x", "<br>", "<BR />"];
+    const bad: string[] = [];
+    let n = 0;
+    const walk = (s: string, depth: number): void => {
+      const lines = s.split("\n");
+      /* A line's white space at either end is not kept by a cell (it is trimmed), whatever its content. */
+      if (lines.every((l) => l === l.trim())) {
+        n++;
+        const raw = cellSource(s);
+        const one = splitRow(`| ${raw} |`);
+        if (cellText(raw) !== s || raw.includes("\n") || one.length !== 1 || one[0]!.raw !== raw) bad.push(s);
+      }
+      if (depth > 0) for (const a of alphabet) walk(s + a, depth - 1);
+    };
+    walk("", 5);
+    expect(n).toBeGreaterThan(10000);
+    expect(bad.slice(0, 5).map((t) => JSON.stringify(t))).toEqual([]);
+  });
+
+  it("holds a cell typed with <br> or a backslash through the file and a second write (#823)", () => {
+    const base = "## T {#t}\n\n| A {#a} | B {#b} |\n| --- | --- |\n| x {#r1} | y |\n";
+    for (const typed of ["Use <br> for a break", "C:\\path \\| not a pipe", "a\\\nb", "\\", "<br>|<br/>\\\\"]) {
+      for (const column of ["a", "b"]) {
+        const once = setCell(base, "t", "r1", column, typed);
+        const index = column === "a" ? 0 : 1;
+        expect(parseTable(once).tabs[0]!.rows[0]!.cells[index]).toBe(typed);
+        expect(setCell(once, "t", "r1", column, typed)).toBe(once);
+        const other = parseTable(once).tabs[0]!.rows[0]!.cells[1 - index];
+        expect(other).toBe(index === 0 ? "y" : "x");
+      }
+    }
+  });
+
   it("keeps a value with braces a value, and reads a row's attributes only when they mean a row", () => {
     const t = parseTable("## T {#t}\n\n| a {#a} |\n| - |\n| Use {braces} |\n| x {#r1 h=40} |\n");
     expect(t.tabs[0]!.rows.map((r) => [r.id, r.h, r.cells[0]])).toEqual([
@@ -383,6 +428,28 @@ describe("applyTableOps", () => {
     expect(opProblem({ op: "addColumn", tab: "t", name: "n", type: "money" })).toBe("`money` is not a column type");
   });
 
+  it("refuses the last column of a tab with rows, in words, and writes nothing (#817)", () => {
+    const one =
+      "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
+    const got = applyTableOps(one, [
+      { op: "removeColumn", tab: "deals", column: "name" },
+      { op: "removeColumn", tab: "deals", column: "stage" },
+    ]);
+    expect(got).toEqual({
+      ok: false,
+      status: 400,
+      error:
+        "`stage` is the last column of the tab `deals`, and its 2 rows would go with it: add another column first, or delete the rows",
+    });
+    /* The first removal alone is a write, and keeps both rows and their ids. */
+    const first = applyTableOps(one, [{ op: "removeColumn", tab: "deals", column: "name" }]);
+    expect(first.ok && parseTable(first.text).tabs[0]!.rows.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(() => removeColumn(first.ok ? first.text : "", "deals", "stage")).toThrow("its 2 rows would go with it");
+    /* With its rows gone, the tab can lose its last column: nothing goes with it. */
+    const bare = removeRow(removeRow(first.ok ? first.text : "", "deals", "r1"), "deals", "r2");
+    expect(parseTable(removeColumn(bare, "deals", "stage")).tabs[0]!.columns).toEqual([]);
+  });
+
   it("imports a CSV as a new tab", () => {
     const done = applyTableOps(SAMPLE, [{ op: "importCsv", name: "Imported", csv: "Name,Count,When\nA,1,2026-01-01\nB,2,\n" }]);
     expect(done.ok).toBe(true);
@@ -473,5 +540,20 @@ describe("tableData", () => {
     const view = tableData(SAMPLE, { view: true });
     expect(view.tabs[0]!.rows.map((r) => r.id)).toEqual(["racme", "rglo"]);
     expect(view.tabs[0]!.total).toBe(3);
+  });
+});
+
+/*
+ * An empty frontmatter — `---\n---`, what Obsidian leaves when every property is removed (#816) —
+ * is a block, so the table's first heading is not read as one and is a tab.
+ */
+describe("an empty frontmatter block", () => {
+  it("leaves the text under it as the table", () => {
+    const text =
+      "---\n---\n\n## Deals {#deals}\n\n| Name {#name} | Amount {#amount number} |\n| --- | --- |\n| Acme {#racme} | 1,200 |\n";
+    const t = parseTable(text);
+    expect(t.front).toBe("---\n---\n");
+    expect(t.tabs.map((tab) => tab.name)).toEqual(["Deals"]);
+    expect(t.diagnostics).toEqual([]);
   });
 });

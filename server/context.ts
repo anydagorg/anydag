@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { cleanFolder } from "../src/note/template";
 import { Parsed } from "./grammar";
+import { Calendars } from "./calendars";
 import type { Home } from "./home";
 import { err } from "./http";
 import { Practice } from "./practice";
@@ -63,10 +64,12 @@ function vaultOptions(root: string, base: VaultOptions = {}): VaultOptions {
     const raw = JSON.parse(fs.readFileSync(path.join(root, ".anydag", "settings.json"), "utf8")) as Record<string, unknown>;
     const at = raw["dag:attachments"];
     const tpl = raw["dag:templates"];
+    const tasks = raw["dag:tasks-folder"];
     return {
       ...base,
       ...(typeof at === "string" ? { attachments: at.replace(/^\/+|\/+$/g, "") } : {}),
       ...(typeof tpl === "string" ? { templates: tpl } : {}),
+      ...(typeof tasks === "string" ? { tasks } : {}),
     };
   } catch {
     /* no settings yet */
@@ -80,7 +83,10 @@ export class Session {
   private defaultId: string | null = null;
   private links: SyncLinks | null = null;
   private logs: Telemetry | null = null;
+  private cals: Calendars | null = null;
   private watches = false;
+  /** Who hears a vault being opened: the Assistant, which hands back a task its last run left handed (#733). */
+  private openers = new Set<(vault: Vault) => void>();
 
   constructor(
     readonly home: Home,
@@ -118,6 +124,17 @@ export class Session {
   /** Logs: the person's answer, what waits to be sent, and where it goes (`server/telemetry.ts`). */
   get telemetry(): Telemetry {
     return (this.logs ??= new Telemetry(this.home, this.version, this.env));
+  }
+
+  /**
+   * The person's other calendars (`server/calendars.ts`): this machine's, in the app's home, the same
+   * for every vault. A test hands its own, which reaches a server of its own.
+   */
+  get calendars(): Calendars {
+    return (this.cals ??= new Calendars(this.home));
+  }
+  set calendars(c: Calendars) {
+    this.cals = c;
   }
 
   /** The vault this request is about. */
@@ -165,6 +182,12 @@ export class Session {
     return this.pick(id).vault;
   }
 
+  /** Hear every vault this session opens from now on. */
+  onOpen(fn: (vault: Vault) => void): () => void {
+    this.openers.add(fn);
+    return () => this.openers.delete(fn);
+  }
+
   /** Every vault being served. */
   served(): Vault[] {
     return [...this.open.values()].map((o) => o.vault);
@@ -187,6 +210,7 @@ export class Session {
     this.remember(vault);
     this.sync.opened(vault);
     if (this.watches) this.watchOne(at);
+    for (const fn of this.openers) fn(vault);
     return at;
   }
 
@@ -245,7 +269,20 @@ export class Session {
     const nested = this.nesting(root);
     if (nested) throw new Refused(nested);
     fs.mkdirSync(root);
-    return this.openFolder(root);
+    try {
+      return this.openFolder(root);
+    } catch (e) {
+      /* Nothing is left made (#913, #1122): `mkdir` can take the folder and not the vault's file in it,
+         at the disk's path limit or on a share. `rmdir` removes only what is empty. */
+      for (const dir of [path.join(root, ".anydag"), root]) {
+        try {
+          fs.rmdirSync(dir);
+        } catch {
+          /* not made, or not empty: `e` is the error to say */
+        }
+      }
+      throw e;
+    }
   }
 
   /** Why a folder cannot be a vault because of another vault, or null. */
@@ -339,6 +376,7 @@ export class Session {
     vault.attachments = opts.attachments ?? "attachments";
     const was = vault.templatesFolder();
     vault.templates = cleanFolder(opts.templates ?? "");
+    vault.tasks = cleanFolder(opts.tasks ?? "");
     /* Every page reads which notes are tasks off the list, and a folder named templates changes that. */
     if (vault.templatesFolder() !== was) vault.emit({ type: "tree" });
   }

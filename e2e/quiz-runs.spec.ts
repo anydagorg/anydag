@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
  * What a quiz can say and how a run asks it, 336, 338, 340 and 342:
@@ -190,12 +191,18 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
   const [ia, ib] = [await idOf(page, a), await idOf(page, b)];
   const sent = recording(page);
   await page.goto(`/?quizzes=1&run=${encodeURIComponent(`folder:${folder}/course`)}`);
-  await expect(page.locator(".dag-run__where")).toHaveText("2 · Joins · Question 1 of 2");
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 1 of 2");
+  await expect(page.locator("[data-dag-run-source]")).toHaveText("2 · Joins");
+  await page.locator("[data-dag-run-about-show]").click();
   await expect(page.locator("[data-dag-run-about]")).toContainText("About joins.");
+  await page.keyboard.press("Escape");
+  /* Escape handed the focus back to the button; a press on the page gives Enter back to the run. */
+  await page.locator("[data-dag-run-source]").click();
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".dag-run__where")).toHaveText("10 · Windows · Question 2 of 2");
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 2 of 2");
+  await expect(page.locator("[data-dag-run-source]")).toHaveText("10 · Windows");
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
@@ -209,9 +216,90 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
 
   /* And the Quizzes page offers it once the folder is chosen. */
   await page.goto("/?quizzes=1");
+  await page.locator("[data-dag-pageheader] [data-dag-display]").click();
   await page.locator("[data-dag-quizzes-folder]").selectOption(`${folder}/course`);
   await page.locator(`[data-dag-quizzes-practice-folder="${folder}/course"]`).click();
   await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
+});
+
+test("a quiz deleted while a folder's answers wait costs only its own answers, and the end says so (#931)", async ({ page }) => {
+  const a = write("course/1-joins", "---\ntitle: 1 · Joins\n---\n\n## Join? {#qj}\n- [x] y\n- [ ] n\n");
+  const b = write("course/2-windows", "---\ntitle: 2 · Windows\n---\n\n## Window? {#qw}\n- [x] y\n- [ ] n\n");
+  const [ia, ib] = [await idOf(page, a), await idOf(page, b)];
+  /* No answer reaches the server until the second quiz is gone: both wait in one batch. */
+  let held = true;
+  await page.route("**/api/practice*", (route) =>
+    held && route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await page.goto(`/?quizzes=1&run=${encodeURIComponent(`folder:${folder}/course`)}`);
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 1 of 2");
+  for (const where of ["Question 2 of 2", null]) {
+    await page.locator("[data-dag-run-source]").click();
+    await page.keyboard.press("2");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    if (where) await expect(page.locator(".dag-run__where")).toHaveText(where);
+  }
+  await expect(page.locator("[data-dag-run-score]")).toHaveAttribute("data-dag-run-score", "0/2");
+  expect((await page.request.post("/__board/delete", { data: { name: b, kind: "quiz" } })).ok()).toBe(true);
+  held = false;
+
+  /* The answer to the quiz still there is recorded; the deleted one's is not, and the end says which. */
+  await expect(page.locator("[data-dag-run-unrecorded]")).toHaveText(
+    "One answer was not recorded: its quiz is no longer in the vault.",
+    { timeout: 20_000 },
+  );
+  await expect(page.locator(".dag-run__note").first()).toHaveText("1 question went into Mistakes.");
+  const pool = ((await (await page.request.get("/api/practice")).json()) as { pool: { quiz: string; question: string }[] }).pool;
+  expect(pool.filter((e) => e.quiz === ia || e.quiz === ib).map((e) => [e.quiz, e.question])).toEqual([[ia, "qj"]]);
+
+  const trash = (await (await page.request.get("/__board/trash")).json()) as { entries: { id: string; name: string }[] };
+  for (const e of trash.entries) if (e.name === b) await page.request.post("/__board/trash/delete", { data: { id: e.id } });
+  /* The held batch's own line, each time it was refused a connection: what this check did on purpose. */
+  problems = problems.filter((p) => !/Failed to load resource: net::ERR_FAILED/.test(p));
+});
+
+test("a quiz's title changed elsewhere mid-run keeps the run where it was, picks and typed words included (#934)", async ({
+  page,
+}) => {
+  const text = (title: string) =>
+    `---\ntitle: ${title}\n---\n\n## One? {#q1}\n- [x] y\n- [ ] n\n\n## Two? {#q2}\n- [ ] y\n- [x] n\n\n## Three {#q3}\n\n> the answer\n`;
+  const name = write("titled", text("Joins"));
+  const id = await idOf(page, name);
+  const sent = recording(page);
+  await run(page, name);
+  const title = frontTitle(page);
+  await expect(title).toHaveText("Joins");
+
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "right");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Question 2 of 3")).toBeVisible();
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "wrong");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Question 3 of 3")).toBeVisible();
+  const box = page.locator("[data-dag-run-answer]");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("half an answer");
+
+  /* Another writer renames the quiz: only its `title:` changes. */
+  fs.writeFileSync(path.join(dir, "titled.quiz.md"), text("Inner joins"));
+  await expect(title).toHaveText("Inner joins");
+
+  await expect(page.getByText("Question 3 of 3")).toBeVisible();
+  await expect(box).toHaveValue("half an answer");
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(page.getByText("Question 2 of 3")).toBeVisible();
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "wrong");
+  await expect
+    .poll(() => sent.filter((a) => a.quiz === id))
+    .toEqual([
+      { quiz: id, question: "q1", correct: true, run: "quiz" },
+      { quiz: id, question: "q2", correct: false, run: "quiz" },
+    ]);
 });
 
 test("a board embedded in a quiz is drawn, survives a pick, and a snapshot waits for it", async ({ page }) => {

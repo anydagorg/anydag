@@ -14,22 +14,27 @@
  * Browser-free and alias-free — the local server imports it, as it imports `src/board/`.
  */
 import type { Nodes, Root } from "mdast";
-import { parse as parseYaml } from "yaml";
-
-import { QUIET } from "../note/quiet";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
 import { isItemType } from "../board/types";
 import { locateItems } from "../board/locate";
-import { eventOf, type NoteEvent } from "../note/event";
-import { frontBlock } from "../note/front";
-import { projectOf, type Project } from "../note/project";
-import { tagsOf } from "../note/tags";
-import { taskOf, type Task } from "../note/task";
+import { eventOfFront, type NoteEvent } from "../note/event";
+import { type FrontRead, readFront } from "../note/front";
+import { joinOfFront, projectOfFront, type Joined, type Project } from "../note/project";
+import { tagsOfFront } from "../note/tags";
+import { taskOfFront, type Task } from "../note/task";
 import { parseQuiz } from "../quiz/parse";
-import { resolveWiki, wikilinkTree, parseWikiUrl, type WikiCandidate, type WikiIndex } from "./wikilinks";
+import {
+  parseTaskUrl,
+  resolveTask,
+  resolveWiki,
+  wikilinkTree,
+  parseWikiUrl,
+  type WikiCandidate,
+  type WikiIndex,
+} from "./wikilinks";
 import { remarkMath } from "../note/math";
 
 type RefType = "link" | "embed";
@@ -42,6 +47,8 @@ export interface Ref {
   id: string;
   /** A `[[wikilink]]`'s target, as written: what it names, rather than which document. */
   wiki?: string;
+  /** A `#31`'s number: the task it names, by the vault's count rather than by id (#716). */
+  task?: number;
   type: RefType;
   /** A block anchor or an item id inside the target, after the `#`. */
   part?: string;
@@ -66,12 +73,23 @@ export const dagUrl = (id: string, part?: string): string => (part ? `dag:${id}#
  * own pictures relative to its folder (`NoteMarkdown`, `QuizMarkdown`) hands them to the caller's
  * `img` instead. Asking the asset route for one was a 403 and a broken image (#396).
  */
-export const isRefUrl = (url: string): boolean => parseDagUrl(url) !== null || parseWikiUrl(url) !== null;
+export const isRefUrl = (url: string): boolean =>
+  parseDagUrl(url) !== null || parseWikiUrl(url) !== null || parseTaskUrl(url) !== null;
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 const textOf = (n: Nodes): string =>
   "value" in n && typeof n.value === "string" ? n.value : "children" in n ? (n.children as Nodes[]).map(textOf).join("") : "";
+
+/** The reference a link's or an image's URL makes — by id, by name or by a task's number — or none. */
+function refAt(url: string, type: Ref["type"], text: string): Ref | null {
+  const hit = parseDagUrl(url);
+  if (hit) return { ...hit, type, text };
+  const wiki = parseWikiUrl(url);
+  if (wiki?.target) return { id: "", wiki: wiki.target, ...(wiki.part ? { part: wiki.part } : {}), type, text };
+  const task = parseTaskUrl(url);
+  return task === null ? null : { id: "", task, type, text };
+}
 
 /** Every reference in a piece of Markdown, in document order. Code is code, and holds none. */
 export function refsInMarkdown(md: string): Ref[] {
@@ -79,12 +97,8 @@ export function refsInMarkdown(md: string): Ref[] {
   const walk = (n: Nodes) => {
     if (n.type === "code" || n.type === "inlineCode") return;
     if (n.type === "link" || n.type === "image") {
-      const text = n.type === "image" ? (n.alt ?? "") : textOf(n);
-      const type = n.type === "image" ? "embed" : "link";
-      const hit = parseDagUrl(n.url);
-      if (hit) out.push({ ...hit, type, text });
-      const wiki = parseWikiUrl(n.url);
-      if (wiki?.target) out.push({ id: "", wiki: wiki.target, ...(wiki.part ? { part: wiki.part } : {}), type, text });
+      const ref = refAt(n.url, n.type === "image" ? "embed" : "link", n.type === "image" ? (n.alt ?? "") : textOf(n));
+      if (ref) out.push(ref);
     }
     if ("children" in n) for (const c of n.children as Nodes[]) walk(c);
   };
@@ -95,17 +109,25 @@ export function refsInMarkdown(md: string): Ref[] {
 }
 
 /**
- * Every wikilink's id, from the vault's list: what `[[Plan]]` names now. One that names nothing keeps
- * `id: ""`, which no document has, so it is a backlink of nothing until the note it names exists.
+ * Every wikilink's id, from the vault's list: what `[[Plan]]` names now — and every `#31`'s, the task
+ * carrying that number now. One that names nothing keeps `id: ""`, which no document has, so it is a
+ * backlink of nothing until the note it names exists.
  */
-export function resolveWikiRefs<R extends Pick<Ref, "id" | "wiki">>(
+export function resolveWikiRefs<R extends Pick<Ref, "id" | "wiki" | "task">>(
   refs: readonly R[],
   docs: readonly WikiCandidate[] | WikiIndex<WikiCandidate>,
 ): R[] {
-  const resolve = Array.isArray(docs)
-    ? (t: string) => resolveWiki(t, docs as readonly WikiCandidate[])
-    : (t: string) => (docs as WikiIndex<WikiCandidate>).resolve(t);
-  return refs.map((r) => (r.wiki === undefined ? r : { ...r, id: resolve(r.wiki)?.id ?? "" }));
+  const list = Array.isArray(docs) ? (docs as readonly WikiCandidate[]) : null;
+  const ix = docs as WikiIndex<WikiCandidate>;
+  const resolve = (t: string) => (list ? resolveWiki(t, list) : ix.resolve(t));
+  const task = (n: number) => (list ? resolveTask(n, list) : ix.task(n));
+  return refs.map((r) =>
+    r.wiki !== undefined
+      ? { ...r, id: resolve(r.wiki)?.id ?? "" }
+      : r.task !== undefined
+        ? { ...r, id: task(r.task)?.id ?? "" }
+        : r,
+  );
 }
 
 /**
@@ -133,14 +155,13 @@ export function refsInBoard(text: string): Ref[] {
 /** A board's or a note's `title:` from its frontmatter, when it has one — what a reference shows. */
 export function titleOf(text: string): string | undefined {
   /* Past a byte-order mark, which a board written by Notepad starts with (#392): `frontBlock` reads behind one. */
-  const m = frontBlock(text);
-  if (!m) return undefined;
-  try {
-    const data = parseYaml(m[1]!, QUIET) as { title?: unknown } | null;
-    return typeof data?.title === "string" && data.title.trim() ? data.title.trim() : undefined;
-  } catch {
-    return undefined;
-  }
+  return titleOfFront(readFront(text));
+}
+
+/** {@link titleOf} over a frontmatter read once (`readFront`). */
+export function titleOfFront(front: FrontRead): string | undefined {
+  const data = front.data as { title?: unknown } | null | undefined;
+  return typeof data?.title === "string" && data.title.trim() ? data.title.trim() : undefined;
 }
 
 /** One document as the index sees it: what it is called, what it points at, and — for a note — whether it is a task. */
@@ -150,6 +171,8 @@ export interface Indexed {
   task?: Task;
   /** What makes a note a project: what a card on a board says under its title. */
   project?: Project;
+  /** The project a note says it is in (`project:`, #719): what the graph's Project field reads. */
+  joins?: Joined;
   /** What makes a note an event: when a card on a board says it is. Never beside `task`. */
   event?: NoteEvent;
   /** The frontmatter's tags, on any kind. Absent when there are none. */
@@ -157,6 +180,12 @@ export interface Indexed {
   /** How many questions a quiz asks — what its card on a board says. Absent on anything else. */
   questions?: number;
   refs: Ref[];
+}
+
+/** The project a note says it is in (#719), as the index carries it: nothing for none, or for a board. */
+function joinsOf(note: boolean, front: FrontRead): { joins?: Joined } {
+  const joins = note ? joinOfFront(front) : undefined;
+  return joins ? { joins } : {};
 }
 
 /**
@@ -173,15 +202,18 @@ export function indexTexts(texts: Record<string, string>): Record<string, Indexe
     const note = key.endsWith(".note.md");
     const quiz = key.endsWith(".quiz.md");
     const table = key.endsWith(".table.md");
-    const task = note ? taskOf(text) : undefined;
-    const project = note ? projectOf(text) : undefined;
-    const event = note ? eventOf(text) : undefined;
-    const tags = tagsOf(text);
-    const refs = note || quiz || table ? refsInMarkdown(text.slice(frontBlock(text)?.[0].length ?? 0)) : refsInBoard(text);
+    /* The frontmatter found and parsed once, for every reader below (#655). */
+    const front = readFront(text);
+    const task = note ? taskOfFront(front) : undefined;
+    const project = note ? projectOfFront(front) : undefined;
+    const event = note ? eventOfFront(front) : undefined;
+    const tags = tagsOfFront(front);
+    const refs = note || quiz || table ? refsInMarkdown(text.slice(front.block?.[0].length ?? 0)) : refsInBoard(text);
     out[key] = {
-      title: titleOf(text),
+      title: titleOfFront(front),
       ...(task ? { task } : {}),
       ...(project ? { project } : {}),
+      ...joinsOf(note, front),
       ...(event ? { event } : {}),
       ...(tags.length ? { tags } : {}),
       ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),

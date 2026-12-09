@@ -1,0 +1,36 @@
+{
+  "about": "A quiz's frontmatter is found behind a byte-order mark, and the block is not description (#460).",
+  "frontmatter": "---\ntitle: Marked\n---\n",
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "q",
+      "prompt": "Q",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 7
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}

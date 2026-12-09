@@ -9,20 +9,23 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
   type ClipboardEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 
 import { useIndex, titleOf } from "@/refs/useIndex";
+import { useBeforeLock } from "@/settings/lock";
 import { parseCsv } from "@/table/csv";
 import { COLUMN_TYPES, cellSource, type ColumnType, type Tab } from "@/table/parse";
 import { optionsOf, readDate, viewRows } from "@/table/values";
@@ -105,7 +108,14 @@ interface Flagged {
 const MIN_W = 40;
 const MIN_H = 24;
 
+/** What the page's header asks of the grid it is over. */
+export interface GridHandle {
+  /** A row at the end, written and selected: the grid's own *New row*. */
+  addRow(): void;
+}
+
 export function Grid({
+  handle,
   tab,
   edit,
   mark = null,
@@ -113,6 +123,7 @@ export function Grid({
   onRefused,
   problems,
 }: {
+  handle?: Ref<GridHandle>;
   tab: Tab;
   edit: Edit;
   mark?: number | null;
@@ -248,6 +259,8 @@ export function Grid({
     });
     setPending(where?.after !== undefined ? where.after + 1 : where?.before !== undefined ? where.before : tab.rows.length);
   };
+
+  useImperativeHandle(handle, () => ({ addRow: () => addRowAt() }));
 
   const addColumnAt = (at_: { after?: number; before?: number } = {}) =>
     edit((t, at) => {
@@ -774,6 +787,8 @@ function CellEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const done = useRef(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -794,6 +809,10 @@ function CellEditor({
     done.current = true;
     onDone(value, then);
   };
+
+  /* The lock makes the grid read only, and Enter would then be refused (#848): what was typed in
+     the cell is written first, as leaving it would. */
+  useBeforeLock(() => end(draftRef.current, "stay"));
 
   const keys = (e: KeyboardEvent<HTMLElement>, value: string = draft) => {
     if (e.key === "Escape") {
@@ -1021,7 +1040,7 @@ function LinkEditor({ draft, setDraft, inputRef, onKeys, onEnd }: EditorParts) {
 /* -- menus ---------------------------------------------------------------------------------------- */
 
 /** A small card at the pointer, shut by a press elsewhere or Escape — Export's two ways. */
-export function Pop({
+function Pop({
   at,
   onClose,
   children,
@@ -1093,6 +1112,7 @@ function ColumnMenu({
   };
   const sortBy = (desc: boolean) => edit((t, a) => setTab(t, a.tab, { sort: [{ column: a.col(c), desc }] }));
   const filled = tab.rows.filter((r) => (r.cells[c] ?? "").trim()).length;
+  const last = tab.columns.length === 1 && tab.rows.length > 0;
   return (
     <Pop at={at} onClose={onClose} label={`Column ${col.name}`}>
       <label className="dag-grid__menu-field">
@@ -1198,7 +1218,11 @@ function ColumnMenu({
           type="button"
           className="dag-grid__menu-item dag-grid__menu-item--danger"
           data-dag-grid-delete-col=""
-          onClick={() => setSure(true)}
+          onClick={() =>
+            /* The last column of a tab with rows is refused (`removeColumn`, #817), so it asks for no
+              confirm: the write is tried and the page says why, above the grid. */
+            last ? (edit((t, a) => removeColumn(t, a.tab, a.col(c))), onClose()) : setSure(true)
+          }
         >
           <Trash2 {...ICON} aria-hidden="true" /> Delete column…
         </button>

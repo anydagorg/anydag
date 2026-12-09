@@ -1,5 +1,5 @@
-# Keeps the Status column of the project board ("Anydag Project", user project #3) in step with the
-# repository. It exists because GitHub's built-in project workflows cannot do this: none of the
+# Keeps the Status column of the project board ("AnyDag", the anydagorg organization's project #1)
+# in step with the repository. It exists because GitHub's built-in project workflows cannot do this: none of the
 # eleven fires on a label, and the one that fires on "item closed" cannot tell a merge from an issue
 # closed as not planned.
 #
@@ -10,21 +10,26 @@
 #   In Progress    `status: in-progress` or `status: blocked`, or a draft pull request
 #   In Review      a non-draft pull request that names the issue (`Closes #N`, `Fixes #N`,
 #                  `Resolves #N`) — work is done and waiting on review and merge
-#   Done           the issue closed as *completed*, which here means the pull request merged
+#   Dev            the issue closed as *completed*, which here means the pull request merged into
+#                  `develop`: the fix is in the next release, not yet in a stable one
+#   Done           the fix is in a stable release: `scripts/board-released.mjs`, which `release.yml`
+#                  runs after one, moves every Dev card whose fix the tag holds (#1007)
 #   Killed         the issue closed as *not planned* or *duplicate*: out of scope, superseded,
 #                  duplicated or abandoned
 #
 # The labels are the source of truth for triage and for picking work up; a pull request decides the
-# middle; the close reason decides Done from Killed.
+# middle; the close reason decides Dev from Killed, and a stable release decides Done.
 #
 # **Two built-in workflows must stay off**, or they fight this file, in the project's Workflows menu:
 #
-#   Item closed                   sets Done for every closed item, including a killed issue
+#   Item closed                   sets Done for every closed item, including a killed issue and an
+#                                 unreleased fix
 #   Pull request linked to issue  sets In Progress when a pull request opens
 #
 # **`PROJECT_TOKEN` is a classic personal access token with the `project` scope and nothing else.**
-# The default `GITHUB_TOKEN` cannot reach a user-owned project, and neither can a GitHub App, so a
-# token is the only way. It is read from the event file and from numbers, never from a title, body or
+# The default `GITHUB_TOKEN` cannot reach a project board. The board moved from the maintainer's
+# account to the organization with the repository (#1017); a classic token with `project` reaches an
+# organization's project as it did a user's. It is read from the event file and from numbers, never from a title, body or
 # comment, so nothing a stranger writes is ever run as shell. Without the secret the run says so and
 # passes, rather than turning every issue event red until the token is added.
 name: project-status
@@ -51,8 +56,8 @@ jobs:
       - name: Move the card
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-          PROJECT_OWNER: mouhcineToumi
-          PROJECT_NUMBER: "3"
+          PROJECT_OWNER: anydagorg
+          PROJECT_NUMBER: "1"
           REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -73,14 +78,14 @@ jobs:
 
           project_query="$(cat <<'GQL'
           query ($owner: String!, $number: Int!) {
-            user(login: $owner) { projectV2(number: $number) { id } }
+            organization(login: $owner) { projectV2(number: $number) { id } }
           }
           GQL
           )"
 
           field_query="$(cat <<'GQL'
           query ($owner: String!, $number: Int!) {
-            user(login: $owner) {
+            organization(login: $owner) {
               projectV2(number: $number) {
                 field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } }
               }
@@ -103,7 +108,7 @@ jobs:
 
           items_query="$(cat <<'GQL'
           query ($owner: String!, $number: Int!, $endCursor: String) {
-            user(login: $owner) {
+            organization(login: $owner) {
               projectV2(number: $number) {
                 items(first: 100, after: $endCursor) {
                   pageInfo { hasNextPage endCursor }
@@ -140,11 +145,11 @@ jobs:
 
           project_id=$(gh api graphql -f query="$project_query" \
             -F owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
-            --jq '.data.user.projectV2.id')
+            --jq '.data.organization.projectV2.id')
 
           field=$(gh api graphql -f query="$field_query" \
             -F owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
-            --jq '.data.user.projectV2.field')
+            --jq '.data.organization.projectV2.field')
 
           field_id=$(jq -r '.id' <<<"$field")
 
@@ -160,7 +165,7 @@ jobs:
             if [ "$state" = "closed" ]; then
               case "$reason" in
                 not_planned | duplicate) target="Killed" ;;
-                *) target="Done" ;;
+                *) target="Dev" ;;
               esac
             else
               labels=$(jq -r '.issue.labels[].name' "$EVENT_PATH")
@@ -197,7 +202,7 @@ jobs:
                 target="In Progress"
                 ;;
               closed)
-                if [ "$merged" = "true" ]; then target="Done"; else target="In Progress"; fi
+                if [ "$merged" = "true" ]; then target="Dev"; else target="In Progress"; fi
                 ;;
               *)
                 numbers=""
@@ -217,7 +222,7 @@ jobs:
             item_id=$(gh api graphql --paginate --slurp -f query="$items_query" \
               -F owner="$PROJECT_OWNER" -F number="$PROJECT_NUMBER" \
               | jq -r --argjson number "$number" \
-                '[.[].data.user.projectV2.items.nodes[]] | map(select(.content.number == $number)) | .[0].id // empty')
+                '[.[].data.organization.projectV2.items.nodes[]] | map(select(.content.number == $number)) | .[0].id // empty')
 
             if [ -z "$item_id" ]; then
               content_id=$(gh api graphql -f query="$issue_query" \

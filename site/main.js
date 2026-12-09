@@ -1,9 +1,13 @@
-/* AnyDag.com — the two things this page does: switch the theme, and name the visitor's platform on
-   the download button. No analytics, no cookies, no third-party requests. */
+/* AnyDag.com — what this page's script does: switch the theme, put the visitor's system first among
+   the download buttons, and play the Graph coming to rest once. Without it the page is whole: the
+   system's theme, three plain download links per group, and the Graph's still. No analytics, no
+   cookies, and no request to another host. */
 
 (() => {
   const root = document.documentElement;
   const toggle = document.querySelector(".theme");
+
+  /* ------------------------------------------------------------- the theme */
 
   function store(theme) {
     try {
@@ -23,15 +27,18 @@
 
   paint(root.dataset.theme === "dark" ? "dark" : "light");
 
-  toggle?.addEventListener("click", () => {
-    const theme = root.dataset.theme === "dark" ? "light" : "dark";
-    paint(theme);
-    store(theme);
-  });
+  /* The switch is hidden in the page as written, since it does nothing without this script. */
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      const theme = root.dataset.theme === "dark" ? "light" : "dark";
+      paint(theme);
+      store(theme);
+    });
+  }
 
   /* Follow the system while the visitor has not made a choice of their own. */
-  const system = matchMedia("(prefers-color-scheme: dark)");
-  system.addEventListener("change", (event) => {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
     let chosen = null;
     try {
       chosen = localStorage.getItem("anydag-site-theme");
@@ -41,111 +48,104 @@
     if (chosen !== "light" && chosen !== "dark") paint(event.matches ? "dark" : "light");
   });
 
-  /* The platform, named on the button. The link is the same Releases page either way; the label and
-     the highlighted card are what change. */
-  const RELEASES = "https://github.com/mouhcineToumi/anydag/releases/latest";
-  const ua = navigator.userAgent;
-  const hinted = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
-  const mobile = /android|iphone|ipad|ipod/i.test(ua);
-  const platform = mobile
-    ? "unknown"
-    : /mac/.test(hinted) || /macintosh|mac os x/i.test(ua)
-      ? "mac"
-      : /win/.test(hinted) || /windows/i.test(ua)
-        ? "windows"
-        : /linux|x11/.test(hinted) || /linux/i.test(ua)
-          ? "linux"
-          : "unknown";
+  /* ---------------------------------------------------------- the downloads */
 
-  const labels = {
-    linux: "Download for Linux",
-    windows: "Download for Windows",
-    mac: "Download for macOS",
-    unknown: "Download the latest release",
-  };
-  const notes = {
-    linux: "The latest AppImage for Linux x64. Windows and macOS are on the same page.",
-    windows: "The latest installer for Windows x64. Linux and macOS are on the same page.",
-    mac: "The latest builds for macOS. Choose Apple Silicon or Intel on the release page.",
-    unknown: "Choose the file for Linux, Windows or macOS on the release page.",
-  };
+  /* The page ships a plain link to each file in each group; this puts the visitor's system first,
+     spelt out, and makes the others quiet. A phone, which the app does not run on, is offered the
+     download section instead. `anydagSystem` is detect.js. Linux only for now (#1021): a group holds
+     the Linux link alone, and a system with no link of its own leaves it as it is. */
+  const narrow = matchMedia("(max-width: 480px)");
 
-  for (const button of document.querySelectorAll("[data-download]")) {
-    button.setAttribute("href", RELEASES);
-    if (button.id === "cta-primary" || button.id === "cta-download") {
-      const icon = button.querySelector("svg");
-      button.textContent = labels[platform];
-      if (icon) button.append(icon);
+  const visitor = () =>
+    globalThis.anydagSystem({
+      userAgent: navigator.userAgent,
+      platform: navigator.userAgentData?.platform || navigator.platform,
+      maxTouchPoints: navigator.maxTouchPoints,
+      mobile: navigator.userAgentData?.mobile,
+      narrow: narrow.matches,
+    });
+
+  function paintGroup(group, system) {
+    const links = ["linux", "windows", "mac"]
+      .map((name) => group.querySelector(`[data-system="${name}"]`))
+      .filter((link) => link !== null);
+    const first = links.find((link) => link.dataset.system === system);
+    /* The download section has no phone button: it is where that button goes. */
+    const phone = group.querySelector(".downloads__phone");
+    const onPhone = system === "phone" && phone !== null;
+    if (phone) phone.hidden = !onPhone;
+    /* Moved, not reordered by CSS, so Tab walks them in the order they are seen. */
+    group.append(...(first ? [first, ...links.filter((link) => link !== first)] : links));
+    for (const link of links) {
+      const quiet = onPhone || (first !== undefined && link !== first);
+      link.classList.toggle("button--quiet", quiet);
+      link.classList.toggle("button--primary", !quiet);
     }
   }
 
-  const note = document.getElementById("platform-note");
-  if (note) note.textContent = notes[platform];
-
-  for (const card of document.querySelectorAll(`.platform[data-platform="${platform}"]`)) {
-    card.classList.add("is-detected");
-    const tag = card.querySelector(".platform__tag");
-    if (tag) tag.hidden = false;
+  function paintDownloads() {
+    const system = visitor();
+    for (const group of document.querySelectorAll(".downloads")) paintGroup(group, system);
   }
 
-  /* A screenshot opens in a dialog over the page instead of navigating away. The link is still a
-     link: with JavaScript off it opens the image itself, as it did before. */
-  const lightbox = document.getElementById("lightbox");
-  if (lightbox && typeof lightbox.showModal === "function") {
-    const image = lightbox.querySelector(".lightbox__image");
-    const caption = lightbox.querySelector(".lightbox__caption");
-    const close = lightbox.querySelector("[data-lightbox-close]");
-    let opener = null;
+  paintDownloads();
+  narrow.addEventListener("change", paintDownloads);
 
-    const open = (link) => {
-      const thumb = link.querySelector("img");
-      if (!thumb) return;
-      const figure = link.closest("figure");
-      const text = figure?.querySelector("figcaption");
-      opener = link;
-      image.src = link.href;
-      image.alt = thumb.alt || "";
-      caption.innerHTML = text ? text.innerHTML : image.alt;
-      lightbox.showModal();
-      document.documentElement.classList.add("lightbox-open");
-    };
-
-    for (const link of document.querySelectorAll(".shot__link")) {
-      link.addEventListener("click", (event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        open(link);
-      });
-    }
-
-    close?.addEventListener("click", () => lightbox.close());
-
-    /* The dialog has one control. Keep Tab on it rather than letting focus fall to the page behind. */
-    lightbox.addEventListener("keydown", (event) => {
-      if (event.key !== "Tab") return;
-      const focusable = [
-        ...lightbox.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
-      ];
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+  /* macOS has a file per chip. Only Chromium will say which chip it is on; Safari and Firefox call
+     every Mac "Intel", so with no answer the link stays on Apple Silicon. While no macOS link is on
+     the page (#1021) this finds nothing to change. */
+  navigator.userAgentData
+    ?.getHighEntropyValues?.(["architecture"])
+    .then(({ platform, architecture }) => {
+      if (platform !== "macOS" || architecture !== "x86") return;
+      for (const link of document.querySelectorAll('.downloads [data-system="mac"]')) {
+        link.href = link.href.replace("-arm64.dmg", "-x64.dmg");
       }
+    })
+    .catch(() => {
+      /* A browser that refuses the question gets Apple Silicon. */
     });
 
-    lightbox.addEventListener("click", (event) => {
-      if (event.target === lightbox) lightbox.close();
-    });
+  /* -------------------------------------------------------------- the Graph */
 
-    lightbox.addEventListener("close", () => {
-      document.documentElement.classList.remove("lightbox-open");
-      image.removeAttribute("src");
-      opener?.focus();
-    });
-  }
+  /* When the Graph comes into view it plays a few seconds of itself coming to rest, once, and then
+     the still takes its place for good (L5.2). Not with reduced motion, not on the phone crop (the
+     recording is the desktop crop), and never in a loop. Any failure leaves the still. */
+  const graph = document.querySelector("[data-graph]");
+  const still = matchMedia("(prefers-reduced-motion: reduce), (max-width: 759px)");
+  if (!graph || still.matches || !("IntersectionObserver" in globalThis)) return;
+
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "none";
+  video.setAttribute("aria-hidden", "true");
+  video.setAttribute("tabindex", "-1");
+
+  let done = false;
+  const rest = () => {
+    if (done) return;
+    done = true;
+    graph.classList.remove("graph--waiting");
+    video.remove();
+  };
+
+  graph.classList.add("graph--waiting");
+  video.addEventListener("ended", rest);
+  video.addEventListener("error", rest);
+  still.addEventListener("change", () => {
+    if (still.matches) rest();
+  });
+
+  const watch = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      watch.disconnect();
+      video.src = "assets/pictures/graph-settling.webm";
+      graph.append(video);
+      video.play().catch(rest);
+    },
+    { threshold: 0.4 },
+  );
+  watch.observe(graph);
 })();

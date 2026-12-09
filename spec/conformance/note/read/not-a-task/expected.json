@@ -1,0 +1,15 @@
+{
+  "about": "A `status:` line without `kind: task` is not a task (#716). Before v0.2 it was one; it is a plain note now, and its line is the author's.",
+  "bom": false,
+  "frontmatter": "status: todo",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

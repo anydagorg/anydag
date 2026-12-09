@@ -137,7 +137,7 @@ describe("benchKind", () => {
     ["e2e/notes.spec.ts", "ignore"],
     ["desktop/main.ts", "ignore"],
     ["api/server/app.ts", "ignore"],
-    ["scripts/merge-queue.mjs", "ignore"],
+    ["scripts/release-report.mjs", "ignore"],
     [".github/workflows/ci.yml", "ignore"],
     ["playwright.config.ts", "ignore"],
   ])("%s is %s", (file, kind) => {

@@ -1,47 +1,18 @@
 import { collation } from "@/locale";
-import { today, type Task, type TaskStatus } from "@/note/task";
+import { compareTasks, finished, numberOf, numberText, overdue, today, type Task, type TaskState } from "@/note/task";
 
 /**
- * The Tasks page's rules with no drawing in them (#311): which tab a task is on, how its date and
- * its last change are said, and what the count line says. `test/task-model.test.ts` holds them.
+ * The Tasks module's rules with no drawing in them (#311): how its count line is said, and how a
+ * date and a last change are read. `test/task-model.test.ts` holds them.
  */
-
-/** The three tabs in the top bar: what is still to do, what is finished, and both. */
-export const TABS = ["open", "done", "all"] as const;
-export type TaskTab = (typeof TABS)[number];
-
-export const TAB_LABEL: Readonly<Record<TaskTab, string>> = { open: "Open", done: "Done", all: "All" };
-
-/** Whether a task in `status` is listed on `tab`. */
-export const onTab = (status: TaskStatus, tab: TaskTab): boolean =>
-  tab === "all" ? true : tab === "done" ? status === "done" : status !== "done";
-
-/** A stored tab, or the open one for anything else. */
-export const tabOf = (raw: string | null | undefined): TaskTab =>
-  (TABS as readonly string[]).includes(raw ?? "") ? (raw as TaskTab) : "open";
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 /**
- * When a task last changed, as few characters as a column can hold: *now*, *5m*, *2h*, *3d*,
- * *2w*, *4mo*, *1y*. A time in the future — a clock that disagrees with the disk's — is *now*.
+ * What the count line says, off the tasks the filter leaves: *16 tasks, 2 overdue*; with words in
+ * the filter field, how many of the page's they leave: *3 of 16 tasks*. Done and cancelled are
+ * folded under their headings in All tasks, and are counted here.
  */
-export function sinceText(changed: number, now: number = Date.now()): string {
-  const d = Math.max(0, now - changed);
-  if (d < MINUTE) return "now";
-  if (d < HOUR) return `${Math.floor(d / MINUTE)}m`;
-  if (d < DAY) return `${Math.floor(d / HOUR)}h`;
-  if (d < 7 * DAY) return `${Math.floor(d / DAY)}d`;
-  if (d < 35 * DAY) return `${Math.floor(d / (7 * DAY))}w`;
-  if (d < 365 * DAY) return `${Math.max(1, Math.floor(d / (30 * DAY)))}mo`;
-  return `${Math.floor(d / (365 * DAY))}y`;
-}
-
-/** What the count line under the top bar says, off the tasks the tab and the scope keep. */
 export interface Counted {
-  /** Every task the tab lists, before the words in the filter field narrow them. */
+  /** Every task the place lists, before the words in the filter field narrow them. */
   all: number;
   /** How many of them the words leave. */
   shown: number;
@@ -49,17 +20,20 @@ export interface Counted {
   late: number;
 }
 
-/**
- * *13 open, 2 overdue*; *3 done*; *16 tasks, 2 overdue*. With words in the filter field, how many of
- * the tab's they leave: *3 of 13 open*.
- */
-export function countLine(tab: TaskTab, c: Counted, filtered: boolean): string {
-  const noun = tab === "open" ? "open" : tab === "done" ? "done" : c.all === 1 ? "task" : "tasks";
+/** *16 tasks, 2 overdue*; *3 of 16 tasks* while the filter leaves three. */
+export function countLine(c: Counted, filtered: boolean): string {
+  const noun = c.all === 1 ? "task" : "tasks";
   const head = filtered ? `${c.shown} of ${c.all} ${noun}` : `${c.all} ${noun}`;
-  return c.late && tab !== "done" ? `${head}, ${c.late} overdue` : head;
+  return c.late ? `${head}, ${c.late} overdue` : head;
 }
 
-/** The Done tab's order: what was finished most recently first, then by title. */
+/** Work that came back and waits for the person (T6.2): in review, and not past its date. */
+export const waitingOn = (task: Task, now: string = today()): boolean => task.state === "in-review" && !overdue(task, now);
+
+/** What makes a task need the person (#723): a date that has passed, or work that came back. */
+export const needsYou = (task: Task, now: string = today()): boolean => overdue(task, now) || waitingOn(task, now);
+
+/** Inbox's order (#725): what changed most recently first, then by title. */
 export function compareRecent(a: { task: Task; title: string }, b: { task: Task; title: string }): number {
   return (b.task.changed ?? 0) - (a.task.changed ?? 0) || collation({ numeric: true }).compare(a.title, b.title);
 }
@@ -68,8 +42,8 @@ export function compareRecent(a: { task: Task; title: string }, b: { task: Task;
  * How far a due date is, in words, for a task's page: *Due today*, *1 day left*, *7 days left*,
  * *2 days late*. Nothing for a done task — its date says when and nothing more, as on the row.
  */
-export function dueDistance(due: string, status: TaskStatus, now: string = today()): string {
-  if (status === "done") return "";
+export function dueDistance(due: string, state: TaskState, now: string = today()): string {
+  if (finished(state)) return "";
   const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   const diff = Math.round((day(due) - day(now)) / 86_400_000);
   if (diff === 0) return "Due today";
@@ -104,4 +78,35 @@ export function rememberOrder(names: readonly string[]): void {
 /** The order to step through: the Tasks page's last one when it holds `name`, else `fallback`. */
 export function stepOrder(name: string, fallback: () => readonly string[]): readonly string[] {
   return lastOrder?.includes(name) ? lastOrder : fallback();
+}
+
+/** A task the sub-task and blocker picker can offer (#718): its note's name, the task, and what it is called. */
+export interface TaskChoice {
+  name: string;
+  task: Task;
+  title: string;
+}
+
+/**
+ * Which tasks `typed` finds: by number when it is one (`31`, `#31` — every number that starts with
+ * those digits, the exact one first), and otherwise every task whose title holds each word. In the
+ * Tasks page's order, so what is being worked on comes first.
+ */
+export function pickable(choices: readonly TaskChoice[], typed: string): TaskChoice[] {
+  const q = typed.trim();
+  const digits = /^#?\d+$/.test(q) ? String(numberOf(q) ?? q.replace(/^#/, "")) : null;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = choices.filter(
+    (c) =>
+      c.task.number !== undefined &&
+      (digits !== null
+        ? String(c.task.number).startsWith(digits)
+        : words.every((w) => `${c.title} ${numberText(c.task.number!)}`.toLowerCase().includes(w))),
+  );
+  return found.sort(
+    (a, b) =>
+      (digits !== null ? Number(String(b.task.number) === digits) - Number(String(a.task.number) === digits) : 0) ||
+      compareTasks(a, b) ||
+      collation({ numeric: true }).compare(a.name, b.name),
+  );
 }

@@ -1,6 +1,7 @@
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { FieldEditor } from "@/blocks";
+import { useBeforeLock } from "@/settings/lock";
 
 import { QuizMarkdown } from "./QuizMarkdown";
 
@@ -31,6 +32,9 @@ export const FieldHostContext = createContext<FieldHost | null>(null);
 /** What closing a field over: a press or a focus in any of these is still the field's — its menus, its toolbar, an equation's TeX. */
 export const STILL_OURS =
   ".dag-blocks, [data-dag-math-field], .bn-ui-container, .mantine-Popover-dropdown, .mantine-Menu-dropdown";
+
+/** Letters as Markdown that reads them as letters: every punctuation mark that could mean something, escaped. */
+const literal = (text: string) => text.replace(/[\\`*_[\]<>$~|{}#!]/g, "\\$&");
 
 /** Put the caret in a field: its drawing takes the focus, and opening is what focusing it does. */
 export function focusField(el: Element | null | undefined): void {
@@ -122,6 +126,17 @@ export function RichField({
   useEffect(() => {
     if (readOnly) setOpen(false);
   }, [readOnly]);
+
+  /* **Nor is what was typed when the lock arrives** (#848). The lock draws the quiz as its sheet,
+     which takes this field away; an editor that holds the caret has already handed every letter on,
+     and the letters still waiting for it go now, at the end of the field — where the editor would
+     have put them — escaped, so they read as the letters they are. */
+  useBeforeLock(() => {
+    const got = typed.current;
+    if (!open || !got || insert.current) return;
+    typed.current = "";
+    onCommit(`${md}${literal(got)}`);
+  });
 
   useEffect(() => {
     if (!open) return;

@@ -75,8 +75,8 @@ The fields today:
 | `kind` | one | `note` `task` `project` `event` `board` `quiz` `table` `attachment`, a note's as the sidebar marks it (`shownKind`: project, then task, then event) | *Notes*, *Tasks*, … | one per kind, set in the builder; a note is `plain` (slate), the ground the rest stand on |
 | `folder` | one, tree | the parent folder's path; none at the top | the path | none |
 | `tag` | many | `tagKey` | the tag list's spelling, else the one most documents use | the tag list's hue, else `defaultHue` |
-| `project` | one | the project note's id; membership is a path (`projectFor`) | its title | its `hue:` |
-| `status` | one | a task's status | *To do*, *In progress*, *Done* | none |
+| `project` | one | the project note's id: a project's note is in its own, any other note in the one its `project:` line names, wherever its file is (`memberOf`, #719) | its title | none: a project has no colour (T7.2), so the legend gives it one by its place |
+| `status` | one | a task's state (the field keeps its key; #716 renamed the line) | *Inbox*, *Backlog*, *Todo*, *In progress*, *In review*, *Done*, *Cancelled* | none |
 
 A template has no task, project, event or tags here, as everywhere (`indexAnswer`). Values are only
 those some document has; a rule naming one that is gone passes over it.
@@ -153,7 +153,7 @@ hold it. The page is 49 kB, the simulation 10 kB and its worker 11 kB, minified.
 | `gl.ts` | `Renderer`: WebGL 2, two programs, positions in a texture, `dispose` gives the context back |
 | `labels.ts` | names and group names on a 2D canvas over the GL one, through an occupancy grid |
 | `look.ts` | the theme read into the renderer's numbers: the palette from `SLOT_TOKENS`, the paper, the metrics |
-| `Panel.tsx`, `Find.tsx` | the panel (colour, filter, layout) and *Find a file*; they name no field |
+| `Panel.tsx`, `Find.tsx` | Display's card (mark, filter, layout) and *Find a file*, the field at the head of Display's card; they name no field |
 | `data.ts`, `saved.ts` | `/__board/graph` refreshed by the change feed; the view kept through `/api/graph-view` |
 | `simLink.ts`, `sim.worker.ts`, `schedule.ts` | the simulation's host (#458) in a worker imported with `?worker`, on the page if a worker cannot start |
 | `src/graph/legend.ts`, `src/graph/camera.ts` | the legend that is the filter, and the camera: pure, tested in Node |
@@ -175,6 +175,13 @@ opacity are theme tokens; every size that decides the look is `metric.graph.*`, 
 three themes. A file carries a slot, never a colour; a legend's dot is `var(--dag-color-<token>)`.
 `neutral`'s ten hues are greys by that theme's design, so in it the kinds are told apart by size
 and by the legend, not by colour.
+
+**One exception, for a picture.** The landing page's Graph is white on the accent (#706, decision
+L5.1 of the design refresh), a palette no theme has. `scripts/site-pictures.mjs` names the two
+colours in the address, `?snapshot=1&field=<rrggbb>&marks=<rrggbb>`, and `onField` in `look.ts`
+paints the files, links and names with them; it reads them only under `?snapshot=1` and only as six
+hex digits each, so the page a person opens is always drawn in its theme. The colours live in the
+script, not in `src/` or `themes/`.
 
 **Names** are drawn on a 2D canvas above, by `labels.ts`: the hovered or found file and its
 neighbours first, then the most linked, each only where a coarse grid says nothing is drawn yet
@@ -209,9 +216,23 @@ scroll through, and a trackpad's pinch is a wheel with Ctrl held, which zooms fa
 `F` fits the graph, `+`/`-` zoom, `0` is 100 %, `/` goes to *Find a file*, and Escape lets the
 found file go. The zoom bar is the board's.
 
-### The panel
+### Display, and the header
 
-**It names no field.** *Colour by* and *Group by* list whatever fields the route sent, by their
+**Nothing floats over the paper but the zoom bar and one button** (#668, decision 4.0; #1150,
+decision 3.5). `GraphPage` is handed a `PageHeader` with the place `menu` and calls it with `menu`:
+**Display**, one floating button at the page's top right whose card is what the floating panel was
+(`Panel.tsx`), headed by *Find a file* (whose matches hang under it) and the counts (*12 of 40
+files · 9 links*, quiet words), with the page's `⋯` rows at its foot. `/` opens the card and puts the
+caret in *Find a file*. Display says how many filters are on as a
+number after its word (`heldOf` in `legend.ts`): each field whose rules leave a value out and are not
+the default's, the field it marks by included since the shut card hides its legend, and the files
+with no links while they are hidden. The default's hidden attachments are the view at rest and count
+nothing. The hint line at the foot
+went with the floating cards; the zoom bar stays and the keys are as before. The scene's `inset` is
+`0` now that no card covers the paper's right edge.
+
+**It names no field.** *Mark by* (it was *Colour by*: no page names view options by a colour now)
+and *Group by* list whatever fields the route sent, by their
 labels, so a field the server adds later appears with no change here (a made-up `mood` field is
 offered in `test/graph-page.test.ts`).
 

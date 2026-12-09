@@ -22,15 +22,17 @@ follows from, and it is measured (*Things that will bite*).
 
 **A frontmatter is a block that is one** (`src/note/front.ts`, #397). Two `---` lines are also two
 Markdown rules, so the pair at the start of a file is a frontmatter only when YAML reads what is
-between them as a mapping, or there is nothing but blank lines between them, or — a frontmatter
-somebody broke, still carried byte for byte — YAML cannot read it but its first line is a `key:`
-line. A body that opens with a rule, a sentence, and another rule is all body: drawn, searched and
-linked as such. Every reader and writer of a note's frontmatter asks `frontBlock` — `splitNote`, the
+between them as a mapping, or there is nothing at all between them — Obsidian's empty properties
+block, `---\n---`, written when every property of a note is removed (#816) — or nothing but blank
+lines between them, or — a frontmatter somebody broke, still carried byte for byte — YAML cannot read
+it but its first line is a `key:` line. A body that opens with a rule, a sentence, and another rule
+is all body: drawn, searched and linked as such. Every reader and writer of a note's frontmatter asks `frontBlock` — `splitNote`, the
 task, project, event, tag, title and id readers and their writers, `fillTemplate`, the index and a
-rename's relink — so a writer never puts a `status:` line into text the page draws as the body; it
-grows a frontmatter above the rule instead.
+rename's relink — so a writer never puts a `kind:` line into text the page draws as the body; it
+grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
+(#643): the format has one frontmatter rule.
 
-Nine things are load-bearing:
+Twelve things are load-bearing:
 
 - **An edit rewrites only the blocks it touched.** `load` records, for each top-level mdast node, its
   source bytes, the whitespace before it and the ids of the blocks it became; `settle` records what
@@ -46,12 +48,13 @@ Nine things are load-bearing:
   serialising every group was 65 ms of main thread every quarter-second while somebody typed.
   Opening is dominated by remark's own parse, about 0.3 MB/s, the same parser `MarkdownItem` pays.
   **A block that was typed into keeps the bytes on either side of it**: the gap before it and after
-  it are the loaded ones while both neighbours stand where they did, so a CRLF note keeps its CRLF
-  around an edit (#416), with a blank line added only where a rewritten block needs one. **A
-  byte-order mark is kept and never read**: `splitNote` carries it in `front` (with the frontmatter
-  behind it, or alone), `frontBlock` finds a frontmatter behind it, the writers work behind the
-  mark (`src/note/bom.ts`), and `load` parses past it, because remark counts from past it (#394;
-  *Things that will bite*).
+  it are the loaded ones while both neighbours stand where they did, so a CRLF note's gaps survive
+  the merge (#416), with a blank line added only where a rewritten block needs one. **A byte-order
+  mark is never read**: `splitNote` carries it in `front` (with the frontmatter behind it, or alone),
+  `frontBlock` finds a frontmatter behind it, the writers work behind the mark (`src/note/bom.ts`),
+  and `load` parses past it, because remark counts from past it (#394; *Things that will bite*).
+  **What reaches the disk is LF with no mark**: the store writes every document in `canonical` form
+  (#649), so a CRLF or marked note is normalized by its first save.
 - **The schema is the Markdown's.** Thirteen blocks and four marks, `NOTE_BLOCKS`/`NOTE_STYLES`, and
   beside text two inline kinds of content, a reference and an equation; no
   underline, no toggle, no file, no colour (a colour the theme does not own — the *A custom colour*
@@ -69,11 +72,50 @@ Nine things are load-bearing:
   the caret stays — outside the undo history, so ctrl+Z never takes back the other writer's edit. A
   save that meets a moved text is merged with `merge3` against the text both started from, which
   succeeds whenever the two edited different lines; otherwise the page asks, *Keep mine* or *Use
-  theirs*, and writes nothing until it is answered. **The read that opens a note is never left
+  theirs*, and writes nothing until it is answered: raising the question drops the 250 ms debounce that typing
+  set while the save was out, and `flush` returns while the page asks (#1105, F-102; #1103, F-101). **What was typed while that save was out is not
+  dropped** (#884, F-12): the merged text goes into the editor folded, with `merge3`, onto the editor
+  as it is now, and the next save writes it — measured against the editor rather than the text the
+  save sent, so the block being typed in keeps its place unless the other writer changed it too; and a
+  question's *mine* is the editor as it is when the 409 answers, so *Keep mine* writes all of it. **Nor is it replaced by an outside write after a save that
+  failed** (#887, F-15): while the editor holds text no save has written, a write the watcher reports
+  is not adopted; the page saves, and the 409 that answers merges the two or asks. **Nor while it
+  asks** (#588): an outside write then moves the question's *theirs*, what *Use theirs* takes and what
+  *Keep mine* writes over, never the editor; *Keep mine* writes over the file as it is now, and a 409
+  it meets is asked again about the newest text; a 404 it meets is the file gone, the deleted notice
+  (F-72, #961), which a failure never covers. **The read that opens a note is never left
   blank**: a 5xx or no answer at all is not "there is no such note", so the page draws `FileProblem`
   with the unreadable or unreachable reason and reads again on the save's own backoff (#123, #201).
   A 404 is the one answer that says the note is missing, and that card offers to search for it,
   look in the trash or go home.
+  **A note sent to the trash while it is open is a problem, said once** (#853): the page keeps what
+  is on screen, read-only, and a toast in the alert role (`data-dag-note-deleted`, with its ×) offers
+  the way on — *Restore* (`data-dag-note-restore`) finds the note's entry in the trash, restores it
+  through the trash's own route and reads the file again, and *Save as a new note*
+  (`data-dag-note-save-new`) writes what is on screen to the same name through `/create`. Either way
+  the editor stays up with its text, so what was typed after the last save is written to the file as
+  the next save (or asked about as a conflict when the file is not what the page last saw); a name
+  taken since opens the file that landed instead. What the change feed says about the file while the
+  page says it is gone is not adopted (it would replace the text on screen), and a write that meets
+  the file gone is the deleted notice's to say, not a failed save's. A note that left the trash for
+  good, or went inside a folder, is not found by *Restore*: the toast says so and offers the other.
+- **Leaving a page that is not saved keeps what is on it** (#923, F-60). A note, a quiz or a table whose
+  save failed, that is asking *Keep mine* or *Use theirs*, or whose file was deleted under it, holds text
+  no file has; opening another file in its tab, closing the tab, a note pushed out of the few kept
+  mounted, or closing the window used to take it away after one `keepalive` try. Now the page hands it
+  to `src/ui/unsaved.ts` as it goes, with the text it was edited from and that text's sha1, and the
+  shell says where it is (`UnsavedNotices`, in the alert role: *Not saved: <name>. What you typed is
+  kept until you open it again.*, with *Open* and *Discard*). The page that opens the file next takes it
+  and puts it on screen as the person's unsaved change, measured against the text it came from — so
+  its save writes it, merges it with what the file holds now, or asks, as if the person had never
+  left. A page left with a save only pending sends it as it goes and keeps the text **unsaid** until
+  that write answers: dropped when it landed (leaving right after typing says nothing), said when it
+  did not. What is said is also written to this browser's storage (`dag:unsaved`, per vault, never
+  synced, never the vault), so a window closed on a failed save offers the text the next time the app
+  opens; a save that was only pending when the window closed is still the `keepalive` request's.
+  Nothing asks before leaving: navigation has too many doors (a pop, a tab, a link) to guard each,
+  and keeping the text loses nothing a question would have saved. The model test drives *leave* and
+  *back* from every state (`qa/props/save-model.test.ts`, P1 counts what is kept).
 - **One namespace, a `kind` beside the name.** A vault is a folder, so a name is one file:
   `server/names.ts` classifies a path by its suffix (`.board.md`, `.quiz.md`, `.table.md`, `.md` or
   `.note.md` for a note) and refuses a second file that would give a name two kinds. The
@@ -98,11 +140,23 @@ Nine things are load-bearing:
   field unnamed. Mantine is **8**, not 9: 9 wants React 19.
   Beside it is `FieldEditor`, the one-field editor a quiz's form mounts (see *Quizzes*): the note's
   bridge, paste (`src/blocks/paste.ts`), references and equations, on a schema cut to
-  `FIELD_BLOCKS`. It is still a `React.lazy`, so the throttle above applies to it.
+  `FIELD_BLOCKS`. A quiz's field is still a `React.lazy`, so the throttle above applies to it; a
+  board card's text uses `CardFieldEditor`, which keeps the module and hands it over in the render
+  that asks for it once it has come (#120, #557).
 - **The colours are the theme's.** `className="dag-blocks"` lands on the editor and on every menu
   BlockNote portals out of it, and `src/styles/blocks.css` sets each `--bn-*` from a `--dag-*` there,
   two classes and an attribute deep so it wins whichever stylesheet loads last. It is chrome in
   `chrome.css`'s sense — off the length list, on the colour rule — and invents no `--dag-*`.
+- **The page is the reading column** (#679, decision 4.0). `dag-note-view__page` is `--chrome-column`
+  (650px) wide, centred in what the page has, the same at 1440, 1024 and 390px, for a note, a task, a
+  project and an event alike; the title, the property line under it and the words of the text start
+  and end on its edges. The gutter BlockNote keeps beside its blocks for their handles (`blocks.css`,
+  54px, 20px under 720px; `--chrome-note-gutter`) is outside the column, as the page's padding: the
+  page's box is `content-box`, and the editor and its read-only stand-in reach back over the gutter
+  with a negative margin. So the writing page's height is the window's less the 48px above the title,
+  not `100%`. The read-only page (`?view=1`, `?snapshot=1`) is the same column (*A note's page* in
+  `DESIGN.md`). Under the title, whether Details is open or not, is the property line (*The property
+  line* in `tasks-projects-calendar.md`).
 - **The line after the last block is the editor's, not the file's.** A note that ends in a picture, a
   table or a code block has no text under it to put a caret in. The writing page is therefore tall
   enough to fill the window (`dag-note-view__page--write`) and the strip under the text
@@ -150,6 +204,15 @@ Nine things are load-bearing:
   as the entity, and a paragraph holding only U+00A0 typed as the character is still that character.
   `test/note-markdown.test.ts`'s *empty lines* holds the round trip, the edges and the untouched
   file; `e2e/notes.spec.ts` holds the issue's steps.
+- **A definition line typed in stays a definition** (#423). `[id]: https://… "Title"` and `[^1]: …`
+  are read as a paragraph of their own text, because BlockNote has nowhere else to hold them, so a
+  person can type in one. Written back as a paragraph, the house form escaped it into words
+  (`\[r1]: https\://…&#x20;`) and every `[text][r1]` that used it lost its URL. Now `definitionMd`
+  writes a paragraph whose unmarked text (a link the editor made of a URL counts as its words) reads
+  back as definitions alone as that text, each line's trailing spaces dropped; a line that is no
+  longer one, or carries a mark, is words as before. The line ending beside it is kept rather than
+  parted into a blank line when the two read back the same either way (`joins`), so the definition
+  under it is not moved. *a definition typed in* in `test/note-markdown.test.ts` holds it.
 
 **A note exports from the top bar** — a PDF through the browser's print, or its own
 `.note.md` — and a PDF is the file drawn read-only, never the editor's DOM; see *Import and export*.
@@ -158,13 +221,24 @@ Nine things are load-bearing:
 frontmatter's `title:`, or — when the file has no line — the leaf of its name, which is what the note
 is called everywhere. Committing it, on Enter or on leaving the field, is `/retitle` with `follow`,
 and the file's name follows. A task's page is a note's page, so a task has one too, above its bar.
-Four things about it:
+Five things about it:
 
 - **The page renames the file it holds, and keeps its editor.** `NoteApp` keeps `NoteView`'s key
   across a rename the page announced (`onRenamed`), and `NoteView` reads its name through `nameRef`
   rather than the prop: a save queued behind the rename, an image uploaded after it, and BlockNote's
   `resolveFileUrl` — given once, when the editor is made — all have to reach the file where it is
   now. The load effect does nothing for a name it already holds.
+- **A rename or move from the sidebar is carried the same way** (#607). The page keyed by name used
+  to remount under the new one, and what it held — a save on its debounce, one in flight, one waiting
+  on its retry, an unanswered question — went to the old name (a 404) or was dropped. Now `NoteView`
+  says it holds its file (`holdFile`, `src/ui/carry.ts`), and the sidebar's rename, move and folder
+  rename or move run inside `carried`: the page writes what it holds, holds its queue while the file
+  moves (so the change feed's word about the old name is its own doing), then takes the new name
+  through `rebind` — the step the title's rename uses — and calls `onRenamed`, so the key is kept
+  before the sidebar opens the new name. The old name receives no write after the move. A quiz's and
+  a table's page are carried the same way (#1065, `useDocFile` in `tables.md`). The tab in front
+  does not follow the sidebar's guess of the move while a carry runs (`carrying()`, *Where the tabs
+  are kept, and their files* in `sidebar.md`). A board is not carried yet (#1068).
 - **The rename is one more write in the note's queue** (`serial`): what was typed goes first, and
   what `/retitle` wrote is taken as the held text when only the frontmatter moved — never merged.
   A note with no frontmatter grows a block right against its first line, and a line merge reads that
@@ -195,6 +269,7 @@ text.
 Names claimed, grepped first: `dag-note-view*` (`dag-note-view__first`, `dag-note-view__editor`), `dag-app--note`, `dag-blocks`, `dag-board__kind`, `data-dag-note`
 (a list row), `data-dag-note-view`, `data-dag-note-editor`, `data-dag-note-conflict`,
 `data-dag-note-keep`, `data-dag-note-theirs`, `data-dag-note-deleted`, `data-dag-note-failed`,
+`data-dag-unsaved` (with `data-dag-unsaved-open` and `data-dag-unsaved-discard`, the notice for any of the three kinds), the storage key `dag:unsaved`,
 `data-dag-new-note`, `data-dag-new-note-here`, `data-dag-welcome-note`, `dag-note-title`,
 `data-dag-note-title`, `data-dag-note-title-read`, `data-dag-note-first`,
 `dag-note-view__page--write`, `dag-note-view__tail`, `data-dag-note-tail`, and the SSE event
@@ -212,8 +287,9 @@ place* in `editing.md`.
 
 A **template** is an ordinary note in the vault's **templates folder**; *New note from template* makes
 a new note from one, with a few variables filled in, and the new note is a plain note from then on.
-The template's frontmatter is carried over as it is, so a template with a `status:` makes a task and
-one with a `start:` an event — those are notes with a line — and nothing else about it is special.
+The template's frontmatter is carried over as it is, so a template with `kind: task` makes a task —
+given the vault's next number, never the template's — and one with a `start:` an event; those are
+notes with a line, and nothing else about it is special.
 
     ---
     title: "Meeting {{date}}"          Choosing it with the title "Q4 planning" makes
@@ -224,9 +300,9 @@ one with a `start:` an event — those are notes with a line — and nothing els
 
 | Where | What it does |
 |---|---|
-| Settings → This vault → Files and images → *Templates folder* | the vault's `dag:templates`, relative to its root; empty is `Templates`, **used only when that folder exists** |
+| Settings → This vault → Files → *Templates folder* | the vault's `dag:templates`, relative to its root; empty is `Templates`, **used only when that folder exists** |
 | the sidebar | **New note from template…** in the New menu and in a folder's menu, which makes in that folder |
-| the search card | a miss offers *New note “…” from template…*, the words typed being the title |
+| the Search page | a miss offers *New note “…” from template…*, the words typed being the title |
 | the leader key | `space m`, on a board and on every other page — refused while the app is locked, as every chord that makes something is |
 | the dialog (`src/ui/TemplatePicker.tsx`) | a **title** field first, with the caret in it, then the templates; Enter in the field makes the note when there is one template, and focuses the list when there are several; with none it says where templates live and offers **Add starter templates** |
 | `GET /__board/templates` · `POST /__board/from-template` · `POST /__board/templates/starters` | the list, the note made, and the three starters — over MCP `template_list`, `note_from_template`, `template_starters` |
@@ -279,8 +355,8 @@ Eight things are load-bearing:
   too (`routes/docs.ts`). `test/server/kept.test.ts` holds both.
 - **The starters are written only when asked.** `src/note/starters.ts` is *Meeting*, *Daily* and *ADR*,
   written by `POST /__board/templates/starters` into the templates folder (`Templates` when none is named),
-  making the folder, and **never over a name that is taken**, in any kind. None carries a `status:` or a
-  `start:` (an ADR's status is a word in its text: `status: accepted` would be no task's), and the person
+  making the folder, and **never over a name that is taken**, in any kind. None carries a `kind:` or a
+  `start:` (an ADR's status is a word in its text, and `status: accepted` is no task's), and the person
   edits, renames and deletes them like any note.
 - **A template's braces are not YAML, and the parsers do not complain about it.** `due: {{date}}` is a flow
   map holding a flow map, which `yaml` warns about on every parse — to the server's stderr and the page's

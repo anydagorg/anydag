@@ -1,4 +1,6 @@
 import { assertNever, FILE_KINDS, type FileKind } from "@/board/useBoard";
+import type { KeptView } from "@/note/keptview";
+import { taskPlaceLabel, tasksPlaceOf } from "@/ui/taskPlaces";
 import { leaf } from "@/ui/tree";
 
 /**
@@ -37,6 +39,7 @@ export const PAGE_KEYS = [
   "trash",
   "chat",
   "graph",
+  "search",
 ] as const;
 
 /**
@@ -91,7 +94,7 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
 }
 
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
-export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "home";
+export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
 
 /**
  * The page a place draws, by the rule `App` reads the address with: a listing page before a file,
@@ -100,18 +103,19 @@ export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "t
  */
 export function kindOf(place: string): TabKind {
   const q = new URLSearchParams(place);
-  if (q.get("tasks") === "1") return "tasks";
+  if (tasksPlaceOf(q)) return "tasks";
   if (q.get("calendar")) return "calendar";
   if (q.get("graph") === "1") return "graph";
   if (q.get("quizzes") === "1") return "quizzes";
   if (q.get("trash") === "1") return "trash";
   if (q.get("chat")) return "assistant";
+  if (q.has("search")) return "search";
   for (const kind of ["quiz", "table", "file", "note", "board"] as const) if (q.get(kind)) return kind;
   return "home";
 }
 
-/** What a tab is called: a file by its title, or the last part of its name; a page by its name. */
-export function tabLabel(place: string, titles: Readonly<Record<string, string>>): string {
+/** What a tab is called: a file by its title, or the last part of its name; a page by its name, a kept view by its own (#731). */
+export function tabLabel(place: string, titles: Readonly<Record<string, string>>, views: readonly KeptView[] = []): string {
   const kind = kindOf(place);
   switch (kind) {
     case "board":
@@ -123,7 +127,7 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return titles[name] ?? leaf(name);
     }
     case "tasks":
-      return "Tasks";
+      return taskPlaceLabel(tasksPlaceOf(place), views);
     case "calendar":
       return "Calendar";
     case "graph":
@@ -134,6 +138,10 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return "Trash";
     case "assistant":
       return "Assistant";
+    case "search": {
+      const query = new URLSearchParams(place).get("search") ?? "";
+      return query ? `Search: ${query}` : "Search";
+    }
     case "home":
       return "Home";
     default:
@@ -149,10 +157,11 @@ export function fileOf(place: string): { kind: FileKind; name: string } | null {
   return name ? { kind, name } : null;
 }
 
-const isFileKind = (kind: TabKind): kind is FileKind => (FILE_KINDS as readonly string[]).includes(kind);
+export const isFileKind = (kind: TabKind): kind is FileKind => (FILE_KINDS as readonly string[]).includes(kind);
 
 /**
- * What makes two places one tab: the same file, or the same listing page. Home is never shared — a
+ * What makes two places one tab: the same file, or the same listing page — the Tasks module's places
+ * are each a page. Home is never shared — a
  * new tab is a Home of its own, which is what Ctrl/Cmd+T is for.
  */
 export function identity(place: string): string | null {
@@ -165,12 +174,15 @@ export function identity(place: string): string | null {
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
     case "tasks":
+      return `tasks:${tasksPlaceOf(place)}`;
     case "calendar":
     case "graph":
     case "quizzes":
     case "trash":
     case "assistant":
       return kind;
+    case "search":
+      return "search";
     case "home":
       return null;
     default:

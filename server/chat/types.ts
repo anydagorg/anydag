@@ -84,6 +84,13 @@ export interface ChatMeta {
    * a chip the person removed — a value rather than a missing key, because sync merges by key.
    */
   subject?: Subject | null;
+  /**
+   * The chat was started from its subject, a task handed to the Assistant (#733): the task's text was
+   * its first message, and a turn that ends while the task is still handed writes what it did to the
+   * task's log and hands it back. Set once, when *Hand to* makes the chat, and never taken off; a chat
+   * whose subject is not a task any more is a chat like any other.
+   */
+  task?: boolean;
   [grant: `grant:${string}`]: Grant;
 }
 
@@ -180,6 +187,8 @@ export interface ChatRow {
   provider: Provider;
   model: string;
   running: boolean;
+  /** The task this chat works (#733): its subject's name, for a chat *Hand to* started. Absent for any other. */
+  task?: string;
 }
 
 /** Whether a block is undone now: its newest undo record says. */

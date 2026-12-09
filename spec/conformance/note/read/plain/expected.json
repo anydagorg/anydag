@@ -1,0 +1,15 @@
+{
+  "about": "A note with no frontmatter: all body.",
+  "bom": false,
+  "frontmatter": null,
+  "body": "# Heading\n\nJust Markdown, no frontmatter.\n",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

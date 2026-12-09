@@ -1,0 +1,19 @@
+[package]
+name = "anydag-core"
+description = "AnyDag's engine: the vault walk and listing, and later the index, search, watcher and sync."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# `statx(2)` exactly as libuv calls it, so a stat here is the stat Node's `fs` returns (`stat.rs`).
+libc = "0.2"
+
+[dev-dependencies]
+# The spec's conformance cases are JSON (`tests/spec.rs`). A test's alone: the library reads none.
+serde_json = "1.0.154"
+
+[lints]
+workspace = true

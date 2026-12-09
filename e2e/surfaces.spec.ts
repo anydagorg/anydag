@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
-import { expect, type Locator, type Page, test } from "./fixture";
-import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } from "./sidebar";
+import { type APIRequestContext, expect, type Locator, type Page, test } from "./fixture";
+import { newFile, openSettings, openSidebar, openVaultMenu, type SettingsTab, settingsTab } from "./sidebar";
 
 /**
  * **Every top-level surface of the chrome, in light and dark** (#528): one screenshot baseline each,
@@ -20,7 +20,7 @@ import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } fro
  *
  * - **A vault of its own** (`graph.spec.ts`'s reason): the suite's vault changes under a screenshot
  *   while other workers write to it, and the sidebar lists it. One per worker, named the same in
- *   every one, holding the fixed files below.
+ *   every one, holding the fixed files below. *This week* makes a second, with tasks in its bands.
  * - **The clock is pinned** to 11 March 2031, 10:00 UTC (the image's zone), so the calendar's month,
  *   *today*, and every due date on the Tasks page say the same thing every run. The trash is the one
  *   page left on the real clock: the server stamps a deletion with its own time, and a page a few
@@ -115,35 +115,75 @@ A short drill.
 - [ ] \`ctid\`
 `;
 
-/** The vault's files, by path inside it. A project is a folder holding its note and its tasks. */
+/** The vault's files, by path inside it. A project is a note that says so, and its tasks name it (#719). */
 const FILES: Record<string, string> = {
   "Launch plan.board.md": BOARD,
   "Field notes.md": NOTE,
   "Pipeline.table.md": TABLE,
   "Postgres basics.quiz.md": QUIZ,
-  "launch/Launch.md": "---\nproject: active\nhue: teal\n---\n# Launch\n\nThe spring release.\n",
-  "launch/Write the copy.md": "---\nstatus: todo\ndue: 2031-03-12\npriority: high\n---\n# Write the copy\n",
-  "launch/Interview customers.md": "---\nstatus: in-progress\ndue: 2031-03-11\n---\n# Interview customers\n",
-  "launch/Book the room.md": "---\nstatus: done\n---\n# Book the room\n",
-  "launch/Launch review.md": "---\nstart: 2031-03-13T14:00+00:00\nend: 2031-03-13T15:00+00:00\n---\n# Launch review\n",
-  "launch/Beta closes.md": "---\nstart: 2031-03-14\n---\n# Beta closes\n",
-  "Renew the domain.md": "---\nstatus: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
+  "launch/Launch.md": "---\nkind: project\nstate: active\n---\n# Launch\n\nThe spring release.\n",
+  "launch/Write the copy.md":
+    "---\nkind: task\nstate: todo\ndue: 2031-03-12\npriority: high\nproject: Launch\n---\n# Write the copy\n",
+  "launch/Interview customers.md":
+    "---\nkind: task\nstate: in-progress\ndue: 2031-03-11\nproject: Launch\n---\n# Interview customers\n",
+  "launch/Book the room.md": "---\nkind: task\nstate: done\nproject: Launch\n---\n# Book the room\n",
+  "launch/Launch review.md":
+    "---\nstart: 2031-03-13T14:00+00:00\nend: 2031-03-13T15:00+00:00\nproject: Launch\n---\n# Launch review\n",
+  "launch/Beta closes.md": "---\nstart: 2031-03-14\nproject: Launch\n---\n# Beta closes\n",
+  "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
+};
+
+const member = (state: string, milestone?: string, more = ""): string =>
+  `---\nkind: task\nstate: ${state}\nproject: Launch\n${milestone ? `milestone: ${milestone}\n` : ""}${more}---\n`;
+
+/**
+ * Projects and a project's page (#728) in a vault of its own: projects in each kind of state, and one
+ * with a milestone open, one late and one finished, which folds.
+ */
+const PROJECT_FILES: Record<string, string> = {
+  "Launch.md":
+    "---\nkind: project\nstate: active\ntarget: 2031-03-18\nmilestones:\n  - Beta closes, 2031-03-14\n  - Docs ready, 2031-03-03\n  - Interviews, 2031-02-20\n---\nOpen the beta to the waiting list and say so.\n",
+  "Website.md": "---\nkind: project\nstate: planned\n---\n",
+  "Office.md": "---\nkind: project\nstate: paused\ntarget: 2031-02-28\n---\n",
+  "Clean-up.md": "---\nkind: project\nstate: done\ntarget: 2030-08-30\n---\n",
+  "Fix the sign-up form.md": member("in-review", "Beta closes", "priority: high\n"),
+  "Write the invitation.md": member("in-progress", "Beta closes", "due: 2031-03-12\n"),
+  "Collect the waiting list.md": member("done", "Beta closes"),
+  "Write the quickstart.md": member("todo", "Docs ready", "due: 2031-03-02\n"),
+  "Interview customers.md": member("done", "Interviews"),
+  "Pick a date for the call.md": member("backlog"),
+};
+
+/**
+ * *This week* (#726) in a vault of its own, so the other pictures keep theirs: a task in each of its
+ * four bands on the pinned Tuesday, and one waiting in Todo.
+ */
+const WEEK_FILES: Record<string, string> = {
+  "Order the printer.md": "---\nkind: task\nstate: todo\nweek: 2031-W10\n---\n",
+  "Interview customers.md": "---\nkind: task\nstate: in-progress\nweek: 2031-W11\nday: 2031-03-11\n---\n",
+  "Write the copy.md": "---\nkind: task\nstate: todo\npriority: high\ndue: 2031-03-12\nweek: 2031-W11\n---\n",
+  "Book the room.md": "---\nkind: task\nstate: done\nweek: 2031-W11\n---\n\n## Log\n- 2031-03-10 09:00  Todo to Done\n",
+  "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n",
 };
 
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */
 
 let ws = "";
+let vaultPath = "";
+/** The one Inbox task the row surfaces put in the vault, and take out again after their picture. */
+const INBOX_ROW = "Inbox row.note.md";
 let parent = "";
+/** The vaults one test made besides the worker's own, closed after it. */
+let extra: { id: string; parent: string }[] = [];
 
-test.beforeAll(async ({ request }) => {
-  parent = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-surfaces-"));
-  const r = await request.post("/api/vaults/create", { data: { parent, name: "Surfaces" } });
+/** A vault named `name` holding `files`, written a week before the pinned *now*: the pages say how old each one is. */
+async function makeVault(request: APIRequestContext, name: string, files: Record<string, string>) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-surfaces-"));
+  const r = await request.post("/api/vaults/create", { data: { parent: dir, name } });
   expect(r.ok(), await r.text()).toBe(true);
   const v = ((await r.json()) as { vault: { id: string; path: string } }).vault;
-  ws = v.id;
-  /* Written a week before the pinned *now*: the Tasks page says how old each one is. */
   const written = new Date(NOW.getTime() - 7 * 24 * 3600_000);
-  for (const [file, text] of Object.entries(FILES)) {
+  for (const [file, text] of Object.entries(files)) {
     const at = path.join(v.path, file);
     fs.mkdirSync(path.dirname(at), { recursive: true });
     fs.writeFileSync(at, text);
@@ -151,13 +191,24 @@ test.beforeAll(async ({ request }) => {
   }
   /* Creating a vault makes it the server's default; the suite's own goes back at once. */
   await request.post("/api/vaults/open", { data: { path: BOARDS } });
+  return { id: v.id, parent: dir, path: v.path };
+}
+
+/** Closes a vault this spec made and removes its temp folder, named in full. */
+async function dropVault(request: APIRequestContext, v: { id: string; parent: string }) {
+  if (v.id) await request.post("/api/vaults/close", { data: { id: v.id, forget: true } }).catch(() => undefined);
+  if (v.parent.startsWith(os.tmpdir()) && v.parent.length > os.tmpdir().length + 1)
+    fs.rmSync(v.parent, { recursive: true, force: true });
+}
+
+test.beforeAll(async ({ request }) => {
+  const surfaces = await makeVault(request, "Surfaces", FILES);
+  ({ id: ws, parent } = surfaces);
+  vaultPath = surfaces.path;
 });
 
 test.afterAll(async ({ request }) => {
-  if (ws) await request.post("/api/vaults/close", { data: { id: ws, forget: true } }).catch(() => undefined);
-  /* Only the temp folder this worker made, named in full. */
-  if (parent.startsWith(os.tmpdir()) && parent.length > os.tmpdir().length + 1)
-    fs.rmSync(parent, { recursive: true, force: true });
+  await dropVault(request, { id: ws, parent });
 });
 
 let problems: string[] = [];
@@ -167,28 +218,30 @@ test.beforeEach(({ page }) => {
   page.on("pageerror", (e) => problems.push(String(e)));
 });
 
-test.afterEach(() => {
+test.afterEach(async ({ page, request }) => {
+  /* A route handler still asking the server when the test ends throws "Test ended", charged to
+     whichever test the worker runs next (#1089): the vault menu is drawn from the list the page
+     already holds, so its surface is photographed while the menu's own `/api/vaults` is still out. */
+  await page.unrouteAll({ behavior: "wait" });
+  if (vaultPath) fs.rmSync(path.join(vaultPath, INBOX_ROW), { force: true });
+  if (extra.length) {
+    /* Off the page first: closing the vault a tab is in sends it elsewhere. */
+    await page.goto("about:blank");
+    for (const v of extra.splice(0)) await dropVault(request, v);
+  }
   expect(problems, "page errors").toEqual([]);
 });
 
 /* ── Getting to a surface ───────────────────────────────────────────────────────────────────── */
 
 /** Opens `query` in the vault, in `theme`, with the clock pinned unless `clock` is false. */
-async function go(page: Page, theme: Theme, query: string, { clock = true } = {}): Promise<void> {
+async function go(page: Page, theme: Theme, query: string, { clock = true, vault = ws } = {}): Promise<void> {
   if (clock) await page.clock.setFixedTime(NOW);
-  await page.goto(`/?${query}${query ? "&" : ""}vault=${ws}&theme=${theme}`);
+  await page.goto(`/?${query}${query ? "&" : ""}vault=${vault}&theme=${theme}`);
   /* Longer than an assertion's default: the first visit to a page compiles its chunks on a cold dev
      server, which is every page in the visual review's fresh worktrees. */
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: 30_000 });
-  await page.addStyleTag({ content: ONE_HUE });
 }
-
-/**
- * A vault's mark takes its hue from the vault's id, and every run makes new ones: this spec's, and
- * the suite's own in the Docker image's fresh home. One hue for every mark, still the theme's own.
- */
-const ONE_HUE =
-  ".dag-vault__mark { --vault-h: var(--dag-color-hues-teal) !important; --vault-t: var(--dag-tint-teal) !important; }";
 
 /** Every font in, and nothing still moving. */
 async function settled(page: Page): Promise<void> {
@@ -200,10 +253,17 @@ async function boardReady(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-/** The sidebar docked and listing the vault, which is what every page surface is drawn beside. */
-async function withSidebar(page: Page): Promise<void> {
+/**
+ * The sidebar docked and listing the vault, which is what every page surface is drawn beside; a
+ * surface with a vault of its own names a file `listed` there.
+ */
+async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
-  await expect(page.locator('[data-dag-sidebar-file="Launch plan"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
+  /* The window row arrives with the app's answer; a surface caught before it is a surface missing
+     its tabs. And no Assistant on it: AI is off by default (#1066). */
+  await expect(page.locator('[data-dag-windowrow] [data-dag-doctab][aria-selected="true"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
 }
 
 /** Takes focus off whatever has it, so a focus ring is not part of a page's picture. */
@@ -248,10 +308,43 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The library's tray, risen from the dock over the board (#673), with the caret in its search. */
+    name: "library-tray",
+    open: async (page, theme) => {
+      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+      await boardReady(page);
+      await withSidebar(page);
+      await page.locator("[data-dag-library-toggle]").click();
+      await expect(page.locator("[data-dag-library-search]")).toBeFocused();
+    },
+  },
+  {
     name: "home",
     open: async (page, theme) => {
       await go(page, theme, "");
       await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* Search is a page in a tab (#677), not a dialog: the query in its header, every passage
+       grouped by file. */
+    name: "search",
+    open: async (page, theme) => {
+      await go(page, theme, "search=export");
+      await expect(page.locator('[data-dag-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* One form for a failed file (#665): the state at the top of the reading column, in the page,
+       keeping its tab. A new surface so the form is in the visual review from the day it lands. */
+    name: "file-problem",
+    open: async (page, theme) => {
+      await go(page, theme, "board=does-not-exist");
+      await expect(page.locator('[data-dag-file-problem="missing"]')).toBeVisible({ timeout: 20_000 });
       await withSidebar(page);
       await blur(page);
     },
@@ -304,6 +397,92 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* Inbox (#725): the place of its own, and its empty state — the vault below holds no captured task. */
+    name: "inbox",
+    open: async (page, theme) => {
+      await go(page, theme, "tasks=inbox");
+      await expect(page.locator("[data-dag-inbox-empty]")).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* Todo pulled open beside the four bands. */
+    name: "this-week",
+    open: async (page, theme) => {
+      const week = await makeVault(page.request, "Week", WEEK_FILES);
+      extra.push(week);
+      await go(page, theme, "tasks=week", { vault: week.id });
+      await expect(page.locator('[data-dag-week-band="done"] [data-dag-task-row="Book the room"]')).toBeVisible({
+        timeout: 15_000,
+      });
+      await openSidebar(page);
+      await page.locator("[data-dag-week-pull]").click();
+      await expect(page.locator('[data-dag-week-todo] [data-dag-task-row="Renew the domain"]')).toBeVisible();
+      /* The rows moved under the pointer as Todo opened: none of them is hovered in the picture. */
+      await page.mouse.move(0, 0);
+      await blur(page);
+    },
+  },
+  {
+    /* Inbox with a row in hand (#725): the four answers, at the desktop's width. */
+    name: "inbox-row",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await go(page, theme, "tasks=inbox");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await row.locator("[data-dag-task-open]").focus();
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+      await withSidebar(page);
+    },
+  },
+  {
+    /* The same row at a phone's width: the answers on a second line, without a hover. */
+    name: "inbox-row-phone",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await page.setViewportSize({ width: 390, height: 800 });
+      await go(page, theme, "tasks=inbox");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+    },
+  },
+  {
+    name: "projects",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Projects", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "tasks=projects", { vault: vault.id });
+      await expect(page.locator('[data-dag-project-row="Launch"] [data-dag-project-progress]')).toHaveText("2 of 6 done", {
+        timeout: 15_000,
+      });
+      await withSidebar(page, "Launch");
+      await blur(page);
+    },
+  },
+  {
+    /* A project's page: the reading column, its goal, and its tasks under their milestones. */
+    name: "project",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Project", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "note=Launch", { vault: vault.id });
+      await expect(page.locator('[data-dag-projectpage] [data-dag-task-row="Pick a date for the call"]')).toBeVisible({
+        timeout: 15_000,
+      });
+      await withSidebar(page, "Launch");
+      await blur(page);
+    },
+  },
+  {
     name: "calendar",
     open: async (page, theme) => {
       await go(page, theme, "calendar=month&date=2031-03-11");
@@ -314,10 +493,57 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The week of the pinned *now* as lists (#742), too narrow here for seven columns: the days down
+       the page, opened at today. */
+    name: "calendar-week",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await withSidebar(page);
+      await expect(page.locator('[data-dag-cal-list="bands"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await blur(page);
+    },
+  },
+  {
+    /* The same week on a window wide enough for its seven columns. */
+    name: "calendar-week-columns",
+    open: async (page, theme) => {
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="columns"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* A day as a list: the reading column, with a time, a name and one fact. */
+    name: "calendar-day",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=day&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="day"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Interview customers"]')).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* The week of the pinned *now* in hours (#743): the headings, the strip, an event and the line of now. */
+    name: "calendar-hours",
+    open: async (page, theme) => {
+      await page.addInitScript(() => localStorage.setItem("dag:calendar-week-layout", "hours"));
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-dag-cal-hrs-now]")).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     name: "graph",
     open: async (page, theme) => {
       await go(page, theme, "graph=1");
-      await expect(page.locator("[data-dag-graph-counts]")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-dag-graph-display]")).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('[data-dag-graph="rest"]')).toBeVisible({ timeout: 30_000 });
       await withSidebar(page);
       await blur(page);
@@ -365,34 +591,40 @@ const PANES: SettingsTab[] = [
   "appearance",
   "calendar",
   "quizzes",
-  "providers",
   "vault-general",
   "vault-files",
   "tags",
   "export",
   "sync",
   "agent-access",
-  "board-layout",
   "privacy",
   "about",
 ];
 
-for (const theme of THEMES) {
-  for (const tab of PANES) {
-    test(`settings › ${tab} · ${theme}`, async ({ page }) => {
-      /* From a board, which is what draws the *This board* tab. */
-      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
-      await boardReady(page);
-      await openSettings(page);
-      await settingsTab(page, tab);
-      const pane = page.locator(`[data-dag-settings-pane="${tab}"]`);
-      /* Off the tab button and its focus ring, onto the pane's blank top, as `settings.spec.ts` does. */
-      const box = (await pane.boundingBox())!;
-      await page.mouse.click(box.x + box.width / 2, box.y + 4);
-      await shot(page, pane, `settings-${tab}-${theme}`);
-    });
-  }
+function settingsPane(tab: SettingsTab, theme: Theme): void {
+  test(`settings › ${tab} · ${theme}`, async ({ page }) => {
+    /* From a board: what Settings shows over one is the same as anywhere (#670). */
+    await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+    await boardReady(page);
+    await openSettings(page);
+    await settingsTab(page, tab);
+    const pane = page.locator(`[data-dag-settings-pane="${tab}"]`);
+    /* Off the tab button and its focus ring, onto the pane's blank top, as `settings.spec.ts` does. */
+    const box = (await pane.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + 4);
+    await shot(page, pane, `settings-${tab}-${theme}`);
+  });
 }
+
+for (const theme of THEMES) {
+  for (const tab of PANES) settingsPane(tab, theme);
+}
+
+/* Providers is a tab only while an AI feature is on, and AI is off by default (#1066). */
+test.describe("with AI on", () => {
+  test.use({ ai: true });
+  for (const theme of THEMES) settingsPane("providers", theme);
+});
 
 /* ── Dialogs, menus and the one question the app asks ───────────────────────────────────────── */
 
@@ -408,15 +640,17 @@ const feedback = JSON.parse(fs.readFileSync(path.join(ROOT, "test", "fixtures", 
 
 const DIALOGS: DialogSurface[] = [
   {
-    name: "search",
+    /* Find and run (#676): its three groups and its last row, the field typed into. */
+    name: "find-and-run",
     open: async (page, theme) => {
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
-      await page.locator("[data-dag-open-boards]").click();
-      const card = page.locator("[data-dag-boards]");
-      await card.locator("input").fill("launch");
-      await expect(card.locator('[data-dag-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
-      return card;
+      await openSidebar(page);
+      await page.locator("[data-dag-sidebar-search]").click();
+      await page.locator("[data-dag-find-input]").pressSequentially("export");
+      const field = page.locator(".dag-find");
+      await expect(field.locator('[data-dag-find-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
+      return field;
     },
   },
   {
@@ -471,7 +705,7 @@ const DIALOGS: DialogSurface[] = [
       await page.route("**/api/feedback?**", (route) => route.fulfill({ json: feedback.get }));
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
-      await openSidebar(page);
+      await openVaultMenu(page);
       await page.locator("[data-dag-feedback-open]").click();
       const card = page.locator("[data-dag-feedback]");
       await expect(card).toBeVisible();

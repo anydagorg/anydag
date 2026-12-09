@@ -1,0 +1,15 @@
+{
+  "about": "Two `---` lines around something YAML does not read as a mapping are two Markdown rules, not a frontmatter.",
+  "bom": false,
+  "frontmatter": null,
+  "body": "---\n\nA sentence between two rules.\n\n---\n\nMore body.\n",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

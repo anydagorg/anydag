@@ -10,9 +10,17 @@ platform it runs on (`desktop/package.mjs`) — an AppImage for x64 Linux, an NS
 Windows, a `.dmg` and a `.zip` each for arm64 and x64 macOS — and `npm run desktop:smoke` opens the
 packaged app on a fresh vault, waits for `data-dag-ready` (`ANYDAG_DESKTOP_SMOKE=1`) and passes on
 one printed line; `-- --dev` runs it on `desktop/dist/` instead, `-- --app <exe>` names another
-build. `.github/workflows/desktop.yml` builds and smokes all three systems on a pull request that
-touches the app — on macOS both architectures, the x64 one under Rosetta — and keeps what it built
-for a week.
+build. `.github/workflows/desktop-build.yml` builds and smokes the app on a pull request that
+touches it, and for every nightly and release — on macOS both architectures, the x64 one under
+Rosetta — and keeps what it built for a week.
+
+**Linux only for now (#1021).** AnyDag ships for Linux alone until macOS and Windows come back in a
+later wave, so CI, the nightly and a release build, open and publish the AppImage only. Everything
+below about macOS and Windows — `package.mjs`, signing and notarisation, the second architecture,
+the updater's `latest.yml` and `latest-mac.yml`, `smoke.mjs` — stays as it is and is still right
+for a local `npm run desktop:dist` on those systems. Turning them back on is their runners again
+(`desktop-build.yml`'s default `os`, `ci.yml`'s `all`) and their names in
+`scripts/check-release-assets.mjs`' `SHIPPED`: *Linux only, for now* in `docs/RELEASING.md`.
 `check:case`, in the fast tier, refuses two tracked files that are one file on their case-insensitive
 disks — `src/ui/trash.ts` beside `Trash.tsx` was, and an import of `./Trash` built Linux clean and
 failed on both.
@@ -20,24 +28,46 @@ failed on both.
 | Where | Owns |
 |---|---|
 | `desktop/main.ts` | the server child, the `anydag://` scheme, windows, deep links, the shim, the keys, the updater's wiring |
+| `desktop/child.ts` | the server child's life without Electron: which exit means the server went (`watchChild`), and stopping one (`stopChild`) |
+| `desktop/launch.ts` | the wait for a child just spawned: its port proven to be its own, how long it is given, and trying again |
+| `desktop/starting.ts` | the page a window shows while a start is slow |
 | `desktop/updates.ts` | the update state machine: `idle · checking · downloading · ready · manual · downgrade · error`, the six-hour re-check, the install, the channel followed and the confirmed downgrade; no Electron import |
 | `desktop/feed.ts` | the releases a chosen update channel reads: electron-updater's GitHub provider handed a view of the updater whose `channel` is the choice (#525) |
 | `desktop/forward.ts` | a page request sent on to the server over `node:http`, and let go of when the page lets go |
-| `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`) |
+| `desktop/menu.ts` | the application menu per platform: its roles and accelerators, whether a window hides its bar (#1153); no import of `electron` but a type |
+| `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`), an event's reminder as the system's notification (`notify.show`, and `notify.onOpen` when one is pressed: the window is brought forward first, #737) |
 | `desktop/build.mjs` · `electron-builder.yml` | the two CJS bundles; what is packed, and what is unpacked for the child |
 | `desktop/package.mjs` | electron-builder for this OS: whether to sign, and the second macOS architecture's watcher |
-| `desktop/smoke.mjs` | the packaged app's one check, on all three systems |
+| `desktop/smoke.mjs` · `clean.mjs` | the packaged app's one check, on each system (Linux alone in CI for now, #1021); its temp folders removed with retries, and one left behind a warning, never the verdict (#1030) |
 | `src/vault/desktop.ts` | the page's side of the bridge — every use optional, so a browser on `anydag serve` works without it |
 
-Nineteen things are load-bearing:
+Twenty things are load-bearing:
 
 - **The server is a child run by Electron's own binary as Node** (`ELECTRON_RUN_AS_NODE=1`), so the
-  app ships one runtime. Its bundle and its one native module, `@parcel/watcher`, are unpacked from
-  the asar: a child cannot `dlopen` out of one. The child's death ends the app, and the app's quit
+  app ships one runtime. Its bundle and its native modules — `@parcel/watcher`, and the Rust core's
+  binding beside the bundle in `server/dist/` (`core.md`) — are unpacked from the asar: a child
+  cannot `dlopen` out of one. `desktop-build.yml` builds that binding with `--require` on Linux and
+  macOS (both architectures on macOS); Windows lists in TypeScript until its stamps are held to Node's. The child's death ends the app, and the app's quit
   stops the child first — **by closing the IPC channel it was spawned with**, which the server
   answers with its own `quit` (`server/main.ts`). Windows has no SIGTERM: `kill()` there is
   TerminateProcess, which left `server.json` behind. A channel that closes because the app died
-  takes the server with it on every system.
+  takes the server with it on every system. **An exit is about the child it came from**
+  (`desktop/child.ts`, #629): `watchChild` ties the exit and error handlers to the child they were
+  set on and acts only while that child is the one the app runs. A restart (a key stored, an install
+  that failed) stops one child and spawns the next, and the old one can report its exit after the
+  new one is up — it was SIGKILLed after its two seconds, being stopped or stuck — and reading the
+  app's *current* child there once quit the app on its own. `stopChild` waits for that exit past the
+  SIGKILL too, at most two seconds more, so a process that never reports cannot hang a quit or a
+  restart.
+- **A slow server is waited for; a gone one is a failure at once** (`desktop/launch.ts`, #999).
+  A live child has 60 s to say its port, and 300 s under translation
+  (`app.runningUnderARM64Translation`): the x64 build under Rosetta spent 112 s translating Electron
+  alone before the server's turn, and quit when the server then took more than the 20 s it had. After
+  1.5 s a window says the app is starting (`desktop/starting.ts`, a page of its own, since the built
+  page needs a server). A start that fails — the deadline, an exit, a spawn error — stops the child
+  and asks *Try again* or *Quit*, at launch and at a restart alike (#935). `stopServer` forgets the
+  port, and an api request with none is a 502, never the page's `index.html`. The smoke run has nobody
+  to ask and exits 1; its own limit in `smoke.mjs` is longer than the three waits added up.
 - **electron-builder packs every production dependency, whatever `files` lists.** The page and the
   server are bundles, so that was 238 MB of `node_modules` in the asar that nothing read, and the
   watcher's own package was packed rather than unpacked — it resolved only because a from-source
@@ -187,8 +217,29 @@ Nineteen things are load-bearing:
   `mouseup`. Alt+Left/Right (⌘[ / ⌘] on macOS) are the page's too, because there is no browser
   chrome to answer them. The same listener is not in a browser: it already has all four, and taking
   them in the page as well would move two entries for one press.
+- **No window draws a menu bar on Linux or Windows, and the menu's keys still work** (#1153).
+  Electron's default **File / Edit / View / Window** menu is drawn as a bar in the window, and it is
+  nothing of the app's — but its accelerators (undo and redo, cut, copy, paste, select all, zoom in,
+  out and reset, full screen) are what people use, and `Menu.setApplicationMenu(null)` or
+  `removeMenu()` takes them away with the bar. So the shell keeps a menu and never draws it.
+  `desktop/menu.ts` builds the **menu of our own** (`menuTemplate`, set once after `whenReady` and
+  before any window), and `browser-window-created` calls `setMenuBarVisibility(false)` on **every**
+  window — a vault's, the starting one, a page's own popup (`?view=1`) — because a hidden bar still
+  answers its accelerators on those two systems. `autoHideMenuBar` stays off, so **Alt does not bring
+  the bar back**, packaged or `npm run desktop:dev`. Why our own and not Electron's default, hidden:
+  every accelerator is written out, so `test/desktop-menu.test.ts` holds them per platform (a role's
+  default key is Electron's and out of a test's sight); the default's *Close window* is left out, so
+  nothing but the page takes `Ctrl+W`; and **Reload (`Ctrl+R`), Force reload and DevTools
+  (`Ctrl+Shift+I`) are in the menu only in a build that is not packaged**, where the default gave
+  them to a packaged build too. Linux keeps `Ctrl+Q` to quit; Windows has no quit key of its own
+  (Alt+F4 is the system's) and `Ctrl+Y` redoes as well as `Ctrl+Shift+Z`; zoom in answers both
+  `Ctrl+Plus` and `Ctrl+=`. **macOS is left alone**: `menuTemplate` is `null` there, Electron's
+  default stands in the system's bar at the top of the screen, and a Mac expects it. A new item here
+  is a line in the template and in the test; a key the page binds itself must not be in it, since
+  a menu accelerator wins over the page.
 - **Ctrl/⌘+W is the page's, not the window menu's** (#264). The menu Electron gives every window
-  binds it to *close the window*, and a menu accelerator wins over a page's key handler. The page
+  (macOS keeps it; ours on Linux and Windows has no such item) binds it to *close the window*, and a
+  menu accelerator wins over a page's key handler. The page
   has document tabs, and in a desktop app that has them the chord closes the tab in front: so
   `createWindow` takes the press in `before-input-event` (Ctrl, or ⌘ alone on macOS; not with Shift
   or Alt), prevents it, and sends `tabs:close`, which the preload exposes as `tabs.onClose` and
@@ -211,16 +262,17 @@ Nineteen things are load-bearing:
   one restarts the server like a key does. An address is `http(s)://` only, because it is where the
   server will send the key.
 - **On macOS the window has no title bar** (`titleBarStyle: "hiddenInset"`, #78): the traffic
-  lights sit in the page's top row, centred on its 48px. The page learns it from the bridge
+  lights sit in the page's top row, centred on its 40px (`ui.row.bar`, #667). The page learns it from the bridge
   (`platform`, `isFullScreen`, `onFullScreen`) and `src/ui/windowInset.ts` puts
   `data-dag-window="inset"` on the root, which `chrome.css` reads twice: `--window-inset` pushes
-  whatever is at the window's left edge in that row (the sidebar's toggle and head, or the toolbar
-  while the column is away, `data-dag-toolbar-edge`) clear of the lights, and the toolbar and the
+  whatever is at the window's left edge in that row (the sidebar's toggle and head, or the window row
+  while the column is away, `data-dag-windowrow-edge`) clear of the lights, and the window row and the
   sidebar's head become the drag region with every control cut out of it (`no-drag`) — and the
-  no-vault page, which has neither, a 48px strip of its own. Full screen
+  no-vault page, which has neither, a 40px strip of its own. The page's controls (a bar on
+  Tasks and the Calendar, a corner or a head elsewhere) are the page's and do not drag. Full screen
   hides the lights, so the main process pushes `window:full-screen` and the attribute comes off.
   Linux and Windows keep the system frame, and the browser has no bridge, so none of it applies.
-  **Electron's drag region ignores what is drawn over it**: a scrim or a menu over the top 48px
+  **Electron's drag region ignores what is drawn over it**: a scrim or a menu over the top 40px
   drags the window rather than taking the press, unless it is itself `no-drag`.
 - **Dates, times and sorting follow the system, not `navigator.language`** (#304). Chromium takes
   the page's default locale from the locale pack it loads, and the app ships only the packs of the

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -20,7 +20,7 @@ import { createPortal } from "react-dom";
  *
  * The card is the caller's: its class, its label, its contents. `scrim` carries the data attributes
  * the suite and the page already look for on the outer element (`data-dag-settings`,
- * `data-dag-boards`, `data-dag-feedback`).
+ * `data-dag-find`, `data-dag-feedback`).
  */
 export function Dialog({
   onClose,
@@ -40,7 +40,9 @@ export function Dialog({
   const root = useRef<HTMLDivElement>(null);
   const own = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
+  /* Before the paint, not after it: a passive effect can run a frame after the dialog is drawn, and
+     an Escape pressed in that frame went to the control behind it, where nothing heard it (#1071). */
+  useLayoutEffect(() => {
     const at = root.current;
     if (!at) return;
     const stack = document.querySelector("[data-dag-toasts]");

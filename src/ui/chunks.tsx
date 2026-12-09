@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import { chunk, useChunk, type Chunk } from "./chunk";
+import type { PageHeader } from "./Toolbar";
 
 /**
  * The pages, cards and panels a board never draws, each a chunk of its own (`chunk.ts` says why, and why
@@ -15,7 +16,9 @@ import { chunk, useChunk, type Chunk } from "./chunk";
 function part<M, P extends object>(of: Chunk<M>, pick: (m: M) => ComponentType<P>, name: string): ComponentType<P> {
   function Part(props: P) {
     const m = useChunk(of);
-    if (!m) return null;
+    /* A page that draws its own header (#668) has the bare one while its chunk comes, so the
+       header's row is there from the first frame and nothing under it moves when the page arrives. */
+    if (!m) return "header" in props && typeof props.header === "function" ? (props.header as PageHeader)({}) : null;
     const Drawn = pick(m);
     return <Drawn {...props} />;
   }
@@ -25,9 +28,16 @@ function part<M, P extends object>(of: Chunk<M>, pick: (m: M) => ComponentType<P
 
 const settings = chunk(() => import("@/settings/Settings"));
 const feedback = chunk(() => import("@/feedback/FeedbackCard"));
-const search = chunk(() => import("./BoardBrowser"));
+/* Find and run is the one field the sidebar's *Search* opens (#676); Search is the page its last
+   row opens (#677): two chunks, two surfaces. */
+const find = chunk(() => import("./FindRun"));
+const search = chunk(() => import("./SearchPage"));
 const calendar = chunk(() => import("./Calendar"));
-const tasks = chunk(() => import("./Tasks"));
+const tasks = chunk(() => import("./PlaceTasks"));
+const thisWeek = chunk(() => import("./ThisWeek"));
+const inbox = chunk(() => import("./Inbox"));
+const projects = chunk(() => import("./Projects"));
+const projectTasks = chunk(() => import("./ProjectTasks"));
 const graph = chunk(() => import("./graph/GraphPage"));
 const trash = chunk(() => import("./Trash"));
 const assistant = chunk(() => import("@/assistant/Page"));
@@ -38,12 +48,15 @@ const quizzes = chunk(() => import("./quiz/Gallery"));
 
 export const Settings = part(settings, (m) => m.Settings, "Settings");
 export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard");
-export const BoardBrowser = part(search, (m) => m.BoardBrowser, "BoardBrowser");
+export const FindRun = part(find, (m) => m.FindRun, "FindRun");
+export const SearchPage = part(search, (m) => m.SearchPage, "SearchPage");
 export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView");
-export const TasksView = part(tasks, (m) => m.TasksView, "TasksView");
+export const PlaceTasks = part(tasks, (m) => m.PlaceTasks, "PlaceTasks");
+export const ThisWeekView = part(thisWeek, (m) => m.ThisWeekView, "ThisWeekView");
+export const InboxView = part(inbox, (m) => m.InboxView, "InboxView");
+export const ProjectsView = part(projects, (m) => m.ProjectsView, "ProjectsView");
+export const ProjectTasks = part(projectTasks, (m) => m.ProjectTasks, "ProjectTasks");
 export const GraphPage = part(graph, (m) => m.GraphPage, "GraphPage");
-export const LayoutToggle = part(tasks, (m) => m.LayoutToggle, "LayoutToggle");
-export const TaskTabs = part(tasks, (m) => m.TaskTabs, "TaskTabs");
 export const TrashView = part(trash, (m) => m.TrashView, "TrashView");
 export const AssistantView = part(assistant, (m) => m.AssistantView, "AssistantView");
 export const AssistantPanel = part(assistantPanel, (m) => m.AssistantPanel, "AssistantPanel");

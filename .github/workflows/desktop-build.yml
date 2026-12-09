@@ -1,8 +1,7 @@
 # The desktop app, packaged and opened — one definition for every caller.
 #
-# Called by `ci.yml` (a pull request that touches what the app is made of; Linux alone into
-# `develop`, all three systems into `main` and the release branches), `nightly.yml` and
-# `release.yml` (all three, signed when a certificate is there). It used to be written out twice,
+# Called by `ci.yml` (a pull request that touches what the app is made of), `nightly.yml` and
+# `release.yml` (signed when a certificate is there). It used to be written out twice,
 # in `desktop.yml` and `release.yml`, and a step added to one was a step the other did not have.
 #
 # Each leg builds the page, the server, the CLI and the shell, packages them
@@ -10,6 +9,12 @@
 # then opens the packaged app on a temp vault (`desktop/smoke.mjs`) and passes only when the page
 # reports `data-dag-ready`. macOS opens both of its builds: the arm64 one natively and the x64 one
 # under Rosetta. What was built is kept as the artifact `<artifact>-<OS>`.
+#
+# **Linux only for now (#1021).** AnyDag ships for Linux alone until macOS and Windows come back in a
+# later wave, so the default `os` is Linux and no caller asks for more. Every step for the other two
+# stays, so bringing them back is their runners: `windows-latest` and `macos-latest` in the default
+# below (the nightly and the release), in `ci.yml`'s `all`, and their names in
+# `scripts/check-release-assets.mjs`' `SHIPPED` (`docs/RELEASING.md`, *Linux only, for now*).
 #
 # **Signing is the caller's decision, and the only place a certificate can reach.** With `sign`
 # false (every pull request) the signing secrets are not even put in the environment: the macOS
@@ -23,9 +28,9 @@ on:
   workflow_call:
     inputs:
       os:
-        description: 'The runners to build on, as a JSON array: ["ubuntu-latest"] or all three.'
+        description: 'The runners to build on, as a JSON array. Linux only for now (#1021); all three were ["ubuntu-latest","windows-latest","macos-latest"].'
         type: string
-        default: '["ubuntu-latest","windows-latest","macos-latest"]'
+        default: '["ubuntu-latest"]'
       sign:
         description: "Put the signing secrets in the packaging step's environment."
         type: boolean
@@ -106,6 +111,18 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: node scripts/check-version.mjs "$TAG"
       - run: npm ci
+      # The Rust core's binding (#640), required here so that a package never goes out without it
+      # unnoticed: the build below would skip it on a runner with no Rust. macOS packages both
+      # architectures from one job, so it builds the second one's too. Windows lists in TypeScript
+      # until its stamps are held to Node's (`docs/architecture/core.md`).
+      - name: The Rust core
+        if: runner.os != 'Windows'
+        run: node scripts/core.mjs --require
+      - name: The Rust core for the second macOS architecture
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin
+          node scripts/core.mjs --require --target x86_64-apple-darwin
       - name: Build
         run: npm run desktop:build
         env:

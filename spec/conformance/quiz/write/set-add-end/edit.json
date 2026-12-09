@@ -1,0 +1,10 @@
+{
+  "about": "A new question goes at the end, one blank line apart; a heading with no id is given the op's.",
+  "ops": [
+    {
+      "op": "set",
+      "id": "c",
+      "markdown": "## C?\n- [x] y\n- [ ] n"
+    }
+  ]
+}

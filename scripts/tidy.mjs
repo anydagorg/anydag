@@ -76,7 +76,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     console.log(`usage: node scripts/tidy.mjs <board> [--theme <name>] [--port <n>] [--check]
   <board>   the board name as in boards/<name>.board.md, e.g. reference/architecture
-  --theme   paper (default) · neutral · paper-dark — sizes are measured in it
+  --theme   paper (default) · neutral · paper-dark · neutral-dark — sizes are measured in it
   --check   report whether the board is tidy and exit 3 if not; write nothing
 exit 0 done · 3 not tidy (--check) · 5 not ready · 6 no server`);
     process.exit(0);

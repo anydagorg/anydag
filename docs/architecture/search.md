@@ -1,31 +1,114 @@
 # Search
 
-> The corpus in the grammar's worker, it and its words index (SQLite FTS5) kept in the app's home, one query per request from the page, ranking and snippets.
+> Find and run, the one field (#676). The corpus in the grammar's worker, it and its words index (SQLite FTS5) kept in the app's home, one query per request from the page, ranking and snippets.
 
-## Search
+## Find and run
 
-`src/search/`. The search card (`space O`, the sidebar's Search, the board's own name)
-matches file names as it always has, and under them lists every match **in the text** of every board
-and note, in one ranked list. A result opens its document where the words are.
+`src/ui/FindRun.tsx` (decision 2.2 of the design refresh, #676). **One field** for getting to a file
+or a place, running a command and finding the words. Typed into, it shows three groups under quiet
+labels in the label voice: **Files and places** (the five `PLACES`, then up to six files by title or
+path), **Commands** (up to six), and **In the text** (the first four passages), and a **last row,
+*Search the vault for “…”***, which opens the **Search page** with what was typed
+(`src/ui/SearchPage.tsx`, `?search=`, #677). Between those groups and that last row, once something is typed, is ***New task: …***, which makes a
+task in Inbox out of the words and closes the field — as `Ctrl/⌘+Enter` does from the input or any row
+(#730; *A task from anywhere* in `tasks-projects-calendar.md`). `Enter` never takes it.
+**With nothing typed it shows the recent files**
+(`src/ui/recents.ts`, Home's five) and the last row, never the vault as a second tree: the tree is
+the sidebar's.
 
-**A file is listed once.** A document whose name already matched is not repeated under the words:
-the name is its best match, so its blocks stay out of the text list and its row says
-*and in the text*. The text list therefore holds the matches in documents that have no row of their
-own. `src/search/results.ts` is that rule, and `test/search-results.test.ts` holds it.
+**The ways in.** The sidebar head's *Find and run* icon (`askPage("search")`, heard by every page's
+`useChromeRequests`) and `space O` — on a board through the leader table (`boards`, which toggles the
+field), on every other page through `usePageKeys` — open the field. That chord is the one it has
+until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), Home's header title, a file that could not be opened
+(`FileProblem`'s *Search*) and the welcome card open **Search itself** — the page in a tab, with no
+words in it — as the card they opened before #677 did. The field's last row is the other door, with
+the words, and Back returns to the page.
 
-**The card is as tall as its results, up to its old ceiling** — 560px, or the window less 64px. One
-row is a small card, not two empty thirds of a tall one.
+**Every command the app has is published, not listed** (`src/ui/commands.ts`). There is no command
+table: a board's chords are `BINDINGS`, a page's are its top bar's `⋯` rows (`MoreItem`, Export's
+among them), and what works anywhere is the shell's. Each **publishes** its list while it is up —
+`useCommands(list, rank, live)` — and the field reads `commandsNow()` when it opens, the page's
+own first, one per id. A command is the callback its control or chord already runs, so nothing here
+is a second copy that could drift:
 
-**It is a dialog in the app's one frame** (`src/ui/Dialog.tsx`, #208): over the sidebar too, with the
-scrim every dialog has, the page behind it `inert`, and Tab kept inside. It said `aria-modal="true"`
-while sitting inside the page with no scrim, and Tab walked out of it into the sidebar behind;
-`e2e/search.spec.ts` presses Tab thirty times and checks the focus after each.
+| Source | Rank | What it lists |
+|---|---|---|
+| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: Export's (as *Export board as SVG*: `MoreItem.phrase`, since the menu's *Board as SVG* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
+| The board page (`leaderCommands`) | 1 | the leader's chords, through `editor.run` — the editor's own switch, so a command does what its chord does — but not `space O` itself, nor `space A` and `space M`, which are the shell's |
+| The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event, quiz and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
 
-**A miss offers to make what was typed**: *New board “…”* and *New note “…”*, in the open file's
-folder, and Enter presses the board. Both go through the sidebar's own create
-(`useSidebar().create`, `newFile` in `src/ui/Shell.tsx`), so a file begins one way whether it was
-asked for here or from the `+`, and the file that is made opens. A name that matched something is
-not a miss: the offers appear only when there is no name, no text and no folder.
+A page kept behind the tab in front publishes nothing (`useTabActive`), so the field lists the front
+page's. A row that cannot run now is drawn **refused, in words** (*Read only* while locked, *Not
+available here* for a greyed row), and runs nothing. A command closes the field first and then runs,
+so what it opens is not under it.
+
+**Names in memory, words on the server.** Files, places and commands are matched in the page
+(`src/ui/findMatch.ts`): every word must be in the label or the path, folded as the index folds
+(accents and case); a label that starts with the first word ranks first, then one where every word
+starts a word, then the rest; then the shorter label. The names are folded once per listing and
+matched against React's deferred copy of the field (`useDeferredValue`), so a burst of keys is never
+held up by the list; on 10,000 names a key is one `includes` per name and a sort of what matched
+(`page.10000.find.*` in `limits.md`). **Passages are the search below**: `useSearch` on the same
+words, debounced, aborted when a newer query replaces it, newest answer wins, and a file already
+listed by its name is not listed again for its words (`byDocument`). Enter takes the first row for
+what is in the field *now*, not the deferred copy: a place, a file, a command, a settled passage, and
+otherwise the last row.
+
+**The keyboard.** The rows are real buttons — each a `ListRow` whose name is the button
+(`dag-listrow__main`), so the hover, the current file and **the one ring** are the list row's; the
+button's `::after` covers the row, so a press anywhere on it runs it. Down from the field is the first
+row, the arrows walk every row, Home and End the ends, up from the first is the field again, and a
+letter or Backspace on a row goes back into the field. Escape clears what is typed, then shuts.
+`Ctrl/⌘+K` opens the field on every page (#681, *The keys every page shares* in `getting-around.md`),
+beside the sidebar's row and `space O`; the row shows `Ctrl/⌘+K` as its chord, where it showed `space O`.
+Tab walks the rows too, inside the dialog's trap. Under 720px a row is a finger's height and a
+passage's words take its second line.
+
+**Out, and why:** an `aria-activedescendant` combobox (the field keeping the focus while the arrows
+move a highlight), which would need a fourth way to draw a row's focus where `ListRow` has one;
+`#31` and `#tag` in the field — the Search page has both, one row away; a second chord, which is depth
+6's; and the Settings panes as commands, which are Settings' own list.
+
+Names claimed, grepped first: `dag-find*`, `data-dag-find*`, and the page's `dag-search*`,
+`data-dag-search*`. The dialog's `data-dag-boards` is gone with it; `dag-browser` survives only as
+the shape the two pickers borrow.
+
+## Search, a page in a tab
+
+`src/ui/SearchPage.tsx` (#677, decisions 2.2 and 4.0). The page find and run's last row opens, in a
+tab of its own, with the words in its header and in the address (`?search=`). **It is not a
+dialog**: no scrim and no ceiling; it stays beside a file while the results are walked, and the
+window's Back returns to it.
+
+**Its list is grouped by file.** Every passage is a row (`ListRow`, #664) under the file it is in —
+the file is the group's heading in the label voice (`dag-voice-label`), saying its kind and how many
+passages — and a row opens its document where the words are. The rows are the ones the server
+ranked, in its order: the page never re-ranks them. **A file that matched by name and in its text is
+its passage group, once**; a file that matched only by name is under *Names* at the end. The names
+are the listing's, matched in the page by the field's own rule (`fileHay` and `best` in
+`src/ui/findMatch.ts`), because a file with no title in its frontmatter is still found by its name —
+at most forty, the server's own ceiling on a query's hits; `groupsOf` in `src/search/results.ts` is
+the passage grouping, held by `test/search-results.test.ts`.
+
+**The switch by kind hides rows; it never re-ranks them.** It counts the passages, the documents
+and the names an answer holds and offers only the kinds there are any of.
+
+**A tag narrows the page** (#327): `#` in its box offers the vault's tags, a pick is a chip before
+the words, the chip keeps only what carries the tag — the names and the text alike — and with no
+words the server answers the documents carrying it, by title, each with its kind. **`#31` names the
+task carrying that number** and opens it (#716). **A miss offers to make what was typed** — *New
+board “…”* and *New note “…”*, at the vault's top level because a page has no open file's folder —
+and Enter presses the board. Both go through the sidebar's own create (`useSidebar().create`), so a
+file begins one way wherever it was asked for.
+
+**The tab says the query** (*Search: export*): `tabLabel` in `src/ui/tabs/model.ts` reads the
+`search` place, the tab's identity is one Search tab whatever the words are, and typing replaces
+that entry while opening a result makes one — so Back returns to the page with its query.
+
+**The keyboard.** The query is a field in the page's head, its first line (`data-dag-search-input`, #1150); Escape clears
+it, then the tag. Tab walks the clear ×, the kind switch and every result, and the rows are real
+buttons inside `ListRow`s, so the one ring is the row's. Down from the field is the first row, and
+Home, End and the arrows walk them. Under 720px a passage's words take the second line.
 
 The design is **the server matches, the page draws**. Parsing a search in the browser would mean
 parsing every board and every note on every keystroke, which is the slowest thing the page does
@@ -37,16 +120,16 @@ every text and cuts it into **units** in the grammar's worker (`server/searching
 them (`server/words.ts`, #267), and answers with the hits **and their snippets** (`Found`,
 `src/search/wire.ts`), and the page (`useSearch`, `ask.ts`) sends each query and draws the answer. The
 page never holds a document's text and does not import the matching, so nothing about the vault's
-size is in its heap but the file names the card lists. The CLI and an agent over MCP ask the same
+size is in its heap but the file names the page lists. The CLI and an agent over MCP ask the same
 route, so all three rank one query the same way.
 
 **One request per paused query, and a newer one cancels it** (`src/search/ask.ts`, held by
 `test/search-ask.test.ts`). A query goes out 120 ms after typing pauses; asking again, clearing the
-box or closing the card aborts the request in flight, and an answer that arrives anyway is dropped, so
+box or leaving the page aborts the request in flight, and an answer that arrives anyway is dropped, so
 a slow answer to `pay` never lands over the one to `payments`. What is drawn stays until the next
 answer replaces it, so the list does not blink between keys; `settled` says the answer is to the query
 now in the box, and *nothing matches*, the miss's offers and Enter on a hit wait for it. While the
-card is open the same query is asked again after the change feed says something moved (the debounce
+page is open the same query is asked again after the change feed says something moved (the debounce
 of `useIndex`: at most one wait after the *first* change), and since every query reads the vault, a
 word an agent wrote a moment ago is found on the next one.
 
@@ -72,7 +155,7 @@ Fifteen things are load-bearing:
   its own line, off the span map rather than a second parse.
 - **Its own route, not more fields on `/index`.** The references index is read by every page that
   shows a backlink and is subscribed for as long as the page is up; this is the heavier of the two
-  and is read only while somebody is searching. The card subscribes to the change feed when it opens
+  and is read only while somebody is searching. The page subscribes to the change feed when it opens
   and lets go when it shuts, and keeps nothing in between: the next open asks again. Both routes read
   the vault through one listing, so they cannot disagree about what it holds.
 - **Only a text that changed is parsed again, and only a file whose stat moved is read again.** A
@@ -110,6 +193,26 @@ Fifteen things are load-bearing:
   The worker is built beside each bundle (`server/build.mjs`, `cli/build.mjs`), and where there is
   none (the unit suite, or `ANYDAG_GRAMMAR_INLINE=1`) the calls run inline. `Parsed.of` runs one call
   at a time, so two cold asks parse once, and its `generation` moves only when its answer does.
+- **A big cold read is parsed by several processes** (#657, `server/parse-farm.ts`). Parsing is nine
+  tenths of a cold `/index` — the grammar's `indexTexts`, a text at a time, each on its own — so the
+  worker keeps everything else as it was (it reads, hashes and keeps every text, one writer to
+  `parse.sqlite`, the answer put together in its own order) and hands the texts to **helpers**:
+  copies of the worker's own file started with `--parse-helper`, each sent batches of 100 texts, two
+  at a time, and sending the docs back. The docs are taken in the order the batches went, so what is
+  kept and answered is what one process makes, to the byte (`test/server/index-off-thread.test.ts`).
+  **Only a big read farms**: a `Reader` starts the helpers when its first chunk of 500 texts to parse
+  is full with more than 1,000 entries still to read — a cold vault, a new build's cache, a home
+  without `parse.sqlite` — and a warm question, a burst of saves or a small vault stays on the worker
+  alone; a read in the background (the search index kept up to date) never farms. **How many**:
+  `ANYDAG_GRAMMAR_WORKERS`, else the cores but one, at most 4 — each helper is a heap of its own,
+  about 200 MB while it parses; `1` is the worker alone. **They end when the reads that needed them
+  are done**, not on an idle timer, so their memory comes back at once (#279); every read on the
+  worker shares the same helpers. A helper that dies has its batch parsed on the worker instead; one
+  that takes 45 s on a batch is killed and the read fails, as a grammar stuck on the worker would
+  (#9) — before the server's 60 s ends the worker itself, which would leave a helper caught in a loop
+  running with nobody to end it (see *Things that will bite*). On 50,000 files and four cores (eight
+  threads) a cold `/index` went from 97 s to 29 s, the server and its children holding 1.5 GB at the
+  most while it ran (0.7 GB before) and what they held before once it is done (`limits.md`).
 - **No text crosses to the server's thread, and nothing on it takes long** (#287). The server
   reading every text with `readFileSync` and posting the map to the worker held every request for
   about 2 s on 50,000 files; now the server's thread sends the worker the names (in parts of 2,000), the
@@ -177,15 +280,15 @@ Fifteen things are load-bearing:
   and scrolls it to the middle.
 - **The note's mark is a CSS highlight, never an attribute** — see *Things that will bite*.
 
-Names claimed, grepped first: `dag-hit*`, `dag-hits*`, `data-dag-hit*`, `data-dag-hits*` (a miss's offers are `dag-hits__new`
-and `data-dag-hits-new-board` / `-note`, inside them, because `data-dag-new-note` is the notes' claim), `dag-board__also`, the event `dag:target` (in `test/prefs.test.ts`'s list of events, which is what caught
+Names claimed, grepped first: `dag-hit*`, `dag-hits*`, `data-dag-hit*`, `data-dag-hits*` (a miss's offers are `dag-search__new`
+and `data-dag-hits-new-board` / `-note`, inside them, because `data-dag-new-note` is the notes' claim), the event `dag:target` (in `test/prefs.test.ts`'s list of events, which is what caught
 it), and the highlight name `dag-found`.
 
 **A search can be filtered to one tag** (#327): `GET /__board/search?q=…&tag=<name>` keeps only
 the hits in documents carrying the tag, and `q` may be empty when a tag is given, which lists every
 document carrying it, by title. The filter is applied on the server from the listing's `tags`, so
 the page still holds no text; it is not a unit, so searching the word *meeting* does not turn up
-every document tagged `meeting`. The card shows the filter as a chip beside the box, and MCP's
+every document tagged `meeting`. The page shows the filter as a chip beside the box, and MCP's
 `search` takes the same `tag`. See *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md).
 
 **Out, and why:** keeping MiniSearch and saving its index in the app's home, the alternative #267

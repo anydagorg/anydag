@@ -6,6 +6,7 @@ import {
   LOCK_HINT,
   LOCK_KEYS,
   LOCK_REFUSED,
+  beforeLock,
   isLocked,
   lockedAffordance,
   mayEdit,
@@ -39,6 +40,14 @@ beforeEach(() => {
   });
   Object.defineProperty(globalThis, "location", { configurable: true, value: { search: "?board=demo" } });
   Object.defineProperty(globalThis, "dispatchEvent", { configurable: true, value: (e: Event) => target.dispatchEvent(e) });
+  Object.defineProperty(globalThis, "addEventListener", {
+    configurable: true,
+    value: (type: string, f: EventListener) => target.addEventListener(type, f),
+  });
+  Object.defineProperty(globalThis, "removeEventListener", {
+    configurable: true,
+    value: (type: string, f: EventListener) => target.removeEventListener(type, f),
+  });
   target.addEventListener(LOCK_CHANGED, record);
   target.addEventListener(LOCK_REFUSED, record);
 });
@@ -49,6 +58,8 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "localStorage");
   Reflect.deleteProperty(globalThis, "location");
   Reflect.deleteProperty(globalThis, "dispatchEvent");
+  Reflect.deleteProperty(globalThis, "addEventListener");
+  Reflect.deleteProperty(globalThis, "removeEventListener");
 });
 
 describe("the lock", () => {
@@ -97,5 +108,93 @@ describe("the lock", () => {
       "data-dag-readonly-blocked": "",
       title: "Read only — unlock (Ctrl+Shift+L)",
     });
+  });
+});
+
+/**
+ * What was being typed when the lock arrives is written, not dropped (#848): each editor that holds
+ * a draft registers how to finish it, and is called before the page hears the lock — with the lock
+ * still off as far as a write is concerned, so the write the person started goes.
+ */
+describe("what was typed before the lock", () => {
+  /** Another tab of this browser locks: its key, and the `storage` event this tab hears it by. */
+  const otherTab = (on: boolean) => {
+    if (on) store[LOCKED] = "1";
+    else delete store[LOCKED];
+    target.dispatchEvent(Object.assign(new Event("storage"), { key: LOCKED }));
+  };
+
+  it("is finished when this tab locks, before anything hears it, while a write still goes", () => {
+    const seen: string[] = [];
+    const record = () => seen.push("heard");
+    target.addEventListener(LOCK_CHANGED, record);
+    const stop = beforeLock(() => seen.push(`finished, locked: ${isLocked()}, may edit: ${mayEdit()}`));
+    setLocked(true);
+    stop();
+    target.removeEventListener(LOCK_CHANGED, record);
+    expect(seen).toEqual(["finished, locked: false, may edit: true", "heard"]);
+    expect(isLocked()).toBe(true);
+  });
+
+  it("is finished when another tab locks, once, and not when it unlocks or locks again unheard", () => {
+    let finished = 0;
+    let locked: boolean | null = null;
+    const stop = beforeLock(() => {
+      finished += 1;
+      locked = isLocked();
+    });
+    otherTab(true);
+    otherTab(true);
+    expect(finished).toBe(1);
+    expect(locked).toBe(false);
+    expect(isLocked()).toBe(true);
+    otherTab(false);
+    expect(finished).toBe(1);
+    otherTab(true);
+    expect(finished).toBe(2);
+    stop();
+    otherTab(false);
+    otherTab(true);
+    expect(finished).toBe(2);
+  });
+
+  it("is not called for a lock that was on when the editor opened", () => {
+    store[LOCKED] = "1";
+    let finished = 0;
+    const stop = beforeLock(() => {
+      finished += 1;
+    });
+    otherTab(true);
+    stop();
+    expect(finished).toBe(0);
+  });
+
+  it("lets the lock happen, and the other editors finish, when one of them throws", () => {
+    const thrown: unknown[] = [];
+    const queue = globalThis.queueMicrotask;
+    globalThis.queueMicrotask = (f) => {
+      try {
+        f();
+      } catch (e) {
+        thrown.push(e);
+      }
+    };
+    let finished = false;
+    const a = beforeLock(() => {
+      throw new Error("broken");
+    });
+    const b = beforeLock(() => {
+      finished = true;
+    });
+    try {
+      setLocked(true);
+    } finally {
+      a();
+      b();
+      globalThis.queueMicrotask = queue;
+    }
+    expect(finished).toBe(true);
+    expect(isLocked()).toBe(true);
+    expect(thrown).toHaveLength(1);
   });
 });

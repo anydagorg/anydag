@@ -3,17 +3,16 @@
  * which one was open last. No React and no icons, so the order the arrow keys walk and the tab a
  * stored value falls back to are unit tests rather than a browser.
  *
- * **Four groups, and the line between them is where a setting is kept.** *You* is the person's, the
- * same in every vault: the theme, which model each AI feature uses (#191), the calendar's zone and
- * week start, and the quiz practice threshold, which is kept with the practice records in the app's
- * home. *This computer* is this machine's alone: the API keys the desktop app keeps in the system
- * keyring. *This vault* is stored with the vault and switches when it does: its name and facts, the
- * vault's half of the settings object (problems, pasted images, export) and its sync link. *This board* is the open board's own file:
- * its flow, which is drawn only while that board is open and writable.
- *
- * The three reference pages — Privacy, Keyboard shortcuts and About — are tabs too, but drawn as
- * quieter links at the foot rather than under a scope, because they are pages to read rather than
- * settings to change. They keep a scope badge so every pane says what it belongs to.
+ * **Three groups, and the line between them is where a setting is kept** (#678, decisions 2.3 and
+ * 4.3). *You* is the person's, the same in every vault: the theme, which model each AI feature uses
+ * (#191), the calendar's zone and week start, the quiz practice threshold, which is kept with the
+ * practice records in the app's home, and the keyboard shortcuts, whose one home this is. *This
+ * computer* is this machine's alone: the API keys the desktop app keeps in the system keyring, the
+ * addresses of the person's other calendars, kept in the app's home (#738), whether this install
+ * sends logs, and what is installed here. *This vault* is stored with the vault and switches when it
+ * does: its name and facts, the vault's half of the settings object (problems, pasted images,
+ * export) and its sync link. A document's own properties are not here at all (#670): a board's
+ * layout is a fact about one file, so it is in that file's Details, with the rest of its properties.
  *
  * Every setting the app has is in exactly one of these, each where it is stored today. Moving one to
  * another scope is a storage change and its own issue.
@@ -27,79 +26,44 @@ export type SettingsTab =
   | "calendar"
   | "quizzes"
   | "providers"
+  | "calendars"
   | "vault-general"
   | "vault-files"
   | "tags"
   | "export"
   | "sync"
   | "agent-access"
-  | "board-layout"
   | "privacy"
   | "shortcuts"
   | "about";
 
 /** What a setting belongs to, and the one thing each pane's badge says. */
-export type SettingsGroup = "you" | "computer" | "vault" | "board";
+export type SettingsGroup = "you" | "computer" | "vault";
 
-/** A heading over its tabs. `foot` is the quieter list drawn at the bottom, with no heading. */
-export type SettingsSection = SettingsGroup | "foot";
-
-export interface TabGroup<G extends string = SettingsGroup> {
-  group: G;
+export interface TabGroup {
+  group: SettingsGroup;
   tabs: readonly SettingsTab[];
 }
 
-/** The board's own settings, drawn only while a board is open and editable. */
-export const BOARD_TABS: readonly SettingsTab[] = ["board-layout"];
-
 /** The tabs in the order they are drawn, which is also the order the arrow keys walk. */
 export const GROUPS: readonly TabGroup[] = [
-  { group: "you", tabs: ["appearance", "ai", "calendar", "quizzes"] },
-  { group: "computer", tabs: ["providers"] },
+  { group: "you", tabs: ["appearance", "ai", "calendar", "quizzes", "shortcuts"] },
+  { group: "computer", tabs: ["providers", "calendars", "privacy", "about"] },
   { group: "vault", tabs: ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"] },
-  { group: "board", tabs: BOARD_TABS },
 ];
 
-/** The reference pages at the foot, outside the groups and drawn as quieter links. */
-export const FOOT_TABS: readonly SettingsTab[] = ["privacy", "shortcuts", "about"];
-
-/** Draw order: each group's tabs, then the foot. `withoutCloudTabs` filters this list as drawn. */
-export const SECTIONS: readonly TabGroup<SettingsSection>[] = [...GROUPS, { group: "foot", tabs: FOOT_TABS }];
-
-export const TABS: readonly SettingsTab[] = SECTIONS.flatMap((g) => g.tabs);
+export const TABS: readonly SettingsTab[] = GROUPS.flatMap((g) => g.tabs);
 
 /** What each pane's badge says, and the word a group's heading uses. */
 export const SCOPE_LABEL: Readonly<Record<SettingsGroup, string>> = {
   you: "You",
   computer: "This computer",
   vault: "This vault",
-  board: "This board",
 };
 
-/**
- * What each tab belongs to. The foot's pages carry one too: Privacy is the install's, Keyboard
- * shortcuts are the person's, and About is the build's.
- */
-const SCOPE_OF: Readonly<Record<SettingsTab, SettingsGroup>> = {
-  appearance: "you",
-  ai: "you",
-  calendar: "you",
-  quizzes: "you",
-  providers: "computer",
-  "vault-general": "vault",
-  "vault-files": "vault",
-  tags: "vault",
-  export: "vault",
-  sync: "vault",
-  "agent-access": "vault",
-  "board-layout": "board",
-  privacy: "computer",
-  shortcuts: "you",
-  about: "computer",
-};
-
+/** What each tab belongs to: the group it is listed under, which its pane's badge repeats. */
 export function scopeOf(tab: SettingsTab): SettingsGroup {
-  return SCOPE_OF[tab];
+  return GROUPS.find((g) => g.tabs.includes(tab))!.group;
 }
 
 /**
@@ -110,24 +74,14 @@ export function scopeOf(tab: SettingsTab): SettingsGroup {
  */
 export const CLOUD_TABS: readonly SettingsTab[] = ["sync"];
 
-/** The groups, with the switch's out when it is off. */
-export function withoutCloudTabs<G extends string>(sections: readonly TabGroup<G>[], cloud: boolean): readonly TabGroup<G>[] {
-  if (cloud) return sections;
-  return sections
-    .map((g) => ({ group: g.group, tabs: g.tabs.filter((t) => !CLOUD_TABS.includes(t)) }))
-    .filter((g) => g.tabs.length > 0);
+/** The groups, with the tabs `drop` names left out, and a group with none left gone with them. */
+function without(groups: readonly TabGroup[], drop: readonly SettingsTab[]): readonly TabGroup[] {
+  return groups.map((g) => ({ group: g.group, tabs: g.tabs.filter((t) => !drop.includes(t)) })).filter((g) => g.tabs.length > 0);
 }
 
-/**
- * The groups as this page draws them: the cloud tabs out when the switch is off, and the board's
- * out when no editable board is open. A `board-layout` tab remembered without a board is therefore
- * not drawn, and `lastTab` falls back the way it does for any unknown id.
- */
-export function withoutBoardTab<G extends string>(sections: readonly TabGroup<G>[], board: boolean): readonly TabGroup<G>[] {
-  if (board) return sections;
-  return sections
-    .map((g) => ({ group: g.group, tabs: g.tabs.filter((t) => !BOARD_TABS.includes(t)) }))
-    .filter((g) => g.tabs.length > 0);
+/** The groups, with the switch's out when it is off. */
+export function withoutCloudTabs(groups: readonly TabGroup[], cloud: boolean): readonly TabGroup[] {
+  return cloud ? groups : without(groups, CLOUD_TABS);
 }
 
 /**
@@ -136,20 +90,10 @@ export function withoutBoardTab<G extends string>(sections: readonly TabGroup<G>
  */
 const AI_TABS: readonly SettingsTab[] = ["providers"];
 
-/** The groups, with the AI providers tab out when every AI feature is off. */
-function withoutAiTabs<G extends string>(sections: readonly TabGroup<G>[], ai: boolean): readonly TabGroup<G>[] {
-  if (ai) return sections;
-  return sections
-    .map((g) => ({ group: g.group, tabs: g.tabs.filter((t) => !AI_TABS.includes(t)) }))
-    .filter((g) => g.tabs.length > 0);
-}
-
-/** Every filter, in the order a page meets them. `ai` defaults to on, which is the default. */
-export function drawnSections<G extends string>(
-  sections: readonly TabGroup<G>[],
-  { cloud, board, ai = true }: { cloud: boolean; board: boolean; ai?: boolean },
-): readonly TabGroup<G>[] {
-  return withoutAiTabs(withoutBoardTab(withoutCloudTabs(sections, cloud), board), ai);
+/** The groups a page draws: each switch's tabs out when it is off. `ai` defaults to on. */
+export function drawnGroups({ cloud, ai = true }: { cloud: boolean; ai?: boolean }): readonly TabGroup[] {
+  const shown = withoutCloudTabs(GROUPS, cloud);
+  return ai ? shown : without(shown, AI_TABS);
 }
 
 export const TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
@@ -157,14 +101,14 @@ export const TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   ai: "AI",
   calendar: "Calendar",
   quizzes: "Quizzes",
-  providers: "AI providers",
+  providers: "Providers",
+  calendars: "Other calendars",
   "vault-general": "General",
-  "vault-files": "Files and images",
+  "vault-files": "Files",
   tags: "Tags",
   export: "Export",
   sync: "Sync",
   "agent-access": "Agent access",
-  "board-layout": "Layout",
   privacy: "Privacy",
   shortcuts: "Keyboard shortcuts",
   about: "About",
@@ -191,17 +135,16 @@ export function isTab(value: unknown): value is SettingsTab {
  * The tab to open on when nobody asked for one: the last one this browser had open, or the first.
  * A stored value that is not a tab — one a later version renamed, or anything typed into the
  * console — is the first tab rather than an empty pane, except for the ids the scopes renamed, which
- * open the tab that took their place. `board-layout` without an editable board is not drawn either,
- * so it falls back to the first tab like any other id this page cannot show.
+ * open the tab that took their place. A board's `board-layout`, which left for the board's Details
+ * (#670), is one of those unknown ids now.
  */
-export function lastTab(board = false): SettingsTab {
-  const drawn = board ? TABS : TABS.filter((t) => !BOARD_TABS.includes(t));
+export function lastTab(): SettingsTab {
   const stored = readPref(SETTINGS_TAB);
-  if (isTab(stored) && drawn.includes(stored)) return stored;
+  if (isTab(stored)) return stored;
   /* Own keys only: a stored `toString` is not a tab from an older version, it is the object
      prototype showing through. */
   if (stored && Object.prototype.hasOwnProperty.call(LEGACY_TABS, stored)) return LEGACY_TABS[stored]!;
-  return drawn[0]!;
+  return TABS[0]!;
 }
 
 /** Remember the tab for the next opening. This browser's alone: see `SETTINGS_TAB`. */

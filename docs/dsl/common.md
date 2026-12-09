@@ -1,5 +1,9 @@
 # Shared grammar
 
+What a reader of each grammar must report, as a model, is defined in the file-format spec's
+[`grammars.md`](../../spec/grammars.md), and every grammar here has cases in its conformance suite
+(`spec/conformance/grammar/`).
+
 Every type but `mindmap`, `timeline`, `gitgraph`, `sequence` and `chart` uses these statements —
 those five have a grammar of their own. The quoting rule below, the comments, `hue=` and `icon=`
 are shared everywhere.
@@ -9,7 +13,7 @@ are shared everywhere.
 ```
 
 **Free text is always `"quoted"`; a bare word is always an id, keyword or `key=value`.**
-Backticks mark real data inside a label: `` `POST /attempt` `` renders mono.
+Backticks mark real data inside a label: `` `POST /attempt` `` renders mono. A backtick left open ends at its line (`E_UNTERMINATED_STRING`, on the backtick), so the next line stays its own statement; a `"` string, by contrast, may span lines.
 
 ## Strings
 
@@ -112,6 +116,11 @@ distinct official mark any more — use a concept glyph for those.
 `dir=TB` or `dir=LR` on a group sets which way the cards inside it run; leave it off and they follow
 the diagram.
 
+A group's id is in the cards' namespace, since an edge may end on either: a group, or a card, whose
+id a card or a group already has is `E_DUPLICATE_ID`, and the later one is not drawn. What a refused
+group holds is kept, in the group around it. A lane whose id a lane already has is `E_DUPLICATE_ID`
+too, and its steps join the first lane of that id.
+
 ## Edges
 
     <ref> <arrow> <ref> ["label"] ["second label"] [quiet]
@@ -130,6 +139,9 @@ the diagram.
 | `*--` `o--` | filled / hollow diamond at the source |
 | `..>` | dashed, open arrow (depends on) |
 | `\|\|--o{` etc. | ER cardinalities: `\|` one, `o{` many, `..` dashed |
+
+An edge cannot join a card or a group to a group that holds it, at any depth: `n0 --> g0` with `n0`
+inside `g0` is `E_OWN_GROUP`, and the line is not drawn. The box already says that `n0` is in `g0`.
 
 `[*]` is the start pseudostate as a source and the end as a target. In `state` and `activity`
 `start <id>` and `end <id>` declare the same two with an id of their own.

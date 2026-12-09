@@ -1,0 +1,12 @@
+{
+  "about": "`flow.width` and `flow.gap` from the frontmatter, each defaulting on its own; a title is trimmed.",
+  "title": "Spaced title",
+  "pages": [],
+  "flow": {
+    "width": 1200,
+    "gap": 80
+  },
+  "items": [],
+  "links": [],
+  "diagnostics": []
+}

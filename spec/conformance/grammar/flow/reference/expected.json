@@ -1,0 +1,246 @@
+{
+  "about": "The first `flow` fence of the reference board `workflow.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "flow",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "01",
+      "kind": "step",
+      "title": "Upload a CV",
+      "meta": "pdf · docx · 20 MB",
+      "lane": "recruiter",
+      "hue": "ochre",
+      "line": 2
+    },
+    {
+      "id": "04a",
+      "kind": "step",
+      "title": "Ask for a clearer file",
+      "meta": "status = failed",
+      "lane": "recruiter",
+      "status": "stop",
+      "hue": "ochre",
+      "line": 3
+    },
+    {
+      "id": "06a",
+      "kind": "step",
+      "title": "Confirm the weak fields",
+      "meta": "waits for a person",
+      "lane": "recruiter",
+      "status": "wait",
+      "hue": "ochre",
+      "line": 4
+    },
+    {
+      "id": "02",
+      "kind": "step",
+      "title": "Store the raw file",
+      "meta": "minio · original",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "id": "04",
+      "kind": "decision",
+      "title": "Any text found?",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "id": "06",
+      "kind": "decision",
+      "title": "Every field confident?",
+      "lane": "hunteros",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "id": "07",
+      "kind": "step",
+      "title": "Anonymise and publish",
+      "meta": "dossier · anon_ref",
+      "lane": "hunteros",
+      "status": "done",
+      "hue": "teal",
+      "line": 10
+    },
+    {
+      "id": "03",
+      "kind": "step",
+      "title": "Extract the text",
+      "meta": "mistral · ocr",
+      "lane": "ai",
+      "hue": "magenta",
+      "async": true,
+      "line": 13
+    },
+    {
+      "id": "05",
+      "kind": "step",
+      "title": "Parse to a profile",
+      "meta": "gemini · json",
+      "lane": "ai",
+      "hue": "magenta",
+      "async": true,
+      "line": 14
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "01"
+      },
+      "to": {
+        "node": "02"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "02"
+      },
+      "to": {
+        "node": "03"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "03"
+      },
+      "to": {
+        "node": "04"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "magenta",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "04"
+      },
+      "to": {
+        "node": "04a"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "no",
+      "hue": "teal",
+      "danger": true,
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "04"
+      },
+      "to": {
+        "node": "05"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "yes",
+      "hue": "teal",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "05"
+      },
+      "to": {
+        "node": "06"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "magenta",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "06"
+      },
+      "to": {
+        "node": "06a"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "no",
+      "hue": "teal",
+      "line": 21
+    },
+    {
+      "from": {
+        "node": "06"
+      },
+      "to": {
+        "node": "07"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "yes",
+      "hue": "teal",
+      "line": 22
+    },
+    {
+      "from": {
+        "node": "06a"
+      },
+      "to": {
+        "node": "07"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 23
+    }
+  ],
+  "lanes": [
+    {
+      "id": "recruiter",
+      "label": "Recruiter",
+      "hue": "ochre",
+      "line": 1
+    },
+    {
+      "id": "hunteros",
+      "label": "HunterOS",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "id": "ai",
+      "label": "AI services",
+      "hue": "magenta",
+      "line": 12
+    }
+  ],
+  "diagnostics": []
+}

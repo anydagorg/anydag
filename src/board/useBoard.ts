@@ -6,16 +6,22 @@ import { concerns, onBoard, onBoards, onFile, onNote, onQuiz, onTable, type Boar
 import { GUESSED, guessed, shown, tick } from "./guess";
 import { refresher } from "./refresher";
 import type { SavedComponent } from "./library/saved";
+import { locateItems } from "./locate";
+import { namedListing, nameMap } from "./nameMap";
+import { applyPatch, type PatchOp } from "./patch";
 import { parseBoard } from "./parseBoard";
 import { openDoc } from "./prefetch";
 import { FILE_LIST, readPref, writeLocal } from "../settings/prefs";
-import type { PatchOp } from "./patch";
 import { rebaseOps } from "./rebase";
-import type { Board } from "./types";
-import type { EventChange, NoteEvent } from "../note/event";
+import { sayProblem, type UploadProblem } from "../files/problem";
+import { isItemType, type Board } from "./types";
+import { eventText, type EventChange, type NoteEvent } from "../note/event";
+import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
-import type { Project, ProjectChange } from "../note/project";
-import type { Task, TaskChange, TaskStatus } from "../note/task";
+import type { PlanChange } from "../note/plan";
+import type { JoinChange, Joined, Project, ProjectChange, ProjectState } from "../note/project";
+import type { Task, TaskChange, TaskState } from "../note/task";
+import { landingOf, taskOf } from "../note/task";
 import { blankTable } from "../table/write";
 
 /**
@@ -33,14 +39,43 @@ import { blankTable } from "../table/write";
  * replaced it.
  */
 
-/** What the page says when a write never reached the server — the sentence `UploadNotice` draws. */
+/** What the page says when a write never reached the server — the sentence `UploadNotice` draws, with *Try again*. */
 const UNREACHABLE = "The AnyDag server did not answer, so that change was not saved.";
 
 /**
  * What the page says when an edit met another writer's change to the same lines and was not written:
- * their text is the file, and the person's edit is gone from the screen with it.
+ * their text is the file, and the notice offers *Keep mine* and *Copy my text*. The editor the text
+ * was typed in is left as it is until the person chooses (#846).
  */
-const COLLIDED = "The board changed in the same place while you were editing, so that change was not saved.";
+const COLLIDED = "The board changed in the same place, so that change was not saved.";
+
+/**
+ * What the page says when the server answered a write and did not make it (#430): a 5xx is the server
+ * failing — a disk that refused, a grammar that died — and the same edit may land when it is sent
+ * again, so its notice offers *Try again*, like `UNREACHABLE`'s.
+ */
+const FAILED = "The AnyDag server could not save that change.";
+
+/**
+ * Any other refusal — a 400, a 413; not the 401, 404 and 409 that have their own ways — is an answer
+ * about the edit itself, which would be refused again as it is: the notice offers *Copy my text*, when
+ * anything was typed, so the words are not lost with it.
+ */
+const REFUSED_WRITE = "The AnyDag server refused that change, so it was not saved.";
+
+/**
+ * What the page says when what was typed into an item reached the server after another writer
+ * deleted the item (#930): the panel's draft, flushed as the panel closed on the item going. Nothing
+ * on the board can take it now, so the notice offers *Copy my text*; *Keep mine* would have nowhere
+ * to put it.
+ */
+const ITEM_GONE = "That card was deleted elsewhere, so what was typed in it was not saved.";
+
+/**
+ * The most a `keepalive` request may carry: Chromium refuses a larger one before it is sent
+ * (`NoteView.tsx`, *A `keepalive` fetch over 64 KB is refused before it is sent*).
+ */
+const KEEPALIVE_MAX = 60_000;
 
 /** A version of the file: the text and the sha1 the server knows it by. */
 interface Version {
@@ -52,6 +87,132 @@ interface Version {
 interface Write {
   before: Version;
   after: Version;
+}
+
+/**
+ * **Which board an edit is about** (#882, #587, #589; *Where a board's identity lives* in
+ * `qa/README.md`).
+ *
+ * The page's name is not it. Opening another board in the same tab changes the name at once, and the
+ * last board stays drawn, and editable, until the next one's text arrives; a write sent, a pending
+ * edit flushed or an answer landed in that time was resolved against whatever the page held when it
+ * ran, and so was written into the board switched to. A `Doc` is one board as this page read it: the
+ * board `board` draws, the version a write to it is based on, and the writes queued on it. An edit
+ * takes the document it was made on (`doc()`), and keeps it: its write goes to that board, with that
+ * board's base, whatever the page is on by then. Its answer is drawn only while that board is still
+ * the page's — otherwise it is that board's on disk, and nothing on the page.
+ *
+ * The same file read again is the same document, and so is the same id under a new name: a rename
+ * takes the writes queued on it to the name it has now.
+ */
+export interface Doc {
+  /** The name a write to it goes to: the one it was read under, or the one a rename gave it. */
+  readonly name: string;
+  /** One number per document this page has held, for what must start again on another (a React key). */
+  readonly key: number;
+}
+
+/** A document as `useBoard` holds it. */
+interface Held extends Doc {
+  name: string;
+  /** The store's id for it, which a rename keeps; `null` when the read did not say. */
+  id: string | null;
+  /** The version its next write is based on: the last one read or written, here. */
+  version: Version | null;
+  /** The writes queued on it and not yet answered, each as the text it will leave (`ahead`). */
+  pending: ((text: string) => string | null)[];
+}
+
+/** What `send` hands a notice's buttons: send the edit again from the version it was made on, or over theirs. */
+interface Redoing {
+  again(from: Version | null): void;
+  keep(from: Version | null): void;
+}
+
+/** What turns a payload written against one text into one for another; `mine` wins where the two overlap. */
+type Rebase = (from: string, onto: string, mine?: boolean) => object | null;
+
+/** What a write is besides its payload. */
+interface WriteBy {
+  /** What a notice's buttons do with it (#846); only a patch has any. */
+  redo?: Redo;
+  /** Set when this is a notice's button, not the caller's own write: the version the edit was made on, and whether it is to win where it meets theirs. */
+  again?: { from: Version | null; mine: boolean };
+  /** The document the edit was made on; the page's now when it is not said. */
+  on?: Doc | null;
+  /** The page is going away (`pagehide`): the request is to outlive it, `keepalive` (#930). */
+  leaving?: boolean;
+}
+
+/*
+ * What the person can do about a write that did not land (#846). Only a patch has any: `redo` is
+ * given to nothing else, and the other writes keep the bare sentence.
+ */
+const unreachableNotice = (redo: Redoing | undefined, sent: Version | null): UploadProblem =>
+  redo ? { line: UNREACHABLE, again: () => redo.again(sent) } : UNREACHABLE;
+const collidedNotice = (redo: Redoing | undefined, sent: Version | null, payload: object): UploadProblem =>
+  redo ? { line: COLLIDED, keep: () => redo.keep(sent), copy: typedIn(payload) || undefined } : COLLIDED;
+
+/**
+ * What the person is told about a write the server answered with a refusal other than the 401, 404
+ * and 409 `send` handles itself (#430): `status` is the answer's. **The one place a refused board write
+ * becomes a sentence**, so a refusal that wants its own words is a case here rather than another
+ * branch in `send`.
+ *
+ * `over` is the version the server refused it over — a refusal that is not a 409 was checked against
+ * the base it carried, so the server's text is this one. A write that types into an item `over` does
+ * not have is the panel's draft whose item another writer deleted while it waited (#930): it is said
+ * as that, with the words to copy, rather than as a refusal the person cannot read.
+ */
+export function refusedNotice(
+  status: number,
+  redo: Redoing | undefined,
+  sent: Version | null,
+  payload: object,
+  over: Version | null = sent,
+): UploadProblem {
+  if (status >= 500) return redo ? { line: FAILED, again: () => redo.again(sent) } : FAILED;
+  const copy = typedIn(payload);
+  const line = copy && over && typesIntoGone(over.text, payload) ? ITEM_GONE : REFUSED_WRITE;
+  return redo && copy ? { line, copy } : line;
+}
+
+/** Whether a write sets a body or attributes on an item `text` does not declare. */
+function typesIntoGone(text: string, payload: object): boolean {
+  const ops = (payload as { ops?: unknown }).ops;
+  if (!Array.isArray(ops)) return false;
+  const named = (ops as { id?: unknown; body?: unknown; attrs?: unknown }[]).filter(
+    (op) => typeof op.id === "string" && (op.body !== undefined || op.attrs !== undefined),
+  );
+  if (named.length === 0) return false;
+  const ids = new Set(locateItems(text, isItemType).items.map((it) => it.id));
+  return named.some((op) => !ids.has(op.id as string));
+}
+
+/**
+ * What a caller does with a write that was put through a notice's button rather than its own call
+ * (#846): it lands as a version the caller records (an undo entry), and it is not made at all while
+ * the app is locked.
+ */
+export interface Redo {
+  landed(w: Write): void;
+  allowed(): boolean;
+}
+
+/**
+ * What a person typed, as text, from the write that carried it: the bodies an edit sets, else the
+ * string attributes — the title typed in the panel. For *Copy my text*.
+ */
+function typedIn(payload: object): string {
+  const ops = (payload as { ops?: unknown }).ops;
+  if (!Array.isArray(ops)) return "";
+  const bodies: string[] = [];
+  const values: string[] = [];
+  for (const op of ops as { body?: unknown; attrs?: Record<string, unknown> }[]) {
+    if (typeof op.body === "string") bodies.push(op.body);
+    for (const v of Object.values(op.attrs ?? {})) if (typeof v === "string") values.push(v);
+  }
+  return (bodies.length ? bodies : values).join("\n\n");
 }
 
 /**
@@ -81,17 +242,61 @@ export interface BoardHandle {
   problem: LoadProblem | null;
   /** Ask for the board again — the unreachable state's *Try again*. */
   reload(): void;
-  /** Change items. Resolves to what was written, or `null` when the edit could not be applied. */
-  patch(ops: PatchOp[]): Promise<Write | null>;
+  /**
+   * Change items. Resolves to what was written, or `null` when the edit could not be applied — or
+   * when it was, to `on`, after the page moved to another board: it is that board's then, not this
+   * page's to record.
+   *
+   * `on` is the document the edit was made on, for an edit that is sent later than it was made (the
+   * panel's debounce, a prompt card's text); by default, the page's document now. `leaving` is a
+   * write sent as the page goes away, which is sent `keepalive` (#930).
+   */
+  patch(ops: PatchOp[], redo?: Redo, on?: Doc | null, leaving?: boolean): Promise<Write | null>;
   /** Replace the whole file — the undo path. Same contract as `patch`. */
-  put(text: string): Promise<Write | null>;
+  put(text: string, on?: Doc | null): Promise<Write | null>;
   /** The version this client currently holds, or `null` before the first load. */
   current(): Version | null;
+  /**
+   * The document the page holds now — the one `board` draws, and the one an edit made now is about —
+   * or `null` before the first load (see {@link Doc}).
+   */
+  doc(): Doc | null;
+  /**
+   * The board as the newest version **parsed** it, or `null` before the first load.
+   *
+   * `board` is the snapshot a render drew, and a render can be one round trip behind what the page
+   * already holds: a write adopts the answer it produced before its promise resolves, and the
+   * passive effect of an older render may run after that. A rule about what exists — a selection,
+   * an editor — reads this, so it is judged against the newest file and not against the picture
+   * one frame behind it (#461).
+   */
+  latest(): Board | null;
+  /**
+   * The text as it will be once every write already queued has landed, and the board it parses to
+   * — or `null` before the first load.
+   *
+   * **A write's answer is a round trip away, and the file is written the moment the write is
+   * sent.** `current()` answers with the version the page has *adopted*; between a write and its
+   * answer that is the text from before it, and even when the answer has arrived the drawing can
+   * be one render behind it. A gesture that builds a body from the old text and sends it after the
+   * earlier write lands writes the earlier edit away — Tab, a name, Enter, a name lost the name
+   * (#501). Replaying the queue is what lets the second gesture build on the first, the way it
+   * does when the answer is quick.
+   */
+  ahead(): { text: string; board: Board } | null;
   /**
    * The board's permanent id — the store's, never the file's — or `null` before the
    * first load. What an export carries and what a reference to this board names.
    */
   docId: string | null;
+  /**
+   * **The sidebar moving this board** (#1068, `src/ui/carry.ts`): resolves once every write queued
+   * on the page's document has been answered, under the name it had, and holds the writes queued
+   * after it. The function it resolves to is given the name the file has now (`null`: it stayed);
+   * the document takes it and reads the file there, and only then do the held writes go — to the new
+   * name, on the version the move left. The old name is sent nothing after the move.
+   */
+  hold(): Promise<(to: string | null) => Promise<void>>;
 }
 
 export function useBoard(name: string | null): BoardHandle {
@@ -102,22 +307,41 @@ export function useBoard(name: string | null): BoardHandle {
      change on the feed that a dead server will never send. */
   const [attempt, setAttempt] = useState(0);
   /* A ref, not state: a write must read the version as of the moment it is called, and a value
-     captured in a render closure is one HMR push out of date exactly when it matters. */
-  const held = useRef<Version | null>(null);
+     captured in a render closure is one HMR push out of date exactly when it matters. The document
+     the page holds, with its version and its queue (`Doc`). */
+  const doc = useRef<Held | null>(null);
+  const docs = useRef(0);
+  /* `board` for everything that has to agree with the newest file rather than the last render —
+     `latest()`. Set with the document's version in `land`, before the state update. */
+  const newest = useRef<Board | null>(null);
+  /* The one parse of the text the page's queue will leave (`ahead`). */
+  const aheadCache = useRef<{ name: string; text: string; board: Board } | null>(null);
   /* The name this hook is on now, for a write's answer that arrives after it moved to another. */
   const named = useRef(name);
   named.current = name;
+  /* The name the sidebar is moving the page's document away from, or has (#1068): what the change
+     feed says about it is the move's own doing, or an echo of a write made before it — the board
+     deleted is the move, and a version to read is one the document has read where it went. Until
+     the page follows. */
+  const movedFrom = useRef<string | null>(null);
 
-  const adopt = useCallback((boardName: string, v: Version) => {
+  /* A version of `d`: what its next write is based on, and — while `d` is the page's document —
+     what the page draws. A version of a board the page has left is that board's, and nothing here. */
+  const land = useCallback((d: Held, v: Version) => {
+    d.version = v;
+    if (doc.current !== d) return;
     try {
-      const parsed = parseBoard(boardName, v.text);
-      held.current = v;
+      const parsed = parseBoard(d.name, v.text);
+      newest.current = parsed;
       setBoard(parsed);
       setProblem(null);
     } catch (e) {
       /* The bytes arrived and the board could not become one: unreadable, and *Open as text* has
          something to show. A defect in the parser must not be reported as a dead server. */
-      held.current = v;
+      newest.current = null;
+      /* Nothing a gesture builds on an unreadable board can be applied to it either. */
+      d.pending = [];
+      aheadCache.current = null;
       setBoard(null);
       setProblem({
         reason: "unreadable",
@@ -128,12 +352,44 @@ export function useBoard(name: string | null): BoardHandle {
     }
   }, []);
 
+  /* A read of `boardName` answered: from now on it is the page's document. The same file read again
+     (the feed, *Try again*) is the document the page holds, and so is the same id under another name
+     (a rename); anything else is a new document, and what was queued on the last goes on to the
+     board it was made on. */
+  const adopt = useCallback(
+    (boardName: string, v: Version, id?: string | null) => {
+      const was = doc.current;
+      if (was && (was.name === boardName || (id && was.id === id))) {
+        was.name = boardName;
+        if (id) was.id = id;
+      } else {
+        aheadCache.current = null;
+        doc.current = { name: boardName, key: ++docs.current, id: id ?? null, version: null, pending: [] };
+      }
+      land(doc.current!, v);
+    },
+    [land],
+  );
+
+  /* The page has no document: nothing is drawn from one, and an edit has none to go to. */
+  const drop = useCallback(() => {
+    doc.current = null;
+    newest.current = null;
+    aheadCache.current = null;
+  }, []);
+
   useEffect(() => {
     setDocId(null);
+    movedFrom.current = null;
+    /* A render still showing the previous name's board must not be what a selection is held to.
+       The board itself stays drawn until the next one is read, and stays the page's document: an
+       edit made on it meanwhile is its own, and goes to it (#882). */
+    newest.current = null;
+    aheadCache.current = null;
     if (!name) {
       setBoard(null);
       setProblem(null);
-      held.current = null;
+      drop();
       return;
     }
     let live = true;
@@ -166,10 +422,12 @@ export function useBoard(name: string | null): BoardHandle {
             message: data.error ?? `the server answered ${r.status}`,
             ...(r.status === 404 ? {} : { code: CODES.EB_UNREADABLE }),
           });
+          /* The last board is not drawn any more, so nothing is made on it either. */
+          drop();
           setBoard(null);
           return;
         }
-        adopt(name, { text: data.text ?? "", base: data.base ?? "" });
+        adopt(name, { text: data.text ?? "", base: data.base ?? "" }, data.id);
       })
       .catch((e: Error) =>
         live ? setProblem({ reason: "unreachable", message: e.message, code: CODES.EB_UNREADABLE }) : undefined,
@@ -178,39 +436,70 @@ export function useBoard(name: string | null): BoardHandle {
     return () => {
       live = false;
     };
-  }, [name, adopt, attempt]);
+  }, [name, adopt, drop, attempt]);
+
+  /* The text is not on the feed, so somebody else's write is one fetch away. That is a round
+     trip a person never waits for — their own edits come back on the write's own response —
+     and it is what keeps every tab from being sent every board's bytes on every change.
+     **The answer is only adopted if the page still holds the version this read was asked on.**
+     A read issued for an earlier change can come back after this page's own write adopted a
+     newer text: adopting it put the board back one version, and the selection rule that only
+     names what exists then dropped ids the write had just selected (#461). A page that moved
+     while the read was out asks again on what it holds now — one more read, never an older
+     board. Nor is it asked of a name the document is being carried away from (#1068). */
+  const reread = useCallback(
+    async (boardName: string, live: () => boolean): Promise<void> => {
+      if (movedFrom.current === boardName) return;
+      const sent = doc.current?.version;
+      const r = await fetch(`/__board/get?name=${encodeURIComponent(boardName)}`);
+      if (!live() || !r.ok) return;
+      const data = (await r.json()) as { text?: string; base?: string; id?: string };
+      if (!live()) return;
+      if ((doc.current?.version?.base ?? null) !== (sent?.base ?? null)) return reread(boardName, live);
+      setProblem(null);
+      adopt(boardName, { text: data.text ?? "", base: data.base ?? "" }, data.id);
+    },
+    [adopt],
+  );
 
   useEffect(() => {
     if (!name) return;
     let live = true;
     const off = onBoard((change) => {
-      if (!concerns(change, name)) return;
+      if (!concerns(change, name) || movedFrom.current === name) return;
       if (change.sha1 === null) {
         setProblem({ reason: "missing", message: `\`${name}\` was deleted` });
-        held.current = null;
+        if (doc.current?.name === name) drop();
         return;
       }
       /* The version this client already holds — its own write, echoed back by the feed — is not a
          change, and re-parsing it would churn every memo on the page. This is the whole reason the
          sha1 travels rather than only the name. */
-      if (held.current && held.current.base === change.sha1) return;
-      /* The text is not on the feed, so somebody else's write is one fetch away. That is a round
-         trip a person never waits for — their own edits come back on the write's own response —
-         and it is what keeps every tab from being sent every board's bytes on every change. */
-      void fetch(`/__board/get?name=${encodeURIComponent(name)}`)
-        .then(async (r) => {
-          const data = (await r.json()) as { text?: string; base?: string };
-          if (!live || !r.ok) return;
-          setProblem(null);
-          adopt(name, { text: data.text ?? "", base: data.base ?? "" });
-        })
-        .catch(() => undefined);
+      const now = doc.current;
+      if (now?.name === name && now.version?.base === change.sha1) return;
+      void reread(name, () => live).catch(() => undefined);
     });
     return () => {
       live = false;
       off();
     };
-  }, [name, adopt]);
+  }, [name, drop, reread]);
+
+  /* **A 404 is the file gone from under the page**, and the page must say so rather than snap the
+     edit back without a word: a folder moved by another program reached the page as nothing at all,
+     and every edit after it was a silent 404 (#403). The feed says it too, now; this is for whatever
+     it does not — and only while the page is still on the board the write went to: a write that
+     crossed a switch to another board is that board's. The app's own renames and moves carry the
+     document (`hold`, #1068), so none of its writes is sent to the name a move took away; the page is
+     on the old name only until it follows the move. */
+  const gone = useCallback(
+    (d: Held) => {
+      if (doc.current !== d || (named.current !== d.name && named.current !== movedFrom.current)) return;
+      drop();
+      setProblem({ reason: "missing", message: `\`${d.name}\` is not there any more` });
+    },
+    [drop],
+  );
 
   /*
    * One write, one retry, then yield.
@@ -242,24 +531,50 @@ export function useBoard(name: string | null): BoardHandle {
    * read as a write that merely did not land, and the edit was taken back with nothing said. The
    * page's `fetch` has already marked it lost (`src/auth/lost.ts`), which puts up the toast that says
    * how to get back; this says what happened to the change.
+   *
+   * **A write that does not land is told with a way on, and the editor it came from is left alone
+   * (#846).** A patch's notice carries *Try again* (server gone) or *Keep mine* and *Copy my text*
+   * (collided), through `redo`; the edit is sent again from the version it was typed over, so a body
+   * is still rebased and never overwrites the other writer's line. Nothing here closes a card or
+   * resets a field: the text stays where it was typed until the person chooses.
+   *
+   * **A write is about the document it was made on, `d`, start to end** (`Doc`): it goes to that
+   * board's name, with the version that board last had here, and every answer — the 200's text, the
+   * 409's — is that board's version. The page draws it only while `d` is still the page's
+   * document; a write that crossed a board switch lands on the board it was made on and is not
+   * handed back, since the undo it would make and the selection it would set are another page's.
    */
   const send = useCallback(
-    async (route: string, payload: object, rebase?: (from: string, onto: string) => object | null): Promise<Write | null> => {
-      if (!name) return null;
+    async (
+      d: Held,
+      route: string,
+      payload: object,
+      rebase: Rebase | undefined,
+      redo: Redoing | undefined,
+      /* The version the edit was made against: what this client holds now, or — for *Try again* —
+         the one it held when the edit first went, so a body is rebased from the text it was typed
+         over and not overwritten onto whatever the file became in between (#393). */
+      sent: Version | null,
+      mine?: boolean,
+      leaving?: boolean,
+    ): Promise<Write | null> => {
       const post = async (against: Version | null, what: object): Promise<Response | null> => {
         let response: Response;
         try {
-          response = await fetch(`/__board/${route}?name=${encodeURIComponent(name)}`, {
+          const body = JSON.stringify({ base: against?.base, ...what });
+          response = await fetch(`/__board/${route}?name=${encodeURIComponent(d.name)}`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ base: against?.base, ...what }),
+            body,
+            /* A write sent as the page goes away has to outlive it, and only while it fits (#930). */
+            keepalive: !!leaving && new Blob([body]).size < KEEPALIVE_MAX,
           });
         } catch {
-          document.dispatchEvent(new CustomEvent("dag:upload-problem", { detail: UNREACHABLE }));
+          sayProblem(unreachableNotice(redo, sent));
           return null;
         }
         if (response.status === 401) {
-          document.dispatchEvent(new CustomEvent("dag:upload-problem", { detail: REFUSED }));
+          sayProblem(REFUSED);
           return null;
         }
         return response;
@@ -267,10 +582,9 @@ export function useBoard(name: string | null): BoardHandle {
 
       const refused = async (r: Response): Promise<void> => {
         const stale = (await r.json()) as { base?: string; text?: string };
-        if (stale.text !== undefined) adopt(name, { text: stale.text, base: stale.base ?? "" });
+        if (stale.text !== undefined) land(d, { text: stale.text, base: stale.base ?? "" });
       };
 
-      const sent = held.current;
       let before = sent;
       let r = await post(before, payload);
       if (!r) return null;
@@ -279,41 +593,40 @@ export function useBoard(name: string | null): BoardHandle {
         if (!rebase) return null;
         /* The retry is against what the server said, and that is what the edit is recorded
            against — an undo must put *that* back, not the version this client held before. */
-        before = held.current;
-        const again = sent && before ? rebase(sent.text, before.text) : payload;
+        before = d.version;
+        const again = sent && before ? rebase(sent.text, before.text, mine) : payload;
         if (!again) {
-          document.dispatchEvent(new CustomEvent("dag:upload-problem", { detail: COLLIDED }));
+          sayProblem(collidedNotice(redo, sent, payload));
           return null;
         }
         r = await post(before, again);
         if (!r) return null;
         if (r.status === 409) {
           await refused(r);
-          document.dispatchEvent(new CustomEvent("dag:upload-problem", { detail: COLLIDED }));
+          sayProblem(collidedNotice(redo, sent, payload));
           return null;
         }
       }
-      /* **A 404 is the file gone from under the page**, and the page must say so rather than snap the
-         edit back without a word: a folder moved by another program reached the page as nothing at
-         all, and every edit after it was a silent 404 (#403). The feed says it too, now; this is for
-         whatever it does not — and only while the page is still on the name the write went to, since
-         a write in flight across one of the app's own renames answers 404 for the old name. */
       if (r.status === 404) {
-        if (named.current === name) {
-          held.current = null;
-          setProblem({ reason: "missing", message: `\`${name}\` is not there any more` });
-        }
+        gone(d);
         return null;
       }
-      if (!r.ok || !before) return null;
+      /* Any other refusal was a write that did not land, and is said like one — it used to resolve
+         `null` with nothing said, and the edit was taken back while the person thought it kept
+         (#430). */
+      if (!r.ok) {
+        sayProblem(refusedNotice(r.status, redo, sent, payload, before));
+        return null;
+      }
+      if (!before) return null;
       const done = (await r.json()) as { base?: string; text?: string };
       const after = { text: done.text ?? "", base: done.base ?? "" };
       /* The result, straight from the server, rather than three or four frames later by way of
          the watcher: an edit should look done the moment it is. */
-      if (done.text !== undefined) adopt(name, after);
-      return { before, after };
+      if (done.text !== undefined) land(d, after);
+      return doc.current === d ? { before, after } : null;
     },
-    [name, adopt],
+    [land, gone],
   );
 
   /*
@@ -324,11 +637,55 @@ export function useBoard(name: string | null): BoardHandle {
    * and the later ones would be refused. Queued, each write leaves with the version the one before
    * it produced, so a 409 is always another writer — and an overlapping pair was two round trips
    * anyway, the second one a retry.
+   *
+   * The queue is also read forwards: each entry knows the text it will leave, so a gesture made
+   * while an answer is out builds on it (`ahead`) rather than on the version the page last adopted.
    */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const write = useCallback(
-    (route: string, payload: object, rebase?: (from: string, onto: string) => object | null): Promise<Write | null> => {
-      const run = queue.current.then(() => send(route, payload, rebase));
+  const write: (
+    route: string,
+    payload: object,
+    rebase: Rebase | undefined,
+    step: (text: string) => string | null,
+    by?: WriteBy,
+  ) => Promise<Write | null> = useCallback(
+    (route, payload, rebase, step, { redo, again, on, leaving }: WriteBy = {}): Promise<Write | null> => {
+      /* An edit with no document to go to — before the first read, or after the file went — is not
+         sent: a write with no base is one the server cannot refuse. */
+      const d = (on ?? doc.current) as Held | null;
+      if (!d) return Promise.resolve(null);
+      d.pending = [...d.pending, step];
+      const settle = () => {
+        d.pending = d.pending.filter((s) => s !== step);
+      };
+      /* A notice's buttons (#846). *Try again* is the same edit, rebased from the version it was made
+         on if the file has moved; *Keep mine* is the same, with the edit winning where it met theirs —
+         the person looked at both and chose, and what the other writer did elsewhere stays. Either goes through the queue like any write, through the
+         caller's own `allowed` and `landed`, so a locked app writes nothing and an undo has its entry —
+         and on the board it was made on, not another the page has moved to since. */
+      const redoing: Redoing | undefined = redo
+        ? {
+            again: (from) => {
+              if (doc.current === d && redo.allowed())
+                void write(route, payload, rebase, step, { redo, again: { from, mine: false }, on: d });
+            },
+            keep: (from) => {
+              if (doc.current === d && redo.allowed())
+                void write(route, payload, rebase, step, { redo, again: { from, mine: true }, on: d });
+            },
+          }
+        : undefined;
+      const run = queue.current.then(async () => {
+        try {
+          const w = await send(d, route, payload, rebase, redoing, again ? again.from : d.version, again?.mine, leaving);
+          if (w && again !== undefined) redo?.landed(w);
+          return w;
+        } finally {
+          /* A write that threw was not written either; the queue must not go on calling its text
+             the page's. */
+          settle();
+        }
+      });
       queue.current = run.catch(() => undefined);
       return run;
     },
@@ -336,18 +693,98 @@ export function useBoard(name: string | null): BoardHandle {
   );
 
   const patch = useCallback(
-    (ops: PatchOp[]): Promise<Write | null> => {
+    (ops: PatchOp[], redo?: Redo, on?: Doc | null, leaving?: boolean): Promise<Write | null> => {
       if (ops.length === 0) return Promise.resolve(null);
-      return write("patch", { ops }, (from, onto) => {
-        const rebased = rebaseOps(ops, from, onto);
-        return rebased.ok ? { ops: rebased.ops } : null;
-      });
+      /* What the write will actually send: the ops as written, then the rebased ones after a 409 —
+         so `ahead` describes the file the queue will leave, not the one the page first asked for. */
+      let live = ops;
+      return write(
+        "patch",
+        { ops },
+        (from, onto, mine) => {
+          const rebased = rebaseOps(ops, from, onto, mine);
+          if (!rebased.ok) return null;
+          live = rebased.ops;
+          return { ops: rebased.ops };
+        },
+        (text) => {
+          const next = applyPatch(text, live);
+          return next.ok ? next.text : null;
+        },
+        { redo, on, leaving },
+      );
     },
     [write],
   );
-  const put = useCallback((text: string): Promise<Write | null> => write("put", { text }), [write]);
-  const current = useCallback(() => held.current, []);
+  const put = useCallback(
+    (text: string, on?: Doc | null): Promise<Write | null> => write("put", { text }, undefined, () => text, { on }),
+    [write],
+  );
+  const current = useCallback(() => doc.current?.version ?? null, []);
+  const docNow = useCallback((): Doc | null => doc.current, []);
+  const latest = useCallback(() => newest.current, []);
+  /* The queue's own reading, parsed once per text: a key handler asks for it before anything
+     else, and the same text is asked for again by the gesture that key begins. With nothing
+     queued it is `latest()` — the newest adoption, which is one render ahead of `board` (#461). */
+  const ahead = useCallback((): { text: string; board: Board } | null => {
+    const d = doc.current;
+    if (!d?.version) return null;
+    if (d.pending.length === 0) {
+      const board = newest.current;
+      return board ? { text: d.version.text, board } : null;
+    }
+    let text = d.version.text;
+    for (const step of d.pending) {
+      const next = step(text);
+      /* A step that will not apply is a write the server will refuse; the last text one of them
+         did apply is the honest answer rather than a guess at what it meant. */
+      if (next === null) break;
+      text = next;
+    }
+    const kept = aheadCache.current;
+    if (kept?.name === d.name && kept.text === text) return kept;
+    const board = parseBoard(d.name, text);
+    aheadCache.current = { name: d.name, text, board };
+    return aheadCache.current;
+  }, []);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  const hold = useCallback(async (): Promise<(to: string | null) => Promise<void>> => {
+    /* What is queued goes first, to the name the file has now: the queue grows while it is waited
+       on — a draft sent, a gesture's commit — and the move waits for that too. */
+    let ran: Promise<unknown>;
+    do {
+      ran = queue.current;
+      await ran;
+    } while (ran !== queue.current);
+    const d = doc.current;
+    let open: () => void = () => {};
+    const moving = new Promise<void>((ok) => (open = ok));
+    queue.current = queue.current.then(() => moving);
+    if (d) movedFrom.current = d.name;
+    return async (to) => {
+      try {
+        if (!d || !to || to === d.name) return void (movedFrom.current = null);
+        d.name = to;
+        /* The move may have written the file — a rename writes its `title:` — so the version the
+           next write is based on is read where the file is now; a write held meanwhile is a patch,
+           by item, and goes on it rather than meeting it as a 409. Not read, the write meets it as
+           one and is rebased like any other writer's. */
+        try {
+          const r = await fetch(`/__board/get?name=${encodeURIComponent(to)}`);
+          if (r.ok) {
+            const data = (await r.json()) as { text?: string; base?: string; id?: string };
+            if (data.id) d.id = data.id;
+            land(d, { text: data.text ?? "", base: data.base ?? "" });
+          }
+        } catch {
+          /* The write after it says what the server does. */
+        }
+      } finally {
+        open();
+      }
+    };
+  }, [land]);
 
   return {
     board,
@@ -357,7 +794,11 @@ export function useBoard(name: string | null): BoardHandle {
     patch,
     put,
     current,
+    doc: docNow,
+    latest,
+    ahead,
     docId,
+    hold,
   };
 }
 
@@ -391,11 +832,16 @@ export interface BoardTree {
    */
   tasks: Readonly<Record<string, Task>>;
   /**
-   * Which notes are projects, by name, and their status and colour — a project is a note
-   * whose frontmatter has a `project:`, and the folder it is in is the project. `projectFolders`
-   * turns this into which folder is whose.
+   * Which notes are projects, by name, and their state, target and milestones — a project is a
+   * note whose frontmatter says `kind: project` (#719). `projectNames` turns this into which name is
+   * whose.
    */
   projects: Readonly<Record<string, Project>>;
+  /**
+   * The project each note says it is in, by name — its `project:` line, and its `milestone:` — any
+   * note but a project. Where its file is means nothing (#719).
+   */
+  joins: Readonly<Record<string, Joined>>;
   /**
    * Which notes are events, by name, and when — an event is a note whose frontmatter has a
    * `start:` and no `status:`. What the sidebar's glyph and the calendar draw.
@@ -412,6 +858,11 @@ export interface BoardTree {
    * the day it was made. The server already leaves a template out of `tasks`, `projects` and `events`.
    */
   templates?: string | null;
+  /**
+   * The folder a new task is made in: the vault's setting, else `Tasks` (#716). Absent before the
+   * first answer, and then `TASKS_FOLDER_DEFAULT` is what it is.
+   */
+  taskFolder?: string;
   /**
    * When each file was made, by name — an instant in UTC, the store's record beside the id and never a
    * line in the file. The day the calendar puts a note on.
@@ -434,7 +885,7 @@ export interface BoardTree {
   sizes: Readonly<Record<string, number>>;
 }
 
-const NO_BOARDS: BoardTree = {
+const NO_BOARDS: BoardTree = namedListing<BoardTree>({
   loaded: false,
   fresh: false,
   boards: [],
@@ -443,6 +894,7 @@ const NO_BOARDS: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   templates: null,
@@ -453,7 +905,7 @@ const NO_BOARDS: BoardTree = {
   tables: [],
   files: [],
   sizes: {},
-};
+});
 
 /** The lists of names a tree holds, one per kind — what `namesOf` and `everyFile` read. */
 export type KindLists = Pick<BoardTree, "boards" | "notes" | "quizzes" | "tables" | "files">;
@@ -486,40 +938,83 @@ export const everyFile = (tree: KindLists): { name: string; kind: FileKind }[] =
  * a `changed` under a minute on is the same.
  */
 const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
-  a?.status === b?.status &&
+  a?.state === b?.state &&
+  a?.number === b?.number &&
+  a?.who === b?.who &&
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
+  a?.week === b?.week &&
+  a?.day === b?.day &&
+  a?.parent === b?.parent &&
+  a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
+  a?.doneOn === b?.doneOn &&
+  a?.cameFrom === b?.cameFrom &&
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
-const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean => a?.start === b?.start && a?.end === b?.end;
+const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
+  a?.start === b?.start &&
+  a?.end === b?.end &&
+  a?.where === b?.where &&
+  a?.repeat === b?.repeat &&
+  a?.until === b?.until &&
+  (a?.skip ?? []).join() === (b?.skip ?? []).join() &&
+  a?.remind === b?.remind &&
+  a?.from === b?.from &&
+  a?.uid === b?.uid;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
-const sameProject = (a: Project | undefined, b: Project | undefined): boolean => a?.status === b?.status && a?.hue === b?.hue;
+const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>
+  a?.state === b?.state && a?.target === b?.target && JSON.stringify(a?.milestones) === JSON.stringify(b?.milestones);
+const sameJoin = (a: Joined | undefined, b: Joined | undefined): boolean =>
+  a?.project === b?.project && a?.milestone === b?.milestone;
 
-/** A listing as the server sent it, or as this browser kept it, with every field it lacks made empty. */
-function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
+/**
+ * What a note's change says of the project it is in (#719): `undefined` for none, and `false` when
+ * the server did not say, which is a cue to ask for the list.
+ */
+const joinedOf = (kind: FileKind, change: BoardChange): Joined | undefined | false => {
+  if (kind !== "note") return undefined;
+  return change.joins === undefined ? false : (change.joins ?? undefined);
+};
+
+/** `map` with `name` set to `value`, or taken out when it is `undefined`: a copy, as React's state wants. */
+function put<T>(map: Readonly<Record<string, T>>, name: string, value: T | undefined): Record<string, T> {
+  const out = nameMap<Record<string, T>>(map);
+  if (value === undefined) delete out[name];
+  else out[name] = value;
+  return out;
+}
+
+/**
+ * A listing as the server sent it, or as this browser kept it, with every field it lacks made empty —
+ * the one place the page's maps by name are made, with no prototype (`namedListing`, #1118).
+ */
+export function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
+  const named = namedListing(d) as BoardTree;
   return {
     loaded: true,
     fresh,
     boards: d.boards ?? [],
     folders: d.folders ?? [],
     notes: d.notes ?? [],
-    titles: d.titles ?? {},
-    tasks: d.tasks ?? {},
-    projects: d.projects ?? {},
-    events: d.events ?? {},
-    tags: d.tags ?? {},
+    titles: named.titles,
+    tasks: named.tasks,
+    projects: named.projects,
+    joins: named.joins,
+    events: named.events,
+    tags: named.tags,
     templates: d.templates ?? null,
-    created: d.created ?? {},
-    ids: d.ids ?? {},
+    ...(typeof d.taskFolder === "string" ? { taskFolder: d.taskFolder } : {}),
+    created: named.created,
+    ids: named.ids,
     quizzes: d.quizzes ?? [],
-    questions: d.questions ?? {},
+    questions: named.questions,
     tables: d.tables ?? [],
     files: d.files ?? [],
-    sizes: d.sizes ?? {},
+    sizes: named.sizes,
   };
 }
 
@@ -654,7 +1149,9 @@ export function useBoardList(who: string | null = null): BoardList {
       if (change.resume) return;
       const t = held.current;
       const listed = namesOf(t, kind).includes(change.name);
-      if (change.sha1 === null || !listed || change.title === undefined) return load();
+      /* Which project a note is in, which a server that does not say is one to ask, as below (#719). */
+      const joined = joinedOf(kind, change);
+      if (change.sha1 === null || !listed || change.title === undefined || joined === false) return load();
       /* A note's change says whether it is a task, and a server that does not say is one to ask. */
       if (kind === "note" && change.task === undefined) return load();
       /* And whether it is a project, for the same reason. */
@@ -675,31 +1172,33 @@ export function useBoardList(who: string | null = null): BoardList {
         t.titles[change.name] === title &&
         sameTask(t.tasks[change.name], task) &&
         sameProject(t.projects[change.name], project) &&
+        sameJoin(t.joins[change.name], joined) &&
         sameEvent(t.events[change.name], event) &&
         t.questions[change.name] === asks &&
         sameTags(t.tags[change.name], tags)
       )
         return;
       setTree((was) => {
-        const titles = { ...was.titles };
+        const titles = nameMap(was.titles);
         if (title === undefined) delete titles[change.name];
         else titles[change.name] = title;
-        const tasks = { ...was.tasks };
+        const tasks = nameMap(was.tasks);
         if (task === undefined) delete tasks[change.name];
         else tasks[change.name] = task;
-        const projects = { ...was.projects };
+        const projects = nameMap(was.projects);
         if (project === undefined) delete projects[change.name];
         else projects[change.name] = project;
-        const events = { ...was.events };
+        const joins = put(was.joins, change.name, joined);
+        const events = nameMap(was.events);
         if (event === undefined) delete events[change.name];
         else events[change.name] = event;
-        const questions = { ...was.questions };
+        const questions = nameMap(was.questions);
         if (asks === undefined) delete questions[change.name];
         else questions[change.name] = asks;
-        const tagged = { ...was.tags };
+        const tagged = nameMap(was.tags);
         if (tags === undefined) delete tagged[change.name];
         else tagged[change.name] = tags;
-        return { ...was, titles, tasks, projects, events, questions, tags: tagged };
+        return { ...was, titles, tasks, projects, joins, events, questions, tags: tagged };
       });
       /* A list already on its way was asked before this change, and would put the old title back. */
       lister.stale();
@@ -779,7 +1278,7 @@ export function useSavedComponents(): SavedComponent[] {
  * indistinguishable from one that worked and said nothing, so the sidebar could not tell a person
  * why the row they expected never arrived.
  */
-export type BoardCall<T> = { ok: true; data: T } | { ok: false; error: string };
+export type BoardCall<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 /** What the server says when it refuses without wording it: its own answer wins when it has one. */
 const refused = (status: number): string =>
@@ -795,12 +1294,13 @@ export async function boardCall<T extends object = Record<string, unknown>>(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const body = (await r.json().catch(() => ({}))) as T & { error?: string };
+    const body = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string };
     /* A 4xx is a refusal in the server's own words; a 5xx is a failure, and its body is not a sentence for a person. */
     if (!r.ok)
       return {
         ok: false,
         error: r.status < 500 && typeof body.error === "string" && body.error ? body.error : refused(r.status),
+        ...(typeof body.code === "string" ? { code: body.code } : {}),
       };
     return { ok: true, data: body };
   } catch {
@@ -869,21 +1369,21 @@ export const blankNoteText = (title: string = UNTITLED): string => `---\ntitle: 
 
 /**
  * What a task made from the sidebar or the Tasks page starts as: a note, titled *Untitled*
- * like any other, with a status — which is the whole of what makes it a task. A column's own `+`
- * starts it in that column.
+ * like any other, that says `kind: task` and has a state (#716). The server gives it the vault's next
+ * number in the same write that makes it. A column's own `+` starts it in that column.
  */
-export const blankTaskText = (status: TaskStatus = "todo", title: string = UNTITLED): string =>
-  `---\ntitle: ${titleScalar(title)}\nstatus: ${status}\n---\n`;
+export const blankTaskText = (state: TaskState = landingOf({}).state, title: string = UNTITLED): string =>
+  `---\ntitle: ${titleScalar(title)}\nkind: task\nstate: ${state}\n---\n`;
 
 /**
  * What an event made from the sidebar or the calendar starts as: a note titled as asked —
- * *Untitled* from the sidebar, which names it in its title field — with a `start:` and an `end:`, the
- * whole of what makes it an event. The times are written with their offset (`timeOf`); a date alone
+ * *Untitled* from the sidebar, which names it in its title field — that says `kind: event` and has a
+ * `start:` and an `end:` (#735). The times are written with their offset (`timeOf`); a date alone
  * is all day. `body` is the text under the frontmatter — the calendar's card puts a description
- * there.
+ * there. `eventText` writes it, the writer `event_create` uses too, so the two make the same bytes.
  */
-export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = ""): string =>
-  `---\ntitle: ${titleScalar(title)}\nstart: ${start}\n${end ? `end: ${end}\n` : ""}---\n${body}`;
+export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = "", where?: string): string =>
+  eventText({ title, start, end, where }, body);
 
 export const createBoard = async (name: string, text?: string): Promise<Made> =>
   made("create", { name, text: text ?? newBoardText(name) });
@@ -919,6 +1419,22 @@ const newNoteText = (name: string): string => `# ${name.slice(name.lastIndexOf("
 export const createNote = async (name: string, text?: string): Promise<Made> =>
   made("create", { name, text: text ?? newNoteText(name), kind: "note" });
 
+/** What making a task answers: the name it landed at and the number the server gave it, or why not. */
+export type MadeTask = { name: string; number?: number } | { error: string };
+
+/**
+ * `createNote` for a task whose maker has to say which one it made (#730): the same one write to
+ * `/__board/create`, which mints the vault's next number in it, and the number read off the text the
+ * server answers with.
+ */
+export const createTask = async (name: string, text: string): Promise<MadeTask> => {
+  const done = await boardCall<{ name?: string; text?: string }>("create", { name, text, kind: "note" });
+  if (!done.ok) return { error: done.error };
+  if (!done.data.name) return { error: "The server did not say what it made. Try again." };
+  const number = taskOf(done.data.text ?? "")?.number;
+  return { name: done.data.name, ...(number === undefined ? {} : { number }) };
+};
+
 /** What a quiz made from the sidebar or the Quizzes page starts as: a title and no questions yet. */
 export const blankQuizText = (title: string = UNTITLED): string => `---\ntitle: ${titleScalar(title)}\n---\n`;
 
@@ -951,8 +1467,7 @@ export function createFile(kind: TextKind, name: string, text?: string): Promise
   }
 }
 
-const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promise<string | null> =>
-  nameFrom("rename", { name, to, kind });
+const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promise<Made> => made("rename", { name, to, kind });
 
 /**
  * Call a file something: its `title:` is set, and — with `follow`, which is what the
@@ -963,39 +1478,132 @@ const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promis
 export const retitleFile = (name: string, title: string, kind: FileKind = "board", follow = true): Promise<string | null> =>
   nameFrom("retitle", { name, title, kind, follow });
 
+/** `retitleFile`, but it says why when the title did not land: what the sidebar's Rename tells the person (#852). */
+export const retitleFileSaying = (name: string, title: string, kind: FileKind = "board", follow = true): Promise<Made> =>
+  made("retitle", { name, title, kind, follow });
+
 /**
- * Change a note's status or due date, make it a task, or make it a plain note again: the
- * `status:` and `due:` lines of its frontmatter and nothing else, through `POST /__board/task`. A
- * key left out stays as it is and `null` takes it out. Resolves to the task the note is now — `null`
- * for a plain note — or `undefined` when the write was refused.
+ * Change a task's state, priority, dates or who, make a note a task (`kind: "task"`, given the
+ * vault's next number), or make it a plain note again (`kind: null`, the kind line alone): those
+ * lines of its frontmatter and nothing else, through `POST /__board/task`. A key left out stays as it
+ * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
+ * `undefined` when the write was refused.
  */
-export const setTask = async (name: string, change: TaskChange): Promise<Task | null | undefined> => {
+export const setTask = async (
+  name: string,
+  change: TaskChange & JoinChange,
+  /** Told the reason, in the server's own words, when the write is refused. */
+  refused?: (said: string) => void,
+): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
+  if (!done.ok) refused?.(done.error);
   return done.ok ? (done.data.task ?? null) : undefined;
 };
 
 /**
- * Move an event, make a note one, or make it a plain note again: the `start:` and `end:`
- * lines and nothing else, through `POST /__board/event` — `setTask`'s shape. Resolves to the event the
- * note is now, `null` for a plain note, or `undefined` when the write was refused.
+ * Set or clear a task's week and day, through `POST /__board/task/plan` (#720): a day picks its week,
+ * a week moved away from the day takes it off, and the log takes a line for a change of week. A
+ * `state` sent with them is written in the same write (#726). Resolves to the task as it is now, or
+ * `undefined` when the write was refused.
  */
-export const setEvent = async (name: string, change: EventChange): Promise<NoteEvent | null | undefined> => {
+export const planTask = async (name: string, change: PlanChange & { state?: TaskState }): Promise<Task | undefined> => {
+  const done = await boardCall<{ task?: Task | null }>("task/plan", { name, ...change });
+  return done.ok ? (done.data.task ?? undefined) : undefined;
+};
+
+/**
+ * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
+ * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
+ * changes. Resolves to `null` once it landed, else to why it did not.
+ */
+export const logTask = async (name: string, text: string): Promise<string | null> => {
+  const done = await boardCall("task/log", { name, text });
+  return done.ok ? null : done.error;
+};
+
+/** Why a relation was not written: `choice` when it is the task picked that cannot be. */
+export interface RelationRefused {
+  error: string;
+  choice?: boolean;
+}
+
+/**
+ * Make a task a sub-task of the task numbered `parent`, or of none (`null`), through
+ * `POST /__board/task/parent`; or say which task it waits on through `/__board/task/blocked-by`
+ * (#718). Each writes that one line. Resolves to the task as it is now, or to why the write did not
+ * land: `choice` is the server refusing the task picked — a loop, which it names, or a number no task
+ * carries — and anything else is the write itself failing.
+ */
+export const setTaskRelation = async (
+  name: string,
+  relation: "parent" | "blockedBy",
+  other: number | null,
+): Promise<{ task: Task } | RelationRefused> => {
+  const done =
+    relation === "parent"
+      ? await boardCall<{ task?: Task }>("task/parent", { name, parent: other })
+      : await boardCall<{ task?: Task }>("task/blocked-by", { name, by: other });
+  if (!done.ok) return { error: done.error, choice: done.code === "cycle" || done.code === "no-task" };
+  return done.data.task ? { task: done.data.task } : { error: "The task could not be changed. Try again." };
+};
+
+/**
+ * The vault's next task number, for a page that makes a task in the text it holds (the task's own
+ * page): the server counts it, so it is never one another writer has. `undefined` when refused.
+ */
+export const mintTaskNumber = async (): Promise<number | undefined> => {
+  const done = await boardCall<{ number?: number }>("task/number", {});
+  return done.ok && typeof done.data.number === "number" ? done.data.number : undefined;
+};
+
+/**
+ * Move an event, make a note one, or make it a plain note again: the `start:` and `end:`
+ * lines — and a series' `repeat:`, `until:` and `skip:` (#736) — and nothing else, through
+ * `POST /__board/event` — `setTask`'s shape. Resolves to the event the note is now, `null` for a
+ * plain note, or `undefined` when the write was refused.
+ */
+export const setEvent = async (
+  name: string,
+  change: EventChange & SeriesChange & { remind?: string | null; base?: string },
+): Promise<NoteEvent | null | undefined> => {
   const done = await boardCall<{ event?: NoteEvent | null }>("event", { name, ...change });
   return done.ok ? (done.data.event ?? null) : undefined;
 };
 
 /**
- * Change a project's status or colour, or make its note a plain note again: the
- * `project:` and `hue:` lines and nothing else, through `POST /__board/project` — `setTask`'s shape.
- * The route names the status `status`, the page's `Project` does too, and the file says `project:`.
+ * One occurrence of a series moved or changed alone — the answer *this one* (#736): the occurrence
+ * on `date` becomes a file of its own at `change`'s times, and the series skips the date, through
+ * `POST /__board/event/occurrence`. Resolves to the new file's name, or the sentence saying why
+ * nothing was written.
  */
-export const setProject = async (name: string, change: ProjectChange): Promise<Project | null | undefined> => {
-  const body: Record<string, unknown> = { name };
-  if ("project" in change) body.status = change.project ?? null;
-  if ("hue" in change) body.hue = change.hue ?? null;
-  const done = await boardCall<{ project?: Project | null }>("project", body);
-  return done.ok ? (done.data.project ?? null) : undefined;
+export const setOccurrence = async (
+  name: string,
+  date: string,
+  change: { start?: string | null; end?: string | null; where?: string | null; remind?: string | null },
+  /** The sha1 the series was read under: a series written since is refused. */
+  base?: string,
+): Promise<{ copy: string } | { error: string }> => {
+  const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change, ...(base ? { base } : {}) });
+  if (!done.ok) return { error: done.error };
+  return { copy: done.data.copy ?? "" };
 };
+
+/**
+ * Set a project's lines, or make a note one or a note again (`POST /__board/project`): `null` when it
+ * landed, or the refusal in the server's words — another project with its name, say.
+ */
+export const projectCall = async (name: string, change: ProjectChange): Promise<string | null> => {
+  const done = await boardCall("project", { name, ...change });
+  return done.ok ? null : done.error;
+};
+
+/**
+ * Make a project (`POST /__board/project/create`, #728): a note titled `title` saying `kind: project`,
+ * in the vault's tasks folder, with the state and target date given. A name another project has is
+ * refused, in the server's words.
+ */
+export const createProject = (title: string, change: { state?: ProjectState; target?: string } = {}): Promise<Made> =>
+  made("project/create", { title, ...change });
 
 export const duplicateBoard = (name: string, to?: string, kind: FileKind = "board"): Promise<string | null> =>
   nameFrom("duplicate", { name, to, kind });
@@ -1020,11 +1628,18 @@ export interface TrashEntry {
 
 /**
  * Move a file to the trash — what Delete does. Resolves to the entry it made, which is what
- * an Undo restores, or `null` when it was refused.
+ * an Undo restores, or the sentence saying why it was not moved (#1114).
  */
-export const deleteBoard = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | null> => {
+export const deleteBoardSaying = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | { error: string }> => {
   const done = await boardCall<{ trash?: TrashEntry }>("delete", { name, kind });
-  return done.ok ? (done.data.trash ?? null) : null;
+  if (!done.ok) return { error: done.error };
+  return done.data.trash ?? { error: "The server did not say what it moved. Try again." };
+};
+
+/** The same, for a caller that only asks whether it went: the entry, or `null`. */
+export const deleteBoard = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | null> => {
+  const got = await deleteBoardSaying(name, kind);
+  return "error" in got ? null : got;
 };
 
 /**
@@ -1072,13 +1687,18 @@ export interface RemovedFolder {
 
 /**
  * Move a folder to the trash: an empty one, or with `recursive` the folder and everything in it, as
- * one entry. `null` when it was refused. The answer lists what went, which is what the
+ * one entry. The sentence saying why when it was refused. The answer lists what went, which is what the
  * caller lets go of: its own tree is one round trip stale, and a second writer may have put something
  * in the folder since.
  */
-export const deleteFolder = async (name: string, recursive = false): Promise<RemovedFolder | null> => {
+export const deleteFolder = async (
+  name: string,
+  recursive = false,
+): Promise<(RemovedFolder & { trash: TrashEntry }) | { error: string }> => {
   const done = await boardCall<RemovedFolder>("rmdir", recursive ? { name, recursive: true } : { name });
-  return done.ok ? toldTheList(done.data) : null;
+  if (!done.ok) return { error: done.error };
+  const { trash } = toldTheList(done.data);
+  return trash ? { ...done.data, trash } : { error: "The server did not say what it moved. Try again." };
 };
 
 /**
@@ -1102,8 +1722,8 @@ export const moveFolder = async (name: string, to: string): Promise<{ folder: st
   }
 };
 
-/** Move a board into a folder, or out to the top level with `""` — a rename of its full name. */
-export const moveBoard = async (name: string, folder: string, kind: FileKind = "board"): Promise<string | null> => {
+/** Move a board into a folder, or out to the top level with `""` — a rename of its full name. A refusal says why (#631). */
+export const moveBoard = (name: string, folder: string, kind: FileKind = "board"): Promise<Made> => {
   const leaf = name.slice(name.lastIndexOf("/") + 1);
   return renameBoard(name, folder ? `${folder}/${leaf}` : leaf, kind);
 };

@@ -1,0 +1,17 @@
+{
+  "about": "An `end:` not in the start's form (a day against a time) is dropped.",
+  "bom": false,
+  "frontmatter": "start: 2026-10-03T09:00Z\nend: 2026-10-04",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-10-03T09:00Z"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

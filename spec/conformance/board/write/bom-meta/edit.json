@@ -1,0 +1,10 @@
+{
+  "about": "A frontmatter op on a marked board: the file is written without the mark (#649).",
+  "ops": [
+    {
+      "meta": {
+        "title": "Still marked"
+      }
+    }
+  ]
+}

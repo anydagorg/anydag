@@ -1,42 +1,78 @@
-import { AlertCircle, GitMerge, Tag, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { AlertCircle, GitMerge, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { createNote, logTask, mintTaskNumber, retitleFile, setOccurrence, setTask, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
+import { joinLog, logParts } from "@/note/log";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
-import { eventOf, withEvent, type EventChange, type NoteEvent } from "@/note/event";
+import type { EventEdit } from "@/calendar/eventEdit";
+import { eventOf, type EventChange, type NoteEvent } from "@/note/event";
 import { clearTarget, useTarget } from "@/refs/target";
 import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
-import { folderOf, projectFolders, projectFor, projectOf, withProject, type Project, type ProjectChange } from "@/note/project";
-import { taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import {
+  joinOf,
+  joinProblem,
+  memberOf,
+  projectNames,
+  projectOf,
+  withJoin,
+  withProject,
+  type Joined,
+  type Project,
+  type ProjectChange,
+} from "@/note/project";
+import {
+  numberText,
+  taskChangeFor,
+  taskOf,
+  withTask,
+  type Task,
+  type TaskChange,
+  type TaskFacts,
+  type TaskState,
+} from "@/note/task";
+import { withRelations } from "@/note/relations";
+import { placeOf, projectLogWords, taskLogWords } from "@/note/tasklog";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
 import { refComponents } from "@/refs/Ref";
 import { useIndex } from "@/refs/useIndex";
+import { BacklinksLine } from "@/refs/Backlinks";
 import { drawnSettled } from "@/render/settled";
 import { Said } from "@/files/Said";
 import { uploadFiles } from "@/files/upload";
-import { refuseLocked } from "@/settings/lock";
+import { LOCK_HINT, refuseLocked } from "@/settings/lock";
 import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
-import { EventBar, EventLine } from "./EventBar";
+import { EventDetails, EventLine, EventWords } from "./EventBar";
+import { useSeriesQuestion } from "./useSeriesQuestion";
+import { FileLine } from "./FileLine";
+import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
+import { holdFile } from "./carry";
 import { registerPendingWrites } from "./pendingWrites";
-import { ProjectBar, ProjectLine, type ProjectMembers } from "./ProjectBar";
+import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
+import { ProjectDetails, ProjectLine, ProjectWords, type ProjectMembers } from "./ProjectBar";
+import { DetailsColumn, PropLine, PropSection } from "./PropLine";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
-import { TaskPanel, TaskPropsLine, type TaskProps } from "./TaskPanel";
+import { DetailsSlot } from "./details";
+import { blankDraft, newTaskName, newTaskText } from "./NewTask";
+import { TaskPanel, TaskWords, type ParentLine, type TaskProps } from "./TaskPanel";
+import { SubtaskSection, TaskLogSection, type Subtasks } from "./TaskSections";
 import { Toast } from "./Toast";
+import { readTrash, restoreFromTrash } from "./trashApi";
 import { TagLine } from "./tags/TagChip";
 import { TagEditor } from "./tags/TagEditor";
+import { TagWords } from "./tags/TagWords";
 import { colorTag } from "./tags/tagStore";
 
 /**
@@ -50,12 +86,32 @@ let editorMountedBefore = false;
 /** A quarter of a second after the last change, as the panel and the prompt card write theirs. */
 const WRITE_AFTER_MS = 250;
 
-/** What the server holds, as far as this page knows: the whole text, its sha1, and its frontmatter. */
+/**
+ * What the server holds, as far as this page knows: the whole text, its sha1, and its frontmatter —
+ * and the body cut where the page draws it (#727): `body` is what the editor holds, and on a task
+ * `log` is its log, which the page draws as rows and never hands to the editor (`logParts`). On any
+ * other note `log` is `""` and `body` the whole body.
+ */
 interface Held {
   text: string;
   base: string;
   front: string;
+  body: string;
+  log: string;
 }
+
+/**
+ * A text the server holds, cut as the page draws it. `front` is the frontmatter the page holds when
+ * a bar was pressed while the text was out; the cut is always the text's own.
+ */
+function heldOf(text: string, base: string, front?: string): Held {
+  const f = splitNote(text);
+  const parts = taskOf(f.front) ? logParts(text) : { body: f.body, log: "" };
+  return { text, base, front: front ?? f.front, body: parts.body, log: parts.log };
+}
+
+/** The whole text for a body the editor gives back: the frontmatter, then the body, then the log as it is held. */
+const textOf = (h: Held, body: string): string => joinNote(h.front, joinLog(body, h.log, h.body));
 
 interface Opened {
   blocks: NoteBlock[];
@@ -79,6 +135,7 @@ type Status =
 
 /* What the note's toasts say: one line each, the whole of it in the title when the toast is narrow. */
 const DELETED = "This note was deleted. What is on screen is not saved anywhere.";
+const NOT_IN_TRASH = "It is not in the trash any more. Save what is on screen as a new note.";
 const CONFLICT = "This note was changed somewhere else, where you were writing.";
 function failedLine(status: Extract<Status, { kind: "failed" }>): string {
   if (status.title) return "The title could not be saved. The note keeps the name it had.";
@@ -127,7 +184,9 @@ async function fetchNote(name: string, opening = false): Promise<NoteRead> {
  * network, or a 5xx — which is what the dev proxy answers while the api restarts. A 4xx other than
  * a 409 is an answer about the request, and sending it again gets the same one.
  */
-type Put = { ok: true; base: string } | { ok: false; conflict?: { text: string; base: string }; retry?: boolean };
+type Put =
+  | { ok: true; base: string }
+  | { ok: false; conflict?: { text: string; base: string }; retry?: boolean; missing?: boolean };
 
 /**
  * How long a save that failed waits before it goes again, doubling from the first to the last. The
@@ -160,6 +219,7 @@ async function putNote(name: string, text: string, base: string, leaving = false
       keepalive: leaving && new Blob([body]).size < KEEPALIVE_MAX,
     });
     if (r.status === 409) return { ok: false, conflict: (await r.json()) as { text: string; base: string } };
+    if (r.status === 404) return { ok: false, missing: true };
     if (!r.ok) return { ok: false, retry: r.status >= 500 };
     return { ok: true, base: ((await r.json()) as { base: string }).base };
   } catch {
@@ -168,7 +228,12 @@ async function putNote(name: string, text: string, base: string, leaving = false
 }
 
 /** What the page around a note may ask of it — the Export menu, which saves the note. */
-/** How wide the page must be for a task's properties to sit beside its text rather than above it. */
+/**
+ * How wide the page and the side panel together must be for a task's properties to sit beside its
+ * text, in the side panel, rather than above it. Measured on the row the two share, never on the page
+ * alone: the page narrows when the panel opens, and a page that measured itself would fold the panel
+ * it had just made room for.
+ */
 const PANEL_ROOM = 900;
 
 export interface NoteHandle {
@@ -180,15 +245,45 @@ export interface NoteHandle {
    */
   text(): Promise<string | null>;
   /**
-   * Make this note a task, change its status or due date, or make it a note again — the
-   * frontmatter's two lines, written through the note's own save rather than the route, so the page
-   * is never an outside writer to itself.
+   * Make this note a task, change its state, priority or dates, or make it a note again — the
+   * frontmatter's task lines, written through the note's own save rather than the route, so the page
+   * is never an outside writer to itself. A task with no number is given one first.
    */
   task(change: TaskChange): void;
-  /** The same for a project's two lines, `project:` and `hue:`. */
+  /** The same for a project's lines: `kind:`, `state:`, `target:` and `milestones:`. */
   project(change: ProjectChange): void;
   /** And for an event's, `start:` and `end:`. */
   event(change: EventChange): void;
+}
+
+/** A task's title with its number after it, mono and quiet; any other title as it is. */
+function TitleWithNumber({ number, children }: { number?: number; children: ReactNode }) {
+  if (number === undefined) return children;
+  return (
+    <div className="dag-note-view__titled">
+      {children}
+      <span className="dag-note-view__number" data-dag-note-number={number}>
+        {numberText(number)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * **A title written on the page moves the file, and the page stays up**: the key a `NoteView` is
+ * mounted under. Opening another note is a fresh page — but a rename the page made itself is the
+ * same note under a new name, with a caret in it, so the key is kept when the name it moves to is
+ * the one `moved` was told. Any other change of name is another note, or this one renamed from
+ * somewhere else, and remounts as it always has. The note page and a task beside the list share it.
+ */
+export function useNoteKey(name: string): { key: string; moved(to: string): void } {
+  const renamedTo = useRef<string | null>(null);
+  const [mounted, setMounted] = useState({ name, key: name });
+  if (mounted.name !== name) setMounted({ name, key: renamedTo.current === name ? mounted.key : name });
+  const moved = useCallback((to: string) => {
+    renamedTo.current = to;
+  }, []);
+  return { key: mounted.key, moved };
 }
 
 /**
@@ -224,6 +319,7 @@ export function NoteView({
   onProject,
   onEvent,
   members,
+  below,
   onRenamed,
   onProblem,
   onSearch,
@@ -234,7 +330,12 @@ export function NoteView({
   onPanelRoom,
   projects = [],
   facts,
+  parent,
   noteId,
+  subtasks,
+  onOpenTask,
+  onOpenNote,
+  taskFolder,
 }: {
   name: string;
   scheme: "light" | "dark";
@@ -253,12 +354,17 @@ export function NoteView({
   onRenamed?(from: string, to: string): void;
   /** Whether the note is a task, and what its status and due date are, whenever that changes. */
   onTask?(task: Task | undefined): void;
-  /** Whether the note is a project, and its status and colour, whenever that changes. */
+  /** Whether the note is a project, and its state, whenever that changes. */
   onProject?(project: Project | undefined): void;
   /** Whether the note is an event, and when, whenever that changes. */
   onEvent?(event: NoteEvent | undefined): void;
   /** What the project holds, when the note is one — read off the listing by the page around it. */
   members?: ProjectMembers;
+  /**
+   * What a project's page draws under its text (#728): its tasks, which are no part of the file.
+   * Given the project as this page holds it, so a line written here shows at once.
+   */
+  below?(project: Project): ReactNode;
   /** Why the note has no text, so the page's toolbar can stop naming a file that is not open. */
   onProblem?(problem: LoadProblem | null): void;
   /** The ways forward the missing-note card offers. */
@@ -274,9 +380,28 @@ export function NoteView({
   projects?: readonly ProjectChoice[];
   /** What the listing knows of this task beside its frontmatter. */
   facts?: TaskFacts;
+  /** The task this one is a sub-task of, as the listing resolves its `parent:` (#718). */
+  parent?: ParentLine;
   noteId?: string | null;
+  /** A task's sub-tasks, off the listing (#727): drawn as rows under its description. */
+  subtasks?: Subtasks;
+  /** Open another task — a sub-task's row: beside the list where this one is, else as its page. */
+  onOpenTask?(name: string): void;
+  /** Open another note: the file one occurrence of a series became, changed alone from its page (#745). */
+  onOpenNote?(name: string): void;
+  /** The vault's tasks folder (#716), where a sub-task added here is made. */
+  taskFolder?: string;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  /* The deleted notice's own state (#853): the sentence a next step answered with when it could not
+     be taken, whether one is under way, and whether the × put the notice away. */
+  const [deletedSaid, setDeletedSaid] = useState<{ problem: string | null; busy: boolean; away: boolean }>({
+    problem: null,
+    busy: false,
+    away: false,
+  });
   /* Bumped by *Try again*, so the read that opens the note can be asked for again at once. */
   const [attempt, setAttempt] = useState(0);
   /* Asked for as the page mounts, beside the note's own fetch — and never for a snapshot. */
@@ -290,6 +415,8 @@ export function NoteView({
   lockedRef.current = locked;
   const [opened, setOpened] = useState<Opened | null>(null);
   const [body, setBody] = useState<string | null>(null);
+  /* A task's log as the file holds it (#727): drawn as rows under the text, never in the editor. */
+  const [log, setLog] = useState("");
   const [ready, setReady] = useState(false);
   /* What makes this note a task, read off the frontmatter the page holds — so it is what the file
      says, and it moves the moment the bar is pressed rather than a round trip later. */
@@ -319,9 +446,13 @@ export function NoteView({
   /* And its tags, off the same frontmatter for the same reason — the same list kept while they do not
      change, so the row is not drawn again for every keystroke's save. */
   const [tags, setTags] = useState<string[]>(NO_TAGS);
+  /* And the project it says it is in (#719), read with the tags off every frontmatter the page holds. */
+  const [join, setJoin] = useState<Joined | undefined>(undefined);
   const tellTags = useCallback((front: string) => {
     const next = tagsOf(front);
     setTags((was) => (was.length === next.length && was.every((t, i) => t === next[i]) ? was : next));
+    const joined = joinOf(front);
+    setJoin((was) => (was?.project === joined?.project && was?.milestone === joined?.milestone ? was : joined));
   }, []);
   /* The title the file has, for the field at the top of the page and for the toolbar. */
   const [title, setTitleState] = useState<string | undefined>(undefined);
@@ -352,12 +483,23 @@ export function NoteView({
   const held = useRef<Held | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writing = useRef<Promise<void> | null>(null);
+  /* How many changes the outside-write listener has heard: only a read begun for the latest is taken
+     in (#1002). Two changes close together are two reads, and an answer can come back after a later
+     one's — adopted then, the older text replaced the newer on the page, and nothing read it again. */
+  const outsideReads = useRef(0);
   /** The wait before the next retry of a failed save; back to the first on any save that lands. */
   const backoff = useRef(RETRY_FIRST_MS);
+  /* Whether the last save that had something to write landed: a task's log line follows only a
+     change the file took (#717). */
+  const saveLanded = useRef(true);
   /** `flush` as of the last render, for the retry timer — a callback cannot name itself. */
   const again = useRef<(leaving?: boolean) => Promise<void>>(async () => {});
   const applying = useRef(false);
   const seq = useRef(0);
+  /* What a page left unsaved, put back on screen as this one opened (#923): saved once the editor is up. */
+  const restored = useRef(false);
+  /* `onScreen`, which is made further down, for the page leaving. */
+  const onScreenRef = useRef<() => string | null>(() => null);
 
   const resolve = useCallback((src: string) => resolverFor(nameRef.current)(src), []);
   /* This note's permanent id, which the reference picker leaves out of its own list. */
@@ -370,17 +512,9 @@ export function NoteView({
     onProblemRef.current?.(status.kind === "problem" ? status.problem : null);
   }, [status]);
 
-  /** Take a text as the one the editor opens with — a first open, or "take theirs". */
-  const openText = useCallback(
-    (text: string, base: string) => {
-      const f = splitNote(text);
-      const { blocks, loaded: l } = load(f.body);
-      held.current = { text, base, front: f.front };
-      loaded.current = l;
-      editor.current = null;
-      setReady(false);
-      setBody(f.body);
-      setOpened({ blocks, loaded: l, seq: ++seq.current });
+  /** Tell the page round the note what the frontmatter now says: its title, and what kind of file it is. */
+  const tellFront = useCallback(
+    (f: { title?: string; front: string }) => {
       named(pageTitle(nameRef.current, f.title));
       tell(taskOf(f.front));
       tellProject(projectOf(f.front));
@@ -388,6 +522,40 @@ export function NoteView({
       tellTags(f.front);
     },
     [named, tell, tellProject, tellEvent, tellTags],
+  );
+
+  /** Take a text as the one the editor opens with — a first open, or "take theirs". */
+  const openText = useCallback(
+    (text: string, base: string) => {
+      const f = splitNote(text);
+      const h = heldOf(text, base);
+      const { blocks, loaded: l } = load(h.body);
+      held.current = h;
+      setLog(h.log);
+      loaded.current = l;
+      editor.current = null;
+      setReady(false);
+      setBody(h.body);
+      setOpened({ blocks, loaded: l, seq: ++seq.current });
+      tellFront(f);
+    },
+    [tellFront],
+  );
+
+  /**
+   * Open on the text the read brought — or, when a page left this note unsaved (#923), on what it
+   * left, as the person's change measured against the text it was edited from: its save writes it,
+   * merges it, or asks, once the editor is up.
+   */
+  const openRead = useCallback(
+    (name: string, text: string, base: string) => {
+      const left = snapshot ? null : takeUnsaved("note", name);
+      if (!left || left.text === text) return openText(text, base);
+      openText(left.text, left.from.base);
+      if (held.current) held.current = { ...held.current, text: left.from.text };
+      restored.current = true;
+    },
+    [openText, snapshot],
   );
 
   useEffect(() => {
@@ -414,7 +582,7 @@ export function NoteView({
             return;
           }
           try {
-            openText(got.text, got.base);
+            openRead(name, got.text, got.base);
             setStatus({ kind: "ready" });
           } catch (e) {
             setStatus({
@@ -441,7 +609,7 @@ export function NoteView({
       live = false;
       if (retry) clearTimeout(retry);
     };
-  }, [name, openText, attempt]);
+  }, [name, openRead, attempt]);
 
   /** Put a text the other writer made into the open editor, block by block. */
   const adopt = useCallback(
@@ -450,9 +618,11 @@ export function NoteView({
       const l = loaded.current;
       if (!ed || !l) return;
       const f = splitNote(text);
-      const next = plan(l, ed.document(), f.body);
+      const h = heldOf(text, base);
+      const next = plan(l, ed.document(), h.body);
       /* Held first, so a change event the edit itself raises finds nothing to save. */
-      held.current = { text, base, front: f.front };
+      held.current = h;
+      setLog(h.log);
       applying.current = true;
       try {
         ed.apply(next.steps);
@@ -460,14 +630,64 @@ export function NoteView({
         applying.current = false;
       }
       loaded.current = settle(next.loaded, ed.document());
-      setBody(f.body);
-      named(pageTitle(nameRef.current, f.title));
-      tell(taskOf(f.front));
-      tellProject(projectOf(f.front));
-      tellEvent(eventOf(f.front));
-      tellTags(f.front);
+      setBody(h.body);
+      tellFront(f);
     },
-    [named, tell, tellProject, tellEvent, tellTags],
+    [tellFront],
+  );
+
+  /**
+   * No write goes while the page asks (#1105, #1103): a debounce that typing set while the save was
+   * out is dropped when the save ends in the question. Left standing, it wrote *mine* over the other
+   * writer's text before the person answered, and after the answer it made the outside-write
+   * listener skip a change that its save, with nothing to write, never met.
+   */
+  const hush = useCallback(() => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+
+  /**
+   * A merged text the file now holds at `base`, put into the editor. **What was typed while the save
+   * and the merged write were out is folded onto it, not dropped** (#884, F-12): `adopt` keeps only
+   * the blocks the editor still holds unchanged, so a block typed into since `sent` was read would be
+   * replaced by the merge's version of it, and the editor would then equal the file — nothing would
+   * ever write what was typed. Measured against the editor as it is now, folded with `merge3`, put
+   * in, and saved next; where the typing and the other writer touched the same line, the page asks.
+   */
+  const landed = useCallback(
+    (sent: string, merged: string, base: string) => {
+      const ed = editor.current;
+      const l = loaded.current;
+      const h = held.current;
+      const now = ed && l && h ? saved(l, ed.document()) : null;
+      const typed = now && h ? textOf(h, now.body) : sent;
+      if (!now || typed === sent) return adopt(merged, base);
+      loaded.current = now.loaded;
+      const folded = merge3(sent, typed, merged);
+      if (folded === null) {
+        held.current = heldOf(merged, base);
+        hush();
+        setStatus({ kind: "conflict", theirs: heldOf(merged, base), mine: typed });
+        return;
+      }
+      adopt(folded, base);
+      /* The file holds the merge; the editor holds it with the typing on it, which the next save writes. */
+      if (held.current) held.current = { ...held.current, text: merged };
+      if (!timer.current) timer.current = setTimeout(() => void again.current(false), WRITE_AFTER_MS);
+    },
+    [adopt, hush],
+  );
+
+  /** Both writers changed the same lines: ask. Mine is the editor as it is now, with what was typed
+      while the save was out (#884), not only the text the save sent. */
+  const ask = useCallback(
+    (theirs: { text: string; base: string }, sent: string) => {
+      hush();
+      setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: onScreenRef.current() ?? sent });
+    },
+    [hush],
   );
 
   /* One write at a time: a second one against the base the first is about to move is a 409 by construction. */
@@ -494,9 +714,10 @@ export function NoteView({
         const h = held.current;
         /* Read when the save runs, not when it was asked for: a title written in between moved the file. */
         const name = nameRef.current;
-        if (!ed || !l || !h) return;
+        /* While the page asks, the question is answered by *Keep mine* or *Use theirs*, never by a save. */
+        if (!ed || !l || !h || statusRef.current.kind === "conflict") return;
         const next = saved(l, ed.document());
-        const text = joinNote(h.front, next.body);
+        const text = textOf(h, next.body);
         if (text === h.text) return;
         /* A save that failed with nothing wrong with it goes again on its own, on the same timer a
          keystroke sets — so typing in the meantime simply brings it forward, and the outside-write
@@ -504,20 +725,22 @@ export function NoteView({
          leaving: the page is gone, and whatever `keepalive` could carry has been sent. */
         const failed = (p: Put) => {
           const retry = !p.ok && p.retry === true && !leaving;
-          setStatus({ kind: "failed", retrying: retry });
+          /* A write that met the file gone is the deleted notice's to say, not a failure to save. */
+          setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: retry }));
           if (!retry || timer.current) return;
           const wait = backoff.current;
           backoff.current = Math.min(wait * 2, RETRY_LAST_MS);
           timer.current = setTimeout(() => void again.current(false), wait);
         };
         const put = await putNote(name, text, h.base, leaving);
+        saveLanded.current = put.ok;
         if (put.ok) {
           backoff.current = RETRY_FIRST_MS;
           /* The frontmatter the page holds *now*, not the one this save started from: a bar pressed
            while the save was out rewrote `held.front` and queued a save of its own, and putting the
            old front back here made that save find nothing to write — the second of two quick changes
            to an event's time was dropped, and so was a task's. */
-          held.current = { ...h, text, base: put.base, front: held.current?.front ?? h.front };
+          held.current = heldOf(text, put.base, held.current?.front ?? h.front);
           /* What was just written is the file now, so it is what the next save and the next outside
            write are measured against — unless the person has typed since, in which case the map
            of this save still describes the blocks that were saved and the next save rewrites the
@@ -533,22 +756,105 @@ export function NoteView({
          person wrote are unchanged in the merge and keep their place, and the caret with them. */
         loaded.current = next.loaded;
         const merged = merge3(h.text, text, theirs.text);
-        if (merged === null) {
-          setStatus({ kind: "conflict", theirs: { ...theirs, front: splitNote(theirs.text).front }, mine: text });
-          return;
-        }
+        if (merged === null) return ask(theirs, text);
         const second = await putNote(name, merged, theirs.base);
+        saveLanded.current = second.ok;
         /* Retried from the top: `held` still names the base before theirs, so the next attempt meets
          the same 409 and merges again, against whatever the file holds by then. */
         if (!second.ok) return failed(second);
         backoff.current = RETRY_FIRST_MS;
-        adopt(merged, second.base);
+        landed(text, merged, second.base);
       };
       return serial(run);
     },
-    [serial, adopt],
+    [serial, adopt, landed, ask],
   );
   again.current = flush;
+
+  /** Whether the editor holds text the file does not, outside a question (which has its own answer). */
+  const unsavedHere = useCallback((): boolean => {
+    if (statusRef.current.kind === "conflict") return false;
+    const mine = onScreenRef.current();
+    return mine !== null && mine !== held.current?.text;
+  }, []);
+
+  /** A question is about the file as it is now: an outside write while it stands moves what *Use
+      theirs* takes and the base *Keep mine* writes over, and never the editor, which holds mine (#588). */
+  const askAgain = useCallback((got: { text: string; base: string }) => {
+    setStatus((st) =>
+      st.kind === "conflict" && st.theirs.base !== got.base ? { ...st, theirs: heldOf(got.text, got.base) } : st,
+    );
+  }, []);
+
+  /**
+   * The file this page holds is at `to` now, moved from `from` by the page's own title or by the
+   * sidebar: every request from here on goes to `to`, and what the move wrote is taken in. Run inside
+   * the queue (`serial`), with nothing of this page's in flight.
+   */
+  const rebind = useCallback(
+    async (from: string, to: string, title?: string) => {
+      nameRef.current = to;
+      const got = await fetchNote(to).catch(() => null);
+      const h = held.current;
+      const f = got?.ok ? splitNote(got.text) : null;
+      if (got?.ok && statusRef.current.kind === "conflict") askAgain(got);
+      else if (got?.ok && f && h && f.body === h.text.slice(h.front.length)) {
+        /* Only the frontmatter moved, which the editor never holds: the text is taken as it
+           is, and the span map still describes the body, so a save pending from typing in the
+           meantime is written against the renamed file rather than meeting it as a 409. That
+           matters most on a note that had no frontmatter — the block the rename adds sits right
+           against the first line, and a line merge cannot tell that from somebody typing there. */
+        held.current = heldOf(got.text, got.base);
+        setLog(held.current.log);
+        tellFront(f);
+      } else if (got?.ok && !timer.current && editor.current && !unsavedHere()) adopt(got.text, got.base);
+      else if (title !== undefined) named(title);
+      if (to !== from) onRenamedRef.current?.(from, to);
+    },
+    [adopt, named, tellFront, askAgain, unsavedHere],
+  );
+
+  /**
+   * A task's log lines (#717, #727), appended by the server, and the file they leave taken as this
+   * page's own — in the queue, behind the save they follow and ahead of the next. Left to the
+   * outside-write listener, the page held the base before the line for one round trip, and a second
+   * bar pressed in it saved over that stale base: a 409 the merge took back, but a 409 (#1005). Only
+   * the log moved, which the editor never holds, so the text and its base are taken as they are and
+   * the frontmatter the page holds now kept. Anything else that moved is adopted here as the listener
+   * would, since the listener holds off while this is in the queue and so has let it go.
+   */
+  const readBack = useCallback(
+    async (name: string) => {
+      const got = await fetchNote(name).catch(() => null);
+      const h = held.current;
+      if (!got?.ok || !h || name !== nameRef.current || got.base === h.base) return;
+      if (statusRef.current.kind === "conflict") return askAgain(got);
+      const filed = splitNote(h.text).front;
+      const next = heldOf(got.text, got.base, h.front);
+      if (next.body === h.body && splitNote(got.text).front === filed) {
+        held.current = next;
+        setLog(next.log);
+        return;
+      }
+      /* A save is on its way (a bar pressed meanwhile, or typing): it meets this as a 409 and merges it. */
+      if (timer.current || h.front !== filed) return;
+      if (unsavedHere()) return void flush(false);
+      adopt(got.text, got.base);
+    },
+    [askAgain, unsavedHere, flush, adopt],
+  );
+  const appendLog = useCallback(
+    async (lines: readonly string[]): Promise<string | null> => {
+      let refused: string | null = null;
+      await serial(async () => {
+        const name = nameRef.current;
+        for (const line of lines) refused = (await logTask(name, line)) ?? refused;
+        await readBack(name);
+      });
+      return refused;
+    },
+    [serial, readBack],
+  );
 
   /**
    * Name the note: `/retitle` with `follow`, the sidebar's own call, so the `title:` line
@@ -574,26 +880,8 @@ export function NoteView({
         try {
           const to = await retitleFile(from, next, "note", true);
           if (!to) return;
-          nameRef.current = to;
-          const got = await fetchNote(to).catch(() => null);
-          const h = held.current;
-          const f = got?.ok ? splitNote(got.text) : null;
-          if (got?.ok && f && h && f.body === h.text.slice(h.front.length)) {
-            /* Only the frontmatter moved, which the editor never holds: the text is taken as it
-               is, and the span map still describes the body, so a save pending from typing in the
-               meantime is written against the renamed file rather than meeting it as a 409. That
-               matters most on a note that had no frontmatter — the block the rename adds sits right
-               against the first line, and a line merge cannot tell that from somebody typing there. */
-            held.current = { text: got.text, base: got.base, front: f.front };
-            named(pageTitle(nameRef.current, f.title));
-            tell(taskOf(f.front));
-            tellProject(projectOf(f.front));
-            tellEvent(eventOf(f.front));
-            tellTags(f.front);
-          } else if (got?.ok && !timer.current && editor.current) adopt(got.text, got.base);
-          else named(next);
+          await rebind(from, to, next);
           ok = true;
-          if (to !== from) onRenamedRef.current?.(from, to);
         } finally {
           movingFrom.current = null;
         }
@@ -603,44 +891,85 @@ export function NoteView({
       );
       return ok;
     },
-    [flush, serial, adopt, named, tell, tellProject, tellEvent, tellTags],
+    [flush, serial, rebind],
   );
 
-  /**
-   * Put the task in another project (#311): a project is the folder its note is in, so this is a
-   * move of the file — into that project's folder, or out to the top level for none. `retitle`'s
-   * path: what is waiting to be saved goes first, the move waits its turn, and the page follows the
-   * file to its new name without remounting the editor, since not a byte of the text changed.
+  /*
+   * **The sidebar moving this file** (#607): a rename from its row, a move into another folder, its
+   * folder renamed or moved (`src/ui/carry.ts`). The page is asked first, and carries it as it carries
+   * its own title: what it holds is written under the old name, its queue is held while the file
+   * moves — so a save typed meanwhile waits rather than going to a name that is about to be gone, and
+   * the change feed's word about the old name is the page's own doing — and then it takes the new
+   * name and keeps its editor. A save waiting on its retry and an unanswered question stay as they
+   * are, and go to the new name.
    */
-  const [moveFailed, setMoveFailed] = useState<string | null>(null);
-  const moveTo = useCallback(
-    async (folder: string) => {
-      if (lockedRef.current) return void refuseLocked();
-      await flush(false);
-      await serial(async () => {
-        const from = nameRef.current;
-        if (!held.current) return;
-        movingFrom.current = from;
-        try {
-          const to = await moveBoard(from, folder, "note");
-          if (!to) {
-            setMoveFailed("The task could not be moved into that project. A file there may have its name.");
-            return;
+  useEffect(() => {
+    if (snapshot) return;
+    return holdFile({
+      kind: "note",
+      name: () => nameRef.current,
+      async hold() {
+        await flush(false);
+        let decide: (to: string | null) => void = () => {};
+        const decided = new Promise<string | null>((ok) => (decide = ok));
+        let entered: () => void = () => {};
+        const inside = new Promise<void>((ok) => (entered = ok));
+        const done = serial(async () => {
+          const from = nameRef.current;
+          movingFrom.current = from;
+          entered();
+          try {
+            const to = await decided;
+            if (to && to !== from && held.current) await rebind(from, to);
+            else if (to && to !== from) nameRef.current = to;
+          } finally {
+            movingFrom.current = null;
           }
-          setMoveFailed(null);
-          nameRef.current = to;
-          if (to !== from) onRenamedRef.current?.(from, to);
-        } finally {
-          movingFrom.current = null;
-        }
+        });
+        await inside;
+        return (to) => {
+          decide(to);
+          return done;
+        };
+      },
+    });
+  }, [snapshot, flush, serial, rebind]);
+
+  /*
+   * The task's project (#719): the project its `project:` line names, among those the listing has, and
+   * what is wrong with that line, in words. Choosing another writes the line, through the note's own
+   * save as every other property does — the file stays where it is.
+   */
+  const projectIndex = useMemo(() => {
+    const kinds = Object.fromEntries(projects.map((p) => [p.name, p.project]));
+    const titles = Object.fromEntries(projects.map((p) => [p.name, p.title]));
+    return { kinds, titles, names: projectNames(kinds, titles) };
+  }, [projects]);
+  const current = task ? memberOf(join, projectIndex.names) : undefined;
+  const projectProblem = task ? joinProblem(join, projectIndex.names, projectIndex.kinds) : undefined;
+  const changeJoin = useCallback(
+    (to: string | null) => {
+      if (lockedRef.current) return void refuseLocked();
+      const h = held.current;
+      if (!h) return;
+      const title = to ? projects.find((p) => p.name === to)?.title : undefined;
+      if (to && !title) return;
+      /* Another project's milestones are not this one's: a milestone goes with the project it was of. */
+      const front = withJoin(h.front, title ? { project: title, milestone: null } : { project: null });
+      if (front === h.front) return;
+      /* The log's line for the move (#717), as `changeTask` adds its own once the change is in the file. */
+      const { names, titles } = projectIndex;
+      const words = taskOf(front)
+        ? projectLogWords(placeOf(joinOf(h.front), names, titles), placeOf(joinOf(front), names, titles))
+        : undefined;
+      held.current = { ...h, front };
+      tellTags(front);
+      void flush(false).then(async () => {
+        if (words && saveLanded.current) await appendLog([words]);
       });
     },
-    [flush, serial],
+    [flush, projects, projectIndex, tellTags, appendLog],
   );
-  const current = task
-    ? projectFor(name, projectFolders(Object.fromEntries(projects.map((p) => [p.name, p.project]))))
-    : undefined;
-  const onProjectPick = useCallback((to: string | null) => void moveTo(to ? folderOf(to) : ""), [moveTo]);
 
   /* Whether there is room for the panel beside the text: a narrow window folds it by itself. */
   const view = useRef<HTMLElement>(null);
@@ -648,7 +977,7 @@ export function NoteView({
   const onRoomRef = useRef(onPanelRoom);
   onRoomRef.current = onPanelRoom;
   useEffect(() => {
-    const el = view.current;
+    const el = view.current?.closest<HTMLElement>(".dag-docs__under") ?? view.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(([entry]) => {
       const next = (entry?.contentRect.width ?? 0) >= PANEL_ROOM;
@@ -668,20 +997,38 @@ export function NoteView({
   const changeTask = useCallback(
     (change: TaskChange) => {
       if (lockedRef.current) return void refuseLocked();
+      const apply = (asked: TaskChange) => {
+        const h = held.current;
+        if (!h) return;
+        const front = withTask(h.front, taskChangeFor(h.front, asked));
+        if (front === h.front) return;
+        const words = taskLogWords(taskOf(h.front), taskOf(front));
+        held.current = { ...h, front };
+        tell(taskOf(front));
+        /* A note made a task is no event, so an event's bar gives way to the task's. */
+        tellEvent(eventOf(front));
+        /* The log's line for a change of state or owner (#717) once the change is in the file: the
+           server appends it, the page takes the file it leaves (`appendLog`), and the line is never
+           in the editor's way — the frontmatter this page writes is not where it goes. */
+        void flush(false).then(async () => {
+          if (saveLanded.current && words.length) await appendLog(words);
+        });
+      };
       const h = held.current;
       if (!h) return;
-      const front = withTask(h.front, change);
-      if (front === h.front) return;
-      held.current = { ...h, front };
-      tell(taskOf(front));
-      /* A status on an event makes it a task, so an event's bar gives way to the task's. */
-      tellEvent(eventOf(front));
-      void flush(false);
+      /* A task with no number is given the vault's next one in the same save (#716): the server counts
+         it, so it is never one another writer has. Refused, the change still lands, unnumbered. */
+      const after = taskOf(withTask(h.front, taskChangeFor(h.front, change)));
+      if (after && after.number === undefined) {
+        void mintTaskNumber().then((number) => apply(number ? { ...change, number } : change));
+        return;
+      }
+      apply(change);
     },
-    [flush, tell, tellEvent],
+    [flush, tell, tellEvent, appendLog],
   );
 
-  /** A project's lines changed from this page: `changeTask`'s path, for `project:` and `hue:`. */
+  /** A project's lines changed from this page: `changeTask`'s path, for `kind:`, `state:`, `target:` and `milestones:`. */
   const changeProject = useCallback(
     (change: ProjectChange) => {
       if (lockedRef.current) return void refuseLocked();
@@ -696,19 +1043,35 @@ export function NoteView({
     [flush, tellProject],
   );
 
-  /** An event's lines changed from this page: `changeTask`'s path, for `start:` and `end:`. */
-  const changeEvent = useCallback(
-    (change: EventChange) => {
-      if (lockedRef.current) return void refuseLocked();
+  /* An event's lines changed from this page (#745): `changeTask`'s path, and a series asked first
+     *this one* or *all*. *This one* is the server's two writes, over what this page has saved, and
+     the file it makes is what the page shows next. */
+  const series = useSeriesQuestion({
+    name,
+    title: title || leafOf(name),
+    front: () => held.current?.front,
+    apply: (front) => {
       const h = held.current;
-      if (!h) return;
-      const front = withEvent(h.front, change);
-      if (front === h.front) return;
+      if (!h || front === h.front) return;
       held.current = { ...h, front };
       tellEvent(eventOf(front));
       void flush(false);
     },
-    [flush, tellEvent],
+    thisOne: async (date, change) => {
+      await flush(false);
+      const base = held.current?.base;
+      const got = await setOccurrence(nameRef.current, date, change, base);
+      if ("error" in got) return got.error;
+      if (got.copy) onOpenNote?.(got.copy);
+      return null;
+    },
+  });
+  const changeEvent = useCallback(
+    (change: EventEdit) => {
+      if (lockedRef.current) return void refuseLocked();
+      series.change(change);
+    },
+    [series.change],
   );
 
   /**
@@ -730,6 +1093,82 @@ export function NoteView({
     [flush, tellTags],
   );
 
+  /** The task's milestone in its project (#719), from the property line: `changeJoin`'s path, with no log line. */
+  const changeMilestone = useCallback(
+    (milestone: string | null) => {
+      if (lockedRef.current) return void refuseLocked();
+      const h = held.current;
+      if (!h) return;
+      const front = withJoin(h.front, { milestone });
+      if (front === h.front) return;
+      held.current = { ...h, front };
+      tellTags(front);
+      void flush(false);
+    },
+    [flush, tellTags],
+  );
+
+  /** Before a hand-over is written (#733): the page's own save first, then the sha1 it leaves. */
+  const prepareHand = useCallback(async (): Promise<string | null> => {
+    await flush(false);
+    return held.current?.base ?? null;
+  }, [flush]);
+
+  /**
+   * A line typed into the log's field (#727): what is waiting to be saved goes first, then the server
+   * appends the line at the end of the file (`POST /__board/task/log`, the agent's `task_log`), and the
+   * page takes the file it leaves (`appendLog`). The editor never holds the log, so the line is
+   * never in its way.
+   */
+  const addLogLine = useCallback(
+    async (text: string): Promise<string | null> => {
+      if (lockedRef.current) {
+        refuseLocked();
+        return LOCK_HINT;
+      }
+      await flush(false);
+      return appendLog([text]);
+    },
+    [flush, appendLog],
+  );
+
+  /**
+   * A sub-task typed into its row (#727): a task of its own, made in Todo in the vault's tasks folder
+   * and in this task's project, its `parent:` naming this one's number (#718) — so a task with none is
+   * given one first, in this page's own save. One `POST /__board/create`, which numbers the new one.
+   */
+  const addSubtask = useCallback(
+    async (title: string): Promise<string | null> => {
+      if (lockedRef.current) {
+        refuseLocked();
+        return LOCK_HINT;
+      }
+      const h = held.current;
+      if (!h) return "The task has not loaded yet.";
+      let number = taskOf(h.front)?.number;
+      if (number === undefined) {
+        number = await mintTaskNumber();
+        if (number === undefined) return "This task could not be given a number, so nothing can name it as a parent.";
+        changeTask({ number });
+      }
+      /* It lands where a task made here lands (T4.0, `landingOf`): in its parent's project's
+         Backlog, or in Inbox; and it is in the parent's project. */
+      const joined = joinOf(h.front);
+      const draft = { ...blankDraft(joined?.project ?? null), project: null, title, folder: taskFolder };
+      let text = withRelations(newTaskText(draft), { parent: number });
+      if (joined) text = withJoin(text, { project: joined.project });
+      const made = await createNote(newTaskName(draft), text);
+      return "error" in made ? made.error : null;
+    },
+    [changeTask, taskFolder],
+  );
+
+  /** A sub-task's mark, pressed: that task's file, through the route every other place writes another task by. */
+  const setSubtaskState = useCallback((sub: string, state: TaskState) => {
+    if (lockedRef.current) return void refuseLocked();
+    void setTask(sub, { state });
+  }, []);
+
   useEffect(() => {
     if (!handle) return;
     handle.current = {
@@ -742,7 +1181,7 @@ export function NoteView({
         const ed = editor.current;
         const l = loaded.current;
         if (!h) return null;
-        return ed && l ? joinNote(h.front, saved(l, ed.document()).body) : h.text;
+        return ed && l ? textOf(h, saved(l, ed.document()).body) : h.text;
       },
     };
     return () => {
@@ -755,39 +1194,100 @@ export function NoteView({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(false), WRITE_AFTER_MS);
   }, [flush]);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  /* Whatever is pending goes when the page does, or when another note is opened in its place. */
+  /*
+   * Whatever is pending goes when the page does, or when another note is opened in its place — and
+   * what is not on disk is kept in `unsaved.ts` until that write answers (#923): said at once when
+   * the last save failed, the page is asking, or the file was deleted, and written nothing at all
+   * then but in the first case. The page that opens the note next puts it back on screen.
+   */
+  const leave = useCallback(() => {
+    const st = statusRef.current;
+    const h = held.current;
+    if (snapshot || !h || st.kind === "loading" || st.kind === "problem") return void flush(true);
+    const mine = st.kind === "conflict" ? st.mine : onScreenRef.current();
+    if (mine === null || mine === h.text) return void flush(true);
+    const left = (said: boolean): Unsaved => ({
+      kind: "note",
+      name: nameRef.current,
+      text: mine,
+      from: { text: h.text, base: h.base },
+      said,
+    });
+    const entry = left(st.kind !== "ready");
+    keepUnsaved(entry);
+    if (st.kind === "conflict" || st.kind === "deleted") return;
+    void flush(true)
+      /* A save that landed, or merged and landed, put a new text in `held`; anything else left it. */
+      .then(() => settleUnsaved(entry, held.current === h ? left(true) : null))
+      .catch(() => settleUnsaved(entry, left(true)));
+  }, [flush, snapshot]);
+  /* Through a ref, so the page leaves once, when it goes — not whenever a callback is made again. */
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
   useEffect(() => {
-    const away = () => void flush(true);
+    const away = () => leaveRef.current();
     addEventListener("pagehide", away);
     return () => {
       removeEventListener("pagehide", away);
-      void flush(true);
+      away();
     };
-  }, [flush]);
+  }, []);
 
   /* And when the app is about to restart into an update (`src/ui/pendingWrites.ts`). */
   useEffect(() => registerPendingWrites(() => flush(false)), [flush]);
+
+  /* The file went to the trash. What was typed and not yet written has no file to go to: it stays on
+     screen, for *Restore* or *Save as a new note*, and is not sent to a file that is gone. */
+  const gone = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setDeletedSaid({ problem: null, busy: false, away: false });
+    setStatus({ kind: "deleted" });
+  }, []);
+
+  /** The answer to the outside-write listener's read number `read`: taken in only while it is the latest. */
+  const took = useCallback(
+    (read: number, got: NoteRead) => {
+      if (read !== outsideReads.current) return;
+      if (!got.ok || got.base === held.current?.base) return;
+      if (statusRef.current.kind === "conflict") return askAgain(got);
+      if (timer.current || writing.current) return;
+      if (unsavedHere()) return void flush(false);
+      adopt(got.text, got.base);
+    },
+    [adopt, askAgain, unsavedHere, flush],
+  );
 
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
   useEffect(() => {
     if (snapshot) return;
     return onNote((change) => {
       if (!concerns(change, nameRef.current) || change.name === movingFrom.current) return;
-      if (change.sha1 === null) return setStatus({ kind: "deleted" });
+      /* Any later change voids a read still out for an earlier one (#1002): whatever this one does
+         about the file — reads it, leaves it to the save in flight, or is the page's own echo — says
+         more about what it holds now than that answer can. */
+      const read = ++outsideReads.current;
+      if (change.sha1 === null) return gone();
       if (change.sha1 === held.current?.base) return;
+      /* The file coming back while the page says it is gone is this page's own *Restore* or *Save as a
+         new note*, which reads it itself: adopting it here would replace what is on screen. */
+      if (statusRef.current.kind === "deleted") return;
       /* A save is on its way; it will meet this change as a 409 and merge it. */
       if (timer.current || writing.current) return;
+      /* The editor holds what no save is carrying — one that failed and is not tried again (#887): a
+         save now meets this change as a 409 and merges it, or asks; it is never put over the text. */
+      if (unsavedHere()) return void flush(false);
+      /* The next change asks again; the page keeps the text it has. */
       void fetchNote(nameRef.current)
-        .then((got) => {
-          if (!got.ok || got.base === held.current?.base) return;
-          if (timer.current || writing.current) return;
-          adopt(got.text, got.base);
-        })
-        /* The next change asks again; the page keeps the text it has. */
+        .then((got) => took(read, got))
         .catch(() => undefined);
     });
-  }, [name, snapshot, adopt]);
+  }, [name, snapshot, took, gone, unsavedHere, flush]);
 
   /* Two frames: the first is the one the text is drawn in, and the editor is mounted once it is on
      screen. A tab in the background draws no frames, so a timer stands behind them. */
@@ -811,6 +1311,10 @@ export function NoteView({
     editor.current = ed;
     if (loaded.current) loaded.current = settle(loaded.current, ed.document());
     setReady(true);
+    if (restored.current) {
+      restored.current = false;
+      onChangeRef.current();
+    }
   }, []);
 
   const upload = useCallback(async (file: File): Promise<string> => {
@@ -864,19 +1368,28 @@ export function NoteView({
   const attach = useCallback(async (files: readonly File[]) => {
     const name = nameRef.current;
     const folder = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
-    const { done, errors } = await uploadFiles(files, folder);
+    const { done, failed } = await uploadFiles(files, folder);
+    const errors = failed.map((f) => f.error);
     setAttachProblems(errors);
     return [...done.map((f) => ({ id: f.id, title: f.title ?? f.name })), ...errors.map((error) => ({ error }))];
   }, []);
 
   const keepMine = useCallback(async () => {
     if (status.kind !== "conflict") return;
-    const put = await putNote(nameRef.current, status.mine, status.theirs.base);
-    if (!put.ok) return setStatus({ kind: "failed", retrying: false });
+    const mine = status.mine;
+    let put = await putNote(nameRef.current, mine, status.theirs.base);
+    /* Mine goes over the file as it is now, whatever moved since the question was asked: the 409
+       names the newest base (#588). Met again, the question stands, asked about that newest text. */
+    if (!put.ok && put.conflict) put = await putNote(nameRef.current, mine, put.conflict.base);
+    if (!put.ok && put.conflict) return askAgain(put.conflict);
+    /* The file went while the question stood (F-72, #961): the deleted notice says so, with *Restore*
+       and *Save as a new note*, and a failure never puts "not saved" over it. */
+    if (!put.ok && put.missing) return gone();
+    if (!put.ok) return setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: false }));
     /* Reopened on what was just written, so the span map and the next save start from the file as it now is. */
-    openText(status.mine, put.base);
+    openText(mine, put.base);
     setStatus({ kind: "ready" });
-  }, [status, openText]);
+  }, [status, openText, askAgain, gone]);
 
   const takeTheirs = useCallback(() => {
     if (status.kind !== "conflict") return;
@@ -884,15 +1397,90 @@ export function NoteView({
     setStatus({ kind: "ready" });
   }, [status, openText]);
 
+  /** What is on screen as the note's whole text: the editor's blocks as they would be saved. */
+  const onScreen = useCallback((): string | null => {
+    const h = held.current;
+    if (!h) return null;
+    const ed = editor.current;
+    const l = loaded.current;
+    return ed && l ? textOf(h, saved(l, ed.document()).body) : h.text;
+  }, []);
+  onScreenRef.current = onScreen;
+
+  /**
+   * The note's file is back — restored from the trash, or made again from what is on screen — at
+   * `landed`, and the page reads it again (#853). The editor stays up with its text, so what was
+   * typed after the last save is not lost: it is written over the file as the next save, unless the
+   * file is not what the page last saw, which is a conflict like any other, answered by *Keep mine*
+   * or *Use theirs*. A file that landed under another name — the old one was taken since — is opened
+   * instead, after the text on screen has been written into it.
+   */
+  const resume = useCallback(
+    async (landed: string, made: boolean): Promise<string | null> => {
+      const h = held.current;
+      const mine = onScreen();
+      if (!h || mine === null) return null;
+      const got = await fetchNote(landed);
+      if (!got.ok) return "The note could not be read again. Try again.";
+      if (landed !== nameRef.current) {
+        if (!made && got.text === h.text && mine !== h.text) {
+          const put = await putNote(landed, mine, got.base);
+          if (!put.ok) return `The note is back as “${landed}”, but what is on screen could not be saved in it. Try again.`;
+        }
+        onOpenNote?.(landed);
+        return null;
+      }
+      if (got.text !== h.text && got.text !== mine) {
+        setStatus({ kind: "conflict", theirs: heldOf(got.text, got.base), mine });
+        return null;
+      }
+      held.current = { ...h, base: got.base };
+      setStatus({ kind: "ready" });
+      void flush(false);
+      return null;
+    },
+    [onScreen, onOpenNote, flush],
+  );
+
+  /** *Restore*: the file comes back from the trash, by the trash's own route, and the page reads it again. */
+  const restore = useCallback(async () => {
+    if (status.kind !== "deleted" || deletedSaid.busy) return;
+    const name = nameRef.current;
+    setDeletedSaid({ problem: null, busy: true, away: false });
+    const said = async (): Promise<string | null> => {
+      const list = await readTrash();
+      if (!list) return "The trash could not be read. Try again.";
+      /* Newest first: the entry this note's delete made, not an older one of the same name. */
+      const entry = list.entries.find((e) => e.kind === "note" && e.name === name);
+      if (!entry) return NOT_IN_TRASH;
+      const back = await restoreFromTrash(entry.id);
+      return typeof back === "string" ? back : resume(back.name, false);
+    };
+    const problem = await said();
+    setDeletedSaid((was) => ({ ...was, problem, busy: false }));
+  }, [status.kind, deletedSaid.busy, resume]);
+
+  /** *Save as a new note*: what is on screen is written as a file of its own, which is then this page. */
+  const saveAsNew = useCallback(async () => {
+    if (status.kind !== "deleted" || deletedSaid.busy) return;
+    if (lockedRef.current) return void refuseLocked();
+    const mine = onScreen();
+    if (mine === null) return;
+    setDeletedSaid({ problem: null, busy: true, away: false });
+    const made = await createNote(nameRef.current, mine);
+    const problem = "error" in made ? made.error : await resume(made.name, true);
+    setDeletedSaid((was) => ({ ...was, problem, busy: false }));
+  }, [status.kind, deletedSaid.busy, onScreen, resume]);
+
   const done = snapshot ? body !== null : ready;
   /* A note that is not there, or not readable, is as finished as it will get: the card is the page,
      and a snapshot or a check waiting for `data-dag-ready` must not wait for a file that is gone. */
   const problem = status.kind === "problem" ? status.problem : null;
   const settled = done || problem !== null;
 
-  /* A task's properties: the panel beside the text when there is room and it is not folded, the
-     line of pills above it otherwise. Never both, so each control is on the page once. */
-  const sidePanel = !!task && !snapshot && opened !== null && panel === "open" && room;
+  /* The note's properties: in Details (#670) when there is room and it is open, the bars and the
+     line of pills under the title otherwise. Never both, so each control is on the page once. */
+  const sidePanel = !snapshot && opened !== null && panel === "open" && room;
   const taskProps: TaskProps | null = task
     ? {
         task,
@@ -900,9 +1488,24 @@ export function NoteView({
         onChange: changeTask,
         projects,
         project: current ?? null,
-        onProject: onProjectPick,
+        onProject: changeJoin,
+        problem: projectProblem,
         facts,
         id: noteId,
+        parent,
+        milestone: join?.milestone,
+        milestones: projects.find((p) => p.name === current)?.project.milestones,
+        onMilestone: changeMilestone,
+        /* *Hand to* (#733): what is waiting to be saved goes first, then the hand-over is written under
+           the sha1 the page now holds, and the page adopts it as any outside write. */
+        hand: snapshot
+          ? undefined
+          : {
+              name,
+              title: title || name.slice(name.lastIndexOf("/") + 1),
+              log,
+              prepare: prepareHand,
+            },
       }
     : null;
 
@@ -972,26 +1575,15 @@ export function NoteView({
     );
   }
 
-  /* The Tags row, the last of the note's properties (#327): its chips and *Add tag*. Read only, with
-     no tags, there is no row; while the editor is still coming up it is the label alone, so the page
-     does not move under the reader when it is ready. */
+  /* The Tags line in Details, the last of the note's properties (#327): its chips and *Add tag*. Read
+     only, with no tags, there is no line. */
   const tagsEditable = !locked && ready && status.kind !== "conflict" && status.kind !== "deleted";
   const tagEditor: ReactNode =
     locked && !tags.length ? null : <TagEditor tags={tags} editable={tagsEditable} variant="row" onChange={changeTags} />;
-  const tagRow: ReactNode = tagEditor ? (
-    <>
-      <span className="dag-facts__label">
-        <Tag size={14} strokeWidth={2} aria-hidden="true" />
-        Tags
-      </span>
-      <span className="dag-facts__value" data-dag-note-tags="">
-        {tagEditor}
-      </span>
-    </>
-  ) : null;
-  /* A task's tags are its panel's last row; folded, the tag bar under the line of pills. An event
-     that is a task has them in its own bar. */
-  const taskTags = task && !event ? tagEditor : null;
+  const ableToWrite = !locked && ready && status.kind !== "conflict";
+  /* A project's tasks, under its goal. With the editor and not before it, so they never move under
+     the pointer when it comes up. */
+  const rows = project && below && ready ? below(project) : null;
 
   return (
     <main
@@ -999,13 +1591,30 @@ export function NoteView({
       className="dag-note-view"
       data-dag-note-view={name}
       data-dag-ready={settled ? "" : undefined}
-      data-task-panel={sidePanel ? "" : undefined}
+      data-dag-tasks-scroller={project && below ? "" : undefined}
     >
       {/* The note's states that last, in the app's one toast stack (#208): each stays for as long
           as it is true, and the conflict until it is answered. */}
-      {status.kind === "deleted" ? (
-        <Toast icon={Trash2} data-dag-note-deleted="" title={DELETED}>
-          {DELETED}
+      {status.kind === "deleted" && !deletedSaid.away ? (
+        <Toast
+          icon={Trash2}
+          tone="danger"
+          role="alert"
+          data-dag-note-deleted=""
+          title={deletedSaid.problem ?? DELETED}
+          onDismiss={() => setDeletedSaid((was) => ({ ...was, away: true }))}
+          actions={
+            <>
+              <Button data-dag-note-restore="" disabled={deletedSaid.busy} onClick={() => void restore()}>
+                Restore
+              </Button>
+              <Button data-dag-note-save-new="" disabled={deletedSaid.busy} onClick={() => void saveAsNew()}>
+                Save as a new note
+              </Button>
+            </>
+          }
+        >
+          {deletedSaid.problem ?? DELETED}
         </Toast>
       ) : null}
       {status.kind === "failed" ? (
@@ -1048,6 +1657,10 @@ export function NoteView({
         </Toast>
       ) : null}
 
+      {/* The page is the note's frame; its body is blank for the beat, then one quiet line says
+          what is being read (#665, decision 5.4). */}
+      <NoteLoading status={status} opened={opened} name={name} />
+
       {snapshot ? (
         body !== null ? (
           <>
@@ -1057,61 +1670,49 @@ export function NoteView({
             {event ? <EventLine event={event} /> : null}
             <TagLine tags={tags} />
             <NoteMarkdown name={name} body={body} components={refComponents()} />
+            {task ? (
+              <div className="dag-note-view__page dag-note-view__more">
+                <TaskMore subtasks={subtasks} log={log} editable={false} locked />
+              </div>
+            ) : null}
           </>
         ) : null
       ) : opened ? (
-        <div className="dag-note-view__page dag-note-view__page--write">
+        <div className={`dag-note-view__page dag-note-view__page--write${rows ? " dag-note-view__page--project" : ""}`}>
           {task ? (
             <span className="dag-note-view__mark">
               <StatusButton
-                status={task.status}
+                state={task.state}
                 size={18}
                 label={title || "This task"}
-                onStatus={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ status: next }) : undefined}
+                onState={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ state: next }) : undefined}
               />
             </span>
           ) : null}
-          <NoteTitle
-            title={title}
-            editable={!locked && status.kind !== "conflict" && status.kind !== "deleted"}
+          {/* The title, and a task's number after it (#727, T5.0): one heading, drawn once. */}
+          <TitleWithNumber number={task?.number}>
+            <NoteTitle
+              title={title}
+              editable={!locked && status.kind !== "conflict" && status.kind !== "deleted"}
+              locked={locked}
+              field={titleField}
+              onCommit={retitle}
+              onNext={(newLine) => editor.current?.focusStart(newLine)}
+            />
+          </TitleWithNumber>
+          <UnderTitle
+            project={project}
+            event={event}
+            members={members}
+            taskProps={taskProps}
+            tags={tags}
+            tagsEditable={tagsEditable}
             locked={locked}
-            field={titleField}
-            onCommit={retitle}
-            onNext={(newLine) => editor.current?.focusStart(newLine)}
+            onTags={changeTags}
+            editable={ableToWrite}
+            onProject={changeProject}
+            onEvent={changeEvent}
           />
-          {project ? (
-            <ProjectBar
-              project={project}
-              members={members}
-              onChange={changeProject}
-              editable={!locked && ready && status.kind !== "conflict"}
-            >
-              {task || event ? null : tagRow}
-            </ProjectBar>
-          ) : null}
-          {taskProps && !sidePanel ? <TaskPropsLine {...taskProps} /> : null}
-          {taskTags && !sidePanel ? (
-            <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
-              {tagRow}
-            </div>
-          ) : null}
-          {moveFailed ? (
-            <p className="dag-taskpanel__problem" role="alert" data-dag-taskbar-move-problem="">
-              {moveFailed}
-            </p>
-          ) : null}
-          {event ? (
-            <EventBar event={event} onChange={changeEvent} editable={!locked && ready && status.kind !== "conflict"}>
-              {tagRow}
-            </EventBar>
-          ) : null}
-          {/* A plain note's properties are its tags alone: the row, with *Add tag* — and nothing,
-              read only, when it has none. */}
-          {!task && !event && !project && tagRow ? (
-            <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
-              {tagRow}
-            </div>
-          ) : null}
           {/* The text first, read-only, while the editor's chunk loads and BlockNote builds itself:
               on a first open, about 120 ms on a fast machine and 450 at a quarter of its CPU (#120). The editor
               mounts hidden under it and the two change places in the one render `onReady` causes,
@@ -1121,7 +1722,7 @@ export function NoteView({
               <NoteMarkdown name={name} body={body} components={refComponents()} />
             </div>
           ) : null}
-          <div className="dag-note-view__editor" hidden={!ready}>
+          <div className="dag-note-view__editor" hidden={!ready} data-task={task ? "" : undefined}>
             {BlockEditor && mountEditor ? (
               <BlockEditor
                 key={opened.seq}
@@ -1145,6 +1746,7 @@ export function NoteView({
               <div
                 className="dag-note-view__tail"
                 data-dag-note-tail=""
+                data-task={task ? "" : undefined}
                 onMouseDown={(e) => {
                   if (e.button !== 0 || lockedRef.current || status.kind === "conflict") return;
                   e.preventDefault();
@@ -1153,11 +1755,180 @@ export function NoteView({
               />
             ) : null}
           </div>
+          {rows}
+          {/* Under a task's description, in the file's order (#727, T5.2): its sub-tasks, then its log —
+              neither of them the editor's. */}
+          {task ? (
+            <TaskMore
+              subtasks={subtasks}
+              log={log}
+              editable={ableToWrite}
+              locked={locked}
+              onOpenTask={onOpenTask}
+              onSubtaskState={setSubtaskState}
+              onAddSubtask={addSubtask}
+              onAddLine={addLogLine}
+            />
+          ) : null}
         </div>
       ) : null}
-      {sidePanel && taskProps ? <TaskPanel {...taskProps} tags={taskTags} /> : null}
+      {/* The note's Details (#670): drawn in the side panel, the window's one column at the right,
+          which it shares with the Assistant (#669). What the note is first — a task, a project, an
+          event — then the file's own: its tags and what links here. */}
+      {series.element}
+      {sidePanel ? (
+        <DetailsSlot>
+          <NoteDetails
+            heading={title || leafOf(name)}
+            task={taskProps}
+            project={project}
+            event={event}
+            members={members}
+            editable={ableToWrite}
+            onProject={changeProject}
+            onEvent={changeEvent}
+            tags={tagEditor}
+            id={noteId}
+          />
+        </DetailsSlot>
+      ) : null}
     </main>
   );
 }
 
+/**
+ * A task's column under its description (#727): the sub-tasks as rows, then the log, each with its
+ * field. Read only (`locked`, a snapshot) each is drawn only when it holds something, with no field.
+ */
+function TaskMore({
+  subtasks,
+  log,
+  editable,
+  locked,
+  onOpenTask,
+  onSubtaskState,
+  onAddSubtask,
+  onAddLine,
+}: {
+  subtasks?: Subtasks;
+  log: string;
+  editable: boolean;
+  locked: boolean;
+  onOpenTask?(name: string): void;
+  onSubtaskState?(name: string, state: TaskState): void;
+  onAddSubtask?(title: string): Promise<string | null>;
+  onAddLine?(text: string): Promise<string | null>;
+}) {
+  const nothing = async () => null;
+  return (
+    <div className="dag-note-view__sections" data-dag-task-sections="">
+      <SubtaskSection
+        subtasks={subtasks ?? { rows: [] }}
+        editable={editable && Boolean(onSubtaskState)}
+        locked={locked || !onAddSubtask}
+        onOpen={(n) => onOpenTask?.(n)}
+        onState={(n, st) => onSubtaskState?.(n, st)}
+        onAdd={onAddSubtask ?? nothing}
+      />
+      <TaskLogSection log={log} editable={editable} locked={locked || !onAddLine} onAdd={onAddLine ?? nothing} />
+    </div>
+  );
+}
+
+/** The note's page while it is read: blank for the beat, then one quiet line (#665). */
+function NoteLoading({ status, opened, name }: { status: Status; opened: Opened | null; name: string }) {
+  return status.kind === "loading" && !opened ? <PageLoading label={`Reading “${name}”…`} /> : null;
+}
+
 const NO_TAGS: string[] = [];
+
+/**
+ * The property line under a note's title (#679, decisions 4.2 and 5.3): what the note is — a task's,
+ * a project's or an event's key properties as words — then its tags, each word a control. Drawn
+ * whether Details is open or not: Details holds every property, this the few that say what the file
+ * is. A plain note's line is its tags alone, and read only with none it draws nothing.
+ */
+function UnderTitle({
+  project,
+  event,
+  members,
+  taskProps,
+  tags,
+  tagsEditable,
+  locked,
+  onTags,
+  editable,
+  onProject,
+  onEvent,
+}: {
+  project?: Project;
+  event?: NoteEvent;
+  members?: ProjectMembers;
+  taskProps: TaskProps | null;
+  tags: readonly string[];
+  tagsEditable: boolean;
+  locked: boolean;
+  onTags(change: TagChange, created?: { name: string; hue: Hue }): Promise<void> | undefined;
+  editable: boolean;
+  onProject(change: ProjectChange): void;
+  onEvent(change: EventEdit): void;
+}) {
+  if (!taskProps && !project && !event && !tags.length && locked) return null;
+  const hook = taskProps ? "task" : project ? "project" : event ? "event" : "note";
+  return (
+    <FileLine hook={hook}>
+      {taskProps ? <TaskWords {...taskProps} /> : null}
+      {project ? <ProjectWords project={project} members={members} onChange={onProject} editable={editable} /> : null}
+      {event ? <EventWords event={event} onChange={onEvent} editable={editable} /> : null}
+      <TagWords tags={tags} editable={tagsEditable} locked={locked} onChange={onTags} />
+    </FileLine>
+  );
+}
+
+/**
+ * A note's Details (#670), in the side panel: what the note is first — a task, a project, an event —
+ * each a section of property lines, then the file's own under its title: its tags and what links here.
+ * Every value writes through the page's one save, with the file's `base`, as the bars under the title do.
+ */
+function NoteDetails({
+  heading,
+  task,
+  project,
+  event,
+  members,
+  editable,
+  onProject,
+  onEvent,
+  tags,
+  id,
+}: {
+  heading: string;
+  task: TaskProps | null;
+  project?: Project;
+  event?: NoteEvent;
+  members?: ProjectMembers;
+  editable: boolean;
+  onProject(change: ProjectChange): void;
+  onEvent(change: EventEdit): void;
+  tags: ReactNode;
+  id?: string | null;
+}) {
+  return (
+    <DetailsColumn label="Details" hook="note">
+      {task ? <TaskPanel {...task} /> : null}
+      {project ? <ProjectDetails project={project} members={members} onChange={onProject} editable={editable} /> : null}
+      {event ? <EventDetails event={event} onChange={onEvent} editable={editable} /> : null}
+      <PropSection label={heading} hook="file">
+        {tags ? (
+          <PropLine name="Tags" hook="tags">
+            <span data-dag-note-tags="">{tags}</span>
+          </PropLine>
+        ) : null}
+        <BacklinksLine id={id} />
+      </PropSection>
+    </DetailsColumn>
+  );
+}
+
+/** A file's name without its folders, for the label over its properties while it has no title. */
+const leafOf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);

@@ -1,0 +1,76 @@
+{
+  "about": "A C4 system boundary holding containers, and a technology chip on an edge.",
+  "model": "graph",
+  "type": "c4",
+  "dir": "TB",
+  "nodes": [
+    {
+      "id": "u",
+      "kind": "person",
+      "title": "User",
+      "line": 1
+    },
+    {
+      "id": "web",
+      "kind": "container",
+      "title": "Web",
+      "meta": "react",
+      "group": "s",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "db",
+      "kind": "container",
+      "title": "DB",
+      "meta": "postgres",
+      "group": "s",
+      "hue": "indigo",
+      "line": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "u"
+      },
+      "to": {
+        "node": "web"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "uses",
+      "label2": "HTTPS",
+      "line": 6
+    },
+    {
+      "from": {
+        "node": "web"
+      },
+      "to": {
+        "node": "db"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "reads",
+      "label2": "SQL",
+      "hue": "indigo",
+      "line": 7
+    }
+  ],
+  "groups": [
+    {
+      "id": "s",
+      "label": "Shop",
+      "level": 0,
+      "shape": "system",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "diagnostics": []
+}

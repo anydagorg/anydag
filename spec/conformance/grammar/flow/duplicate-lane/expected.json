@@ -1,0 +1,76 @@
+{
+  "about": "A lane declared with an earlier lane's id is E_DUPLICATE_ID on that id, and its steps are in the earlier lane: one band, not an empty one and a second of the same name.",
+  "model": "graph",
+  "type": "flow",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "step",
+      "title": "One",
+      "lane": "pl",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "id": "b",
+      "kind": "step",
+      "title": "Two",
+      "lane": "pl",
+      "hue": "indigo",
+      "line": 5
+    },
+    {
+      "id": "c",
+      "kind": "step",
+      "title": "Three",
+      "line": 7
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 9
+    }
+  ],
+  "lanes": [
+    {
+      "id": "pl",
+      "label": "First",
+      "hue": "indigo",
+      "line": 1
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 4,
+      "col": 6,
+      "code": "E_DUPLICATE_ID",
+      "severity": "error"
+    }
+  ]
+}

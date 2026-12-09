@@ -27,7 +27,7 @@
  */
 
 import type { NoteEvent } from "../note/event";
-import type { Project } from "../note/project";
+import type { Joined, Project } from "../note/project";
 import type { Task } from "../note/task";
 import { serverLost } from "../auth/lost";
 import { GONE, scopeUrl } from "../vault/current";
@@ -54,6 +54,8 @@ export interface BoardChange {
    * for `task`'s reason. Only a note's change carries it; absent from an older server, which is "ask".
    */
   project?: Project | null;
+  /** The project the note says it is in after the change, `null` for none (#719) — `task`'s reason. */
+  joins?: Joined | null;
   /**
    * What makes a note an event after the change, `null` for one that is not — carried for
    * `task`'s reason: a start moved anywhere is a day redrawn on every open calendar.
@@ -71,7 +73,8 @@ export interface BoardChange {
   tags?: string[];
   /**
    * Not one file's change: the channel was closed while the tab was hidden and has just been opened
-   * again, so any file may have changed. `name` is `""` and `sha1` is `""` — never `null`,
+   * again, or the server's watcher may have missed changes (`dag:resume`, #1067), so any file may
+   * have changed. `name` is `""` and `sha1` is `""` — never `null`,
    * which would read as a deletion — and a listener holding a file checks it with {@link concerns}.
    */
   resume?: true;
@@ -103,6 +106,7 @@ const treeListeners = new Set<TreeListener>();
 const trashListeners = new Set<TreeListener>();
 /* The vault's tag list changed — a tag created, recoloured or deleted, here or by sync. */
 const tagListeners = new Set<TreeListener>();
+const viewListeners = new Set<TreeListener>();
 /* A linked vault's sync status changed: `dag:vault-sync`, with a `SyncStatus`. Not
    `dag:sync`, which is the old preference sync's key. */
 const vaultSyncListeners = new Set<(status: SyncStatusPayload) => void>();
@@ -175,6 +179,11 @@ function open(): void {
   source.addEventListener("dag:tags", () => {
     for (const listen of [...tagListeners]) listen();
   });
+  source.addEventListener("dag:views", () => {
+    for (const listen of [...viewListeners]) listen();
+  });
+  /* The server's watcher may have missed changes (#1067): what a resume after a doze says. */
+  source.addEventListener("dag:resume", () => resume());
   source.addEventListener("dag:vault-sync", (e) => {
     let status: SyncStatusPayload;
     try {
@@ -242,6 +251,7 @@ function idle(): boolean {
     treeListeners.size === 0 &&
     trashListeners.size === 0 &&
     tagListeners.size === 0 &&
+    viewListeners.size === 0 &&
     vaultSyncListeners.size === 0
   );
 }
@@ -291,6 +301,12 @@ function wake(): void {
   dozing = false;
   if (idle()) return;
   open();
+  resume();
+}
+
+/* Tell every listener that any file may have changed: after a doze, or when the server says its
+   watcher may have missed some. */
+function resume(): void {
   const change: BoardChange = { name: "", sha1: "", resume: true };
   for (const set of [boardListeners, noteListeners, quizListeners, fileListeners, tableListeners])
     for (const listen of [...set]) listen(change);
@@ -398,6 +414,19 @@ export function onTags(listen: TreeListener): () => void {
   return () => {
     tagListeners.delete(listen);
     removeEventListener("dag:tags", viaWindow);
+    closeIfIdle();
+  };
+}
+
+/** Listen for the vault's kept views changing: `onTags`' rule, for `.anydag/views.json` (#731). */
+export function onViews(listen: TreeListener): () => void {
+  viewListeners.add(listen);
+  open();
+  const viaWindow = () => listen();
+  addEventListener("dag:views", viaWindow);
+  return () => {
+    viewListeners.delete(listen);
+    removeEventListener("dag:views", viaWindow);
     closeIfIdle();
   };
 }

@@ -13,6 +13,14 @@
 /** Long enough that a pointer passing over the dock does not flash a tooltip at every control. */
 export const TOOLTIP_DELAY_MS = 400;
 
+/**
+ * The beat before a page says what it is reading (#665, decision 5.4): the page's frame draws at
+ * once, its body stays blank this long, and only a wait that outlasts it says one quiet line. It
+ * is the tooltip's delay for the same reason — a local answer is read before a placeholder could
+ * be read — and #682 settled the one number for every page's loading line.
+ */
+export const LOADING_BEAT_MS = 400;
+
 export interface TooltipAnchor {
   left: number;
   top: number;

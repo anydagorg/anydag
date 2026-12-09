@@ -5,23 +5,27 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * The Assistant panel's left edge: a drag, the arrow keys, and the preference a reload reads.
+ * The side panel's left edge, with the Assistant in it: a drag, the arrow keys, and the preference
+ * a reload reads. The edge is the side panel's (`src/ui/SidePanel.tsx`, #669), one width for both of
+ * its tenants; `e2e/side-panel.spec.ts` holds the tenants to one at a time.
  *
- * The panel is a chunk of the shell (`src/assistant/Panel.tsx`) and a column of the window rather
- * than a page, so these checks open it over the Tasks page: no board fixture, no canvas, and the
+ * The panel is a column of the window rather than a page, so these checks open it over the Tasks page: no board fixture, no canvas, and the
  * `.dag-app` beside it is still one flex child whose width is the reflow being measured. The last
  * one is on a board, because the hazard it holds is the board's keys. It does not need the scripted
  * harness — resizing runs no model.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const panelOf = (page: Page) => page.locator("[data-dag-assistant-panel]");
-const gripOf = (page: Page) => page.locator("[data-dag-assistant-grip]");
+const gripOf = (page: Page) => page.locator("[data-dag-sidepanel-grip]");
 
 const widthOf = async (page: Page, selector: string): Promise<number> =>
   Math.round((await page.locator(selector).boundingBox())!.width);
 
 /** The default and the range, named here rather than imported from `src/`. */
-const DEFAULT_W = 380;
+const DEFAULT_W = 360;
 const MIN_W = 320;
 const MAX_W = 720;
 
@@ -45,13 +49,13 @@ async function pull(page: Page, dx: number, steps = 5): Promise<void> {
   await page.mouse.move(at + dx, y, { steps });
 }
 
-const width = (page: Page) => widthOf(page, "[data-dag-assistant-panel]");
+const width = (page: Page) => widthOf(page, "[data-dag-sidepanel]");
 
 test("the edge drags the panel, the page beside gives way live, and a reload remembers it", async ({ page }) => {
   await open(page);
   expect(await width(page)).toBe(DEFAULT_W);
   /* The target is a finger's, not the hairline drawn on the border. */
-  expect(await widthOf(page, "[data-dag-assistant-grip]")).toBeGreaterThanOrEqual(24);
+  expect(await widthOf(page, "[data-dag-sidepanel-grip]")).toBeGreaterThanOrEqual(24);
 
   const pageBefore = await widthOf(page, ".dag-app");
   await pull(page, -120);

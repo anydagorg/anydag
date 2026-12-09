@@ -1,9 +1,11 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { BoardItem } from "@/board/types";
-import { FieldEditor } from "@/blocks";
+import type { Doc } from "@/board/useBoard";
+import { CardFieldEditor } from "@/blocks";
 import type { Point } from "@/canvas/geometry";
 import { ownAssets } from "@/render/assets";
+import { useBeforeLock } from "@/settings/lock";
 
 /**
  * A board's `md` card, edited as rich text where it is drawn (#145).
@@ -36,29 +38,41 @@ interface Placed {
   h: number;
 }
 
-/** What still belongs to the editor although it is drawn outside the box: its floating menus. */
-const OURS = ".dag-card-text, .bn-container, .bn-ui-container, [data-floating-ui-portal], .mantine-Popover-dropdown";
+/**
+ * What still belongs to the editor although it is drawn outside the box: its floating menus, and the
+ * notice of a write that did not land (#846) — its *Try again*, *Keep mine* and *Copy my text* are
+ * answers about what is being typed here, and pressing one must not close the card on the file's text.
+ */
+const OURS =
+  ".dag-card-text, .bn-container, .bn-ui-container, [data-floating-ui-portal], .mantine-Popover-dropdown, [data-dag-upload-problem]";
 
 export function CardText({
   item,
   boardName,
+  on,
   scheme,
   toBoard,
   onChange,
   onDone,
+  holdDraft,
 }: {
   item: BoardItem;
   boardName: string;
+  /** The board the card is open on (`Doc`): what is typed is written there, even by the flush of a card the page has left (#589). */
+  on: Doc | null;
   scheme: "light" | "dark";
   toBoard(clientX: number, clientY: number): Point;
-  onChange(id: string, body: string): void;
+  onChange(id: string, body: string, on: Doc | null): void;
   onDone(): void;
+  /** Where Undo and Redo find what is typed and not sent, to send it before they choose (#603). */
+  holdDraft(flush: () => void): () => void;
 }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [start] = useState(item.body);
   const box = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [doc] = useState(on);
   const latest = useRef({ id: item.id, onChange, onDone });
   latest.current = { id: item.id, onChange, onDone };
 
@@ -99,8 +113,8 @@ export function CardText({
     timer.current = null;
     const md = pending.current;
     pending.current = null;
-    if (md !== null) latest.current.onChange(latest.current.id, md);
-  }, []);
+    if (md !== null) latest.current.onChange(latest.current.id, md, doc);
+  }, [doc]);
 
   const done = useCallback(() => {
     flush();
@@ -109,6 +123,10 @@ export function CardText({
 
   /* Unmounted by something else — the item deleted, the board changed: what was typed still lands. */
   useEffect(() => () => flush(), [flush]);
+  useEffect(() => holdDraft(flush), [holdDraft, flush]);
+
+  /* The lock closes the card; what was typed before it is written first, while a write still goes (#848). */
+  useBeforeLock(flush);
 
   /* A press outside the box and its menus is the person moving on. Capture, so the canvas's own
      press — which may select something else — sees a closed editor. */
@@ -155,22 +173,20 @@ export function CardText({
       onDoubleClick={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <Suspense fallback={null}>
-        <FieldEditor
-          md={start}
-          variant="card"
-          label={`Text of ${item.title ?? item.id}`}
-          scheme={scheme}
-          upload={upload}
-          resolve={(src) => ownAssets(boardName, src)}
-          onChange={(md) => {
-            pending.current = md;
-            if (timer.current) clearTimeout(timer.current);
-            timer.current = setTimeout(flush, DEBOUNCE);
-          }}
-          onDone={done}
-        />
-      </Suspense>
+      <CardFieldEditor
+        md={start}
+        variant="card"
+        label={`Text of ${item.title ?? item.id}`}
+        scheme={scheme}
+        upload={upload}
+        resolve={(src) => ownAssets(boardName, src)}
+        onChange={(md) => {
+          pending.current = md;
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(flush, DEBOUNCE);
+        }}
+        onDone={done}
+      />
     </div>
   );
 }

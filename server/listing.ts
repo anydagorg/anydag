@@ -9,6 +9,11 @@
  * worker is built beside the bundle — the unit suite runs the TypeScript — or
  * `ANYDAG_LIST_INLINE=1`, it runs inline, the same code.
  *
+ * **The walk and the reads are the Rust core's when it is there** (`server/core.ts`, #640): the same
+ * rules, the same order and the same numbers, so a listing is the same whichever side made it —
+ * `test/server/core-listing.test.ts` holds the two to each other. What a frontmatter says is read
+ * here in both cases (`frontOf`): the core hands over the text.
+ *
  * Plain Node and pure `src/` imports only: it is bundled into the worker on its own.
  */
 
@@ -17,13 +22,27 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { eventOf, type NoteEvent } from "../src/note/event";
-import { projectOf, type Project } from "../src/note/project";
-import { tagsOf } from "../src/note/tags";
-import { indexedTask, type Task } from "../src/note/task";
+import { eventOfFront, type NoteEvent } from "../src/note/event";
+import { readFront } from "../src/note/front";
+import { joinOfFront, projectOfFront, type Joined, type Project } from "../src/note/project";
+import { tagsOfFront } from "../src/note/tags";
+import { indexedTaskOfFront, type Task } from "../src/note/task";
 import { parseQuiz } from "../src/quiz/parse";
-import { titleOf } from "../src/refs/extract";
-import { frontId } from "./ids";
+import { titleOfFront } from "../src/refs/extract";
+import {
+  core,
+  coreFailed,
+  FOLDER,
+  FOUND,
+  KIND_CODES,
+  type NativeLister,
+  type RawListing,
+  type RawRead,
+  type RawScan,
+  type RawWalk,
+} from "./core";
+import { loadFronts, saveFronts } from "./front-store";
+import { idOfFront } from "./ids";
 import { classify, ignored, type Kind, refusal, type TextKind } from "./names";
 
 export interface Listed {
@@ -40,6 +59,8 @@ export interface Front {
   title: string | undefined;
   task: Task | undefined;
   project: Project | undefined;
+  /** The project a note says it is in (`project:`, #719), any note but a project; `undefined` for none. */
+  joins?: Joined | undefined;
   event: NoteEvent | undefined;
   /** The frontmatter's `tags:`, every kind; `undefined` for none, which is most texts. */
   tags: string[] | undefined;
@@ -60,8 +81,31 @@ export interface Listing extends Walked {
 }
 
 /**
+ * What a document's frontmatter gives the listing's maps, by the map each goes under — the tree's and
+ * the kept listing's (`server/kept.ts`) alike. A template gives none of them.
+ */
+export const FRONT_KEYS = [
+  ["task", "tasks"],
+  ["project", "projects"],
+  ["joins", "joins"],
+  ["event", "events"],
+  ["tags", "tags"],
+] as const;
+
+/** What a note's change in the feed says it is, and the project it is in — all `null` for a template. */
+export const noteChange = (f: Front, own: boolean) => ({
+  task: (own && f.task) || null,
+  project: (own && f.project) || null,
+  joins: (own && f.joins) || null,
+  event: (own && f.event) || null,
+});
+
+/**
  * What one text's frontmatter says. `changed` is the file's modified time, in ms, when the caller
  * has stat it — a task carries it as when it last changed, which is the file's and never a line in it.
+ *
+ * The block is found and its YAML parsed **once** (`readFront`), and each reader is handed that:
+ * every reader parsing it again was five parses a note, and most of a cold listing of 50,000 (#655).
  */
 export function frontOf(kind: TextKind, text: string, stamp: string, changed: number | null = null): Front {
   let asks: (string | null)[] | undefined;
@@ -72,14 +116,16 @@ export function frontOf(kind: TextKind, text: string, stamp: string, changed: nu
       asks = [];
     }
   }
-  const tags = tagsOf(text);
+  const front = readFront(text);
+  const tags = tagsOfFront(front);
   return {
     stamp,
-    id: frontId(text),
-    title: titleOf(text),
-    task: kind === "note" ? indexedTask(text, changed) : undefined,
-    project: kind === "note" ? projectOf(text) : undefined,
-    event: kind === "note" ? eventOf(text) : undefined,
+    id: idOfFront(front),
+    title: titleOfFront(front),
+    task: kind === "note" ? indexedTaskOfFront(text, front, changed) : undefined,
+    project: kind === "note" ? projectOfFront(front) : undefined,
+    joins: kind === "note" ? joinOfFront(front) : undefined,
+    event: kind === "note" ? eventOfFront(front) : undefined,
     tags: tags.length ? tags : undefined,
     asks,
   };
@@ -100,6 +146,18 @@ export interface Scanned {
  * so a change landing between the two moves it again and is not missed by whoever compares it.
  */
 export function scanDir(root: string, rel: string, types: ReadonlySet<string>): Scanned {
+  const c = core();
+  if (c) {
+    try {
+      return scannedOf(c.scan(root, rel, [...types]));
+    } catch (e) {
+      coreFailed(e);
+    }
+  }
+  return scanDirTs(root, rel, types);
+}
+
+function scanDirTs(root: string, rel: string, types: ReadonlySet<string>): Scanned {
   const dir = rel ? path.join(root, ...rel.split("/")) : root;
   const prefix = rel ? `${rel}/` : "";
   let mark: number;
@@ -148,11 +206,23 @@ export interface Walked {
 
 /** Every document of every kind under `from` (the root when empty), and every folder, sorted. Never follows a link. */
 export function walk(root: string, types: ReadonlySet<string>, from = ""): Walked {
+  const c = core();
+  if (c) {
+    try {
+      return walkedOf(c.walk(root, [...types], from));
+    } catch (e) {
+      coreFailed(e);
+    }
+  }
+  return walkTs(root, types, from);
+}
+
+function walkTs(root: string, types: ReadonlySet<string>, from: string): Walked {
   const docs: Listed[] = [];
   const folders: string[] = [];
   const marks: Record<string, number> = {};
   const into = (rel: string): void => {
-    const s = scanDir(root, rel, types);
+    const s = scanDirTs(root, rel, types);
     if (s.mark === null) return;
     marks[rel] = s.mark;
     for (const x of s.order) {
@@ -201,24 +271,164 @@ const stampOf = (st: fs.Stats): string => `${st.mtimeMs}:${st.size}:${st.ino}`;
 /**
  * The listing of one folder, keeping each text's frontmatter against the stat it was read at, so a
  * second listing reads only what changed. One per vault, on whichever thread lists it.
+ *
+ * With a `home`, what it keeps is also kept there (`server/front-store.ts`, #656): its first listing
+ * starts from the fronts the home holds for the folder, so a server started again reads only the
+ * texts whose stamp moved while it was down, and each listing writes what it read again and what went.
  */
 export class Lister {
   private fronts = new Map<string, Front>();
+  /** The core's lister of this folder, which keeps its own stamps (`core/anydag-core/src/listing.rs`). */
+  private native: NativeLister | null = null;
+  /** Whether `fronts` has been started from the home's: on the first listing, once. */
+  private loaded = false;
 
-  constructor(readonly root: string) {}
+  constructor(
+    readonly root: string,
+    readonly home: string | null = null,
+  ) {}
 
   list(types: ReadonlySet<string>): Listing {
-    const { docs, folders, marks } = walk(this.root, types);
+    if (!this.loaded) {
+      this.loaded = true;
+      if (this.home !== null && !this.fronts.size) this.fronts = loadFronts(this.home, this.root);
+    }
+    const had = this.fronts;
+    const listing = this.fromCore(types, had) ?? this.fromTs(types, had);
     const kept = new Map<string, Front>();
-    const inside = insideOf(this.root);
-    const found = docs.map((d) => {
-      const f = readFound(this.root, d, this.fronts.get(d.file), inside);
-      if (f.front) kept.set(d.file, f.front);
-      return f;
+    const put: [string, Front][] = [];
+    listing.docs.forEach((d, i) => {
+      const front = listing.found[i]!.front;
+      if (!front) return;
+      kept.set(d.file, front);
+      if (front !== had.get(d.file)) put.push([d.file, front]);
     });
     this.fronts = kept;
+    if (this.home !== null) {
+      const drop: string[] = [];
+      for (const file of had.keys()) if (!kept.has(file)) drop.push(file);
+      if (put.length || drop.length) saveFronts(this.home, this.root, put, drop);
+    }
+    return listing;
+  }
+
+  /** The listing in TypeScript: the walk, then each document's stat and, when it moved, its read. */
+  private fromTs(types: ReadonlySet<string>, had: Map<string, Front>): Listing {
+    const { docs, folders, marks } = walkTs(this.root, types, "");
+    const inside = insideOf(this.root);
+    const found = docs.map((d) => readFound(this.root, d, had.get(d.file), inside));
     return { docs, folders, marks, found };
   }
+
+  /** The listing in the core, when it is there and has not failed; `null` sends it to `fromTs`. */
+  private fromCore(types: ReadonlySet<string>, had: Map<string, Front>): Listing | null {
+    const c = core();
+    if (!c) return null;
+    try {
+      this.native ??= new c.Lister(this.root);
+      return this.listed(this.native, this.native.list([...types]), had);
+    } catch (e) {
+      coreFailed(e);
+      return null;
+    }
+  }
+
+  /**
+   * The core's listing made this one: each stale text, read in its batch, turned into its
+   * frontmatter here and dropped before the next batch crosses — as the TypeScript reads one at a time.
+   */
+  private listed(native: NativeLister, raw: RawListing, had: Map<string, Front>): Listing {
+    const { docs, folders, marks } = walkedOf(raw.walk);
+    const next = reader(native, docs, raw.found);
+    let inside: ((abs: string) => boolean) | undefined;
+    const found = docs.map((d, i) => {
+      const was = had.get(d.file);
+      return foundOf(raw, i, d, was, next) ?? readFound(this.root, d, was, (inside ??= insideOf(this.root)));
+    });
+    return { docs, folders, marks, found };
+  }
+}
+
+/* -- what the core answers, as this file's types -------------------------------------------- */
+
+function listedOf(kinds: Uint8Array, suffixes: Uint8Array, files: string[], i: number): Listed {
+  const file = files[i]!;
+  const cut = suffixes[i]!;
+  return { kind: KIND_CODES[kinds[i]!]!, name: cut ? file.slice(0, -cut) : file, file };
+}
+
+function walkedOf(raw: RawWalk): Walked {
+  const docs = raw.files.map((_, i) => listedOf(raw.kinds, raw.suffixes, raw.files, i));
+  const marks: Record<string, number> = {};
+  raw.markDirs.forEach((dir, i) => {
+    marks[dir] = raw.markTimes[i]!;
+  });
+  return { docs, folders: raw.folders, marks };
+}
+
+function scannedOf(raw: RawScan): Scanned {
+  const docs: Listed[] = [];
+  const folders: string[] = [];
+  const order: (Listed | string)[] = [];
+  raw.paths.forEach((p, i) => {
+    if (raw.kinds[i] === FOLDER) {
+      folders.push(p);
+      order.push(p);
+    } else {
+      const d = listedOf(raw.kinds, raw.suffixes, raw.paths, i);
+      docs.push(d);
+      order.push(d);
+    }
+  });
+  return { docs, folders, order, mark: raw.mark ?? null };
+}
+
+/** How many stale texts cross the binding at a time: enough to read side by side, few enough to hold. */
+const READ_BATCH = 256;
+
+/**
+ * The listing's stale texts, read one after another as `{ code, text }`, in the listing's order; each
+ * batch is asked for, by its files, when the last runs out.
+ */
+function reader(native: NativeLister, docs: Listed[], found: Uint8Array): () => { code: number; text: string } {
+  const stale = docs.filter((_, i) => found[i] === FOUND.stale);
+  let from = 0;
+  let batch: RawRead = { found: new Uint8Array(0), texts: [] };
+  let at = 0;
+  let text = 0;
+  return () => {
+    if (at >= batch.found.length) {
+      const part = stale.slice(from, (from += READ_BATCH));
+      batch = native.read(
+        part.map((d) => d.file),
+        Uint8Array.from(part, (d) => KIND_CODES.indexOf(d.kind)),
+      );
+      at = 0;
+      text = 0;
+    }
+    const code = batch.found[at++]!;
+    return { code, text: code === FOUND.text ? batch.texts[text++]! : "" };
+  };
+}
+
+/**
+ * What the core found of document `i`, as `readFound` would have said it — or `null` when the core
+ * kept a text this lister holds no frontmatter for at that stamp, which `readFound` then reads.
+ */
+function foundOf(raw: RawListing, i: number, d: Listed, had: Front | undefined, next: ReturnType<typeof reader>): Found | null {
+  const n = raw.numbers;
+  const at = i * 4;
+  const born = n[at + 3]!;
+  const code = raw.found[i];
+  if (code === FOUND.gone) return { front: null, size: null, born: null };
+  if (code === FOUND.file) return { front: null, size: n[at + 1]!, born };
+  const stamp = `${n[at]}:${n[at + 1]}:${n[at + 2]}`;
+  // A stale text's read is taken whatever this lister holds, so the next one is the next text's.
+  const read = code === FOUND.stale ? next() : null;
+  if (had?.stamp === stamp) return { front: had, size: null, born };
+  if (!read) return null;
+  if (read.code === FOUND.unread) return { front: null, size: null, born };
+  return { front: frontOf(d.kind as TextKind, read.text, stamp, n[at]), size: null, born };
 }
 
 /**
@@ -244,8 +454,15 @@ export function insideOf(root: string): (abs: string) => boolean {
 
 /* -- the thread ----------------------------------------------------------------------------- */
 
-/** What goes to the worker — a listing, the next part of one, a vault closed — and what comes back. */
-export type ListAsk = { id: number; root: string; types: string[]; walkOnly: boolean } | { next: number } | { forget: string };
+/**
+ * What goes to the worker — a listing, the next part of one, a vault closed — and what comes back. A
+ * listing's `home` is the app's home, whose `fronts.sqlite` keeps what each text's frontmatter says;
+ * `null` keeps it in memory only.
+ */
+export type ListAsk =
+  | { id: number; root: string; home: string | null; types: string[]; walkOnly: boolean }
+  | { next: number }
+  | { forget: string };
 /**
  * A listing comes back in parts of `PART` documents and then its folders, **each part asked for
  * after the last was read**: one message of 50,000 documents took 120 ms to read on the thread that
@@ -323,14 +540,14 @@ class Thread {
     return w;
   }
 
-  ask(root: string, types: ReadonlySet<string>, walkOnly: boolean): Promise<Listing> {
+  ask(root: string, home: string | null, types: ReadonlySet<string>, walkOnly: boolean): Promise<Listing> {
     const w = (this.worker ??= this.start());
     const id = this.next++;
     return new Promise((ok, no) => {
       this.waiting.set(id, { ok, no, docs: [], found: [] });
       // An idle worker does not hold the process open; one with a question out does.
       w.ref();
-      w.postMessage({ id, root, types: [...types], walkOnly } satisfies ListAsk);
+      w.postMessage({ id, root, home, types: [...types], walkOnly } satisfies ListAsk);
     });
   }
 
@@ -363,7 +580,7 @@ export async function listVault(lister: Lister, types: ReadonlySet<string>, walk
   const t = theThread();
   if (t) {
     try {
-      return await t.ask(lister.root, types, walkOnly);
+      return await t.ask(lister.root, lister.home, types, walkOnly);
     } catch (e) {
       console.warn(`anydag: listing ${lister.root} inline: ${(e as Error)?.message ?? e}`);
     }

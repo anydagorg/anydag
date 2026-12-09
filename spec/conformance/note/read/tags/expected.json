@@ -1,0 +1,18 @@
+{
+  "about": "Tags as a block list at column 0: a leading `#` dropped, repeats folded by case, a tag of digits alone refused.",
+  "bom": false,
+  "frontmatter": "tags:\n- meeting\n- \"#pricing\"\n- Meeting\n- 2026",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [
+    "meeting",
+    "pricing"
+  ],
+  "refs": [],
+  "math": []
+}

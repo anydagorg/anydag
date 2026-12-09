@@ -125,7 +125,7 @@ test("a tab's menu closes the others, each of which can come back", async ({ pag
   const menu = page.locator("[data-dag-doctab-menu]");
   await expect(menu).toBeVisible();
   await menu.locator('[data-dag-doctab-menu-item="others"]').click();
-  await expect(page.locator("[data-dag-doctabs]")).toHaveCount(0);
+  await expect(tabs(page)).toHaveText(["B"]);
   await expect.poll(() => here(page)).toBe(name("b"));
 
   await page.keyboard.press(`${mod}+Shift+t`);

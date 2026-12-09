@@ -1,0 +1,18 @@
+{
+  "about": "An all-day event over three days.",
+  "bom": false,
+  "frontmatter": "start: 2026-10-12\nend: 2026-10-14",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-10-12",
+    "end": "2026-10-14"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

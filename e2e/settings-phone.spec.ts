@@ -13,9 +13,12 @@ import { settingsTab, type SettingsTab } from "./sidebar";
  * gives a switch and a check a 44 × 44 input with a smaller picture drawn inside it, so no target
  * depends on a hit area borrowed from a pseudo-element and there is no extension to add on.
  *
- * The other half is that the sheet never scrolls sideways, on any tab: the AI providers' key rows
+ * The other half is that the sheet never scrolls sideways, on any tab: the Providers' key rows
  * and Agent access's command are the two that used to be wide enough to try.
  */
+
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
 
 const PHONE = { width: 390, height: 844 };
 
@@ -90,6 +93,7 @@ const READY: Record<SettingsTab, string> = {
   calendar: "[data-dag-setting-time-zone]",
   quizzes: "[data-dag-setting-graduate]",
   providers: "[data-dag-providers]",
+  calendars: "[data-dag-calendars-address]",
   appearance: "[data-dag-setting-theme]",
   "vault-general": "[data-dag-setting-problems]",
   ai: '[data-dag-setting-ai-feature="diagrams"]',
@@ -101,7 +105,6 @@ const READY: Record<SettingsTab, string> = {
   privacy: "[data-dag-setting-telemetry]",
   shortcuts: ".dag-shortcuts__grid",
   about: "[data-dag-setting-version]",
-  "board-layout": "input[data-dag-board-flow-width]",
 };
 
 let name = "";
@@ -116,7 +119,7 @@ test.afterEach(() => {
 });
 
 /**
- * Open the board and the sheet. A fake desktop bridge is installed so the AI providers tab draws
+ * Open the board and the sheet. A fake desktop bridge is installed so the Providers tab draws
  * the key, address and model fields it draws in the app: that is the widest row the tab has, and a
  * browser alone would never show it. The two AI routes are answered here so the summary rows name a
  * provider and model rather than whatever this machine happens to have signed in.

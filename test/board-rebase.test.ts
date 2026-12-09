@@ -93,7 +93,7 @@ describe("rebaseOps", () => {
     expect(rebased).toEqual({ ok: true, ops });
   });
 
-  it("leaves an attrs op, a remove and an insert as they were", () => {
+  it("leaves an attrs op on a field nobody else changed, a remove and an insert as they were", () => {
     const ops: PatchOp[] = [
       { id: "infra", attrs: { x: 40 } },
       { id: "infra", remove: true },
@@ -111,6 +111,56 @@ describe("rebaseOps", () => {
   it("refuses an edit to an item the other writer removed, rather than writing it back", () => {
     const ops: PatchOp[] = [{ id: "infra", body: renameId(BODY, "api", "gateway") }];
     expect(rebaseOps(ops, board(BODY), "---\ntitle: Body race\n---\n")).toEqual({ ok: false, ids: ["infra"] });
+  });
+
+  /* *Keep mine* (#846): the person looked at both and chose what was typed over the other writer's. */
+  describe("when the edit is to win where it meets the other writer's", () => {
+    const mine: PatchOp[] = [{ id: "infra", body: replaceLine(BODY, 1, setTitle(lineOf(BODY, 1), "Mine", "arch")) }];
+    /* The other writer retitled the same line *and* added a card: only the first is what collided. */
+    const theirTitle = replaceLine(THEIRS, 1, setTitle(lineOf(THEIRS, 1), "Theirs", "arch"));
+
+    it("writes the person's line over theirs and keeps the card the other writer added", () => {
+      const rebased = rebaseOps(mine, board(BODY), board(theirTitle), true);
+      expect(rebased.ok).toBe(true);
+      if (!rebased.ok) return;
+      const done = applyPatch(board(theirTitle), rebased.ops);
+      expect(done.ok && bodyOf(done.text)).toBe(replaceLine(THEIRS, 1, setTitle(lineOf(THEIRS, 1), "Mine", "arch")));
+    });
+
+    it("still refuses an item the other writer removed", () => {
+      expect(rebaseOps(mine, board(BODY), "---\ntitle: Body race\n---\n", true)).toEqual({ ok: false, ids: ["infra"] });
+    });
+  });
+});
+
+/* A field of the panel is an attribute, and an attribute both writers set is a collision too (#847). */
+describe("an attrs op racing the other writer's change to the same item", () => {
+  const titled = (title: string, body = BODY) => board(body).replace("{#infra x=0 y=0}", `{#infra x=0 y=0 title="${title}"}`);
+  const retitle: PatchOp[] = [{ id: "infra", attrs: { title: "Mine" } }];
+
+  it("refuses a title the other writer retitled differently, rather than writing over theirs", () => {
+    expect(rebaseOps(retitle, titled("Ours"), titled("Theirs"))).toEqual({ ok: false, ids: ["infra"] });
+  });
+
+  it("refuses a field the edit removes when the other writer changed it", () => {
+    const untitle: PatchOp[] = [{ id: "infra", attrs: { title: null } }];
+    expect(rebaseOps(untitle, titled("Ours"), titled("Theirs"))).toEqual({ ok: false, ids: ["infra"] });
+  });
+
+  it("sends it when they changed another field, or the body, or set the same value", () => {
+    const moved = titled("Ours").replace("x=0", "x=80");
+    expect(rebaseOps(retitle, titled("Ours"), moved)).toEqual({ ok: true, ops: retitle });
+    expect(rebaseOps(retitle, titled("Ours"), titled("Ours", THEIRS))).toEqual({ ok: true, ops: retitle });
+    expect(rebaseOps(retitle, titled("Ours"), titled("Mine"))).toEqual({ ok: true, ops: retitle });
+  });
+
+  it("writes the person's value over theirs when they chose to keep it, and keeps their other changes", () => {
+    const onto = titled("Theirs", THEIRS);
+    const rebased = rebaseOps(retitle, titled("Ours"), onto, true);
+    expect(rebased).toEqual({ ok: true, ops: retitle });
+    const done = applyPatch(onto, retitle);
+    expect(done.ok && done.text).toContain("{#infra x=0 y=0 title=Mine}");
+    expect(done.ok && bodyOf(done.text.replace(" title=Mine", ""))).toBe(THEIRS);
   });
 });
 
@@ -132,6 +182,12 @@ describe("mergeBody", () => {
     expect(mergeBody("a\nb", "a\nx\nb", "a\ny\nb")).toBeNull();
     /* An insertion strictly inside a range the other side replaced. */
     expect(mergeBody("a\nb\nc\nd", "a\nB\nd", "a\nb\nx\nc\nd")).toBeNull();
+  });
+
+  it("takes the edit's side where the two overlap when asked to, and the other writer's elsewhere (#846)", () => {
+    expect(mergeBody("a\nb\nc", "a\nB\nc", "a\nb2\nc", true)).toBe("a\nB\nc");
+    expect(mergeBody("a\nb\nc", "a\nB\nc", "a\nb2\nc\nd", true)).toBe("a\nB\nc\nd");
+    expect(mergeBody("a\nb", "a\nx\nb", "a\ny\nb", true)).toBe("a\nx\nb");
   });
 
   it("deletes line by line, so a line put between two deleted ones stays, and one deleted twice goes once", () => {

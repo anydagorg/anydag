@@ -71,13 +71,19 @@ describe("a place", () => {
     expect(kindOf("table=t&tab=x")).toBe("table");
     expect(kindOf("file=a.pdf")).toBe("file");
     expect(kindOf("tasks=1&project=p")).toBe("tasks");
+    expect(kindOf("tasks=week")).toBe("tasks");
+    expect(kindOf("tasks=inbox")).toBe("tasks");
+    expect(kindOf("tasks=inbox&note=x")).toBe("tasks");
     expect(kindOf("calendar=week")).toBe("calendar");
     expect(kindOf("graph=1")).toBe("graph");
     expect(kindOf("quizzes=1&run=mistakes")).toBe("quizzes");
     expect(kindOf("trash=1")).toBe("trash");
     expect(kindOf("chat=new")).toBe("assistant");
+    expect(kindOf("search=export")).toBe("search");
+    expect(kindOf("search=")).toBe("search");
     /* A listing page wins over a file, as `App` reads it. */
     expect(kindOf("tasks=1&note=x")).toBe("tasks");
+    expect(kindOf("search=x&note=y")).toBe("search");
   });
 
   it("names its file", () => {
@@ -89,8 +95,16 @@ describe("a place", () => {
   it("is one tab per document or page, and Home is never shared", () => {
     expect(identity("board=plan&page=p2")).toBe(identity("board=plan"));
     expect(identity("calendar=week&date=2026-01-01")).toBe(identity("calendar=1"));
+    expect(identity("tasks=1")).toBe("tasks:all");
+    expect(identity("tasks=week")).toBe("tasks:week");
+    /* Projects is a place of the module like the others (#728). */
+    expect(identity("tasks=projects")).toBe("tasks:projects");
     expect(identity("graph=1")).not.toBeNull();
     expect(identity("graph=1")).not.toBe(identity("calendar=1"));
+    expect(identity("search=export")).toBe("search");
+    expect(identity("search=other")).toBe(identity("search=export"));
+    expect(identity("tasks=inbox")).toBe("tasks:inbox");
+    expect(identity("tasks=inbox")).not.toBe(identity("tasks=1"));
     expect(identity("")).toBeNull();
     expect(identity("note=plan")).not.toBe(identity("board=plan"));
   });
@@ -98,8 +112,14 @@ describe("a place", () => {
   it("is called by the file's title, else the last part of its name, or the page's name", () => {
     expect(tabLabel("note=work%2Fideas", {})).toBe("ideas");
     expect(tabLabel("note=work%2Fideas", { "work/ideas": "Ideas for Q3" })).toBe("Ideas for Q3");
+    expect(tabLabel("tasks=1", {})).toBe("All tasks");
+    expect(tabLabel("tasks=week", {})).toBe("This week");
     expect(tabLabel("calendar=1", {})).toBe("Calendar");
+    expect(tabLabel("tasks=inbox", {})).toBe("Inbox");
     expect(tabLabel("graph=1", {})).toBe("Graph");
+    expect(tabLabel("tasks=projects", {})).toBe("Projects");
+    expect(tabLabel("search=export", {})).toBe("Search: export");
+    expect(tabLabel("search=", {})).toBe("Search");
     expect(tabLabel("", {})).toBe("Home");
   });
 });

@@ -1,0 +1,6 @@
+{
+  "about": "A sub-task of a task made a project becomes the project's task: its `parent:` goes, its `project:` names the project, and a milestone of another project goes with that project (#721).",
+  "adopt": {
+    "project": "Interview customers"
+  }
+}

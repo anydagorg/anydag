@@ -16,6 +16,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * board behind it, and that a tab's Reset puts back what that tab shows and nothing else.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---
@@ -59,9 +62,9 @@ async function saved(page: Page, act: () => Promise<void>): Promise<{ name: stri
   return { name: dl.suggestedFilename(), bytes: fs.readFileSync(p!) };
 }
 
-test("the gear and ctrl+, both open it, and Escape closes it without clearing the selection", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("the gear and ctrl+, both open it, and Escape closes it without clearing the selection", {
+  tag: ["@smoke", "@J-SETTINGS"],
+}, async ({ page }) => {
   await open(page);
 
   await openSettings(page);
@@ -171,6 +174,15 @@ test("the vault's links switch is on by default, and is the vault's preference",
   expect(kept[0]![1]).toBe("0");
 });
 
+test("Appearance offers the four themes, each by the name a person knows it by", async ({ page }) => {
+  await open(page);
+  await openSettings(page, "appearance");
+  const theme = page.locator("[data-dag-setting-theme]");
+  await expect(theme.locator("option")).toHaveText(["Neutral", "Neutral Dark", "Light", "Dark"]);
+  await expect(theme.locator("option")).toHaveCount(4);
+  await expect(theme).toHaveValue("paper");
+});
+
 test("a tab's reset puts back what that tab shows, and nothing on another tab", async ({ page }) => {
   await open(page);
   await openSettings(page, "export");
@@ -265,7 +277,7 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await open(page);
   await page.keyboard.press("Control+Comma");
   await expect(dialog(page)).toBeVisible();
-  const selected = page.locator('[data-dag-settings] [role="tab"][aria-selected="true"]');
+  const selected = page.locator('[data-dag-settings-tab-button][aria-selected="true"]');
   /* Nothing remembered in a fresh browser: the first tab, with the focus on it. */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "appearance");
   await expect(selected).toBeFocused();
@@ -281,26 +293,35 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "quizzes");
   await expect(page.locator('[data-dag-settings-pane="quizzes"] [data-dag-setting-graduate]')).toBeVisible();
   await page.keyboard.press("ArrowDown");
+  /* The keyboard shortcuts are the person's, and the last of theirs (#678). */
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "shortcuts");
+  await expect(page.locator('[data-dag-settings-pane="shortcuts"] .dag-shortcuts__grid')).toBeVisible();
+  await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "providers");
+  await page.keyboard.press("ArrowDown");
+  /* The other calendars, this machine's too (#738). */
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "calendars");
+  await expect(page.locator('[data-dag-settings-pane="calendars"] [data-dag-calendars-address]')).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "privacy");
+  await page.keyboard.press("ArrowDown");
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "about");
+  await expect(page.locator('[data-dag-settings-pane="about"] [data-dag-setting-version]')).toBeVisible();
   await page.keyboard.press("ArrowDown");
   /* Out of This computer and into This vault, as though the heading were not there. */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "vault-general");
   await expect(selected).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "vault-files");
-  /* The vault's remaining tabs, then This board, then the foot: one walk in drawn order. */
-  await page.locator('[data-dag-settings-tab-button="agent-access"]').click();
-  await page.keyboard.press("ArrowDown");
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "board-layout");
-  await expect(page.locator('[data-dag-settings-pane="board-layout"] [data-dag-board-flow-width]')).toBeVisible();
+  /* A board's layout is not a tab (#670): it is a property of the board, in its Details. */
+  await expect(page.locator('[data-dag-settings-tab-button="board-layout"]')).toHaveCount(0);
+  /* This vault is the last group, and the walk wraps from its last tab to the first of all. */
   await page.keyboard.press("End");
-  /* The reference pages are tabs too, walked after the last group. */
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "about");
-  await expect(page.locator('[data-dag-settings-pane="about"] [data-dag-setting-version]')).toBeVisible();
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "agent-access");
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "appearance");
   await page.keyboard.press("ArrowUp");
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "about");
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "agent-access");
 
   await page.locator('[data-dag-settings-tab-button="ai"]').click();
   await page.keyboard.press("Escape");
@@ -324,17 +345,17 @@ test("every tab says which scope it belongs to, under a heading that says what i
     ["ai", "You"],
     ["calendar", "You"],
     ["quizzes", "You"],
+    ["shortcuts", "You"],
     ["providers", "This computer"],
+    ["calendars", "This computer"],
+    ["privacy", "This computer"],
+    ["about", "This computer"],
     ["vault-general", "This vault"],
     ["vault-files", "This vault"],
     ["tags", "This vault"],
     ["export", "This vault"],
     ["sync", "This vault"],
     ["agent-access", "This vault"],
-    ["board-layout", "This board"],
-    ["privacy", "This computer"],
-    ["shortcuts", "You"],
-    ["about", "This computer"],
   ];
   for (const [tab, scope] of scopes) {
     await settingsTab(page, tab);
@@ -347,10 +368,12 @@ test("every tab says which scope it belongs to, under a heading that says what i
   await expect(page.locator('[data-dag-settings-group="vault"] .dag-settings-modal__note')).toContainText(
     "Another vault has its own.",
   );
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__heading')).toHaveText("This board");
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__note')).toContainText(
-    "Saved in this board's file. Another board has its own.",
-  );
+  /* Three groups, and every tab is in one: nothing is left at the foot (#678). */
+  await expect(page.locator("[data-dag-settings-group]")).toHaveCount(3);
+  await expect(page.locator("[data-dag-settings-tab-button]")).toHaveCount(scopes.length);
+  await expect(page.locator("[data-dag-settings-group] [data-dag-settings-tab-button]")).toHaveCount(scopes.length);
+  /* No group for one document's properties (#670, decision 2.3): a board's are in its Details. */
+  await expect(page.locator('[data-dag-settings-group="board"]')).toHaveCount(0);
 });
 
 test("a press outside it, the close button and ctrl+, close it, and Tab stays inside", async ({ page }) => {
@@ -585,6 +608,8 @@ test("its elevation is a soft shadow on paper and a dark one on paper-dark", asy
 });
 
 test("the AI tab wears the prompt card's look in every theme", async ({ page }) => {
+  /* Four themes now, each a page load and a panel: the default 30 s is a coin toss here. */
+  test.setTimeout(60_000);
   /* Both lists are fixed so the picture is the tab's look and not this machine's sign-ins: Claude
      Code ready for the diagrams, and the Assistant on the same. */
   const llm = providerList();
@@ -607,7 +632,7 @@ test("the AI tab wears the prompt card's look in every theme", async ({ page }) 
       }),
     }),
   );
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     await open(page, `&theme=${theme}`);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await openSettings(page, "ai");
@@ -714,10 +739,17 @@ test("in the app, a key is saved in its own row and tested with one short call",
   /* OpenAI-compatible is the one keyed row left: it takes a key, an address and a model, and
      refuses an address that is not http(s). */
   const custom = page.locator('[data-dag-provider="custom"]');
+  const address = custom.locator("input[data-dag-provider-base-url]");
   await custom.locator('[data-dag-setting-key="ANYDAG_LLM_API_KEY"] input').fill("sk-test");
-  await custom.locator("input[data-dag-provider-base-url]").fill("ftp://nope");
+  await address.fill("ftp://nope");
+  /* Refused under the field, and the field says why to a screen reader. */
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  const ids = (await address.getAttribute("aria-describedby"))?.split(/\s+/) ?? [];
+  const why = ids.at(-1);
+  if (!why) throw new Error("the refused field is not described by its reason");
+  await expect(page.locator(`[id="${why}"]`)).toHaveText("The address starts with http:// or https://.");
   await expect(custom.locator("[data-dag-provider-save]")).toBeDisabled();
-  await custom.locator("input[data-dag-provider-base-url]").fill("http://localhost:11434/v1");
+  await address.fill("http://localhost:11434/v1");
   await custom.locator("input[data-dag-provider-model]").fill("qwen3:32b");
   saved = true;
   await custom.locator("[data-dag-provider-save]").click();

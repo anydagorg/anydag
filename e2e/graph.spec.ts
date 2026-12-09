@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { openDisplay, shutDisplay } from "./header";
 
 /**
  * The Graph page (#459): it settles and then **nothing runs** — no frame at rest, no worker and no
@@ -107,19 +108,34 @@ const counts = (page: Page) =>
 
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { __dagGraph: { frames: number } }).__dagGraph.frames);
 
-/** The page's chunk and the graph's answer have come: the first visit compiles both on a cold dev server. */
+/**
+ * The page's chunk and the graph's answer have come: the first visit compiles both on a cold dev server.
+ * The counts are at the head of the corner's Display card (#1150), opened to read them and shut again.
+ */
 async function opened(page: Page, files: string): Promise<void> {
+  await expect(page.locator("[data-dag-graph-display]")).toBeVisible({ timeout: 30_000 });
+  await openDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
   await expect(page.locator("[data-dag-graph-counts]")).toContainText(files, { timeout: 30_000 });
+  await shutDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
 }
 
 async function atRest(page: Page): Promise<void> {
   await expect(page.locator('[data-dag-graph="rest"]')).toBeVisible({ timeout: 30_000 });
 }
 
-test("settles and then draws nothing; a file found by name opens on a press, and Back returns", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("settles and then draws nothing; a file found by name opens on a press, and Back returns", {
+  tag: ["@smoke", "@J-GRAPH"],
+}, async ({ page }) => {
   const ws = await vault(page);
+  /* The graph is a reading of the vault: every file in it is what it was when the page is done. */
+  const folderOf = path.join(parents[0]!, `graph${id}`);
+  const filesOf = () =>
+    fs
+      .readdirSync(folderOf)
+      .filter((f) => f.endsWith(".md"))
+      .sort()
+      .map((f) => [f, fs.readFileSync(path.join(folderOf, f), "utf8")]);
+  const before = filesOf();
   await probe(page);
   await page.goto(`/?graph=1&vault=${ws}`);
   await opened(page, "9 of 9 files");
@@ -131,7 +147,9 @@ test("settles and then draws nothing; a file found by name opens on a press, and
   await page.waitForTimeout(1_000);
   expect(await frames(page)).toBe(still);
 
-  /* Find a file by name: it is listed, lit and centred. */
+  /* Find a file by name, at the head of Display's card, opened by `/`: it is listed, lit and centred. */
+  await page.keyboard.press("/");
+  await expect(page.locator("[data-dag-graph-find-field]")).toBeFocused();
   await page.locator("[data-dag-graph-find-field]").fill("lighth");
   await expect(page.locator("[data-dag-graph-match]")).toHaveText(["Lighthouse"]);
   await atRest(page);
@@ -153,24 +171,33 @@ test("settles and then draws nothing; a file found by name opens on a press, and
   await opened(page, "9 of 9 files");
   await atRest(page);
   expect(await counts(page)).toEqual({ workers: 1, contexts: 1 });
+  expect(filesOf()).toEqual(before);
 });
 
-test("the panel colours by a field, filters by its legend, and a chip takes a filter off", async ({ page }) => {
+test("Display marks by a field, filters by its legend, and a chip takes a filter off", async ({ page }) => {
   const ws = await vault(page);
   await page.goto(`/?graph=1&vault=${ws}`);
   await opened(page, "9 of 9 files");
-  const shown = page.locator("[data-dag-graph-counts]");
+  /* What was the floating panel is Display's card (#668), the corner's one button since #1150, the
+     counts at its head. */
+  const shown = page.locator('[data-dag-corner="menu"] [data-dag-graph-counts]');
+  const display = page.locator("[data-dag-graph-display]");
+  await expect(display).toHaveAccessibleName("Display");
+  await openDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
 
   await page.locator("[data-dag-graph-colour-by]").selectOption({ label: "Tag" });
   await expect(page.locator('[data-dag-graph-value="sea"]')).toBeVisible();
   await page.locator('[data-dag-graph-value="sea"] [data-dag-graph-only]').click();
   await expect(shown).toContainText("4 of 9 files");
   await expect(page.locator('[data-dag-graph-value="shore"] [data-dag-graph-toggle]')).toHaveAttribute("aria-pressed", "false");
+  /* The card is out of sight once shut, so its button says a filter is on — as a number. */
+  await expect(display).toHaveAccessibleName("Display, 1 on");
 
-  /* Coloured by something else, the filter is a chip, and the chip takes it off. */
+  /* Marked by something else, the filter is a chip, and the chip takes it off. */
   await page.locator("[data-dag-graph-colour-by]").selectOption({ label: "Kind" });
   await page.locator('[data-dag-graph-chip="tag"]').click();
   await expect(shown).toContainText("9 of 9 files");
+  await expect(display).toHaveAccessibleName("Display");
 
   /* Files with no links go and come back. */
   await page.locator("[data-dag-graph-orphans]").click();

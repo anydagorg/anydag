@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { eventOf, withEvent } from "@/note/event";
 import { joinNote, splitNote } from "@/note/format";
 import { load, type NoteBlock, saved, settle } from "@/note/markdown";
-import { projectOf, withProject } from "@/note/project";
+import { joinOf, projectOf, withJoin, withProject } from "@/note/project";
 import { noteSchema } from "@/note/schema";
 import { tagsOf, withTags } from "@/note/tags";
 import { taskFactsOf, taskOf, withTask } from "@/note/task";
@@ -164,13 +164,17 @@ describe("a note that starts with a byte-order mark and frontmatter", () => {
     expect(await edit(two, 0)).toBe(`${BOM}---\ntitle: Second bom\ntags: [y]\n---\nFirst body. X\n\nSecond body.\n`);
   });
 
-  const task = `${BOM}---\ntitle: Ship it\nstatus: todo\nproject: active\nstart: 2026-11-20\ntags: [work]\nid: abcdefghjk\n---\n- [x] one\n- [ ] two\n`;
+  const task = `${BOM}---\ntitle: Ship it\nkind: task\nstate: todo\nproject: active\nstart: 2026-11-20\ntags: [work]\nid: abcdefghjk\n---\n- [x] one\n- [ ] two\n`;
 
   it("is read for what it says: a task, a project, an event, tags, a title, an id", () => {
-    expect(taskOf(task)?.status).toBe("todo");
-    expect(projectOf(task)?.status).toBe("active");
-    /* A note with a `status:` is a task, never an event: the event is read off one without it. */
-    expect(eventOf(task.replace("status: todo\n", ""))?.start).toBe("2026-11-20");
+    expect(taskOf(task)?.state).toBe("todo");
+    /* `project:` on a task is the project it is in (#719); a project is a note that says so. */
+    expect(joinOf(task)).toEqual({ project: "active" });
+    expect(projectOf(task)).toBeUndefined();
+    expect(projectOf(task.replace("kind: task", "kind: project"))?.state).toBe("planned");
+    /* A task is never an event: the event is read off the same note made a note again. */
+    expect(eventOf(task)).toBeUndefined();
+    expect(eventOf(task.replace("kind: task\n", ""))?.start).toBe("2026-11-20");
     expect(tagsOf(task)).toEqual(["work"]);
     expect(titleOf(task)).toBe("Ship it");
     expect(frontId(task)).toBe("abcdefghjk");
@@ -178,8 +182,9 @@ describe("a note that starts with a byte-order mark and frontmatter", () => {
   });
 
   it("is written one line at a time, the mark kept first and once", () => {
-    expect(withTask(task, { status: "done" })).toBe(task.replace("status: todo", "status: done"));
-    expect(withProject(task, { project: "paused" })).toBe(task.replace("project: active", "project: paused"));
+    expect(withTask(task, { state: "done" })).toBe(task.replace("state: todo", "state: done"));
+    expect(withJoin(task, { project: "paused" })).toBe(task.replace("project: active", "project: paused"));
+    expect(withProject(task, { kind: "project" })).toBe(task.replace("kind: task", "kind: project"));
     expect(withEvent(task, { start: "2026-11-21" })).toBe(task.replace("start: 2026-11-20", "start: 2026-11-21"));
     expect(withTags(task, { add: ["home"] })).toBe(task.replace("tags: [work]", "tags: [work, home]"));
     expect(withTitle(task, "Shipped", "note")).toBe(task.replace("title: Ship it", "title: Shipped"));
@@ -189,12 +194,12 @@ describe("a note that starts with a byte-order mark and frontmatter", () => {
 
   it("grows behind the mark, not in front of it, on a note that had none", () => {
     const bare = `${BOM}Body.\n`;
-    expect(withTask(bare, { status: "todo" })).toBe(`${BOM}---\nstatus: todo\n---\nBody.\n`);
+    expect(withTask(bare, { kind: "task" })).toBe(`${BOM}---\nkind: task\n---\nBody.\n`);
     expect(withTags(bare, { add: ["a"] })).toBe(`${BOM}---\ntags: [a]\n---\nBody.\n`);
     expect(withTitle(bare, "Named", "note")).toBe(`${BOM}---\ntitle: Named\n---\nBody.\n`);
     expect(withId(bare, "abcdefghjk")).toBe(`${BOM}---\nid: abcdefghjk\n---\nBody.\n`);
     /* And the frontmatter the page holds for such a note — the mark alone — grows the same way. */
-    expect(withTask(splitNote(bare).front, { status: "todo" })).toBe(`${BOM}---\nstatus: todo\n---\n`);
+    expect(withTask(splitNote(bare).front, { kind: "task" })).toBe(`${BOM}---\nkind: task\n---\n`);
   });
 
   it("takes the whole block away, and keeps the mark, when the last key goes", () => {

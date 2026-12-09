@@ -1,0 +1,18 @@
+{
+  "about": "A task is never an event; its `start:` is the task's.",
+  "bom": false,
+  "frontmatter": "kind: task\nstate: todo\nstart: 2026-10-12",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "todo",
+    "start": "2026-10-12"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

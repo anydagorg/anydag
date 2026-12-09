@@ -1,0 +1,56 @@
+{
+  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, the file's final line break not included (#645). It is reported `WB_OPEN_FENCE` (#644).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "closed",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "arch",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ]
+      ],
+      "body": "service s \"S\"\nservice t \"T\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 5,
+      "code": "WB_OPEN_FENCE",
+      "severity": "warning"
+    }
+  ]
+}

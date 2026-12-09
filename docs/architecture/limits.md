@@ -83,7 +83,7 @@ ended answers a warm `/index` in 0.16–0.33 s, parsing nothing whose stamp or s
 1.3 s at 1k, 4 s at 10k, 20 s at 50k (`vault.*.search.after-idle`); since, it is a lookup in the file,
 19 ms at 1k and 0.5 s at 50k. It is not a leak — 30 more rounds of list, index and search
 on 10k files hold it flat, and 100 change feeds opened and dropped add 4 MB. The page's own heap is
-13 MB on a note and 22–100 MB on a board; the search card's index is the page's biggest cost (#282).
+13 MB on a note and 22–100 MB on a board; the search card's index was the page's biggest cost (#282); the page holds none of it now (#677).
 
 ### CPU
 
@@ -111,11 +111,43 @@ are read, parsed and their links resolved again (`search.md`, `server.md`).
 | server spawn to listening, vault opened | 164 ms | 168 ms | 167 ms |
 | `/__board/list` cold · warm | 168 · 25 ms | 1.1 s · 232 ms | 5.2 s · 1.1 s |
 | … warm since #280 | 3–4 ms | 12–37 ms | 24–63 ms |
+| … the first of a server started again on the same home (`restart.list`), before · since #656 | — | 1.5–1.7 s · 0.35–0.40 s | 6.6–7.4 s · 1.5–1.9 s |
 | `/__board/index` cold · warm | 1.4 s · 57 ms | 11.0 s · 540 ms | 53.0 s · 2.9 s |
 | … warm since #280 · after 200 external writes | 2–3 ms · 0.3–0.8 s | 14–16 ms · 0.33–0.35 s | 36–82 ms · 0.48–0.59 s |
+| … cold since #657, before → after (another machine, below) | too small to farm | 16.5 s → 6.5 s | 97.4 s → 29.2 s |
 | `/__board/search` cold · warm | 2.3 s · 53 ms | 22.6 s · 513 ms | 113 s · 2.8 s |
 | a note opened in the page, to `data-dag-ready` | 0.7 s | 1.1 s | 3.4 s |
-| the search card's first match · next query | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
+| the search card's first match · next query (before #677) | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
+
+### A cold read over several processes (#657)
+
+A cold `/__board/index` is parsing, nine tenths of it, and it ran on one core: the grammar's worker
+now hands the texts to helper processes and keeps the rest — reading, hashing, `parse.sqlite`, the
+answer's order — itself (`search.md`). Measured on 2026-12-03 with a probe that starts the built
+server on a fresh home (the vault listed into it beforehand, so every id is the same), asks
+`/__board/list`, then times `/__board/index` with `/api/health` asked beside it and the RSS of the
+server and every process under it read from `/proc` every 250 ms; an Intel i7-6700, **4 cores and 8
+threads**, on the bench's generated vaults on tmpfs. Before is the build without the helpers.
+
+| | 10k files (3 runs each) | 50k files (1 run each) |
+|---|---|---|
+| cold `/index`, before | 16.4 · 16.5 s | 97.4 s |
+| … 4 helpers (the default here) | 6.4 · 6.5 · 6.7 s | 29.2 s |
+| … 6 helpers | 5.8–7.2 s | 26.1 s |
+| slowest `/api/health` while it ran, before · 4 helpers | 14–24 · 36–52 ms | 57 · 54 ms |
+| the server and its children at the most while it ran, before · 4 · 6 helpers | 0.48–0.51 · 1.18–1.21 · 1.52 GB | 0.71 · 1.53 · 1.92 GB |
+| the server alone 20 s after, before · 4 helpers | 183 · 176–181 MB | 357 · 360 MB (8 s after) |
+| cold `/corpus`, before · 4 helpers | 34.3 · 16.0 s | — |
+
+**Why four, and not one fewer than the cores.** Four cores with two threads each run two helpers on
+a core at about 60% each, and the turbo comes down as more cores wake: the four helpers spent 30 s of
+CPU on what one process parses in 17.5, and six bought 10% more speed for 400 MB more at 50k. Each
+helper is about 200 MB while it parses — its own heap, the grammar's garbage — so the cap is the
+memory bound: `vault.<n>.index.cold.rss` reports it, and every helper has ended by the time the
+answer is out. The worker is idle two thirds of the time while helpers parse, so more cores than four
+would still pay; `ANYDAG_GRAMMAR_WORKERS` sets the number. The answers are the same bytes:
+`/index`, `/corpus` and a search, compared with one process and with four on 10k files, and `/index`
+on 50k.
 
 ### Editing (#527)
 
@@ -186,7 +218,7 @@ because the bench asks `/index` and the search right after the burst. The backgr
 for `/index` to go quiet, so the search reads the 200 texts itself; `.quiet` is the same burst
 with the background read let finish.
 
-**Two lists that drew every row** (#267), measured with `node scripts/bench.mjs --only vault,page`,
+**Two lists that drew every row** (#267; the search card's virtual list was the first, and it went with the dialog in #677), measured with `node scripts/bench.mjs --only vault,page`,
 develop (`301f71b`) and the change on the same machine, one after the other:
 
 | `page.*` | 1k | 10k | 50k |
@@ -197,9 +229,50 @@ develop (`301f71b`) and the change on the same machine, one after the other:
 | `tasks.dom`: elements in the page | 2,285 → 2,285 | 15,511 → 2,119 | 72,615 → 2,127 |
 | `rss.renderer.search` | 235 → 217 MB | 486 → 244 MB | 306 → 267 MB |
 
-With nothing typed the search card lists every name in the vault, and the Tasks page every open
-task; both draw the rows in view and a margin now (`sidebar.md`, `tasks-projects-calendar.md`). The
+With nothing typed the search card listed every name in the vault, and the Tasks page every open
+task; both drew the rows in view and a margin now (`sidebar.md`, `tasks-projects-calendar.md`). The
 Tasks page draws every row of a list of up to 100, so at 1k it is unchanged.
+
+### Find and run (#676)
+
+The field matches names in the page and asks the server only for passages (*Find and run* in
+`search.md`), so a key is never held up by the vault's size. Measured with `node scripts/bench.mjs
+--only page --sizes 10000` on an 8-thread laptop, the sidebar's *Search* pressed with a note open,
+then `note 12` and `ledger` typed at 40 ms a key:
+
+| `page.10000.find.*` | |
+|---|---|
+| `open` (the field up, the caret in it) | 60 ms |
+| `names` (`note 12` typed to the first file named; 280 ms of it is the typing) | 441 ms |
+| `passage` (`ledger` typed to the first passage, the server's) | 513 ms |
+| `longest-task` (the longest main-thread task while both were typed) | none over 50 ms |
+| `blocking` (main-thread time over 50 ms, summed) | 0 ms |
+
+The names are folded once per listing (10 ms for 10,000), and matching them is 4 ms a key on
+average — most of it the sort when one letter matches every name — against the deferred copy of the
+field, so even that is never between a key and its letter (`test/find-run.test.ts` bounds it,
+loosely, at 50).
+
+### What a range holds (#740)
+
+`GET /__board/calendar` is worked out from the listing the server keeps (`Vault.tree()`), never by
+reading the files (*What a range holds* in `tasks-projects-calendar.md`). Measured with `node
+scripts/bench.mjs --only calendar --sizes 1000,10000,50000` on a 12-thread laptop shared with other
+work: the bench's vault with its `status: todo` notes made tasks (a third picked for a day, a third
+planned for a week), one event for every 50 files (a tenth repeating weekly) and one project for
+every 1,000 with three milestones; June 2026 asked after the first listing.
+
+| `calendar.<n>.*` | 1k | 10k | 50k |
+|---|---|---|---|
+| tasks · events · projects | 40 · 20 · 1 | 407 · 200 · 10 | 1,992 · 1,000 · 50 |
+| `month` (the first, after the listing; `/api/health` waits as long) | 24 ms | 37 ms | 64 ms |
+| `month.warm` | 5 ms | 9 ms | 46 ms (0.16 MB) |
+| `week.warm` (with its side and next week) | 5 ms | 17 ms | 59 ms |
+
+Two things keep it there: a note's created date and an event's days as written are compared with the
+range as strings first, and only those within a day of it are read in the zone (`Intl`, the cost of
+a month: 229 ms at 50k before); and a series is placed through `occurrences()`, which jumps to the
+range. What is left is one pass over the index and a week plan for each of the month's weeks.
 
 ### Startup
 
@@ -223,13 +296,34 @@ The window is the same at every size, and since #283 so is the board. Each launc
 server, and its first `/__board/list` walks the whole vault — 5.2 s on 50k files. **Before #283 it did
 so on the server's one thread**: every request waited, `/api/health` and the board's own `/__board/get`
 4–5.7 s against 3 ms and 1 ms alone, and the second launch was barely faster because nothing of the
-walk survives the process. Now the walk and the frontmatter reads are on a worker and the index is
+walk survived the process. Now the walk and the frontmatter reads are on a worker and the index is
 reconciled in 8 ms slices (`server.md`), and while the cold listing runs the slowest `/api/health` is
 17 ms and the slowest `/__board/get` 37 ms on 50k files (`desktop.startup.*.list.*`, asked back to
 back for as long as it runs — over 10,000 of each). The listing itself takes as long as it did; the
-sidebar fills in when it arrives. In a browser on `anydag serve` the first page load, chunks and fonts
+sidebar fills in when it arrives. **Since #656 the walk's frontmatter survives the process**: the
+listing's worker keeps each text's front in `<home>/fronts.sqlite` against the stamp it was read at, so
+the first listing of a server started again on the same home stats every file and reads none that did
+not move. On 50k files that first listing went from 6.6–7.4 s to 1.5–1.9 s and on 10k from 1.5–1.7 s to
+0.35–0.40 s (three runs each of a probe that lists on a fresh home, stops the server, starts it again on
+that home and times its first `/__board/list`; the same answer's bytes both times; load average 1 to
+11 on 8 cores while it ran). What is left at 50k is about 0.6 s on the worker — the walk 0.14 s, the
+stored fronts read 0.1 s, a stat of every file 0.36 s — and the rest on the server's thread: the parts
+brought over, the index reconciled and the 8.5 MB answer written, which a walk on a warm process costs
+too. Writing the rows costs a cold listing about 0.13 s at 50k (one transaction, 6 MB of file), and the
+server's peak memory 5–10 MB; the restarted server's peak is 50–80 MB lower, since it parses no YAML.
+In a browser on `anydag serve` the first page load, chunks and fonts
 included, is 0.54 s (`board.empty.first`), and the server is listening 165 ms after it is spawned at
 every vault size.
+
+Most of that cold listing was YAML, and most of the YAML was the same block parsed again: `frontOf`
+(`server/listing.ts`) asked the id, the title, the task, the project, the event and the tags in turn,
+and each found the frontmatter and parsed it itself — five parses of every note. Since #655 the block
+is found and parsed once (`readFront` in `src/note/front.ts`, the same parse that decides whether it
+is a frontmatter at all) and each reader is handed it; `indexTexts` does the same for `/__board/index`.
+Measured in-process (`new Lister(root).list(…)` on the generated vaults, three runs alternated with the
+commit before): 10k files 1.22–1.25 s → 0.57–0.59 s, 50k files 5.5–6.1 s → 2.26–2.32 s, peak RSS
+205 MB → 197 MB; `frontOf` alone over the 10k vault's 9,898 texts 0.86–1.04 s → 0.18–0.29 s. What is
+left of the 50k listing is that one parse (about 1.3 s), the reads (0.5 s) and the stats (0.25 s).
 
 A document with no `id:` opened by name on an app home that has never listed the vault — a first
 launch, a deep link into an imported vault — had its id found by a walk on the server's thread: on
@@ -396,6 +490,38 @@ WebGL context is left, and the browser's CPU over 5 s is 0 %.
 `/__board/graph`'s first answer is the server's cold index of the vault (part 1): 2.1 s at 2,000
 files, 4.8 s at 5,000, and 14 s on the dense vault, whose 150,000 `[[wikilinks]]` are read from
 5,000 files. The page asks for it once and again only after a change.
+
+### The Rust core's listing (#640)
+
+The vault's walk and listing in Rust (`core.md`), against the same server built without it, on
+2026-12-03: `node scripts/bench.mjs --only vault --sizes <n>`, the build before with `--app`, one size
+at a time and the two sides one after the other, on an Intel i7-6700 (4 cores, 8 threads, 15 GB,
+tmpfs) that other work was loading. One run each, three at 10k (the median, and the range):
+
+| `vault.<n>.*` | 1k before · after | 10k before · after | 50k before · after |
+|---|---|---|---|
+| `list.cold` | 323 · 382 ms | 1568 (1454–2390) · 1348 (1338–1350) ms | 6650 · 6340 ms |
+| `list.warm` | 5.5 · 10.5 ms | 13.6 · 12.1 ms | 45.4 · 41.2 ms |
+| `restart.list` | 354 · 238 ms | 1430 (1415–1720) · 1289 (1260–1695) ms | 6900 · 6406 ms |
+| `index.cold` | 2980 · 3107 ms | 20538 (20503–32803) · 20190 (20179–21295) ms | 96805 · 95700 ms |
+| `server.rss.peak` | 202 · 203 MB | 329 (298–344) · 383 (367–387) MB | 614 · 626 MB |
+| `server.rss.rest` | 202 · 203 MB | 193 · 190 MB | 373 · 364 MB |
+
+**A cold listing is 5–14 % faster at 10k and 50k, not more** (at 1k one run a side is inside the
+noise, and the listing after a restart was the faster there): the core walks, stats and reads a 50k
+vault in 0.34 s, and what is left is `frontOf` reading each changed text's frontmatter in
+TypeScript, 5.4–9 s of it (*Where a cold listing's time goes* in `core.md`). In one process,
+`Lister.list` on a generated vault takes 1.20 s in TypeScript and 1.06 s through the core at 10k,
+and 5.8 s and 4.7 s at 50k. **A cold `/index` does not move**: it is the grammar's worker parsing
+every text, after the listing is done.
+
+**`server.rss.peak` at 10k is noise, not the core**, though it was higher in all three runs. It is
+the server's high-water mark over the whole group, and it is set while `/index` runs and the bench
+asks `/api/health` back to back, 60,000–75,000 times: the same probe over the bench's 10k vault, six
+runs a side taken in turn, peaked at 349–417 MB before and 347–414 MB after (medians 380 and 382).
+Without the health checks the peak is 300–301 MB before and 307–308 MB after. The listing on its
+own adds 3–7 MB to the server at 10k: 1.5 MB is the binding loaded, the rest the core's threads and
+its stamps.
 
 ### Not measured
 

@@ -30,7 +30,7 @@ Install [**gitleaks**](https://github.com/gitleaks/gitleaks#installing) too (`pa
 a secret. Without it the hook only warns, and CI refuses the push instead.
 
 ```bash
-git clone https://github.com/mouhcineToumi/anydag.git
+git clone https://github.com/anydagorg/anydag.git
 cd anydag
 git switch develop
 npm ci          # installs dependencies and the git hooks
@@ -60,11 +60,11 @@ into, and it saves you from most of them.
 
 ## Where to start
 
-- Issues labelled [`good first issue`](https://github.com/mouhcineToumi/anydag/labels/good%20first%20issue)
-  are small and well defined; [`help wanted`](https://github.com/mouhcineToumi/anydag/labels/help%20wanted)
+- Issues labelled [`good first issue`](https://github.com/anydagorg/anydag/labels/good%20first%20issue)
+  are small and well defined; [`help wanted`](https://github.com/anydagorg/anydag/labels/help%20wanted)
   are open to anyone. Both labels go on issues that are already `status: ready`.
 - Questions and half-formed ideas belong in
-  [Discussions](https://github.com/mouhcineToumi/anydag/discussions), not in issues.
+  [Discussions](https://github.com/anydagorg/anydag/discussions), not in issues.
 - The grammar for every diagram type is in [`docs/dsl/`](docs/dsl/); the boards in
   `boards/local/reference/` show each one drawn.
 
@@ -107,9 +107,15 @@ they are finished. It has:
 - [ ] **For a bug:** steps to reproduce, what happened instead, the AnyDag **version** (Settings →
       About), and your **OS** — plus whether it is the desktop app or `anydag serve`, and a board,
       note or screenshot if that shows it. At triage the maintainer adds `escaped` when the version is
-      a stable release, and `regression` when the report says it worked before.
+      a stable release, and `regression` when the report says it worked before. It names the
+      **journey** it was found in (`J-…`, [`qa/workflows.md`](qa/workflows.md)).
 - [ ] **For a feature:** the **scope**, and explicitly **what is out of scope**, so a PR knows where
-      to stop.
+      to stop. And, held to [the bar](qa/README.md#the-bar):
+  - the **journey** it changes (`J-…`), or the new journey it adds, and the **promises** it touches
+    (`P…`, [`qa/promises.md`](qa/promises.md));
+  - the **state machine rows** it adds or changes, *including the empty cells* — what happens on a
+    double click, a switch of file, a refusal, a lock ([`qa/state-machines.md`](qa/state-machines.md));
+  - what each **failure state** shows (check B3), and which surfaces it touches (check B5).
 - [ ] **Acceptance criteria** — a short checklist a reviewer can tick.
 - [ ] **An `area:` label** (the maintainer sets it if you do not know).
 - [ ] **A `size:` label** — `S`, `M` or `L`: how much of a person's time the change takes, not how
@@ -231,6 +237,13 @@ Examples: `feat/231-table-csv-export`, `fix/142-note-title-focus`, `docs/contrib
 - [ ] The **title is a Conventional Commit** (see below).
 - [ ] **`npm run checks` is green**, and CI is green.
 - [ ] **Tests are added or updated**, including a regression test for a bug.
+- [ ] **The bar holds, or an exception is written.** The journey the issue names still clears the six
+      checks of [`qa/README.md`](qa/README.md#the-bar): a test for each new transition and its
+      `@smoke` spec still green (B1, B2); its failure-state rows (B3); its files round-trip (B4); for
+      chrome, the visual review's verdict posted on the PR (B5); the same through MCP (B6). A bug fix
+      turns its `it.fails` finding into a passing test, or adds one named after its journey. A check the
+      change cannot meet is written as an exception in the PR and in an open issue, as `qa/README.md`
+      says; the PR does not pass without it.
 - [ ] **Docs are updated:** the matching file in `docs/architecture/`, `docs/dsl/` for grammar, and
       `skills/anydag/` for anything an agent drawing on the canvas must know (`check:skill` holds the
       skill to the code). User-visible changes are described in the PR so they reach the release notes.
@@ -261,9 +274,9 @@ release note, so write it for someone reading a changelog.
 
 - **Only the maintainer can merge**, so every PR from someone else is merged after the
   maintainer has reviewed it (the code owner of everything, see [`.github/CODEOWNERS`](.github/CODEOWNERS)).
-  The maintainer's own PRs, and an outside one once reviewed, go through the **merge queue**:
-  labelled `queue`, each is brought up to date with `develop` in turn and lands when the required
-  checks pass on it, with no approval to wait for.
+  The maintainer's own PRs, and an outside one once reviewed, go through GitHub's **merge queue**
+  (`gh pr merge <n> --auto`): each is tested on top of `develop` and the PRs ahead of it, and lands
+  as a squash when the required checks pass there, with no approval to wait for.
 - The maintainer reviews in their own time. If you have heard nothing for a while, a polite nudge on the
   PR is welcome.
 - Review is about the code, never the person. Feedback is concrete and may ask for a smaller PR, a

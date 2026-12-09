@@ -1,0 +1,14 @@
+{
+  "about": "A new block in a CRLF board: the whole file is written LF (#649).",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "n"
+        },
+        "body": "x\ny"
+      }
+    }
+  ]
+}

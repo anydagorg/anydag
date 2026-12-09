@@ -1,0 +1,7 @@
+{
+  "about": "Taking an event's start out takes its `kind: event` line too; its place stays, unread.",
+  "event": {
+    "start": null,
+    "end": null
+  }
+}

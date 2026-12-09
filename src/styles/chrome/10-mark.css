@@ -44,7 +44,7 @@
  *
  * `--lockup-mark` deliberately does not carry the theme prefix. `check-theme.mjs` reads that
  * prefix literally and would demand a key in all three themes for how big somebody drew a logo,
- * which is the argument `--inspector-w` and `--canvas-x` already make. It reads *this comment*
+ * which is the argument `--sidepanel-w` and `--canvas-x` already make. It reads *this comment*
  * literally too: writing the prefixed spelling out, even to say it is wrong, failed the gate.
  */
 .dag-lockup {

@@ -8,6 +8,10 @@ then read the file for your area.
 The text records the defects that shaped the code. When you fix something that bit you, add it to
 the file for that area, not to a new place.
 
+What the files in a vault mean, as a contract for anyone who reads or writes them without this code,
+is not here: it is the file-format spec in [`spec/`](../../spec/README.md), held to the parsers by
+its conformance suite. A change here that makes a file read or write differently changes it too.
+
 ## Files
 
 | File | What it holds |
@@ -17,7 +21,7 @@ the file for that area, not to a new place.
 | [`things-that-will-bite.md`](things-that-will-bite.md) | The long list of traps found the hard way, each with the defect that found it. Read before touching the area it names. |
 | [`design-and-layout.md`](design-and-layout.md) | Design rules, the three ELK knobs and the six layouts that are not ELK's, what `data-dag-ready` means, and what was refused. |
 | [`notes.md`](notes.md) | The `.note.md` format, the block editor that never writes a byte, the two writers and the merge; TeX between dollars. |
-| [`tasks-projects-calendar.md`](tasks-projects-calendar.md) | A note with a `status:`, a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules. |
+| [`tasks-projects-calendar.md`](tasks-projects-calendar.md) | A note with `kind: task` (its number, seven states, who, its log), a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules. |
 | [`quizzes.md`](quizzes.md) | The `.quiz.md` format, the runner, Mistakes and the practice record. |
 | [`tables.md`](tables.md) | The `.table.md` format: tabs, typed cells, the smallest-span writers, sort and filter, CSV. |
 | [`attachments.md`](attachments.md) | Any file kept in the vault: ids, previews, what the server serves inline, the zip export. |
@@ -30,10 +34,10 @@ the file for that area, not to a new place.
 | [`links.md`](links.md) | Links between items, the rule for when a diagram has a header, and drawing a link with the pointer. |
 | [`free-canvas.md`](free-canvas.md) | `sketch`, `layout=fixed`, geometric shapes, the pen's stroke and pictures. |
 | [`charts.md`](charts.md) | The `chart` dialect: its model, scales, colour, and the pointer's relationship to it. |
-| [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier. |
+| [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier; the keys every page shares, F6 and Escape's order. |
 | [`settings.md`](settings.md) | Preferences, the Settings modal, and why a snapshot reads none of them. |
 | [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, rewriting an existing diagram, and flashcards for a quiz. |
-| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, the search dialog, folders, the page tabs and the document tabs. |
+| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, Search, folders, the page foot and the document tabs. |
 | [`icons.md`](icons.md) | Four vocabularies behind one `icon=` attribute, and where the art lives. |
 | [`editing.md`](editing.md) | Every gesture is a write to the board file: the table of gestures, the leader key, picking inside a diagram, the controls and text emphasis. |
 | [`editing-drag.md`](editing-drag.md) | What a drop means in each dialect, the controls the file needed, and converting a Mermaid paste. |
@@ -42,6 +46,7 @@ the file for that area, not to a new place.
 | [`groups-guides-tidy.md`](groups-guides-tidy.md) | `group=`, alignment and spacing guides, and the tidy arithmetic. |
 | [`diagnostics.md`](diagnostics.md) | Diagnostic codes and how they are earned; where a person reads what is wrong with a board. |
 | [`server.md`](server.md) | The one Node process, the token and `Host` gate, the store, and several vaults in one server. |
+| [`core.md`](core.md) | The Rust core: what `core/` owns and must not know, the napi binding, `ANYDAG_CORE` and the fallback, and the order of the slices. |
 | [`desktop.md`](desktop.md) | The Electron shell: the server child, the scheme, the token, signing, and the shim. |
 | [`sync.md`](sync.md) | The end-to-end-encrypted sync client and its server half (`api/`), and the convergence harness. |
 | [`assistant.md`](assistant.md) | The chat about the vault, run on the person's own Claude Code, OpenCode or Codex. |
@@ -51,6 +56,7 @@ the file for that area, not to a new place.
 | [`gate-and-releases.md`](gate-and-releases.md) | Versions, how a release is cut, and what `npm run gate`, `checks` and CI run. |
 | [`graph-simulation.md`](graph-simulation.md) | The graph view's force-directed layout: the forces a person turns, groups and the rule about a group's disc, the tree, the host that paces it, the linked clusters. |
 | [`limits.md`](limits.md) | What the app costs to run and where it slows down and stops, measured; the bench and the nightly guards. |
+| [`../../qa/README.md`](../../qa/README.md) | Not an architecture file: the QA baseline. The promises, journeys, state machines and properties (`qa/`), the six-check bar a journey clears, and *Stable means*. |
 
 ## Find a section by name
 
@@ -59,9 +65,13 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Section | File |
 |---|---|
 | A git graph's lanes | [`editing.md`](editing.md) |
+| A kept outside event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| A link outlives Settings | [`sync.md`](sync.md) |
+| A reminder | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | An md card's text, in place | [`editing.md`](editing.md) |
 | AnyDag | [`overview.md`](overview.md) |
 | Attachments | [`attachments.md`](attachments.md) |
+| Building it | [`core.md`](core.md) |
 | Charts | [`charts.md`](charts.md) |
 | Choosing a board | [`sidebar.md`](sidebar.md) |
 | Composition | [`library.md`](library.md) |
@@ -74,8 +84,13 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Dragging a card | [`editing-drag.md`](editing-drag.md) |
 | Editing on the canvas | [`editing.md`](editing.md) |
 | Editing, timed | [`limits.md`](limits.md) |
+| Empty, failed and loading | [`design-and-layout.md`](design-and-layout.md) |
+| Equal to the byte | [`core.md`](core.md) |
 | Equations | [`notes.md`](notes.md) |
+| Escape, one thing at a time | [`getting-around.md`](getting-around.md) |
+| F6, the regions | [`getting-around.md`](getting-around.md) |
 | Feedback | [`feedback.md`](feedback.md) |
+| Find and run | [`search.md`](search.md) |
 | Flashcards from a model | [`prompt-cards.md`](prompt-cards.md) |
 | Folders | [`sidebar.md`](sidebar.md) |
 | Gate | [`gate-and-releases.md`](gate-and-releases.md) |
@@ -88,6 +103,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Layout, per diagram type | [`design-and-layout.md`](design-and-layout.md) |
 | Links, and drawing bare | [`links.md`](links.md) |
 | Logs | [`logs.md`](logs.md) |
+| Making an event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Note templates | [`notes.md`](notes.md) |
 | Notes | [`notes.md`](notes.md) |
 | Home | [`sidebar.md`](sidebar.md) |
@@ -111,8 +127,11 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Settings | [`settings.md`](settings.md) |
 | Settings that had no source-free way in | [`editing.md`](editing.md) |
 | Smart guides | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Sub-tasks and blocked by | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Sync | [`sync.md`](sync.md) |
 | The api server | [`api.md`](api.md) |
+| The binding | [`core.md`](core.md) |
+| The next slices, in order | [`core.md`](core.md) |
 | The OpenAPI document | [`api.md`](api.md) |
 | The local OpenAPI document | [`server.md`](server.md) |
 | The bench | [`limits.md`](limits.md) |
@@ -122,11 +141,15 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Text emphasis | [`editing.md`](editing.md) |
 | The Assistant | [`assistant.md`](assistant.md) |
 | The calendar | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| The calendar's keys and drags | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The command line | [`cli.md`](cli.md) |
 | The desktop app | [`desktop.md`](desktop.md) |
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |
 | The document tabs | [`sidebar.md`](sidebar.md) |
+| The keys every page shares | [`getting-around.md`](getting-around.md) |
 | The merge queue | [`gate-and-releases.md`](gate-and-releases.md) |
+| The Rust core | [`core.md`](core.md) |
+| The switch and the fallback | [`core.md`](core.md) |
 | The tabs' keys, their order and their menu | [`sidebar.md`](sidebar.md) |
 | The free canvas | [`free-canvas.md`](free-canvas.md) |
 | The graph route | [`graph.md`](graph.md) |
@@ -138,7 +161,9 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The library | [`library.md`](library.md) |
 | The local server | [`server.md`](server.md) |
 | The lock | [`lock.md`](lock.md) |
-| The page tabs | [`sidebar.md`](sidebar.md) |
+| The keys and the drags | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| The log | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| The page foot | [`sidebar.md`](sidebar.md) |
 | The pen's stroke | [`free-canvas.md`](free-canvas.md) |
 | The sidebar | [`sidebar.md`](sidebar.md) |
 | The time zone | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
@@ -146,12 +171,16 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The visual review | [`gate-and-releases.md`](gate-and-releases.md) |
 | Things that will bite | [`things-that-will-bite.md`](things-that-will-bite.md) |
 | Tidy up | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Turn into | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Turning AI off | [`settings.md`](settings.md) |
 | Vaults | [`server.md`](server.md) |
 | What the server cannot forge | [`sync.md`](sync.md) |
 | Versions and releases | [`gate-and-releases.md`](gate-and-releases.md) |
 | What a tab keeps while another is in front | [`sidebar.md`](sidebar.md) |
+| What gives way | [`sidebar.md`](sidebar.md) |
 | What the panel opens on, and what it opens with | [`editing.md`](editing.md) |
+| Where a cold listing's time goes | [`core.md`](core.md) |
+| The Rust core's listing, measured | [`limits.md`](limits.md) |
 | Where the tabs are kept, and their files | [`sidebar.md`](sidebar.md) |
 | Why it stopped being a column | [`sidebar.md`](sidebar.md) |
 | Wikilinks follow a rename | [`references.md`](references.md) |

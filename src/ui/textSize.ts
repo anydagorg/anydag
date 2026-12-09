@@ -1,4 +1,5 @@
 import { CHANGED, TEXT_SIZE, readPref, writePref } from "@/settings/prefs";
+import { usePref } from "@/settings/usePref";
 
 /**
  * How big a person reads: the reading text of a note, and the app's own words with it (#325).
@@ -27,10 +28,19 @@ export const TEXT_SIZE_STEPS: readonly { value: TextSize; label: string }[] = [
 
 const SIZES = new Set<string>(TEXT_SIZE_STEPS.map((step) => step.value));
 
+const stepOf = (raw: string | null): TextSize => (raw !== null && SIZES.has(raw) ? (raw as TextSize) : "default");
+
 /** The stored step, or the default for an absent one and for anything no step names. */
 export function readTextSize(): TextSize {
-  const raw = readPref(TEXT_SIZE);
-  return raw !== null && SIZES.has(raw) ? (raw as TextSize) : "default";
+  return stepOf(readPref(TEXT_SIZE));
+}
+
+/**
+ * The step, as React state: for a component that measures the chrome, such as the sidebar's list,
+ * whose rows are as tall as the words in them (#663) and so change height with this.
+ */
+export function useTextSize(): TextSize {
+  return stepOf(usePref(TEXT_SIZE));
 }
 
 /**

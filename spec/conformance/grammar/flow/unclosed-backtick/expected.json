@@ -1,0 +1,43 @@
+{
+  "about": "A backtick run left open ends at the end of its line: the next line is its own statement, and every later diagnostic keeps its line number.",
+  "model": "graph",
+  "type": "flow",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "step",
+      "title": "A",
+      "line": 1
+    },
+    {
+      "id": "b",
+      "kind": "step",
+      "title": "B",
+      "line": 3
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 4
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 2,
+      "col": 1,
+      "code": "E_UNTERMINATED_STRING",
+      "severity": "error"
+    }
+  ]
+}

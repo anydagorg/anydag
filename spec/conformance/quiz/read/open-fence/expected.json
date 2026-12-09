@@ -1,0 +1,51 @@
+{
+  "about": "A fence never closed swallows the rest of the file: `WQ_OPEN_FENCE`.",
+  "frontmatter": null,
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "q",
+      "prompt": "Q",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 3
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 4
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "stray": "```\nnever closed\n## swallowed {#s}",
+      "line": 1
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 6,
+      "col": 1,
+      "code": "EQ_STRAY",
+      "severity": "error",
+      "question": "q"
+    },
+    {
+      "line": 6,
+      "col": 1,
+      "code": "WQ_OPEN_FENCE",
+      "severity": "warning"
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import ELK from "elkjs/lib/elk-api.js";
 import type { ElkNode } from "elkjs/lib/elk-api";
 import ElkWorker from "elkjs/lib/elk-worker.min.js?worker";
 
-import type { Graph } from "@/dsl/ir";
+import { holdsEnd, type Graph } from "@/dsl/ir";
 import type { ThemeMetric } from "@/theme/contract";
 
 import { layoutGitgraph } from "./gitgraph";
@@ -73,12 +73,24 @@ const BASE: Record<string, string> = {
 /** ELK places on fractional pixels; the system's base unit is 8. */
 const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
 
+/**
+ * The graph without the edges nobody draws: from a thing to a group that holds it (`E_OWN_GROUP`).
+ * ELK throws on one, having no pair of siblings to run it between (#897), and the router would loop a
+ * line out of the box and back into it. Taken out once, for every layout below. Any other graph is
+ * handed on as the same object: the timeline's and the gitgraph's layouts keep what they know about
+ * a parse against it.
+ */
+const drawable = (graph: Graph): Graph =>
+  graph.edges.some((e) => holdsEnd(graph, e)) ? { ...graph, edges: graph.edges.filter((e) => !holdsEnd(graph, e)) } : graph;
+
 export async function layoutGraph(
   graph: Graph,
   sizes: Record<string, SizedNode>,
   labels: Record<string, { w: number; h: number }>,
   metric: ThemeMetric,
 ): Promise<Placed> {
+  graph = drawable(graph);
+
   /* Fixed comes first, and it outranks the diagram's own type: `layout=fixed` on a `flow` fence
      means the bands are not what places things any more, and a check made after the lane branch
      would never be reached. */
@@ -209,7 +221,9 @@ export async function layoutGraph(
   const groupOf = new Map(graph.nodes.map((n) => [n.id, n.group]));
   const declared = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const inside = (node: string, group: string): boolean => {
-    for (let at = groupOf.get(node); at !== undefined; at = groupParent.get(at)) if (at === group) return true;
+    /* Bounded by the number of groups, so a parent cycle the parser let through cannot spin (#980). */
+    let left = graph.groups.length;
+    for (let at = groupOf.get(node); at !== undefined && left-- >= 0; at = groupParent.get(at)) if (at === group) return true;
     return false;
   };
   const orderChildren = (g: string): boolean => {
@@ -309,7 +323,9 @@ export async function layoutGraph(
   const chainOf = (id: string): string[] => {
     const chain: string[] = [];
     let at: string | undefined = id;
-    while (at !== undefined) {
+    /* A chain never visits an id twice. The parser refuses an id already taken, so a group is never
+       its own ancestor; this is what keeps a model that slipped past it from freezing the page (#980). */
+    while (at !== undefined && !chain.includes(at)) {
       chain.unshift(at);
       at = parentOf.get(at);
     }

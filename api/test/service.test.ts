@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { call, harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, call, harness, type Harness } from "./helpers";
 
 /**
  * The routes every kind of caller needs: `GET /v1`, `GET /v1/ready`, what an `off` feature answers,
@@ -12,6 +12,8 @@ import { call, harness, type Harness } from "./helpers";
 const INSTALL = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const env = { version: "0.1.0", shell: "browser", os: "linux", arch: "x64", locale: "en", install: INSTALL };
 const batch = { v: 1, env, events: [{ name: "feature.use", at: "2026-11-06T11:59:00Z", props: { what: "tidy" } }] };
+
+bootDatabaseFirst();
 
 let h: Harness | null = null;
 afterEach(async () => {

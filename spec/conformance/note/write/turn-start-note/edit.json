@@ -1,0 +1,9 @@
+{
+  "about": "A task with a `start:` date turned into a note would read as an event with no kind, so its kind is rewritten `kind: note` instead of taken out (#721).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

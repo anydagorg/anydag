@@ -2,10 +2,14 @@
 #
 #   pull request into develop, release/** or main   what the change can reach (`scope: changed`): the
 #                                                   `@smoke` tier, plus the specs `scripts/e2e-plan.mjs`
-#                                                   names for it — the selection `.githooks/pre-push`
-#                                                   used to run — sharded three ways
-#   push to develop or release/**                   the whole suite, sharded four ways; a burst of
-#                                                   merges runs it once for the newest, not once each
+#                                                   names for it and for the journeys it reaches — the
+#                                                   selection `.githooks/pre-push` runs — sharded five
+#                                                   ways, or eight when that is the whole suite (#828)
+#   push to develop                                 the `@smoke` tier, sharded three ways (#1008)
+#   push to release/**                              the whole suite, sharded eight ways
+#                                                   A burst of merges runs either once for the newest
+#   GitHub's merge queue (`merge_group`, #1009)     the same selection, for the whole group: what its
+#                                                   pull requests reach together, base to head
 #   workflow_call / workflow_dispatch               `scope: smoke | full`, for the nightly and
 #                                                   release workflows (`uses: ./.github/workflows/e2e.yml`)
 #
@@ -13,6 +17,25 @@
 # (#258). A shard is 47 s of fixed cost — pulling the image, `npm ci`, starting the dev server — and
 # the smoke tier was 86 s of tests behind it on one job; three shards cut that to about thirty, and
 # `e2e` no longer waits for the merged HTML report, which nothing needs before the check is green.
+#
+# **A queued pull request runs its selection, not the whole suite** (#828, decided 6 December). The
+# selection once missed what a change reaches through the page rather than an import — #540 folded the
+# quiz's questions and broke `touch-targets.spec.ts`, which its selection never ran — so from #560 a
+# run that started while the pull request carried the `queue` label ran everything, about three
+# minutes a landing (a median 5.3 min, p90 6.2, against 2.2, p90 3.3). The selection now carries the
+# journeys a change reaches (`scripts/journeys.mjs`): the quiz's code reaches J-QUIZZES, whose specs
+# run, and a path the map does not know reaches every journey, which is the whole suite. A release
+# runs everything at its own counts (`release.yml`), and so does the nightly.
+#
+# **A push to `develop` runs the `@smoke` tier, not the whole suite** (#1008). The ruleset requires a
+# branch to be up to date, so the squash on `develop` holds the tree its pull request was tested on;
+# running everything again there took 10 min (p90 15) and four runners from the next landing, and
+# turned `develop` red on a flaky test. What the selection misses now shows in the next nightly
+# rather than the same day.
+#
+# **Wide shards for the whole suite** (#1008): about 25 shard-minutes of tests behind a fixed cost
+# of about 1.2 min a shard (the container, `npm ci`, the dev server). Four shards took 7–10 min,
+# the slowest setting the pace; eight take about four and a half. A selection, five.
 #
 # **The image is the pin.** `mcr.microsoft.com/playwright:v<version>-noble` carries one Chromium
 # build and one set of system fonts, so a baseline taken in `npm run e2e:docker` on a laptop is the
@@ -32,6 +55,7 @@ on:
     branches: [develop, "release/**", main]
   push:
     branches: [develop, "release/**"]
+  merge_group:
   workflow_call:
     inputs:
       scope:
@@ -76,6 +100,8 @@ jobs:
     name: plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       scope: ${{ steps.plan.outputs.scope }}
@@ -89,19 +115,24 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_HEAD: ${{ github.sha }}
-          # Browsers shared out across the jobs (Playwright shards by test, not by file): a pull
-          # request's selection or the smoke tier three ways, about thirty seconds of tests each
-          # behind a shard's fixed 47 s; the full suite four ways.
+          REF: ${{ github.ref }}
+          # Browsers shared out across the jobs (Playwright shards by test, not by file): the smoke
+          # tier three ways, a pull request's selection five, the whole suite eight (#1008).
           SMOKE_SHARDS: "3"
-          FULL_SHARDS: "4"
+          CHANGED_SHARDS: "5"
+          FULL_SHARDS: "8"
         run: |
           scope="$INPUT_SCOPE"
           if [ -z "$scope" ]; then
-            if [ "$EVENT" = pull_request ]; then scope=changed; else scope=full; fi
+            case "$EVENT:$REF" in
+              pull_request:* | merge_group:*) scope=changed ;;
+              push:refs/heads/develop) scope=smoke ;;
+              *) scope=full ;;
+            esac
           fi
           case "$scope" in
             changed | smoke | full) ;;
@@ -111,18 +142,26 @@ jobs:
           # Somebody asked (dispatch, call): run. A pull request or a push: run unless every changed
           # path is one the browser suite cannot see.
           run=true
+          whole=false
           base=; head=
           case "$EVENT" in
-            pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
+            pull_request | merge_group) base="$PR_BASE"; head="$PR_HEAD" ;;
             push) base="$PUSH_BEFORE"; head="$PUSH_HEAD" ;;
           esac
           if [ -n "$base" ] && [[ ! "$base" =~ ^0+$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             plan="$(ANYDAG_E2E_PLAN_TRACE=0 node scripts/e2e-plan.mjs --base "$base" --head "$head")"
             echo "$plan"
             run="$(printf '%s' "$plan" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).run)))')"
+            # A selection that is the whole suite (a path the journey map does not know) gets the
+            # whole suite's shards.
+            whole="$(printf '%s' "$plan" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s);process.stdout.write(String(p.run&&p.grep===null))})')"
           fi
 
-          if [ "$scope" = full ]; then total="$FULL_SHARDS"; else total="$SMOKE_SHARDS"; fi
+          case "$scope" in
+            full) total="$FULL_SHARDS" ;;
+            smoke) total="$SMOKE_SHARDS" ;;
+            changed) if [ "$whole" = true ]; then total="$FULL_SHARDS"; else total="$CHANGED_SHARDS"; fi ;;
+          esac
           shards="$(node -e 'console.log(JSON.stringify(Array.from({length:+process.argv[1]},(_,i)=>i+1)))' "$total")"
           {
             echo "run=$run"
@@ -174,8 +213,8 @@ jobs:
         env:
           SCOPE: ${{ needs.plan.outputs.scope }}
           SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.total }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           git config --global --add safe.directory "$PWD"
           args=(--shard="$SHARD" --reporter='blob,line' --workers=3)
@@ -184,7 +223,8 @@ jobs:
             changed)
               grep="$(node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field grep)"
               node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field why
-              # No grep is the whole suite: a change to every spec's starting point (`global-setup.ts`).
+              # No grep is the whole suite: a change to every spec's starting point (`global-setup.ts`),
+              # or to a path the journey map does not know.
               [ -n "$grep" ] && args+=(--grep "$grep")
               ;;
           esac

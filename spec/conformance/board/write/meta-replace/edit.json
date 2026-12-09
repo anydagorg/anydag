@@ -1,0 +1,14 @@
+{
+  "about": "A frontmatter op replaces a key's lines where they are and removes another's; the comments, the blank line, the quoting and every other key stay as written (#648).",
+  "ops": [
+    {
+      "meta": {
+        "pages": [
+          { "id": "a", "name": "A" },
+          { "id": "b", "name": "B" }
+        ],
+        "flow": null
+      }
+    }
+  ]
+}

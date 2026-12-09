@@ -1,0 +1,29 @@
+{
+  "about": "A `---` pair at the start that holds no mapping is not a frontmatter, by the rule every kind shares: the board starts there, and the pair is loose prose (#643).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 1,
+      "attrs": [],
+      "body": "---\nhello world\n---\n\nbody",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}
