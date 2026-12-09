@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { openSettings, openSidebar } from "./sidebar";
+import { openSettings, openSidebar, openVaultMenu } from "./sidebar";
 
 /**
  * Sync, the way a person meets it: pair this vault with a server in Settings → Sync,
@@ -209,6 +209,7 @@ async function upload(page: Page): Promise<void> {
 }
 
 const settingsDialog = (page: Page) => page.locator("[data-dag-settings]");
+/* Sync's line is a row of the vault's menu (#995): a check that reads it opens the menu first. */
 const syncRow = (page: Page) => page.locator("[data-dag-sync-row]");
 const ended = (page: Page) => page.locator("[data-dag-sync-ended]");
 
@@ -321,7 +322,7 @@ test("closing Settings during a first upload does not stop it, and its end is re
   // Escape, from where the button that started it left the focus.
   await page.keyboard.press("Escape");
   await expect(settingsDialog(page)).toHaveCount(0);
-  await openSidebar(page);
+  await openVaultMenu(page);
   await expect(syncRow(page)).toHaveText(/^Uploading… 2 of \d+$/);
   await expect(ended(page)).toHaveCount(0);
 
@@ -334,7 +335,9 @@ test("closing Settings during a first upload does not stop it, and its end is re
   held.release();
   await expect(ended(page)).toHaveAttribute("data-dag-sync-ended", "done");
   await expect(ended(page)).toContainText("Upload finished. Save the recovery code.");
+  await openVaultMenu(page);
   await expect(syncRow(page)).toHaveText("Save the recovery code");
+  await page.keyboard.press("Escape");
   const status = (await (await page.request.get(`/api/sync?vault=${v.id}`)).json()) as { linked: boolean; pending: number };
   expect(status).toMatchObject({ linked: true, pending: 0 });
 
@@ -348,6 +351,8 @@ test("closing Settings during a first upload does not stop it, and its end is re
   await page.locator("[data-dag-sync-recovery-done]").click();
   await expect(page.locator("[data-dag-sync-state]")).toHaveAttribute("data-dag-sync-state", "idle");
   await page.keyboard.press("Escape");
+  await expect(settingsDialog(page)).toHaveCount(0);
+  await openVaultMenu(page);
   await expect(syncRow(page)).toHaveText("Synced");
 });
 
@@ -402,7 +407,7 @@ test("a download takes the page to the vault's new id, carries on there, and its
 
   // The vault took the remote's id: the page follows it there rather than going home.
   await expect(page).toHaveURL(new RegExp(`vault=${remote}`), { timeout: 20_000 });
-  await openSidebar(page);
+  await openVaultMenu(page);
   await expect(syncRow(page)).toHaveAttribute("data-dag-sync-work", "download");
   await expect(syncRow(page)).toHaveText(/^Downloading… 1 of \d+$/);
   await openSettings(page, "sync");
@@ -413,6 +418,7 @@ test("a download takes the page to the vault's new id, carries on there, and its
   held.release();
   await expect(ended(page)).toHaveAttribute("data-dag-sync-ended", "done", { timeout: 20_000 });
   await expect(ended(page)).toContainText("Download finished.");
+  await openVaultMenu(page);
   await expect(syncRow(page)).toHaveText("Synced");
   expect(fs.readFileSync(path.join(v.path, "Far 5.md"), "utf8")).toContain("far 5");
 });

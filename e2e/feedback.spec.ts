@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
 import { expect, test, type Page, type Route } from "./fixture";
-import { openSidebar } from "./sidebar";
+import { openVaultMenu } from "./sidebar";
 
 /**
  * Send feedback: the card says what leaves before anything does, a failed send keeps the draft,
@@ -48,7 +48,7 @@ async function standIn(page: Page, get: unknown, answers: { status: number; body
 async function openCard(page: Page) {
   await page.goto(`/?board=${name}`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
-  await openSidebar(page);
+  await openVaultMenu(page);
   await page.locator("[data-dag-feedback-open]").click();
   await expect(page.locator("[data-dag-feedback]")).toBeVisible();
 }
@@ -92,6 +92,7 @@ test("says what leaves, keeps the draft when a send fails, and shows the issue w
   /* Closed and opened again, the draft is still there. */
   await page.locator("[data-dag-feedback-text]").press("Escape");
   await expect(card).toHaveCount(0);
+  await openVaultMenu(page);
   await page.locator("[data-dag-feedback-open]").click();
   await expect(page.locator("[data-dag-feedback-text]")).toHaveValue("The arrows vanish after a tidy.");
 

@@ -7,11 +7,12 @@ import { expect, test, type Page } from "./fixture";
 import { suiteVault } from "./vault";
 
 /**
- * Home: the page an address that names no page draws (#675), and the AnyDag logo going back to it.
+ * Home: the page an address that names no page draws (#675), and the sidebar's Home place going back
+ * to it.
  *
  * Home is what the page shows when the address names no page — and, before this,
- * nothing took you back to it once anything was open. The logo now does: the column's own while it
- * is docked, the toolbar's while the column is away. Going home clears every page's key from the
+ * nothing took you back to it once anything was open. The logo did, until the lockup left the
+ * sidebar's head (#995); the Home place, the first row of the column, does now. Going home clears every page's key from the
  * address and **pushes** the history entry, so Back returns to the page that was left — the same
  * rule following a reference has always had.
  *
@@ -100,13 +101,13 @@ test.afterEach(() => {
 });
 
 /**
- * The one logo on the page: the column's. The rows above the page carry none (#667), and the suite
- * starts with the column away, so a check that presses it brings the column back first.
+ * The way home: the sidebar's Home place (#995). The rows above the page carry no logo (#667), and the
+ * suite starts with the column away, so a check that presses it brings the column back first.
  */
-const logo = (page: Page) => page.locator("[data-dag-sidebar-home]");
+const homeRow = (page: Page) => page.locator('[data-dag-sidebar] [data-dag-sidebar-place="home"]');
 async function dock(page: Page): Promise<void> {
-  if ((await logo(page).count()) === 0) await page.keyboard.press("Control+Backslash");
-  await expect(logo(page)).toBeVisible();
+  if ((await homeRow(page).count()) === 0) await page.keyboard.press("Control+Backslash");
+  await expect(homeRow(page)).toBeVisible();
 }
 const welcome = (page: Page) => page.locator("[data-dag-welcome]");
 
@@ -151,7 +152,7 @@ const PAGES: { what: string; url: () => string; here: (page: Page) => Promise<vo
 ];
 
 for (const { what, url, here } of PAGES) {
-  test(`the logo goes home from ${what}, and Back returns to it`, async ({ page }) => {
+  test(`the Home place goes home from ${what}, and Back returns to it`, async ({ page }) => {
     await page.goto(url());
     await here(page);
     await expect(welcome(page)).toHaveCount(0);
@@ -160,7 +161,7 @@ for (const { what, url, here } of PAGES) {
     const search = new URL(page.url()).search;
 
     await dock(page);
-    await logo(page).click();
+    await homeRow(page).click();
     await expect(welcome(page)).toBeVisible();
     /* Home is an address that names no page — and still names this vault. */
     const q = new URL(page.url()).searchParams;
@@ -179,38 +180,37 @@ for (const { what, url, here } of PAGES) {
   });
 }
 
-test("pressing Enter on the logo goes home from a note", async ({ page }) => {
+test("pressing Enter on the Home place goes home from a note", async ({ page }) => {
   await page.goto(`/?note=${note()}`);
   await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
 
   await dock(page);
-  await logo(page).focus();
-  await expect(logo(page)).toBeFocused();
+  await homeRow(page).focus();
+  await expect(homeRow(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(welcome(page)).toBeVisible();
 });
 
-test("the logo says it can be clicked", async ({ page }) => {
+test("the Home place says it can be clicked", async ({ page }) => {
   await page.goto("/?tasks=1");
   await expect(page.locator("[data-dag-tasks]")).toBeVisible({ timeout: 10_000 });
   await dock(page);
 
-  /* Named for what it does — and, since #203, holding the wordmark it shows, because a spoken
-     name must contain the visible one (WCAG 2.5.3, label in name). */
-  await expect(logo(page)).toHaveAttribute("aria-label", "AnyDag home");
+  /* Named by the word it shows (WCAG 2.5.3, label in name). */
+  await expect(homeRow(page)).toHaveText("Home");
   /* A hand over it sees a pointer and a fill, and the keyboard reaches it. */
-  const fill = () => logo(page).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const fill = () => homeRow(page).evaluate((el) => getComputedStyle(el).backgroundColor);
   const resting = await fill();
-  await logo(page).hover();
+  await homeRow(page).hover();
   await expect.poll(fill).not.toBe(resting);
-  await logo(page).focus();
-  await expect(logo(page)).toBeFocused();
+  await homeRow(page).focus();
+  await expect(homeRow(page)).toBeFocused();
 });
 
 test.describe("docked", () => {
   /*
    * The suite's own session, less the one key `global-setup.ts` seeds to put the sidebar away — so
-   * this one check sees the column docked, where its own logo is the one on the page.
+   * this one check sees the column docked, as a person first does.
    */
   test.use({
     storageState: async ({}, use) => {
@@ -220,12 +220,12 @@ test.describe("docked", () => {
     },
   });
 
-  test("the column's own logo goes home from a board", async ({ page }) => {
+  test("the column's Home place goes home from a board", async ({ page }) => {
     await page.goto(`/?board=${board()}`);
     await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
 
-    await page.locator("[data-dag-sidebar-home]").click();
+    await homeRow(page).click();
     await expect(welcome(page)).toBeVisible();
     await page.goBack();
     await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
@@ -241,7 +241,7 @@ test("opening three files and going home lists them newest first", async ({ page
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 });
 
   await dock(page);
-  await logo(page).click();
+  await homeRow(page).click();
   await expect(welcome(page)).toBeVisible();
 
   const rows = page.locator("[data-dag-home-recent-item]");

@@ -5,7 +5,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
-import { openSidebar } from "./sidebar";
+import { openSidebar, openVaultMenu } from "./sidebar";
 
 /**
  * The trash: a delete asks nothing and offers Undo, and the Trash page
@@ -86,10 +86,12 @@ test("a board deleted from the sidebar is in the trash, and Restore puts it back
   await expect.poll(() => fs.existsSync(path.join(dirOf(ws), `${plan}.board.md`))).toBe(false);
   await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 10_000 });
 
-  /* View trash, from the notice: the page, with the row in the sidebar marked as where you are. */
+  /* View trash, from the notice: the page, with its row in the vault's menu marked as where you are. */
   await page.locator("[data-dag-trash-view]").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("trash")).toBe("1");
+  await openVaultMenu(page);
   await expect(page.locator("[data-dag-sidebar-trash]")).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-trash-days]")).toContainText("30 days");
   await expect(entry(page, plan)).toContainText("Q3 plan");
   await expect(entry(page, plan)).toContainText("Board");

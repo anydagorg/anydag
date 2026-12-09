@@ -87,7 +87,7 @@ async function onBoard(page: Page): Promise<void> {
 }
 
 /**
- * The sidebar's Search row: the field, with the caret in it. The suite starts with the sidebar put
+ * The sidebar head's Find and run icon: the field, with the caret in it. The suite starts with the sidebar put
  * away (`global-setup.ts`), so it is docked first unless its row is already showing (a phone's sheet).
  */
 async function openField(page: Page) {
@@ -217,7 +217,7 @@ test("at 390px the field fits the window", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/?note=${encodeURIComponent("Field notes")}&vault=${ws}`);
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();
-  /* The sidebar is a sheet on a phone: its toggle brings it up, and its Search row is there. */
+  /* The sidebar is a sheet on a phone: its toggle brings it up, and its Find and run icon is there. */
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator("[data-dag-sidebar-search]")).toBeVisible();
   const input = await openField(page);
