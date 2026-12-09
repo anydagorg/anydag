@@ -635,8 +635,10 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__name { flex: 1; min-width: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-vault__chev { flex: none; color: var(--dag-color-slate); }
 /* A square where the account's avatar is round: a workspace is a place, the account a person.
-   The tile's two colours are the mark's own custom properties, bound by `Vaults.tsx` from the hue
-   its id hashes to; ink on a tint keeps the letters legible in every theme. */
+   The default mark (#1151) is the vault's two letters on a `card` tile with a hairline `outline`: one
+   step lighter than the sidebar in every theme, so it still shows under the pointer's `paper200`.
+   Regular weight, because in a list only the current vault is heavy (#663), and no hue, because the
+   name beside it already says which vault. */
 .dag-vault__mark {
   flex: none;
   display: inline-flex;
@@ -646,10 +648,13 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   height: 22px;
   border-radius: var(--dag-ui-radius-control);
   font-size: var(--chrome-text-xs);
-  font-weight: var(--dag-ui-weight-strong);
+  font-weight: var(--dag-ui-weight-regular);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
   color: var(--dag-color-ink);
-  background: var(--vault-t);
-  box-shadow: inset 0 0 0 1px var(--vault-h);
+  background: var(--dag-color-card);
+  box-shadow: inset 0 0 0 1px var(--dag-color-outline);
 }
 .dag-vault__menu { top: calc(100% + 4px); bottom: auto; left: 8px; right: 8px; z-index: var(--dag-ui-layer-popover); max-height: 70vh; overflow-y: auto; }
 /* At the foot the switcher has no room below it, so its menu opens upward — the account menu's

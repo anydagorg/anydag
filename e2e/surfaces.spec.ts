@@ -241,15 +241,7 @@ async function go(page: Page, theme: Theme, query: string, { clock = true, vault
   /* Longer than an assertion's default: the first visit to a page compiles its chunks on a cold dev
      server, which is every page in the visual review's fresh worktrees. */
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: 30_000 });
-  await page.addStyleTag({ content: ONE_HUE });
 }
-
-/**
- * A vault's mark takes its hue from the vault's id, and every run makes new ones: this spec's, and
- * the suite's own in the Docker image's fresh home. One hue for every mark, still the theme's own.
- */
-const ONE_HUE =
-  ".dag-vault__mark { --vault-h: var(--dag-color-hues-teal) !important; --vault-t: var(--dag-tint-teal) !important; }";
 
 /** Every font in, and nothing still moving. */
 async function settled(page: Page): Promise<void> {
