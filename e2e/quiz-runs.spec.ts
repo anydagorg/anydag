@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
  * What a quiz can say and how a run asks it, 336, 338, 340 and 342:
@@ -215,7 +216,7 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
 
   /* And the Quizzes page offers it once the folder is chosen. */
   await page.goto("/?quizzes=1");
-  await page.locator(".dag-toolbar [data-dag-display]").click();
+  await page.locator("[data-dag-pageheader] [data-dag-display]").click();
   await page.locator("[data-dag-quizzes-folder]").selectOption(`${folder}/course`);
   await page.locator(`[data-dag-quizzes-practice-folder="${folder}/course"]`).click();
   await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
@@ -267,7 +268,7 @@ test("a quiz's title changed elsewhere mid-run keeps the run where it was, picks
   const id = await idOf(page, name);
   const sent = recording(page);
   await run(page, name);
-  const title = page.locator(".dag-toolbar__title");
+  const title = frontTitle(page);
   await expect(title).toHaveText("Joins");
 
   await page.keyboard.press("1");

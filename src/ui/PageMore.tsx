@@ -1,5 +1,5 @@
-import { MoreHorizontal, type LucideIcon } from "lucide-react";
-import { useEffect, type KeyboardEvent as KeyEvent } from "react";
+import { Check, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, type KeyboardEvent as KeyEvent, type RefObject } from "react";
 
 import { IconButton } from "@/ui/controls";
 import { nextRow, useMenuCard } from "@/ui/menuCard";
@@ -24,6 +24,10 @@ export interface MoreItem {
   disabled?: boolean;
   /** A rule above this row: the menu is grouped by what the rows do to the file. */
   split?: boolean;
+  /** More attributes for the row, kept from the control it replaced: Details' button's (#1150). */
+  attrs?: Readonly<Record<string, string>>;
+  /** A row that is a switch, ticked while it is on (*Details*, while the panel is open). Absent: a plain row. */
+  checked?: boolean;
   /**
    * What find and run calls this row, where the label leans on the menu it is in: Export's *Board as
    * SVG* is *Export board as SVG* in a list of every command (#676). Absent is the label.
@@ -57,16 +61,6 @@ export function PageMore({ items }: { items: MoreItem[] }) {
   /* Nothing but phone rows means nothing to show on a wide window, where the button is then hidden. */
   const narrowOnly = items.every((i) => i.narrow);
 
-  const onMenuKey = (e: KeyEvent) => {
-    const rows = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []).filter(
-      (b) => b.offsetParent !== null,
-    );
-    const next = nextRow(rows, e.key);
-    if (next === null) return;
-    e.preventDefault();
-    rows[next]?.focus();
-  };
-
   return (
     <div className={narrowOnly ? "dag-pagemore dag-pagemore--narrow" : "dag-pagemore"} ref={box}>
       <IconButton
@@ -81,41 +75,89 @@ export function PageMore({ items }: { items: MoreItem[] }) {
         <MoreHorizontal {...ICON} aria-hidden="true" />
       </IconButton>
       {open ? (
-        <div
+        <MoreRows
           className="dag-pagemore__menu"
-          data-dag-page-more-menu=""
-          role="menu"
-          aria-label="More"
-          ref={menu}
-          onKeyDown={onMenuKey}
-        >
-          {items.map((it) => {
-            const Icon = it.icon;
-            return (
-              <div key={it.key} className={it.narrow ? "dag-pagemore__group dag-pagemore__group--narrow" : "dag-pagemore__group"}>
-                {it.split ? <hr className="dag-pagemore__rule" /> : null}
-                {/* A menu item, not a `Button`: a full-width row of the menu, moved by the arrow keys. */}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dag-more__item"
-                  data-dag-page-more-item={it.key}
-                  {...(it.hook ? { [it.hook]: "" } : {})}
-                  title={it.title}
-                  disabled={it.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    it.onSelect(toggle.current);
-                  }}
-                >
-                  <Icon {...ICON} aria-hidden="true" />
-                  <span>{it.label}</span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
+          data={{ "data-dag-page-more-menu": "" }}
+          items={items}
+          list={menu}
+          onPicked={(it) => {
+            setOpen(false);
+            it.onSelect(toggle.current);
+          }}
+        />
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The `⋯`'s rows as a list of their own, inside a card that is not the `⋯`'s: the Graph's corner,
+ * which is one button whose menu holds its field, its options and these at its foot (#1150). A row
+ * that hangs a card is handed no anchor here, and places it itself.
+ */
+export function MoreList({ items }: { items: MoreItem[] }) {
+  const list = useRef<HTMLDivElement>(null);
+  return (
+    <MoreRows
+      className="dag-pagemore__list"
+      data={{ "data-dag-page-more-menu": "" }}
+      items={items}
+      list={list}
+      onPicked={(it) => it.onSelect(null)}
+    />
+  );
+}
+
+/** The rows, walked by the arrow keys: the WAI menu pattern. A `narrow` row is drawn only on a phone. */
+function MoreRows({
+  className,
+  data,
+  items,
+  list,
+  onPicked,
+}: {
+  className: string;
+  data: Readonly<Record<string, string>>;
+  items: MoreItem[];
+  list: RefObject<HTMLDivElement | null>;
+  onPicked(it: MoreItem): void;
+}) {
+  const onMenuKey = (e: KeyEvent) => {
+    const rows = Array.from(list.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []).filter(
+      (b) => b.offsetParent !== null,
+    );
+    const next = nextRow(rows, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    rows[next]?.focus();
+  };
+  return (
+    <div className={className} {...data} role="menu" aria-label="More" ref={list} onKeyDown={onMenuKey}>
+      {items.map((it) => {
+        const Icon = it.icon;
+        return (
+          <div key={it.key} className={it.narrow ? "dag-pagemore__group dag-pagemore__group--narrow" : "dag-pagemore__group"}>
+            {it.split ? <hr className="dag-pagemore__rule" /> : null}
+            {/* A menu item, not a `Button`: a full-width row of the menu, moved by the arrow keys. */}
+            <button
+              type="button"
+              role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={it.checked}
+              className="dag-more__item"
+              data-dag-page-more-item={it.key}
+              {...(it.hook ? { [it.hook]: "" } : {})}
+              {...it.attrs}
+              title={it.title}
+              disabled={it.disabled}
+              onClick={() => onPicked(it)}
+            >
+              <Icon {...ICON} aria-hidden="true" />
+              <span>{it.label}</span>
+              {it.checked ? <Check {...ICON} className="dag-pagemore__tick" aria-hidden="true" /> : null}
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

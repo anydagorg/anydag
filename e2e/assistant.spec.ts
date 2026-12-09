@@ -5,7 +5,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type APIRequestContext, type Page } from "./fixture";
 import { openDisplay } from "./header";
-import { pageMore } from "./more";
+import { detailsRow, frontTitle, pageMore, toggleDetails } from "./more";
 import { openSidebar } from "./sidebar";
 
 /**
@@ -94,7 +94,7 @@ async function say(page: Page, text: string) {
 const openChats = (page: Page) => openDisplay(page, "data-dag-chat-chats", "data-dag-chat-history");
 
 /** The page header's name: *Assistant*, or the chat's. */
-const named = (page: Page) => page.locator("[data-dag-pageheader] [data-dag-open-boards]");
+const named = (page: Page) => frontTitle(page);
 
 /** The chat the page is on, once the first message has made it. */
 async function chatId(page: Page): Promise<string> {
@@ -170,11 +170,11 @@ test("a fresh page says what to ask over the field at its foot, and a panel chat
   await expect(page.locator("[data-dag-chat-asked]")).toHaveText("from a note's panel");
 });
 
-test("the header names the chat, renames it, and the window's Details is what it changed", async ({ page }) => {
+test("the tab names the chat, the corner's More renames it, and Details is what it changed", async ({ page }) => {
   await page.goto("/?chat=new");
-  const details = page.locator("[data-dag-windowrow] [data-dag-details-toggle]");
-  /* Nothing to list before the first message. */
-  await expect(details).toBeDisabled();
+  /* Nothing to list before the first message: the `⋯`'s Details row is refused (#1150). */
+  await expect(await detailsRow(page)).toBeDisabled();
+  await page.keyboard.press("Escape");
   await say(page, "name me");
   await chatId(page);
   await expect(page.locator("[data-dag-chat-turn]")).toHaveAttribute("data-dag-chat-status", "done");
@@ -183,7 +183,7 @@ test("the header names the chat, renames it, and the window's Details is what it
   await expect(changes).toBeVisible();
   await page.locator("[data-dag-chat-changes-close]").click();
   await expect(changes).toHaveCount(0);
-  await details.click();
+  await toggleDetails(page);
   await expect(changes).toBeVisible();
 
   await pageMore(page, "data-dag-toolbar-rename");
@@ -417,7 +417,7 @@ test("space A opens the panel on a board and on a note, and again closes it", as
   const note = stem("note");
   fs.writeFileSync(noteFile(note), "---\ntitle: Note\n---\nhi\n");
   await page.goto(`/?note=${note}`);
-  await expect(page.locator("[data-dag-toolbar]")).toBeVisible();
+  await expect(page.locator("[data-dag-pageheader]")).toBeVisible();
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Space");
   await page.keyboard.press("a");
@@ -500,7 +500,7 @@ test("the conversation is kept when Details takes the side panel and gives it ba
   chats.push(id);
 
   /* One tenant at a time (#669): Details takes the column, and the chat is not drawn beside it. */
-  await page.locator("[data-dag-details-toggle]").click();
+  await toggleDetails(page);
   await expect(page.locator(".dag-inspector")).toBeVisible();
   await expect(panel).toHaveCount(0);
 

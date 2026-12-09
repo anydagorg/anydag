@@ -46,7 +46,7 @@ there rather than with its own `pointerup` and `pointercancel`.
 | Generate on a prompt card, or ctrl+Enter in it | the card replaced by one diagram fence at its `x`/`y`, page and group — one commit, so one ctrl+Z brings the card back |
 | a prompt card's Insert anyway | the same, with a draft that still has errors, to be fixed where it lands |
 | an image pasted or imported | `w=` from the placement rule — its size on screen by default, not a fixed width — and `page=`, the page it was pasted on |
-| the Settings modal (the gear at the sidebar's foot, or `ctrl+,`) | nothing in the board: a preference is not part of what a `?board=…` link means |
+| the Settings modal (the vault menu's *Settings* row, or `ctrl+,`) | nothing in the board: a preference is not part of what a `?board=…` link means |
 | Settings → This vault → Files' Unused images, then its confirm | the files in *this* board's legacy `.assets/` that no board's text names — never another board's, and never the directory |
 | a diagram's two side handles | `aspect=` — the shape ELK folds to — and `w=` removed |
 | the item view's Advanced → Wrapping, on a laid-out diagram | `aspect=` set to a ratio, to `0` (never wrap), or taken off (the theme's shape) — the one way to take it back off |
@@ -346,7 +346,7 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   edited, then `BoardDetails` (`src/ui/BoardDetails.tsx`) — the layout and what links here — under
   the board's title. Two ways in, kept apart by `useBoardDetails`: a double-click, Enter or `space A`
   opens the **item** as before (`editor.ctl.open`), and the panel shuts when the selection leaves it;
-  the window row's *Details* opens the **file** (`fileOpen`), which stays open while the selection
+  *Details* — the row of the corner's `⋯`, or `Ctrl/⌘+Shift+\` — opens the **file** (`fileOpen`), which stays open while the selection
   changes and opens on whatever single item is selected — an effect keyed on the selection alone, so
   Escape on an item leaves the file's section rather than reopening it. Details is never refused on a
   drawn board: with nothing selected it is the file's. Locked, the item cannot be opened and the

@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS, findIn, openFind, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
  * Choosing a board, now that find and run is the one field (#676) and Search is a page (#677).
@@ -43,10 +44,14 @@ async function open(page: Page, board = "demo") {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-test("the page header's title opens Search, and find and run is the field", { tag: "@smoke" }, async ({ page }) => {
+test("a board's name is its tab's, its controls a corner over the canvas, and find and run is the field", {
+  tag: "@smoke",
+}, async ({ page }) => {
   await open(page);
-  await page.locator("[data-dag-pageheader] [data-dag-open-boards]").click();
-  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  /* No bar above the canvas (#1150): the tab names the board, and the corner holds Export and More. */
+  await expect(frontTitle(page)).not.toHaveText("");
+  await expect(page.locator(".dag-toolbar")).toHaveCount(0);
+  await expect(page.locator('[data-dag-corner="corner"] [data-dag-page-more]')).toBeVisible();
 
   await openFind(page);
   /* With nothing typed it is the recent files, not the vault: the tree is the sidebar's. */
@@ -96,11 +101,9 @@ test("with no board in the URL there is no board, and Home says what to do about
      somebody's reference fixture. Nothing is open now, and nothing is drawn: Home is a page (#675). */
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(page.locator(".dag-item")).toHaveCount(0);
-  /* The page header says where you are, as a listing page's does, and opens Search. */
-  const title = page.locator("[data-dag-pageheader] [data-dag-open-boards]");
-  await expect(title).toHaveText("Home");
-  await title.click();
-  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  /* The tab says where you are; Home has no controls of its own, its cards are the page (#1150). */
+  await expect(frontTitle(page)).toHaveText("Home");
+  await expect(page.locator("[data-dag-pageheader]")).toHaveCount(0);
 });
 
 test("start drawing makes a board and opens it", async ({ page }) => {

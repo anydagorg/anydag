@@ -251,9 +251,16 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 The task screens were agreed in grey (T1 to T6) and take the theme's roles in T7; the table, surface
 by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` holds it.
 
-- **Only what is overdue has a hue** beside the accent (T7.1). The seven state marks, the priority's
-  bars, the week's bar and the check items' are `slate`, told by shape, count and length, so Done is
-  not green and Urgent is not red, and the page reads the same in the two Neutrals. *Overdue* is
+- **The state marks and the two priorities that stand out have hues, and so does what is overdue**,
+  beside the accent (T7.1, amended by #1152; #734 first drew all of them grey). Nine role tokens sit
+  in every theme: `stateInbox`, `stateBacklog`, `stateCancelled` (a quiet grey), `stateTodo` (ink),
+  `stateInProgress` (amber), `stateInReview` (blue), `stateDone` (green), `priorityUrgent` (red) and
+  `priorityHigh` (orange). `.dag-task-glyph[data-status]` and `.dag-task-priority[data-priority]` in
+  `12-tasks.css` read them and nothing else does; every other place a mark is drawn (calendar,
+  a note's task line, Projects, a tab, a menu) draws through `TaskGlyph` and `PriorityMark`, so it
+  follows. `check:theme` holds each to 3:1 on `paper` and `paper100`. The shapes are unchanged, so the
+  marks still read in greyscale. Medium and Low, the week's bar, the check items' and a project's bar
+  are `slate`, told by count and length. *Overdue* is
   `dangerText` and heavy wherever a task's date says it: a row, a card, an embed, the property line
   (`data-dag-fileline-due`), Details. *Waiting for you* and *Blocked by* are ink and heavy; a
   finished row is slate words with its mark filled, and so is a finished card's title.

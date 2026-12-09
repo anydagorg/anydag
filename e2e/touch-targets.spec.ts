@@ -188,7 +188,7 @@ test("at 390 × 844 the sidebar sheet and the top bar are 44 × 44", async ({ pa
   await expect(page.locator("[data-dag-sidebar][data-sheet]")).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
 
-  const shell = ["[data-dag-toolbar]", "[data-dag-sidebar][data-sheet]", "[data-dag-sidebar-toggle]"];
+  const shell = ["[data-dag-pageheader]", "[data-dag-sidebar][data-sheet]", "[data-dag-sidebar-toggle]"];
   await measure(page, "the shell at 390", shell, 44);
 
   /* The menus are part of the shell and their rows are controls too. */
@@ -222,7 +222,7 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator('[data-dag-sidebar][data-mode="docked"]')).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the shell at 1440", ["[data-dag-toolbar]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
+  await measure(page, "the shell at 1440", ["[data-dag-pageheader]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
 
   await findIn(page, stem);
   await expect(page.locator(`[data-dag-find-file="${top}"]`)).toBeVisible();

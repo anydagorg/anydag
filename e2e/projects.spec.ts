@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { detailsToggle, lineWord } from "./fileline";
+import { lineWord } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter } from "./header";
 import { openSidebar } from "./sidebar";
+import { detailsRow, toggleDetails } from "./more";
 
 /**
  * Projects (#719). A project is a note that says `kind: project`, and a task is in it when its
@@ -97,7 +98,7 @@ test("a note's menu makes it a project; its bar writes the state and counts the 
   await expect(state).toHaveAttribute("data-dag-fileline-project-state", "active");
   await expect(lineWord(page, "progress")).toHaveAttribute("data-dag-fileline-progress", "1/2");
   await expect(lineWord(page, "progress")).toHaveText("1 of 2 done");
-  await detailsToggle(page).click();
+  await toggleDetails(page);
   const details = page.locator("[data-dag-details]");
   await expect(details.locator("[data-dag-projectbar-counts]")).toHaveAttribute("data-dag-projectbar-counts", "3");
   await expect(details.locator("[data-dag-projectbar-progress]")).toHaveAttribute("data-dag-projectbar-progress", "1/2");
@@ -138,7 +139,7 @@ test("a task's page writes its project line, and says what is wrong with it in w
   await expect(page.locator("[data-dag-taskbar-project-problem]")).toHaveText(`${called} has no milestone called Gamma.`);
   await page.goto(`/?note=${project}`);
   await ready(page);
-  await detailsToggle(page).click();
+  await toggleDetails(page);
   await expect(page.locator("[data-dag-details] [data-dag-projectbar-problem]")).toHaveText(
     `A task names the milestone Gamma, which ${called} does not have.`,
   );
@@ -589,11 +590,13 @@ test("a task open beside All tasks is not carried onto Projects", async ({ page 
     await page.locator(`[data-dag-task-open="${task}"]`).click();
     await expect(page.locator("[data-dag-taskbeside]")).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
-  await expect(detailsToggle(page)).toBeEnabled();
+  await expect(await detailsRow(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page.locator('[data-dag-sidebar-task-place="projects"]').click();
   await expect(page.locator('[data-dag-tasks-place="projects"]')).toBeVisible();
   await expect(page.locator("[data-dag-taskbeside]")).toHaveCount(0);
-  await expect(detailsToggle(page)).toBeDisabled();
+  await expect(await detailsRow(page)).toBeDisabled();
+  await page.keyboard.press("Escape");
 });
 
 /* #1118: the listing's maps are by name, and these three are keys of `Object.prototype`. The name is

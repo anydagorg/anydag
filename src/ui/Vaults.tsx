@@ -1,6 +1,5 @@
 import { Check, ChevronsUpDown, FolderOpen, FolderPlus, Power, Settings2, X } from "lucide-react";
 import {
-  type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -11,7 +10,6 @@ import {
   useState,
 } from "react";
 
-import { HUE_ORDER, type Hue } from "@/dsl/ir";
 import { Said } from "@/files/Said";
 import { type Vault, closeVault, createVault, currentOf, loadVaults, openVault, vaultsNow } from "@/vault/api";
 import { switchVault } from "@/vault/current";
@@ -41,19 +39,6 @@ export function monogram(name: string): string {
 }
 
 /**
- * A hue for a vault, from its id. Two vaults whose names start alike are still different ids, so
- * their marks take different hues even when their monograms cannot tell them apart.
- */
-export function vaultHue(id: string): Hue {
-  let hash = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return HUE_ORDER[(hash >>> 0) % HUE_ORDER.length]!;
-}
-
-/**
  * A path as a person reads it: their home is `~`, and a path deeper than three parts keeps its
  * first and its last, so the folder's own name is never the part an ellipsis eats.
  */
@@ -67,23 +52,13 @@ export function shortPath(path: string, home: string): string {
 }
 
 /**
- * The mark a vault wears: two letters on a tint of the hue its id picks out, ringed in that hue.
- * The two custom properties are the mark's own, like `--sidepanel-w` — a theme owns the hues, not
- * the distance from a letter to its tile.
+ * The mark a vault wears: its two letters on a quiet paper tile with a hairline, in the theme's own
+ * tokens and no hue (#1151). Two vaults that start alike are told apart by their letters and by the
+ * name beside the mark, never by a colour the id picked.
  */
-export function Mark({ id, name }: Pick<Vault, "id" | "name">) {
-  const hue = vaultHue(id);
+export function Mark({ name }: Pick<Vault, "name">) {
   return (
-    <span
-      className="dag-vault__mark"
-      aria-hidden="true"
-      style={
-        {
-          "--vault-h": `var(--dag-color-hues-${hue})`,
-          "--vault-t": `var(--dag-tint-${hue})`,
-        } as CSSProperties
-      }
-    >
+    <span className="dag-vault__mark" aria-hidden="true">
       {monogram(name)}
     </span>
   );
@@ -179,7 +154,7 @@ function VaultRow({
       aria-describedby={pathId}
       onClick={onPick}
     >
-      <Mark id={vault.id} name={vault.name} />
+      <Mark name={vault.name} />
       <span className="dag-vault__text">
         <span className="dag-vault__title">{vault.name}</span>
         <span className="dag-vault__path" id={pathId} title={vault.path}>
@@ -413,12 +388,15 @@ export function RecentVaults() {
 }
 
 /**
- * The vault this tab is in, and the way to another: housekeeping at the sidebar's foot (#674). A
+ * The vault this tab is in, and the way to another: the head of the sidebar (#995, decision 9.1). A
  * press opens a menu of the recent vaults, the one this tab is in ticked and a missing one greyed
- * with "not found"; below them opening a folder, making a vault, closing this one and its settings.
+ * with "not found"; below them opening a folder, making a vault, closing this one and its settings —
+ * then **the rest of housekeeping**, which the column hands in as `housekeeping`: Settings, Trash,
+ * Send feedback and sync's line. They are the menu's own rows, so the arrow keys walk them with the
+ * rest, and each closes the menu (`close`) before it acts.
  *
- * **`menuSide` is the foot's**: the default drops the menu down from the switcher, and `"up"` opens
- * it above, since there is no room below the last row of the column.
+ * **`menuSide`** drops the menu down from the switcher by default; `"up"` opens it above, for a
+ * switcher with no room below it.
  *
  * **Switching is a page load** (`switchVault`), never state: every subscription, cache and preference
  * on the page belongs to the vault it was opened in, and starting again is the one way none of them
@@ -428,7 +406,16 @@ export function RecentVaults() {
  *
  * Names grepped first: `dag-vault*` and `data-dag-vault*` were nobody's.
  */
-export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings(): void; menuSide?: "down" | "up" }) {
+export function VaultSwitcher({
+  onSettings,
+  menuSide = "down",
+  housekeeping,
+}: {
+  onSettings(): void;
+  menuSide?: "down" | "up";
+  /** The menu's last rows, given the way to close it: the sidebar's housekeeping (#995). */
+  housekeeping?(close: () => void): ReactNode;
+}) {
   const all = useVaults();
   const home = useHome();
   const here = currentOf(all);
@@ -517,7 +504,7 @@ export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings():
         title={here.path ? `Vault: ${here.name} (${here.path})` : `Vault: ${here.name}`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Mark id={here.id} name={here.name} />
+        <Mark name={here.name} />
         <span className="dag-vault__name" data-dag-vault-current="">
           {here.name}
         </span>
@@ -616,6 +603,15 @@ export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings():
             <Settings2 {...ICON} aria-hidden="true" />
             <span>Vault settings…</span>
           </button>
+          {housekeeping ? (
+            <>
+              <hr className="dag-vault__rule" />
+              {housekeeping(() => {
+                close();
+                button.current?.focus();
+              })}
+            </>
+          ) : null}
           {opening.refused}
           {problem ? <VaultProblem text={problem} /> : null}
         </div>

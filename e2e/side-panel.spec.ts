@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { lead } from "./keys";
+import { detailsRow, expectDetails, toggleDetails } from "./more";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
 
@@ -52,7 +53,6 @@ test.afterEach(() => {
 });
 
 const frame = (page: Page) => page.locator("[data-dag-sidepanel]");
-const details = (page: Page) => page.locator("[data-dag-windowrow] [data-dag-details-toggle]");
 const assistant = (page: Page) => page.locator("[data-dag-windowrow] [data-dag-assistant-toggle]");
 const inspector = (page: Page) => page.locator(".dag-inspector");
 const chat = (page: Page) => page.locator("[data-dag-assistant-panel]");
@@ -98,7 +98,8 @@ async function board(page: Page, docked = false): Promise<void> {
   await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
   if (docked) await openSidebar(page);
   await page.locator('[data-dag-item="a"]').click();
-  await expect(details(page)).toBeEnabled();
+  await expect(await detailsRow(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
 }
 
 test("at 1440px with the panel open the page keeps 808px, whichever tenant holds it", async ({ page }) => {
@@ -108,7 +109,7 @@ test("at 1440px with the panel open the page keeps 808px, whichever tenant holds
   await expect.poll(() => widthOf(page, '[data-dag-sidebar][data-mode="docked"]')).toBe(272);
   await expect(frame(page)).toBeHidden();
 
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   await expect(inspector(page)).toBeVisible();
   await expect.poll(() => widthOf(page, "[data-dag-sidepanel]")).toBe(360);
@@ -154,7 +155,7 @@ test("opening the panel lays the page out once, and the panel moves over that on
     };
   });
 
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   /* Let the entrance finish, then a frame for the ResizeObserver's one answer. */
   await arrived(page);
@@ -184,7 +185,7 @@ test("a file arriving in the vault during the slide-in does not cut it short", a
   await board(page, true);
   /* An entrance long enough for the write below to land inside it on any machine. */
   await page.addStyleTag({ content: ".dag-sidepanel[data-dag-arriving] { animation-duration: 600s; }" });
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   const entrance = await frame(page).evaluateHandle((el) => el.getAnimations()[0]!);
   expect(await entrance.evaluate((a) => a.playState)).toBe("running");
@@ -276,9 +277,9 @@ test("a tab brought forward with Details open does not play the arrival", async 
   await page.evaluate(() => {
     (window as unknown as { panelAnimations: string[] }).panelAnimations = [];
   });
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toBeHidden();
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { panelAnimations: string[] }).panelAnimations))
@@ -318,20 +319,20 @@ test("returning from the Assistant page does not play the arrival", async ({ pag
 test("one tenant at a time: the open one's button closes the panel, the other's swaps it", async ({ page }) => {
   await board(page);
 
-  await details(page).click();
+  await toggleDetails(page);
   await expect(inspector(page)).toBeVisible();
-  await expect(details(page)).toHaveAttribute("aria-pressed", "true");
+  await expectDetails(page, true);
 
   /* The Assistant takes the column: Details is shut, not drawn beside it. */
   await assistant(page).click();
   await expect(chat(page)).toBeVisible();
   await expect(inspector(page)).toHaveCount(0);
   await expect(assistant(page)).toHaveAttribute("aria-pressed", "true");
-  await expect(details(page)).toHaveAttribute("aria-pressed", "false");
+  await expectDetails(page, false);
   expect(await rightPanels(page)).toHaveLength(1);
 
   /* And Details takes it back, on the item still selected. */
-  await details(page).click();
+  await toggleDetails(page);
   await expect(inspector(page)).toBeVisible();
   await expect(chat(page)).toHaveCount(0);
   await expect(assistant(page)).toHaveAttribute("aria-pressed", "false");
@@ -350,14 +351,19 @@ test("one tenant at a time: the open one's button closes the panel, the other's 
   expect(await rightPanels(page)).toHaveLength(0);
 });
 
-test("the two buttons are reached by the keyboard, show the ring, and swap the tenant with Enter", async ({ page }) => {
+test("Details and the Assistant are reached by the keyboard, show the ring, and swap the tenant with Enter", async ({ page }) => {
   await board(page);
-  await details(page).focus();
+  /* Details is a row of the page's `⋯` (#1150): the `⋯` by the keyboard, then its row. */
+  const more = page.locator(".dag-docs__page:not([data-dag-docs-away]) [data-dag-page-more]");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const row = page.locator("[data-dag-page-more-menu] [data-dag-details-toggle]");
+  await expect(row).toBeVisible();
+  await row.focus();
   await page.keyboard.press("Enter");
   await expect(inspector(page)).toBeVisible();
 
-  await details(page).focus();
-  await page.keyboard.press("Tab");
+  await assistant(page).focus();
   await expect(assistant(page)).toBeFocused();
   expect(await assistant(page).evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
   await page.keyboard.press("Enter");
@@ -383,7 +389,7 @@ test("a task's properties are its Details: in the side panel, stepping aside whi
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
   await expect(line).toBeVisible();
-  await expect(details(page)).toHaveAttribute("aria-pressed", "true");
+  await expectDetails(page, true);
   await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
 
   /* The Assistant opens: Details steps aside, and the line under the title stays. */
@@ -391,7 +397,7 @@ test("a task's properties are its Details: in the side panel, stepping aside whi
   await expect(chat(page)).toBeVisible();
   await expect(props).toHaveCount(0);
   await expect(line).toBeVisible();
-  await expect(details(page)).toHaveAttribute("aria-pressed", "false");
+  await expectDetails(page, false);
 
   /* Closed, they come back where they were: what this browser chose was never touched. */
   await assistant(page).click();
@@ -400,7 +406,7 @@ test("a task's properties are its Details: in the side panel, stepping aside whi
   /* And Details over the Assistant swaps them. */
   await assistant(page).click();
   await expect(props).toHaveCount(0);
-  await details(page).click();
+  await toggleDetails(page);
   await expect(chat(page)).toHaveCount(0);
   await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
   expect(await rightPanels(page)).toHaveLength(1);
@@ -445,7 +451,7 @@ test("at 1024px the sidebar steps aside for the panel, still shows from its togg
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page, true);
   const kept = await page.evaluate(() => localStorage.getItem("dag:sidebar"));
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "docked");
   await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
 
@@ -467,10 +473,10 @@ test("at 1024px the sidebar steps aside for the panel, still shows from its togg
   await expect(page.locator("[data-dag-sidebar]")).toHaveCount(0);
 
   /* Closing the panel gives the sidebar its room back, and opening it again steps it aside again. */
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toBeHidden();
   await expect(sidebarDocked(page)).toBeVisible();
-  await details(page).click();
+  await toggleDetails(page);
   await expect(sidebarDocked(page)).toHaveCount(0);
 
   /* Wider again, it docks by itself: the person's choice was never written. */
@@ -485,7 +491,7 @@ test("at 800px the panel is a drawer over the page, closed by Escape or a press 
 }) => {
   await page.setViewportSize({ width: 800, height: 800 });
   await board(page);
-  await details(page).click();
+  await toggleDetails(page);
   await expect(inspector(page)).toBeVisible();
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
   /* The page keeps the whole window; the drawer lies over its right edge. */
@@ -499,22 +505,22 @@ test("at 800px the panel is a drawer over the page, closed by Escape or a press 
     })
     .toEqual([800, 360]);
 
-  /* Escape from inside it closes it, and the focus goes back to the button that opens it. */
+  /* Escape from inside it closes it, and the focus goes back to what opens it: the page's `⋯` (#1150). */
   await page.locator("[data-dag-sidepanel-grip]").focus();
   await page.keyboard.press("Escape");
   await expect(frame(page)).toBeHidden();
-  await expect(details(page)).toBeFocused();
+  await expect(page.locator(".dag-docs__page:not([data-dag-docs-away]) [data-dag-page-more]")).toBeFocused();
 
   /* A press on the page closes it too. */
   await page.locator('[data-dag-item="a"]').click();
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
   await page.mouse.click(60, 400);
   await expect(frame(page)).toBeHidden();
 
   /* Open when the window widens, it docks beside the page. */
   await page.locator('[data-dag-item="a"]').click();
-  await details(page).click();
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
   await page.setViewportSize({ width: 1200, height: 800 });
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "docked");
@@ -524,7 +530,7 @@ test("at 800px the panel is a drawer over the page, closed by Escape or a press 
 test("the panel's edge stops where the page keeps its floor beside the docked sidebar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page, true);
-  await details(page).click();
+  await toggleDetails(page);
   await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
   const grip = page.locator("[data-dag-sidepanel-grip]");
   const g = (await grip.boundingBox())!;

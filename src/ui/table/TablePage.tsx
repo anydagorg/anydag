@@ -438,48 +438,53 @@ export function TablePage({
 
   return (
     <div className="dag-app dag-app--table" data-dag-tablepage={name}>
-      <Toolbar
-        boardName={loadProblem ? null : name}
-        /* A failed file is no file to rename, so the bar says what was asked for (#860). */
-        title={loadProblem ? name : title}
-        kind={loadProblem ? undefined : "table"}
-        onBoards={onBrowse}
-        more={[
-          ...historyRows(ready, locked, history.current, restore),
-          /* A tab from a CSV file, beside the exports it is the other half of. */
-          ...(ready
-            ? [
-                {
-                  key: "import-csv",
-                  label: "Import CSV",
-                  icon: Upload,
-                  hook: "data-dag-tablepage-import",
-                  title: "Add a tab from a CSV file",
-                  onSelect: () => picker.current?.click(),
-                  disabled: locked,
-                  split: true,
-                },
-              ]
-            : []),
-          /* A one-tab table draws no foot, so a second tab is made from here, as a one-page board's
+      {/* The table's controls end the line that says how many rows it has (#1150, decision 3.5): the
+          table's own first line, so they take no row of their own and cover nothing. */}
+      <div className="dag-tablepage__top">
+        {ready ? (
+          <TableFacts
+            count={current ? rowCount(shown, current.rows.length) : null}
+            said={problem}
+            problems={problems.length}
+            onShow={showProblems}
+          />
+        ) : null}
+        <Toolbar
+          place="head"
+          boardName={loadProblem ? null : name}
+          /* A failed file is no file to rename, so the bar says what was asked for (#860). */
+          title={loadProblem ? name : title}
+          kind={loadProblem ? undefined : "table"}
+          onBoards={onBrowse}
+          more={[
+            ...historyRows(ready, locked, history.current, restore),
+            /* A tab from a CSV file, beside the exports it is the other half of. */
+            ...(ready
+              ? [
+                  {
+                    key: "import-csv",
+                    label: "Import CSV",
+                    icon: Upload,
+                    hook: "data-dag-tablepage-import",
+                    title: "Add a tab from a CSV file",
+                    onSelect: () => picker.current?.click(),
+                    disabled: locked,
+                    split: true,
+                  },
+                ]
+              : []),
+            /* A one-tab table draws no foot, so a second tab is made from here, as a one-page board's
              second page is. Once there are two, the foot's own *Add tab* does it. */
-          ...addTabRow(ready, table.tabs.length, locked, tabEdit.add),
-          ...(id ? exportRows(TABLE_EXPORTS, exportTable) : []),
-        ]}
-        {...tabParts}
-      >
-        <Backlinks id={id} />
-        {id ? <ExportButton key={name} what="table" options={TABLE_EXPORTS} onExport={exportTable} /> : null}
-      </Toolbar>
+            ...addTabRow(ready, table.tabs.length, locked, tabEdit.add),
+            ...(id ? exportRows(TABLE_EXPORTS, exportTable) : []),
+          ]}
+          {...tabParts}
+        >
+          <Backlinks id={id} />
+          {id ? <ExportButton key={name} what="table" options={TABLE_EXPORTS} onExport={exportTable} /> : null}
+        </Toolbar>
+      </div>
       <DocSaveToasts kind="table" name={name} file={file} />
-      {ready ? (
-        <TableFacts
-          count={current ? rowCount(shown, current.rows.length) : null}
-          said={problem}
-          problems={problems.length}
-          onShow={showProblems}
-        />
-      ) : null}
       {above.length ? (
         <div className="dag-tablepage__issues" data-dag-tablepage-issues="">
           <ProblemList problems={above} disabled={locked} onFix={fix} />

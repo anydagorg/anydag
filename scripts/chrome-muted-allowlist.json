@@ -5,6 +5,7 @@
   ".dag-vault__item:disabled": "a disabled control: a vault whose folder is missing cannot be opened",
   ".dag-sidebar__menu-where > svg": "the folder mark in the New menu's destination row; an icon",
   ".dag-pagemore__menu .dag-more__item:disabled": "a disabled control: a page action this board does not offer",
+  ".dag-pagemore__list .dag-more__item:disabled": "a disabled control: a More row in the Graph's corner menu that is refused",
   ".dag-inspector__name::before": "the separator dot before the picked item's name",
   ".dag-prompt__text:disabled": "a disabled control: a prompt card that cannot be edited",
   ".dag-board__kind": "the kind mark before a board's name in the search list; an aria-hidden icon",

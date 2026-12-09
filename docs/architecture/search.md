@@ -16,7 +16,7 @@ task in Inbox out of the words and closes the field — as `Ctrl/⌘+Enter` does
 (`src/ui/recents.ts`, Home's five) and the last row, never the vault as a second tree: the tree is
 the sidebar's.
 
-**The ways in.** The sidebar's *Search* row (`askPage("search")`, heard by every page's
+**The ways in.** The sidebar head's *Find and run* icon (`askPage("search")`, heard by every page's
 `useChromeRequests`) and `space O` — on a board through the leader table (`boards`, which toggles the
 field), on every other page through `usePageKeys` — open the field. That chord is the one it has
 until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), Home's header title, a file that could not be opened
@@ -105,7 +105,7 @@ file begins one way wherever it was asked for.
 `search` place, the tab's identity is one Search tab whatever the words are, and typing replaces
 that entry while opening a result makes one — so Back returns to the page with its query.
 
-**The keyboard.** The query is a field in the page header (`data-dag-search-input`); Escape clears
+**The keyboard.** The query is a field in the page's head, its first line (`data-dag-search-input`, #1150); Escape clears
 it, then the tag. Tab walks the clear ×, the kind switch and every result, and the rows are real
 buttons inside `ListRow`s, so the one ring is the row's. Down from the field is the first row, and
 Home, End and the arrows walk them. Under 720px a passage's words take the second line.

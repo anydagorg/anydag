@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { lead } from "./keys";
+import { detailsRow } from "./more";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
 
@@ -113,7 +114,10 @@ test("Ctrl+Shift+\\ shows and hides Details, Ctrl+J the Assistant, and Escape le
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page);
   await page.locator('[data-dag-item="a"]').click();
-  await expect(page.locator("[data-dag-details-toggle]")).toBeEnabled();
+  await expect(await detailsRow(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
+  /* The chords are pressed from the board, where the Escape that shut the `⋯` did not leave the focus. */
+  await viewport(page).focus();
 
   await page.keyboard.press("Control+Shift+Backslash");
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
@@ -157,7 +161,7 @@ test("F6 and Shift+F6 walk the open regions in reading order, and the ring shows
         ["panel", ".dag-sidepanel"],
         ["sidebar", "[data-dag-sidebar]"],
         ["window", "[data-dag-windowrow]"],
-        ["header", "[data-dag-pageheader]"],
+        ["controls", "[data-dag-pageheader]"],
         ["page", ".dag-docs__page"],
       ];
       const region = regions.find(([, sel]) => at?.closest(sel))?.[0] ?? "none";
@@ -170,7 +174,9 @@ test("F6 and Shift+F6 walk the open regions in reading order, and the ring shows
     await page.keyboard.press("F6");
     walked.push(await where());
   }
-  expect(walked.map((w) => w.region)).toEqual(["panel", "sidebar", "window", "header", "page"]);
+  expect(walked.map((w) => w.region)).toEqual(["panel", "sidebar", "window", "controls", "page"]);
+  /* The board's controls are its corner over the canvas, not a bar (#1150), and F6 stops there. */
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-dag-corner="corner"]')))).toBe(false);
   expect(walked.every((w) => w.ring)).toBe(true);
   /* Each region's current thing: the open file's row, the tab in front, the Assistant's field. */
   expect(walked[1]!.current).toBe("page");
@@ -179,7 +185,8 @@ test("F6 and Shift+F6 walk the open regions in reading order, and the ring shows
   await expect(viewport(page)).toBeFocused();
 
   await page.keyboard.press("Shift+F6");
-  expect((await where()).region).toBe("header");
+  expect((await where()).region).toBe("controls");
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-dag-corner="corner"]')))).toBe(true);
 
   /* A closed region is skipped: with the panel shut, F6 from the page goes round to the sidebar. */
   await page.locator("[data-dag-assistant-toggle]").click();
@@ -244,7 +251,12 @@ test("the sidebar's field, find and run's commands and the tooltips say the chor
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page);
   await openSidebar(page);
-  await expect(page.locator("[data-dag-sidebar-search] .dag-sidebar__keys")).toHaveText("CtrlK");
+  /* Find and run is an icon in the sidebar's head (#995): its chord is in its tooltip and said to a
+     screen reader. */
+  const findIcon = page.locator("[data-dag-sidebar-search]");
+  await expect(findIcon).toHaveAttribute("aria-keyshortcuts", "Control+K");
+  await findIcon.hover();
+  await expect(page.locator("[data-dag-tip]")).toHaveText("Find and run (Ctrl+K)");
 
   await page.locator("[data-dag-assistant-toggle]").hover();
   await expect(page.locator("[data-dag-tip]")).toHaveText("Assistant (Ctrl+J)");

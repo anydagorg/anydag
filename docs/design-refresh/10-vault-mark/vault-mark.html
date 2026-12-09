@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A default vault mark</title>
+
+<style>
+/* The page's own chrome is greyscale. Each .theme block below carries the app's real Paper or Paper Dark values (the themes folder). */
+:root { --pg: #f6f6f6; --pg-fg: #1b1b1b; --pg-soft: #5a5a5a; --pg-line: #d6d6d6; --sans: "Inter", ui-sans-serif, system-ui, sans-serif; }
+body { margin: 0; background: var(--pg); color: var(--pg-fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px 16px 80px; }
+h1 { font-family: var(--sans); font-weight: 600; font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-family: var(--sans); font-weight: 600; font-size: 19px; line-height: 1.3; margin: 40px 0 6px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+.soft { color: var(--pg-soft); }
+.opt { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+@media (max-width: 720px) { .opt { grid-template-columns: 1fr; } }
+
+/* ---- the app's tokens, as the two themes carry them ---- */
+.theme { --ink: #1E2430; --slate: #5C6472; --paper: #FBF8F3; --paper100: #F4F0E9; --paper200: #EBE6DD; --card: #FFFFFF; --outline: #DED8CE; --outlineSoft: #EBE6DD;
+  --shadow: 0 8px 24px rgb(30 36 48 / 0.12);
+  background: var(--paper100); color: var(--ink); border: 1px solid var(--pg-line); border-radius: 12px; padding: 14px 8px 12px; font-family: var(--sans); }
+.theme.dark { --ink: #E9E7E2; --slate: #A8ADB8; --paper: #202226; --paper100: #1A1C20; --paper200: #15171A; --card: #2A2D33; --outline: #3D424B; --outlineSoft: #2E323A; --shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+.theme .tag { font-size: 11px; font-weight: 600; color: var(--slate); margin: 0 8px 8px; }
+
+/* ---- the switcher and its rows, the sizes the app draws them at ---- */
+.btn { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: 9px; color: var(--ink); }
+.btn.hover { background: var(--paper200); }
+.btn b { flex: 1; font-size: 13px; font-weight: 600; }
+.chev { color: var(--slate); font-size: 11px; letter-spacing: -2px; }
+.menu { background: var(--card); border: 1px solid var(--outline); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; margin-top: 8px; }
+.menu .lbl { font-size: 11px; font-weight: 600; color: var(--slate); padding: 6px 8px 2px; }
+.item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border-radius: 9px; }
+.item .tx { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.item .t { font-size: 13px; }
+.item.on .t { font-weight: 600; }
+.item .p { font: 400 11px ui-monospace, "Fira Code", monospace; color: var(--slate); }
+.item .tick { color: var(--ink); font-size: 13px; }
+
+/* ---- the marks; every colour is a theme token ---- */
+.m { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 9px; font-size: 11px; line-height: 1; }
+/* Today: the id's hue and its tint, ringed in the hue, in the heavy weight. Shown in teal, one of ten. */
+.m.now { --h: #2f8f8a; --t: #d8efec; background: var(--t); box-shadow: inset 0 0 0 1px var(--h); color: var(--ink); font-weight: 600; }
+.dark .m.now { --h: #4fb3ad; --t: #1e3a39; }
+/* A: one letter on a paper tile, hairline ring. */
+.m.a { background: var(--card); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink); font-size: 12px; }
+/* B: two letters, the same tile, set a little looser. */
+.m.b { background: var(--card); box-shadow: inset 0 0 0 1px var(--outline); color: var(--ink); letter-spacing: 0.04em; text-indent: 0.04em; }
+/* C: one letter on a solid ink tile, the one dark thing. */
+.m.c { background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; }
+
+.zoom { display: flex; gap: 22px; align-items: center; margin: 44px 0 44px 8px; height: 22px; }
+.zoom .m { transform: scale(4); transform-origin: left center; margin-right: 66px; }
+.rec { border: 1.5px solid var(--pg-fg); border-radius: 999px; font: 600 11px var(--sans); padding: 1px 8px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+table { border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--pg-line); vertical-align: top; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>A default vault mark</h1>
+<p class="soft">Issue #1151. A vault has no picture, so it wears a mark: today two letters on a tint of a hue its id hashes to, ringed in that hue. All three options below are greyscale, set in the app's own face and drawn from its tokens only (<code>card</code>, <code>outline</code>, <code>ink</code>, <code>paper</code>), at the size the app draws them, 22&nbsp;px, in the sidebar's switcher and in the vault menu. Paper on the left, Paper Dark on the right; Neutral and Neutral Dark use the same token names, so they follow.</p>
+
+<h2>Today</h2>
+<p class="soft">A hue per vault, a hue ring and a heavy weight. The hue says nothing a name beside it does not, and ten hues of tile at the foot of a greyscale column are the loudest thing there.</p>
+<div class="opt" id="now"></div>
+
+<h2>A. One letter on a paper tile</h2>
+<p class="soft">The first letter of the name, regular weight, on a <code>card</code> tile with a hairline <code>outline</code>. The quietest of the three. Two vaults that start alike ("Terra one", "Terra two") wear the same mark, told apart by the name beside it.</p>
+<div class="opt" id="a"></div>
+
+<h2>B. Two letters on a paper tile <span class="rec">recommended</span></h2>
+<p class="soft">The same tile as A, with the two letters the app already derives (<code>monogram()</code>: the first letters of the first two words, or of the only one), regular weight, set a hair looser. It keeps what two letters bought and nothing else has to change: "Terra one" is TO and "Terra two" is TT, still told apart when the hue is gone.</p>
+<div class="opt" id="b"></div>
+
+<h2>C. One letter on a solid tile</h2>
+<p class="soft">The first letter in <code>paper</code> on an <code>ink</code> tile. The most legible at 22&nbsp;px and the only option with weight, so it is also the one that competes with the open file's heavy row; and it is a dark block at the foot of the column in Paper, a light one in Paper Dark.</p>
+<div class="opt" id="c"></div>
+
+<h2>Why B</h2>
+<table>
+<tr><th></th><th>Hue</th><th>Tells two vaults alike apart</th><th>Weight in a list</th><th>Code that moves</th></tr>
+<tr><td>Today</td><td>one of ten</td><td>by hue</td><td>heavy</td><td>–</td></tr>
+<tr><td>A</td><td>none</td><td>by the name only</td><td>regular</td><td><code>monogram()</code> becomes one letter</td></tr>
+<tr><td>B</td><td>none</td><td>by two letters</td><td>regular</td><td>the hue goes; <code>monogram()</code> stays</td></tr>
+<tr><td>C</td><td>none</td><td>by the name only</td><td>heavy, on a block</td><td><code>monogram()</code> becomes one letter</td></tr>
+</table>
+</div>
+
+<script>
+const V = [["Studio", "~/…/Studio", "ST"], ["Empty", "/…/Empty", "EM"], ["Terra one", "~/…/terra-one", "TO"], ["Terra two", "~/…/terra-two", "TT"]];
+const one = (n) => Array.from(n)[0].toUpperCase();
+function theme(cls, label, kind) {
+  const letter = (v) => (kind === "a" || kind === "c" ? one(v[0]) : v[2]);
+  const rows = V.map((v, i) => `<div class="item${i === 0 ? " on" : ""}"><span class="m ${kind}">${letter(v)}</span><span class="tx"><span class="t">${v[0]}</span><span class="p">${v[1]}</span></span>${i === 0 ? '<span class="tick">✓</span>' : ""}</div>`).join("");
+  return `<div class="theme ${cls}"><div class="tag">${label}</div>
+  <div class="btn"><span class="m ${kind}">${letter(V[0])}</span><b>Studio</b><span class="chev">⌃⌄</span></div>
+  <div class="btn hover"><span class="m ${kind}">${letter(V[1])}</span><b>Empty</b><span class="chev">⌃⌄</span></div>
+  <div class="menu"><div class="lbl">Vaults</div>${rows}</div>
+  <div class="zoom"><span class="m ${kind}">${letter(V[0])}</span><span class="m ${kind}">${letter(V[2])}</span><span class="m ${kind}">${letter(V[3])}</span></div></div>`;
+}
+for (const [id, kind] of [["now", "now"], ["a", "a"], ["b", "b"], ["c", "c"]]) {
+  document.getElementById(id).innerHTML = theme("", "Paper", kind === "now" ? "now" : kind) + theme("dark", "Paper Dark", kind === "now" ? "now" : kind);
+}
+</script>
+</body>
+</html>

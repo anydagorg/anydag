@@ -181,7 +181,7 @@ import { useBottomBars } from "@/ui/bottomBars";
 import { planRepair, type Fix, type Repair } from "@/edit/repair";
 import { listProblems, type Problem } from "@/ui/problemList";
 import { Problems } from "@/ui/Problems";
-import { Toolbar, type PageHeader, type PageHeaderParts } from "@/ui/Toolbar";
+import { Toolbar, type PageHeader, type PageHeaderParts, type PagePlace } from "@/ui/Toolbar";
 import type { MoreItem } from "@/ui/PageMore";
 import { useGroups, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
 import { usePublishDrawn } from "@/view/drawn";
@@ -1516,13 +1516,16 @@ function SearchApp({ query, setQuery, list, open }: ListingProps) {
 }
 
 /**
- * The page header of a page that hands it its own controls (#668): Tasks, the Calendar, the Graph,
- * Quizzes and the Trash. The page calls it with its parts; a snapshot draws none.
+ * The controls of a page that hands them over (#668): Tasks, the Calendar, the Graph, Quizzes and
+ * the Trash. The page calls it with its parts; `place` says where they are drawn (#1150, decision
+ * 3.5) — the page header on Tasks and the Calendar, the Graph's one floating button, the head of
+ * Quizzes' and the Trash's column. A snapshot draws none.
  */
-function usePageHeader(snapshot: boolean, title: string, onBoards: () => void): PageHeader {
+function usePageHeader(snapshot: boolean, title: string, onBoards: () => void, place: PagePlace): PageHeader {
   return useCallback(
-    (parts: PageHeaderParts) => (snapshot ? null : <Toolbar boardName={null} title={title} onBoards={onBoards} {...parts} />),
-    [snapshot, title, onBoards],
+    (parts: PageHeaderParts) =>
+      snapshot ? null : <Toolbar place={place} boardName={null} title={title} onBoards={onBoards} {...parts} />,
+    [snapshot, title, onBoards, place],
   );
 }
 
@@ -1535,10 +1538,10 @@ interface PageProps {
 }
 
 /** A page with nothing but its header and the cards every page carries: the Graph, the Trash. */
-function useHeaderPage(props: PageProps, title: string) {
+function useHeaderPage(props: PageProps, title: string, place: PagePlace) {
   const snapshot = props.query.get("snapshot") === "1";
   const chrome = usePageChrome(props);
-  return { snapshot, header: usePageHeader(snapshot, title, chrome.openBrowser), ...chrome };
+  return { snapshot, header: usePageHeader(snapshot, title, chrome.openBrowser, place), ...chrome };
 }
 
 /**
@@ -1569,7 +1572,7 @@ function TasksApp({
   const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open });
   /* A kept view's page is named by the view. */
   const views = useKeptList(keptIdOf(place) !== null)?.views;
-  const header = usePageHeader(snapshot, taskPlaceLabel(place, views), openBrowser);
+  const header = usePageHeader(snapshot, taskPlaceLabel(place, views), openBrowser, "bar");
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
   /* Whether All tasks or a kept view is drawn as a board, which nothing opens beside. */
@@ -1732,7 +1735,7 @@ function HomeApp({
 }) {
   const sidebar = useSidebar();
   const locked = useLocked();
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { cards } = usePageChrome({ query, setQuery, list, open });
   const openBoard = useCallback((name: string) => open("board", name), [open]);
   const openNote = useCallback((name: string) => open("note", name), [open]);
   /* Home's ways to start: the sidebar's own flow when there is a shell (it makes, opens and names
@@ -1767,7 +1770,8 @@ function HomeApp({
   );
   return (
     <div className="dag-app dag-app--home">
-      <Toolbar boardName={null} title="Home" onBoards={openBrowser} />
+      {/* No controls of its own (#1150, decision 3.5): its header said *Home*, which the tab says,
+          and held only *Lock: read only*, which find and run and the lock's chord have. */}
       <Home
         list={list}
         locked={locked}
@@ -1788,7 +1792,7 @@ function HomeApp({
  * following its id (`follow`), as a reference is, so Back comes back here with the graph as it was.
  */
 function GraphApp(props: PageProps) {
-  const { snapshot, themeName, header, cards } = useHeaderPage(props, "Graph");
+  const { snapshot, themeName, header, cards } = useHeaderPage(props, "Graph", "menu");
   const theme = THEMES[themeName] ?? THEMES[DEFAULT_THEME]!;
   const onOpen = useCallback((id: string) => followRef(hrefFor(id)), []);
   return (
@@ -1805,7 +1809,7 @@ function GraphApp(props: PageProps) {
  * "Open it" opens it.
  */
 function TrashApp(props: PageProps) {
-  const { snapshot, header, cards } = useHeaderPage(props, "Trash");
+  const { snapshot, header, cards } = useHeaderPage(props, "Trash", "head");
   return (
     <div className="dag-app dag-app--trash" data-snapshot={snapshot ? "1" : undefined}>
       <TrashView header={header} onOpen={props.open} />
@@ -1903,7 +1907,7 @@ function CalendarApp({
   const locked = useLocked() && !snapshot;
   const sidebar = useSidebar();
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, "Calendar", openBrowser);
+  const header = usePageHeader(snapshot, "Calendar", openBrowser, "bar");
   const [last] = useState(readCalendarView);
   const rawView = query.get("calendar");
   const view: CalView = rawView === "1" || !rawView ? last : viewOf(rawView);
@@ -1976,7 +1980,12 @@ function QuizzesApp({
   const running = query.get("run") === "mistakes";
   const folder = folderOfRun(query.get("run"));
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes", openBrowser);
+  const header = usePageHeader(
+    snapshot,
+    running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes",
+    openBrowser,
+    "head",
+  );
   const practice = usePractice(!snapshot);
   const locked = useLocked() && !snapshot;
   const create = useCallback(
@@ -2309,9 +2318,12 @@ function QuizApp({
     <>
       {snapshot ? null : (
         <Toolbar
+          /* The quiz's controls float at its corner; a run's count, About and way out head its column (#1150). */
+          place={asking ? "head" : "corner"}
           {...where}
           onBoards={openBrowser}
           more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
+          views={parts.views}
           action={parts.action}
         >
           {parts.children}

@@ -91,7 +91,7 @@ function readStop(page: Page): Promise<Stop | null> {
     if (!el || el === document.body || el === document.documentElement) return null;
     const region = el.closest("[data-dag-sidebar]")
       ? ("sidebar" as const)
-      : el.closest("[data-dag-toolbar]")
+      : el.closest("[data-dag-pageheader]")
         ? ("toolbar" as const)
         : el.closest("[data-dag-dock]")
           ? ("dock" as const)
@@ -148,7 +148,7 @@ test("every stop in the shell carries the accent ring", async ({ page }) => {
   /* Representative controls, so a region proving itself with one stop is not enough. */
   const where = stops.map((stop) => stop.where).join("\n");
   expect(where, "a sidebar row is a stop").toContain("dag-sidebar__act");
-  expect(where, "a top-bar control is a stop").toContain("dag-toolbar__board");
+  expect(where, "a control of the board's corner is a stop").toContain("dag-pagemore__toggle");
   expect(where, "a dock icon is a stop").toContain("dag-icon");
   expect(where, "the zoom percentage is a stop").toContain("dag-zoombar__pct");
 

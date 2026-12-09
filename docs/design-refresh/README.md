@@ -11,11 +11,13 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`01-audit/`](01-audit/) | depth 1: every surface as it ships, and what the skeleton gets wrong |
 | [`02-ia/`](02-ia/) | depth 2: the kinds of thing, what is the window's and what a file's, and the directions for the centre, finding, settings and the Assistant |
 | [`03-shell/`](03-shell/) | depth 3: the regions, the right side, the rows above the page, a document's pages, and what gives way as the window narrows |
+| [`03-shell/no-page-header/`](03-shell/no-page-header/) | decision 3.5 (#1150): each page before and after the bar under the tabs went, at 1280px, and the corner, the Graph's menu and a phone after |
 | [`04-screens/`](04-screens/) | depth 4: the key screens inside the skeleton at 1440, 1024 and 390 px, and the forks for Home, a file's properties, Settings and the empty vault |
 | [`05-components/`](05-components/) | depth 5: the components at their real size, a row's states, empty and failed pages, Settings as a dialog, and the forks for density, type, the property line and loading |
 | [`06-motion/`](06-motion/) | depth 6: what moves and for how long (three stages that play), the chord for find and run, the leader key's reach, Escape, F6 and the shared keys |
 | [`07-colour/`](07-colour/) | depth 7: the agreed structure in Paper, Paper Dark and Neutral, how much the accent does, the map from grey to role, and the two open colour questions from `DESIGN.md` |
 | [`08-mono/`](08-mono/) | depth 8, added after the seven: a monochrome theme in a light and a dark scheme, its values measured, how it joins the themes and what its accent is |
+| [`09-sidebar/`](09-sidebar/) | the sidebar sectioned (#995): as it ships at 272 by 800 px, and three directions for named sections, the tools at the top, less height and an icon on every row |
 | [`SPLIT.md`](SPLIT.md) | the split into implementation issues (#663 to #684): eighteen agreed after depth 5, four more after depths 6 and 7 |
 | [`landing/01-audit/`](landing/01-audit/) | the landing page, depth L1: `site/` as it ships, measured, with eight findings and the four decisions its redesign needs first (#259) |
 | [`landing/02-story/`](landing/02-story/) | the landing page, depth L2: what is settled, three stories drawn as strips to scale, and how the two vaults share the page |

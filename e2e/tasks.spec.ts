@@ -527,10 +527,10 @@ test("a task's page: its properties beside the text, what links here, its projec
 
   /* Folded, remembered, and back: the property line under the title stays either way (#679). */
   await expect(lineWord(page, "status")).toBeVisible();
-  await page.locator("[data-dag-taskpanel-toggle]").click();
+  await pageMore(page, "data-dag-taskpanel-toggle");
   await expect(panel).toHaveCount(0);
   await expect(lineWord(page, "status")).toHaveAttribute("data-dag-fileline-status", "todo");
-  await page.locator("[data-dag-taskpanel-toggle]").click();
+  await pageMore(page, "data-dag-taskpanel-toggle");
   await expect(panel).toBeVisible();
 
   /* The step before is Alpha. */

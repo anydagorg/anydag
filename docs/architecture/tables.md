@@ -25,7 +25,7 @@ and a link cell holds a URL or a `dag:` reference.
 | Where | What it does with one |
 |---|---|
 | the sidebar | **New** → *Table* makes `untitled` with one tab, two text columns and three rows, and names it in the top bar; a table's row wears a grid; a folder's `+` makes one in the folder |
-| its page, `?table=` | the grid of one tab, full width; in the page header, Export, **Display** (the tab's sort and filter) and **New row**, with Undo, Redo and Import CSV in More; above the grid, as words, how many rows show of how many and how many problems the file has; the tabs in the page foot when there are two. No bar of its own (#680) and **no Source**: the file's problems are said where they apply (below) |
+| its page, `?table=` | the grid of one tab, full width; at the end of the facts line over the grid, the page's head (#1150), Export, **Display** (the tab's sort and filter) and **New row**, with Undo, Redo and Import CSV in More; above the grid, as words, how many rows show of how many and how many problems the file has; the tabs in the page foot when there are two. No bar of its own (#680) and **no Source**: the file's problems are said where they apply (below) |
 | a board, or a note, embedding one | a card: its mark, title, tab and row count, then the tab's first rows as the tab shows them — ten on a board, twenty in a note; `#<tab>` picks the tab; Open, or a double-click, opens the table on it |
 | `?view=1` | the grid read-only, the tabs in the foot when there are two |
 | a snapshot | every tab, one after another, each under its name |

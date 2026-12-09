@@ -85,6 +85,22 @@ interface ThemeColor {
   /** Border of a node that ended without the outcome (a `muted` state). */
   mutedBorder: string;
 
+  /**
+   * The task screens' marks (#1152, decision T7.1 as amended): the seven state marks and the two
+   * priorities that stand out. Role tokens rather than reads of `success` and `warning`, so a theme
+   * tunes a mark without moving a toast. Each is held to 3:1 against `paper` and `paper100` by
+   * `check:theme`, because a mark is a control a person has to find. Medium and Low keep `slate`.
+   */
+  stateInbox: string;
+  stateBacklog: string;
+  stateTodo: string;
+  stateInProgress: string;
+  stateInReview: string;
+  stateDone: string;
+  stateCancelled: string;
+  priorityUrgent: string;
+  priorityHigh: string;
+
   /** Named hues a group or lane can carry. Ten in `paper`, all one lightness band. */
   hues: Record<string, string>;
   /**

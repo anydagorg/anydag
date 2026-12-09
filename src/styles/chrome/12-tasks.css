@@ -1,9 +1,9 @@
 /* ---------------------------------------------------------------------------------------------------
  * Tasks. A task is a note with a status, and these are the places one is
  * drawn as one: its glyph and due date wherever it appears, the bar on its own page, the Tasks page,
- * and the count beside Tasks in the sidebar. **Only what is overdue has a hue** beside the accent
- * (#734, decisions T7.0 and T7.1): the marks, the priority and the bars are slate, told by shape and
- * length, and a project has no colour (T7.2). The accent is on *New task*, a focus ring, a
+ * and the count beside Tasks in the sidebar. **The seven state marks and the Urgent and High
+ * priorities have hues** (#1152, T7.1 as amended); *Overdue* is the one hue of a date, the bars are
+ * slate, told by length, and a project has no colour (T7.2). The accent is on *New task*, a focus ring, a
  * selection, a drop target and a link. The map is DESIGN.md's *The task screens*, and
  * `check:design` holds it.
  *
@@ -13,9 +13,17 @@
  * `dag:tasks-view`, `dag-week*`, `data-dag-week*`, and the query key `tasks`.
  * ------------------------------------------------------------------------------------------------- */
 /* The seven state marks (#723): one inline SVG in `currentColor`, told apart by shape — dotted,
-   dashed, open, half, three quarters, full, struck — and by shape alone, so all seven are slate
-   (#734, T7.1). Slate and never muted: the mark is a checkbox, a control a person has to find. */
+   dashed, open, half, three quarters, full, struck — and by a hue each (#1152, T7.1 as amended):
+   the hue is a second cue, so the shapes still read in greyscale. Never `muted`: the mark is a
+   checkbox, a control a person has to find, and each theme holds its seven to 3:1 on `paper`. */
 .dag-task-glyph { flex: none; color: var(--dag-color-slate); }
+.dag-task-glyph[data-status="inbox"] { color: var(--dag-color-stateInbox); }
+.dag-task-glyph[data-status="backlog"] { color: var(--dag-color-stateBacklog); }
+.dag-task-glyph[data-status="todo"] { color: var(--dag-color-stateTodo); }
+.dag-task-glyph[data-status="in-progress"] { color: var(--dag-color-stateInProgress); }
+.dag-task-glyph[data-status="in-review"] { color: var(--dag-color-stateInReview); }
+.dag-task-glyph[data-status="done"] { color: var(--dag-color-stateDone); }
+.dag-task-glyph[data-status="cancelled"] { color: var(--dag-color-stateCancelled); }
 /* An agent working the task (#733, T6.2): the mark turns, slowly, while a `who:` holds it In
    progress — the one thing on a task screen that loops, work in flight (6.0). Reduced motion stops
    it (`24-motion.css`); the half-filled mark and the property line's *With the Assistant* still say it. */
@@ -51,10 +59,12 @@ button.dag-task-pri:hover { background: var(--dag-color-paper200); }
 button.dag-task-status:focus-visible,
 button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 
-/* The priority mark (#311): four bars, as many filled as the task matters — how many says it, so no
-   level has a hue (#734, T7.1). A filled bar is slate, a bar not filled the outline, and a task with
-   no priority is four of those. */
+/* The priority mark (#311): four bars, as many filled as the task matters — how many says it. Urgent
+   and High also have a hue (#1152, T7.1 as amended); Medium and Low stay slate, quiet. A filled bar
+   is the mark's colour, a bar not filled the outline, and a task with no priority is four of those. */
 .dag-task-priority { flex: none; color: var(--dag-color-slate); }
+.dag-task-priority[data-priority="urgent"] { color: var(--dag-color-priorityUrgent); }
+.dag-task-priority[data-priority="high"] { color: var(--dag-color-priorityHigh); }
 .dag-task-priority rect { fill: var(--dag-color-outline); }
 .dag-task-priority rect[data-on] { fill: currentColor; }
 

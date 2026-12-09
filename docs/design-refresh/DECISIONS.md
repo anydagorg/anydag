@@ -8,12 +8,13 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
-| 3 | The shell skeleton | **Agreed** 3 December 2026 |
+| 3 | The shell skeleton | **Agreed** 3 December 2026; 3.0 and 3.2 **amended** 9 December 2026 by 3.5 (#1150) |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
-| 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
+| 6 | Motion and interaction detail | **Agreed** 3 December 2026; F6 in 6.0 **amended** 9 December 2026 by 6.4 (#1150) |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
 | 8 | A monochrome theme | **Agreed** 4 December 2026 |
+| 9 | The sidebar's sections | **Agreed** 9 December 2026 |
 
 ## Standing rules
 
@@ -198,6 +199,9 @@ four decisions and raised no objection to what was proposed as common ground, so
 
 ### 3.0 The regions
 
+**Amended by 3.5** (#1150): the page header is drawn only on the Calendar and the Tasks pages, and
+the window row loses *Details*.
+
 **Decided.** The window has these regions and no others. Sizes are working numbers until depth 5.
 
 | Region | Holds | Belongs to | Working size |
@@ -233,6 +237,9 @@ with twelve fields does not fit one.
 **Accepted cost.** Details and the Assistant are never side by side.
 
 ### 3.2 Two rows above every page: the window's, then the page's
+
+**Amended by 3.5** (#1150): two rows only above the Calendar and the Tasks pages; one, the window
+row, above every other page.
 
 **Decided.** A window row and a page header, on every page, at any number of tabs. The window row
 holds only the window's things. The page header holds only the page's, always in one order: where
@@ -278,6 +285,63 @@ covers what is being edited. *A rail* of place marks under 1280 px: a third side
 unlabelled marks depth 2 turned down.
 
 **Accepted cost.** The sidebar moves without being asked, once, when a panel opens on a laptop.
+
+### 3.5 The bar under the tabs goes, but on the Calendar and the Tasks pages
+
+**Amends 3.0 and 3.2. Asked for by the maintainer in #1150, 9 December 2026.** It was not presented
+as a fork: the issue is the brief, and what it left open is chosen here and said in the pull request.
+
+**Decided.** Only the Calendar and the Tasks pages (This week, Inbox, All tasks, a kept view and
+Projects) keep the page header, as 3.2 drew it. Every other page has no bar under the tab row, and
+what its header held goes to one of three places, chosen by what the page is:
+
+| Page | Where its controls are | What that holds |
+|---|---|---|
+| A board | **the corner**: floating buttons over the canvas, side by side at its top right | its backlinks when it has any, Export, More |
+| A note, a task, an event, a project, a quiz, an attachment, a chat | **the corner**, the same group at the page's top right; a reading page starts its first line under it | what the header held but the title and the folders: backlinks, a task's place in its list, Export, Display, the main action (*Practice*, *New task*, *New chat*), More |
+| The Graph | **the corner, folded into one button** that opens it as a floating menu | the counts, *Find a file*, Display's options and More's rows |
+| Quizzes, a practice run, the Trash, Search | **the page's head**: the first line of the page's own column, with no fill and no rule | the filter, Display, *New*, *Empty trash*, the query and its kinds, a run's count, *About* and way out |
+| A table | **the head, at the end of its facts line** (*10 rows*) | backlinks, Export, Display, *New row*, More |
+| Home | nowhere | its header said *Home* and held only *Lock: read only*, which find and run and `Ctrl/⌘+Shift+L` already have |
+
+- **The title leaves the page.** The tab already says it. A note's title is in its text, as before; a
+  board, a table and a quiz are named in their tab and, while being renamed, in a box at the head of
+  their controls (More's *Rename*, and a file just made from the sidebar arrives with it open).
+- **Why each place.** A board and the Graph are a canvas with no first line, so their controls float.
+  A note, a quiz, an attachment and a chat are a column with room either side on a laptop, so the
+  corner sits there, and the page starts its first line under it so nothing is covered at rest. A
+  table already has a line of its own above the grid (how many rows it shows), and its controls end
+  that line: a corner there covered the description under it. A listing page's filter and *New* act
+  on the list, so they head it.
+- **The folders leave the page.** The sidebar marks the open file in its tree, and on a phone the
+  sidebar is one press away, as 3.4 already had it.
+- **The window row loses *Details*.** Details still opens by `Ctrl/⌘+Shift+\` and from a row in More
+  on every page that has one. The window row's end keeps *Assistant*, and the lock's *Read only* and
+  *Unlock* move there: the lock is the vault's, not a page's, and it needs a place every page has now
+  that most pages have no header.
+- **A floating control has a name and a tooltip**, the zoom bar's surface (`card`, an `outline`
+  border, the raised elevation), and the corner of what it floats over: 12px in from the page's top
+  and right edges, the zoom bar's inset.
+- **Under 720px** the corner's controls are 44px, Export folds into More as it did, a popover hangs
+  from the corner inside the 16px gutters, and the page's head wraps.
+
+**Why.** The header on a board was a 40px row for two buttons, under a tab that already said the
+board's name; on a note, a table and a quiz it said the name a second time above the page that says it
+too. A corner gives the canvas its whole height back and reads as the page's, where the window row's
+end would read as the window's. A listing page's filter and *New* are about the list under them, so
+they sit on top of it. The Calendar's range and the Tasks pages' views are the page's subject and its
+way of looking, so they keep the bar that holds them in one line.
+
+**Rejected.** *A slimmer header* (32px with no title): still a row of height for two buttons. *The
+page's controls at the window row's end* (Arc, Chrome): the window row is the window's (3.2), and the
+page's controls would sit away from the page and change with every tab. *A head line on every page*:
+a board has no column to hold it, and a note's text would start lower than it does now.
+
+**Accepted cost.** A board's, a table's and a quiz's name is drawn only in its tab. The folders are
+only in the sidebar. A floating group covers the corner of what scrolls under it. *Details* has no
+button of its own, so it is found in More or by its chord. The title was also a way to Search, and
+that way goes with it: Search stays the sidebar's (*Search*) and find and run's last row. The
+Graph's counts are read with its menu open, at the head of the card.
 
 ## Depth 4: the key screens
 
@@ -468,7 +532,7 @@ Nothing here adds a duration to the two `DESIGN.md` has.
 | The page under a panel | It does not animate its own width. The panel moves and the page is redrawn once at its new size. |
 | The keys every page shares | `Ctrl/⌘+K` find and run (6.2). `Ctrl/⌘+\` the sidebar, as now. `Ctrl/⌘+Shift+\` Details, new. `Ctrl/⌘+J` the Assistant, new. `Ctrl/⌘+,` Settings and the tab keys, as now. `F6` and `Shift+F6` the next region and the one before, new. |
 | Escape | Closes one thing at a time, innermost first: a menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a drawer; then what is selected. A docked side panel is not closed by Escape. |
-| F6 | Walks the regions in reading order: sidebar, window row, page header, page, side panel. The focus lands on the region's current thing. A closed region is skipped. |
+| F6 | Walks the regions in reading order: sidebar, window row, page header, page, side panel. The focus lands on the region's current thing. A closed region is skipped. **Amended by 6.4** (#1150): the third region is the page's controls, wherever 3.5 put them. |
 | Small rules | Nothing opens under the pointer but a tooltip. Shown on hover means shown on focus, and always drawn where there is no pointer. Details follows what is selected and never opens by itself. A thing leaves the way it came. The focus goes back to what opened the thing that closed. Reduced motion turns movement off, as now. |
 
 ### 6.1 Arrivals move, and nothing else
@@ -512,6 +576,23 @@ and it still could not work in a note. *Retire it*: a learnt vocabulary and the 
 teaches it thrown away, and about fifteen chords needing modifiers the browser does not use.
 
 **Accepted cost.** Two vocabularies, with a clear line between them.
+
+### 6.4 F6 walks the page's controls wherever they are
+
+**Amends 6.0's F6 row, with 3.5. #1150, 9 December 2026.**
+
+**Decided.** F6 still walks five regions in reading order: sidebar, window row, the page's
+controls, page, side panel. The third is the page header on the Calendar and the Tasks pages, the
+corner on a document and the Graph, and the head on a listing page; it lands on the first control
+in it, or on the Graph's one button. A page with none of them (Home) skips the region, as a closed one
+is skipped.
+
+**Why.** A keyboard user reached a board's Export and More with one F6 from the tabs; a corner
+floating over the board keeps that, instead of making them Tab through the dock and the canvas.
+
+**Rejected.** *Four regions*, with the corner part of the page: the page's region lands on its
+current thing (the board, the note's text), so the corner would be reached only by Tab from there,
+after everything else on the page.
 
 ## Depth 7: colour, onto the three themes
 
@@ -658,6 +739,69 @@ ink on a grey here and passes.
 
 **Decided.** One issue builds this depth, filed on 4 December 2026 and listed in
 [`SPLIT.md`](SPLIT.md): #708, Neutral becomes monochrome and gains Neutral Dark.
+
+## Depth 9: the sidebar's sections
+
+**Agreed 9 December 2026**, after the seven depths and the monochrome theme, in issue
+[#995](https://github.com/anydagorg/anydag/issues/995). Presented as
+[`09-sidebar/SIDEBAR.md`](09-sidebar/SIDEBAR.md) and [`09-sidebar/sidebar.html`](09-sidebar/sidebar.html):
+the sidebar as it ships at 272 by 800 px, and three greyscale directions. The maintainer picked A,
+with three specifics of their own, written in the issue's last comment. It amends 2.0, 2.1, 3.0,
+5.2 and T4.1.
+
+### 9.0 What is settled with no fork
+
+- **Find and run and New are two icons in the sidebar's head**, each with a name and a tooltip
+  (*Find and run (Ctrl+K)*, *New board, note, task…*). The Tools label and its two rows go.
+- **Favourites are a section of their own, above Files**, drawn only when something is a favourite.
+- **Files is the label right above the tree**, with the filter beside it as now.
+- **Every row has a mark**, Tasks' places included: Inbox a tray, This week a week, All tasks a list
+  with ticks, Projects a board of folders, a pinned project its briefcase, a kept view a stack.
+- **Putting a place away is unchanged** (2.1).
+- **F6 still lands on the sidebar as one region**, and Tab walks it top to bottom: the head's
+  controls, then each section.
+
+### 9.1 Folding labels, with housekeeping in the vault's menu
+
+**Decided.** Direction A, with B's raised well for Favourites:
+
+- **The head is the vault's menu, then find and run and New**, in the row beside the window row,
+  right after the toggle. The AnyDag lockup leaves it; the Home place is the way home.
+- **Housekeeping is inside the vault's menu**: below the vaults, opening a folder, making and closing
+  a vault and its settings come **Settings** (which keeps `Ctrl/⌘+,`), **Trash**, **Send feedback**
+  and sync's line. So the column has **no foot**; *Update*, when a new version waits, is still a row
+  at its foot, the one thing housekeeping draws unasked.
+- **Every section's label folds its section**: Places, Favourites and Files. A folded label keeps how
+  many its section holds, and its chevron, which otherwise shows under the pointer and on focus.
+  Folded is the person's preference, the same in every vault (`dag:sidebar-folded`), as Tasks' own
+  fold is.
+- **Favourites sit in a raised well**: `card` on the column's `paper100`, ringed in `outlineSoft`, so
+  they are told from the tree before their label is read. On the well a row follows the page's map
+  (`paper100` under the pointer, `paper200` and heavy for the open file), since `card` is the well.
+- **The order is Places, Favourites, Files.** The maintainer's *Favourites at the top* is read as the
+  top of the files, set apart from them: above the Files label and the tree, under the places, as
+  every direction drew it.
+
+**Why.** It gives the files the most room of the three without anything moving by itself: on an
+800 px window the tree went from four rows to eleven, and to seventeen with sections folded. It is
+Linear's shape in AnyDag's words: the vault and the tools at the top, named sections that fold, and
+nothing drawn that is not pressed often. It is also what 3.0 already half said: housekeeping
+"behind the vault's menu".
+
+**Rejected.** *B, fixed labels and a foot of icons*: the least change, but three unlabelled icons at
+the foot and 40 px of foot kept; its well is taken into A. *C, one scroll that follows the place*:
+the most rows, but rows appear and go by themselves, the places scroll out of view, and the Inbox
+count is in view only while Tasks is open, which undoes T4.1's reason.
+
+**Accepted cost.** Trash and Settings are one press further with the pointer (Settings keeps its
+chord; both are in find and run), the brand leaves the column, a fold to remember per section, and
+sync's state is in view only with the menu open.
+
+**This amends** 2.0 (housekeeping is behind the vault's menu only; the tools are two icons in the
+head), 3.0 (the sidebar holds the vault's menu, find and run and New in its head, then the places,
+Favourites and the files; Trash leaves the column), 5.2 (a section's label also folds it, and
+Favourites are set apart by a well as well as by space) and T4.1 (Tasks' places carry marks). 2.1
+is unchanged: the places, then the files.
 
 ## The landing page
 
@@ -1463,6 +1607,32 @@ priorities have hues* (Linear's marks): three more hues on every list, what 7.1 
 and states, and they turn to greys in Neutral.
 
 **Accepted cost.** A finished week is no brighter than an unfinished one.
+
+**Amended 9 December 2026 (#1152): states and priorities have hues.** The maintainer reverses this
+decision for the marks and takes the option it rejected, *States and priorities have hues*
+(Linear's marks): the task screens read flat, and a state was told by the shape of a small mark alone.
+The accent and *Overdue* are as they were, and **the project stays colourless** (T7.2).
+
+- **The seven state marks each have a hue.** Inbox, Backlog and Cancelled stay a quiet grey; Todo is
+  ink; In progress is amber; In review is blue; Done is green and filled. The shapes of T5.0 are
+  unchanged, so the marks still read in greyscale: the hue is a second cue.
+- **Urgent is red and High is orange.** Medium and Low stay slate; how many bars are filled still says
+  the level.
+- **They are nine new role tokens in every theme** (`stateInbox`, `stateBacklog`, `stateTodo`,
+  `stateInProgress`, `stateInReview`, `stateDone`, `stateCancelled`, `priorityUrgent`,
+  `priorityHigh`), added to Paper, Paper Dark, Neutral and Neutral Dark. Roles of their own rather
+  than reads of `success`, `warning` and `danger`, so a theme tunes a mark without moving a toast.
+  No existing colour moved, and `check:theme` holds each to **3:1 against `paper` and `paper100`**.
+- **The marks follow everywhere** they are drawn (the calendar, a note's task line, Projects, a tab, a
+  menu), because one component draws them. **The bars stay slate**: the week's bar, the check items'
+  and a project's are told by length, and T7.2's colourless project is untouched.
+
+**Why.** A list is scanned by colour before it is read, and the grey marks gave the eye nothing to
+find. The Neutral themes already carry green, amber and red for success, warning and danger, so their
+marks are hued too rather than turned to greys.
+
+**Cost.** It amends 7.0 and 7.1 for the marks: nine tokens a theme must now supply, and a page that is
+no longer the same grey in the two Neutrals, state for state.
 
 #### T7.2 A project is its name
 

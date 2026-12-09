@@ -29,6 +29,8 @@ function HeaderPopover({
   card,
   title,
   children,
+  open: shown,
+  onOpen,
 }: {
   /** The button's word, which is also what the card is called. */
   label: string;
@@ -43,8 +45,13 @@ function HeaderPopover({
   title?: string;
   /** A function is handed `close`, for a card where choosing something is the end of the visit. */
   children: ReactNode | ((close: () => void) => ReactNode);
+  /** Whether it is open, where the page opens it by a key of its own (the Graph's `/`); absent, it keeps that itself. */
+  open?: boolean;
+  onOpen?(open: boolean): void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = shown ?? own;
+  const setOpen = (next: boolean) => (onOpen ? onOpen(next) : setOwn(next));
   const box = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -90,7 +97,7 @@ function HeaderPopover({
         data-on={held ? "" : undefined}
         {...(mark ? { [mark]: "" } : {})}
         {...(hook?.button ? { [hook.button]: "" } : {})}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <Icon size={14} strokeWidth={2} aria-hidden="true" />
         <span className="dag-headerpop__word">{label}</span>
@@ -124,17 +131,36 @@ export function DisplayPopover({
   folded,
   held,
   hook,
+  title,
+  foot,
+  open,
+  onOpen,
   children,
 }: {
   folded?: ReactNode | null;
   held?: number;
   hook?: { button?: `data-${string}`; card?: `data-${string}` };
+  title?: string;
+  /** What closes the card under its options: the Graph's More rows, where Display is its corner's one button (#1150). */
+  foot?: ReactNode;
+  open?: boolean;
+  onOpen?(open: boolean): void;
   children: ReactNode;
 }) {
   return (
-    <HeaderPopover label="Display" icon={SlidersHorizontal} held={held} mark="data-dag-display" hook={hook}>
+    <HeaderPopover
+      label="Display"
+      icon={SlidersHorizontal}
+      held={held}
+      mark="data-dag-display"
+      hook={hook}
+      title={title}
+      open={open}
+      onOpen={onOpen}
+    >
       {folded ? <div className="dag-headerpop__folded">{folded}</div> : null}
       {children}
+      {foot ? <div className="dag-headerpop__foot">{foot}</div> : null}
     </HeaderPopover>
   );
 }

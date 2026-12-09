@@ -24,6 +24,7 @@ import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
+import { useTabNames } from "./named";
 import { useViewsOfPlaces } from "@/ui/keptStore";
 import { keptIdOf, tasksPlaceOf } from "@/ui/taskPlaces";
 import { fileOf, isFileKind, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
@@ -90,6 +91,7 @@ interface Props {
  */
 export function DocTabs({ tabs, kinds, active, titles, onSwitch, onClose, onCloseOthers, onReopen, onMove, onNew }: Props) {
   const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
+  const named = useTabNames();
   const scroll = useRef<HTMLDivElement>(null);
   /* The tab whose menu is open, and where. */
   const [menu, setMenu] = useState<{ id: string; at: Spot; from: HTMLElement } | null>(null);
@@ -175,7 +177,7 @@ export function DocTabs({ tabs, kinds, active, titles, onSwitch, onClose, onClos
       <div className="dag-doctabs__scroll" ref={scroll} role="tablist" aria-label="Open documents">
         {tabs.list.map((tab: Tab, at) => {
           const on = tab.id === active;
-          const label = tabLabel(tab.place, titles, views);
+          const label = named.get(tab.id) ?? tabLabel(tab.place, titles, views);
           return (
             <span key={tab.id} className={on ? "dag-doctabs__wrap dag-doctabs__wrap--on" : "dag-doctabs__wrap"}>
               <button

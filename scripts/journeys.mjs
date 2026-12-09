@@ -64,7 +64,7 @@ export const JOURNEYS = {
   "J-SHELL": {
     paths: [
       "src/ui/{Shell,Sidebar,SidePanel,Dock,Logo,PageFoot,PageMore,HeaderPopover,PlaceRow,Home}.tsx",
-      "src/ui/{sidePanelRule,sidePanelWidth,headerFold,history,recents,places,regions,windowInset,bottomBars}.ts",
+      "src/ui/{sidePanelRule,sidePanelWidth,headerFold,history,recents,places,regions,windowInset,bottomBars,sections}.ts",
       "src/ui/{appKeys,useAppKeys,shellCommands,tablistKeys,tree,homeLists,textSize,chrome}.ts",
       "src/ui/{FileLine,FileMark,KindMark}.tsx",
       "src/ui/tabs/**",

@@ -101,7 +101,8 @@ export function SidePanel({
    * A drawer goes on Escape and on a press on the page it covers — anything else, a menu the panel
    * opened in a portal, the sidebar, the window row whose button toggles it anyway, leaves it. Escape
    * counts only from inside the drawer and only when nothing in it answered the key first (a field's
-   * own Escape, the `@` list's), and hands the focus to the window row's button that opens it again.
+   * own Escape, the `@` list's), and hands the focus to what opens it again: the window row's
+   * *Assistant*, or the page's `⋯`, which holds Details.
    */
   useEffect(() => {
     if (at !== "drawer" || tenant === null) return;
@@ -114,8 +115,11 @@ export function SidePanel({
       if (!frame.current?.contains(document.activeElement) || !escapeFor(e, "drawer")) return;
       e.preventDefault();
       onClose();
+      /* Details' way in is a row of the page's `⋯` since #1150, shut by now: the `⋯` takes the focus. */
       document
-        .querySelector<HTMLElement>(tenant === "details" ? "[data-dag-details-toggle]" : "[data-dag-assistant-toggle]")
+        .querySelector<HTMLElement>(
+          tenant === "details" ? ".dag-docs__page:not([data-dag-docs-away]) [data-dag-page-more]" : "[data-dag-assistant-toggle]",
+        )
         ?.focus();
     };
     /* The press is its `click`, not its `pointerdown`: the drawer going gives the floating bars the

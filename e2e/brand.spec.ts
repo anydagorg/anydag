@@ -30,14 +30,15 @@ test.beforeEach(({}, info) => {
 });
 test.afterEach(() => fs.rmSync(file, { force: true }));
 
-/* The lockup is the sidebar's, in its head: the rows above the page carry none (#667), and the suite
-   starts with the column away, so it is brought back first. */
-const LOCKUP = ".dag-sidebar__head .dag-lockup";
+/* The lockup is the read-only view's, at the left of its bar: the rows above the editing page carry
+   none (#667), and since #995 neither does the sidebar, whose head is the vault's menu (decision
+   9.1); the Home place is the way home there. A link opened with `?view=1` is where somebody who
+   has never seen the app meets it, so that is where it says its name. */
+const LOCKUP = ".dag-view-bar .dag-lockup";
 
 async function open(page: Page) {
-  await page.goto(`/?board=${name}`);
+  await page.goto(`/?board=${name}&view=1`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
-  await page.keyboard.press("Control+Backslash");
   await expect(page.locator(LOCKUP)).toBeVisible();
 }
 
@@ -99,6 +100,6 @@ test("a snapshot has no chrome, so the reference baselines never see any of this
      whole commit rests on: none of the 45 reference screenshots may move because of a wordmark. */
   await page.goto(`/?board=${name}&snapshot=1`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
-  await expect(page.locator(".dag-toolbar")).toHaveCount(0);
+  await expect(page.locator("[data-dag-pageheader]")).toHaveCount(0);
   await expect(page.locator(".dag-lockup")).toHaveCount(0);
 });

@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 /**
  * *Find a file* (#459): the keyboard's way into the graph. Typing lists the shown files whose name
  * holds the words, most linked first; the one picked is centred and lit, the arrows move between
- * them, Enter opens it, and Escape lets it go. A click on a line centres it, as the arrows do.
+ * them, Enter opens it, and Escape lets it go — once the field is empty, Escape shuts Display's card,
+ * which holds it. A click on a line centres it, as the arrows do.
  *
  * A combobox over a listbox, so a screen reader hears each file as it is picked.
  */
@@ -93,13 +94,14 @@ export const Find = forwardRef<
             } else if (e.key === "Enter") {
               e.preventDefault();
               if (picked >= 0) onOpen(picked);
-            } else if (e.key === "Escape") {
+            } else if (e.key === "Escape" && words) {
+              /* With words, Escape empties the field and lets the file go; with none it is the
+                 card's, which shuts and gives the focus back to Display (#1150). */
               e.preventDefault();
               e.stopPropagation();
               setWords("");
               setActive(0);
               onPick(-1);
-              input.current?.blur();
             }
           }}
         />

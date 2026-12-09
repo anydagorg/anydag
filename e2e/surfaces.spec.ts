@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
 import { type APIRequestContext, expect, type Locator, type Page, test } from "./fixture";
-import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } from "./sidebar";
+import { newFile, openSettings, openSidebar, openVaultMenu, type SettingsTab, settingsTab } from "./sidebar";
 
 /**
  * **Every top-level surface of the chrome, in light and dark** (#528): one screenshot baseline each,
@@ -241,15 +241,7 @@ async function go(page: Page, theme: Theme, query: string, { clock = true, vault
   /* Longer than an assertion's default: the first visit to a page compiles its chunks on a cold dev
      server, which is every page in the visual review's fresh worktrees. */
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: 30_000 });
-  await page.addStyleTag({ content: ONE_HUE });
 }
-
-/**
- * A vault's mark takes its hue from the vault's id, and every run makes new ones: this spec's, and
- * the suite's own in the Docker image's fresh home. One hue for every mark, still the theme's own.
- */
-const ONE_HUE =
-  ".dag-vault__mark { --vault-h: var(--dag-color-hues-teal) !important; --vault-t: var(--dag-tint-teal) !important; }";
 
 /** Every font in, and nothing still moving. */
 async function settled(page: Page): Promise<void> {
@@ -269,8 +261,8 @@ async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
   await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
   /* The window row arrives with the app's answer; a surface caught before it is a surface missing
-     its buttons. And no Assistant among them: AI is off by default (#1066). */
-  await expect(page.locator("[data-dag-details-toggle]")).toBeVisible({ timeout: 15_000 });
+     its tabs. And no Assistant on it: AI is off by default (#1066). */
+  await expect(page.locator('[data-dag-windowrow] [data-dag-doctab][aria-selected="true"]')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
 }
 
@@ -551,7 +543,7 @@ const PAGES: PageSurface[] = [
     name: "graph",
     open: async (page, theme) => {
       await go(page, theme, "graph=1");
-      await expect(page.locator("[data-dag-graph-counts]")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-dag-graph-display]")).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('[data-dag-graph="rest"]')).toBeVisible({ timeout: 30_000 });
       await withSidebar(page);
       await blur(page);
@@ -713,7 +705,7 @@ const DIALOGS: DialogSurface[] = [
       await page.route("**/api/feedback?**", (route) => route.fulfill({ json: feedback.get }));
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
-      await openSidebar(page);
+      await openVaultMenu(page);
       await page.locator("[data-dag-feedback-open]").click();
       const card = page.locator("[data-dag-feedback]");
       await expect(card).toBeVisible();
