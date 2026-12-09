@@ -34,6 +34,7 @@ failed on both.
 | `desktop/updates.ts` | the update state machine: `idle · checking · downloading · ready · manual · downgrade · error`, the six-hour re-check, the install, the channel followed and the confirmed downgrade; no Electron import |
 | `desktop/feed.ts` | the releases a chosen update channel reads: electron-updater's GitHub provider handed a view of the updater whose `channel` is the choice (#525) |
 | `desktop/forward.ts` | a page request sent on to the server over `node:http`, and let go of when the page lets go |
+| `desktop/menu.ts` | the application menu per platform: its roles and accelerators, whether a window hides its bar (#1153); no import of `electron` but a type |
 | `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`), an event's reminder as the system's notification (`notify.show`, and `notify.onOpen` when one is pressed: the window is brought forward first, #737) |
 | `desktop/build.mjs` · `electron-builder.yml` | the two CJS bundles; what is packed, and what is unpacked for the child |
 | `desktop/package.mjs` | electron-builder for this OS: whether to sign, and the second macOS architecture's watcher |
@@ -216,8 +217,29 @@ Twenty things are load-bearing:
   `mouseup`. Alt+Left/Right (⌘[ / ⌘] on macOS) are the page's too, because there is no browser
   chrome to answer them. The same listener is not in a browser: it already has all four, and taking
   them in the page as well would move two entries for one press.
+- **No window draws a menu bar on Linux or Windows, and the menu's keys still work** (#1153).
+  Electron's default **File / Edit / View / Window** menu is drawn as a bar in the window, and it is
+  nothing of the app's — but its accelerators (undo and redo, cut, copy, paste, select all, zoom in,
+  out and reset, full screen) are what people use, and `Menu.setApplicationMenu(null)` or
+  `removeMenu()` takes them away with the bar. So the shell keeps a menu and never draws it.
+  `desktop/menu.ts` builds the **menu of our own** (`menuTemplate`, set once after `whenReady` and
+  before any window), and `browser-window-created` calls `setMenuBarVisibility(false)` on **every**
+  window — a vault's, the starting one, a page's own popup (`?view=1`) — because a hidden bar still
+  answers its accelerators on those two systems. `autoHideMenuBar` stays off, so **Alt does not bring
+  the bar back**, packaged or `npm run desktop:dev`. Why our own and not Electron's default, hidden:
+  every accelerator is written out, so `test/desktop-menu.test.ts` holds them per platform (a role's
+  default key is Electron's and out of a test's sight); the default's *Close window* is left out, so
+  nothing but the page takes `Ctrl+W`; and **Reload (`Ctrl+R`), Force reload and DevTools
+  (`Ctrl+Shift+I`) are in the menu only in a build that is not packaged**, where the default gave
+  them to a packaged build too. Linux keeps `Ctrl+Q` to quit; Windows has no quit key of its own
+  (Alt+F4 is the system's) and `Ctrl+Y` redoes as well as `Ctrl+Shift+Z`; zoom in answers both
+  `Ctrl+Plus` and `Ctrl+=`. **macOS is left alone**: `menuTemplate` is `null` there, Electron's
+  default stands in the system's bar at the top of the screen, and a Mac expects it. A new item here
+  is a line in the template and in the test; a key the page binds itself must not be in it, since
+  a menu accelerator wins over the page.
 - **Ctrl/⌘+W is the page's, not the window menu's** (#264). The menu Electron gives every window
-  binds it to *close the window*, and a menu accelerator wins over a page's key handler. The page
+  (macOS keeps it; ours on Linux and Windows has no such item) binds it to *close the window*, and a
+  menu accelerator wins over a page's key handler. The page
   has document tabs, and in a desktop app that has them the chord closes the tab in front: so
   `createWindow` takes the press in `before-input-event` (Ctrl, or ⌘ alone on macOS; not with Shift
   or Alt), prevents it, and sends `tabs:close`, which the preload exposes as `tabs.onClose` and
