@@ -200,13 +200,8 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
   await expect(fold).toContainText("2 tabs");
   await expect(fold).not.toContainText("open");
   await expect(fold).toHaveAttribute("aria-label", `${LONG}: 2 tabs`);
-  /* Still two rows above the page: the window row and the header, a finger's height each. */
-  await expect
-    .poll(() => rowsAbove(page))
-    .toEqual([
-      { top: 0, height: 52 },
-      { top: 52, height: 52 },
-    ]);
+  /* One row above the page, the window row, a finger's height: the board's controls are its corner (#1150). */
+  await expect.poll(() => rowsAbove(page)).toEqual([{ top: 0, height: 52 }]);
 
   await fold.focus();
   await page.keyboard.press("Enter");
@@ -239,6 +234,16 @@ const PLACES = [
   { what: "the trash", url: "/?trash=1", here: "[data-dag-trash]", display: null },
 ];
 
+/** The places that keep the bar under the tabs (#1150, decision 3.5): the Calendar and the Tasks pages. */
+const barred = (url: string) => /[?&](tasks|calendar)=/.test(url);
+const rowsFor = (url: string) =>
+  barred(url)
+    ? [
+        { top: 0, height: 40 },
+        { top: 40, height: 40 },
+      ]
+    : [{ top: 0, height: 40 }];
+
 /** The focused element's ring: a `box-shadow` in the accent, as `chrome.css` draws it. */
 function ringed(page: Page): Promise<boolean> {
   return page.evaluate(() => {
@@ -253,19 +258,14 @@ function ringed(page: Page): Promise<boolean> {
 }
 
 for (const { what, url, here, display } of PLACES) {
-  test(`${what} is on the page header: two 40px rows above it at 1440 and 1024px, and Display by the keyboard`, async ({
+  test(`${what}: its controls in one box, the bar only on Tasks and the Calendar, and Display by the keyboard`, async ({
     page,
   }) => {
     await page.goto(url);
     await expect(page.locator(here)).toBeVisible({ timeout: 15_000 });
     for (const width of [1440, 1024]) {
       await page.setViewportSize({ width, height: 800 });
-      await expect
-        .poll(() => rowsAbove(page), { message: `${width}px` })
-        .toEqual([
-          { top: 0, height: 40 },
-          { top: 40, height: 40 },
-        ]);
+      await expect.poll(() => rowsAbove(page), { message: `${width}px` }).toEqual(rowsFor(url));
       const spill = await header(page).evaluate((bar) => {
         const box = bar.getBoundingClientRect();
         return Array.from(bar.querySelectorAll<HTMLElement>("button, nav, input, select"))
@@ -298,27 +298,28 @@ for (const { what, url, here, display } of PLACES) {
 }
 
 /**
- * What a page drew as a top bar of its own: a strip right under the page header, nearly as wide,
- * holding a control and ruled off at its foot.
+ * What a page drew as a top bar of its own: a strip right under the page header — or the window row,
+ * on a page with none since #1150 — nearly as wide, holding a control and ruled off at its foot.
  */
 function ownBars(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const frame = document.querySelector(".dag-docs__page:not([data-dag-docs-away])");
     const app = (frame ?? document).querySelector(".dag-app")!;
-    const header = app.querySelector(":scope > header")!;
-    const under = header.getBoundingClientRect();
+    const header = app.querySelector(":scope > header");
+    const under = (header ?? document.querySelector("[data-dag-windowrow]")!).getBoundingClientRect();
+    const wide = app.getBoundingClientRect().width;
     return Array.from(app.querySelectorAll<HTMLElement>("*"))
-      .filter((el) => !header.contains(el))
+      .filter((el) => !header?.contains(el))
       .filter((el) => {
         const r = el.getBoundingClientRect();
-        if (Math.abs(r.top - under.bottom) > 1 || r.width < under.width * 0.9 || r.height < 20 || r.height > 64) return false;
+        if (Math.abs(r.top - under.bottom) > 1 || r.width < wide * 0.9 || r.height < 20 || r.height > 64) return false;
         return parseFloat(getComputedStyle(el).borderBottomWidth) > 0 && !!el.querySelector("button, input, select");
       })
       .map((el) => el.className);
   });
 }
 
-test("no page draws a top bar of its own: Quizzes, a quiz, a practice run and the places under the one header", async ({
+test("no page draws a top bar of its own: Quizzes, a quiz, a practice run and the places, with or without the bar", async ({
   page,
 }) => {
   const pages = [
@@ -330,7 +331,7 @@ test("no page draws a top bar of its own: Quizzes, a quiz, a practice run and th
   for (const { url, here } of pages) {
     await page.goto(url);
     await expect(page.locator(here).first()).toBeVisible({ timeout: 15_000 });
-    await expect.poll(() => rowsAbove(page), { message: url }).toHaveLength(2);
+    await expect.poll(() => rowsAbove(page), { message: url }).toEqual(rowsFor(url));
     expect(await ownBars(page), url).toEqual([]);
   }
 });

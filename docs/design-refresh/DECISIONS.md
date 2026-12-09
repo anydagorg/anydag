@@ -338,7 +338,9 @@ a board has no column to hold it, and a note's text would start lower than it do
 
 **Accepted cost.** A board's, a table's and a quiz's name is drawn only in its tab. The folders are
 only in the sidebar. A floating group covers the corner of what scrolls under it. *Details* has no
-button of its own, so it is found in More or by its chord.
+button of its own, so it is found in More or by its chord. The title was also a way to Search, and
+that way goes with it: Search stays the sidebar's (*Search*) and find and run's last row. The
+Graph's counts are read with its menu open, at the head of the card.
 
 ## Depth 4: the key screens
 

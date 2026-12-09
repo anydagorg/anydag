@@ -646,14 +646,17 @@ as it was. Before #667 a page had one, two or three rows above it depending on t
     `src/styles/chrome/26-page-corner.css`), over a board's canvas, which takes the whole height, and
     over the reading column of a note, task, project, event, quiz, file and chat, which keep
     `--corner-room` free at their top so the card covers nothing. Its title is the tab's; the corner
-    holds the rename box only while renaming.
+    holds the rename box only while renaming. A page that is not a file has no title in the vault's
+    listing, so a chat names its tab itself (`useNameTab`, `src/ui/tabs/named.ts`), or its tab would
+    say only *Assistant*.
   - `head`: the first line of the page's own column (`dag-pagehead`), where the page is a list or a
     form whose controls are its first line — Quizzes, a quiz's run, the Trash and Search — and a
     table, whose head is the end of the facts line over its grid (`dag-tablepage__top`).
   - `menu`: one floating button that opens a card holding the rest (`dag-corner--menu`), the Graph's
     *Display*, with *Find a file* at its head and the `⋯` rows at its foot (`PageHeaderParts.menu`).
   - `bar`: the old header (`dag-toolbar`), only on Tasks and the Calendar. Its fold is below.
-  Home has none: its cards are its page. Every place carries `data-dag-pageheader`, which is how F6
+  Home has none: its cards are its page. Every place is a landmark (`role="region"`, *Page controls*),
+  as the bar was a `banner`, and carries `data-dag-pageheader`, which is how F6
   finds it (*F6, the regions*, `getting-around.md`). Tasks, the Calendar, the Graph, Quizzes and the
   Trash, whose controls live in their own state, are handed a `PageHeader` (`usePageHeader` in
   `App.tsx`, with the place) and call it with their parts; while a page's chunk is still coming,

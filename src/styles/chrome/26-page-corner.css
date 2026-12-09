@@ -21,7 +21,9 @@
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: var(--dag-ui-layer-chrome);
+  /* Over the page's own layers, the failed file's state form among them (chrome + 1), which once took
+     its presses; under the floating sidebar. */
+  z-index: calc(var(--dag-ui-layer-chrome) + 2);
   display: flex;
   align-items: center;
   gap: 2px;

@@ -116,6 +116,8 @@ test("Ctrl+Shift+\\ shows and hides Details, Ctrl+J the Assistant, and Escape le
   await page.locator('[data-dag-item="a"]').click();
   await expect(await detailsRow(page)).toBeEnabled();
   await page.keyboard.press("Escape");
+  /* The chords are pressed from the board, where the Escape that shut the `⋯` did not leave the focus. */
+  await viewport(page).focus();
 
   await page.keyboard.press("Control+Shift+Backslash");
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");

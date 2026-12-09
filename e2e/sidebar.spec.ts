@@ -539,15 +539,6 @@ test.describe("on a phone", () => {
   });
 });
 
-test("a folder in the breadcrumb is shown in the sidebar", async ({ page }) => {
-  await fresh(page);
-  await page.keyboard.press("Control+Backslash");
-  await folderRow(page, `${folder}/inner`).count();
-  await page.locator(`[data-dag-crumb="${folder}"]`).click();
-  await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
-  await expect(folderRow(page, folder)).toBeFocused();
-});
-
 test("the sidebar has four kinds, in this order, divided by labels and space", async ({ page }) => {
   await fresh(page);
   /* Places, then the files, then the tools, and housekeeping at the foot: decision 2.0's four

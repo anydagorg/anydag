@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { expectDetails, pageMore, toggleDetails } from "./more";
+import { pageMore, toggleDetails } from "./more";
 
 /**
  * The settings a board and a fence had that only typing reached: `aspect=`, a diagram's own `hue=`,
@@ -207,7 +207,7 @@ test("the board's ⋯ → Layout opens Details on the board's layout, and Settin
   await open(page);
   await pageMore(page, "data-dag-board-layout-open");
   await expect(page.locator("[data-dag-board-flow-width]")).toBeVisible();
-  await expectDetails(page, true);
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveAttribute("data-dag-sidepanel", "details");
   await page.keyboard.press("Control+Comma");
   await expect(page.locator("[data-dag-settings]")).toBeVisible();
   await expect(page.locator('[data-dag-settings-tab-button="board-layout"]')).toHaveCount(0);

@@ -41,11 +41,13 @@ const card = (page: Page, reason: "missing" | "unreachable" | "unreadable") =>
   page.locator(`[data-dag-file-problem="${reason}"]`);
 
 /**
- * A failed file's tab says what was asked for (#860), and its corner has a ⋯ (#1150). The file is no
- * file to rename or tag, so the ⋯ has none of a file's own rows.
+ * A failed file is named, by its tab — its title when the vault lists one, else its name — and by the
+ * card, which says the name asked for (#860); its corner has a ⋯ (#1150), over the card. The file is
+ * no file to rename or tag, so the ⋯ has none of a file's own rows.
  */
 async function asksFor(page: Page, name: string): Promise<void> {
-  await expect(frontTitle(page)).toHaveText(name);
+  await expect(frontTitle(page)).toHaveText(/\S/);
+  await expect(page.locator("[data-dag-file-problem]")).toContainText(name.slice(name.lastIndexOf("/") + 1));
   const corner = page.locator("[data-dag-pageheader]");
   await expect(corner.locator("[data-dag-page-more]")).toBeVisible();
   await corner.locator("[data-dag-page-more]").click();

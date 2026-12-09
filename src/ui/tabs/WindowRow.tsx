@@ -15,6 +15,7 @@ import { Tooltip } from "@/ui/Tooltip";
 
 import { DocTabs, TabMark } from "./DocTabs";
 import { tabLabel } from "./model";
+import { useTabNames } from "./named";
 
 type Props = Omit<ComponentProps<typeof DocTabs>, "kinds"> & Kinds;
 
@@ -111,9 +112,10 @@ function TabsFold({
 }: Pick<Props, "tabs" | "active" | "titles" | "onSwitch" | "onNew"> & { kinds: Kinds }) {
   const [at, setAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
+  const named = useTabNames();
   const front = tabs.list.find((t) => t.id === active) ?? tabs.list[0];
   if (!front) return null;
-  const label = tabLabel(front.place, titles, views);
+  const label = named.get(front.id) ?? tabLabel(front.place, titles, views);
   const count = tabs.list.length;
   /* What it counts, said: beside a page's title a bare "3 open" reads as a count of that page (#825). */
   const counted = `${count} ${count === 1 ? "tab" : "tabs"}`;
@@ -121,7 +123,7 @@ function TabsFold({
     ...tabs.list.map(
       (t): MenuRow => ({
         key: t.id,
-        label: tabLabel(t.place, titles, views),
+        label: named.get(t.id) ?? tabLabel(t.place, titles, views),
         icon: <TabMark place={t.place} kinds={kinds} />,
         checked: t.id === active,
         data: { "data-dag-doctabs-fold-item": t.id },

@@ -243,8 +243,7 @@ export function Toolbar({
   /* Details, which lost its button in the window row (#1150): a row here, beside its chord. Not one
      of find and run's commands from here: the shell lists it already. */
   const details = useDetails();
-  const detailsRow = details ? detailsItem(details, rows.length > 0) : null;
-  const menuRows = detailsRow ? [...rows, detailsRow] : rows;
+  const menuRows = [...rows, detailsItem(details, rows.length > 0)];
 
   /* The rows are this page's commands too: find and run lists them while this page is in front. */
   usePageCommands(rows, locked);
@@ -334,18 +333,19 @@ export function Toolbar({
  * whether Details is open as a ticked row, keeps the attributes the page gave the button (`hook`),
  * and is refused, with the reason, where the page has nothing to open it on.
  */
-function detailsItem(details: DetailsPanel, split: boolean): MoreItem {
+function detailsItem(details: DetailsPanel | null, split: boolean): MoreItem {
+  const toggle = details?.toggle;
   return {
     key: "details",
     label: "Details",
     icon: PanelRight,
     hook: "data-dag-details-toggle",
-    attrs: details.hook,
-    checked: details.open,
-    title: details.toggle ? `Details (${chordName("details")})` : details.why,
-    disabled: !details.toggle,
+    attrs: details?.hook,
+    checked: details?.open ?? false,
+    title: toggle ? `Details (${chordName("details")})` : (details?.why ?? "Nothing on this page has details yet"),
+    disabled: !toggle,
     split,
-    onSelect: () => details.toggle?.(),
+    onSelect: () => toggle?.(),
   };
 }
 
@@ -372,7 +372,13 @@ function PageControls({
 }) {
   if (place === "menu" && menu)
     return (
-      <div className="dag-corner dag-corner--menu" data-dag-corner="menu" data-dag-pageheader="">
+      <div
+        className="dag-corner dag-corner--menu"
+        data-dag-corner="menu"
+        data-dag-pageheader=""
+        role="region"
+        aria-label="Page controls"
+      >
         {menu(rows?.length ? <MoreList items={rows} /> : null)}
       </div>
     );
@@ -384,7 +390,9 @@ function PageControls({
       data-dag-corner={head ? undefined : "corner"}
       data-dag-pagehead={head ? "" : undefined}
       data-dag-pageheader=""
-      role="group"
+      /* A landmark, as the header was (a `banner`): a screen reader's way to it, and nothing on the
+         page is left outside one. */
+      role="region"
       aria-label="Page controls"
     >
       {start}
