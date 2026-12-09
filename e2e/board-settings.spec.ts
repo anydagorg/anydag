@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { pageMore } from "./more";
+import { pageMore, toggleDetails } from "./more";
 
 /**
  * The settings a board and a fence had that only typing reached: `aspect=`, a diagram's own `hue=`,
@@ -168,7 +168,7 @@ test("a diagram with no header keeps the hairline and has no band to tint", asyn
  * the same. Settings has no tab for it.
  */
 async function openLayout(page: Page) {
-  await page.locator("[data-dag-windowrow] [data-dag-details-toggle]").click();
+  await toggleDetails(page);
   await expect(page.locator('[data-dag-details="board"] [data-dag-details-section="file"]')).toBeVisible();
   await expect(page.locator("[data-dag-board-flow-width]")).toBeVisible();
 }
@@ -207,7 +207,7 @@ test("the board's ⋯ → Layout opens Details on the board's layout, and Settin
   await open(page);
   await pageMore(page, "data-dag-board-layout-open");
   await expect(page.locator("[data-dag-board-flow-width]")).toBeVisible();
-  await expect(page.locator("[data-dag-windowrow] [data-dag-details-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveAttribute("data-dag-sidepanel", "details");
   await page.keyboard.press("Control+Comma");
   await expect(page.locator("[data-dag-settings]")).toBeVisible();
   await expect(page.locator('[data-dag-settings-tab-button="board-layout"]')).toHaveCount(0);
@@ -233,7 +233,7 @@ test("a flow number the control may not write is refused in its line, with the r
 test("Details' button shuts the board's properties and leaves the board as it was", async ({ page }) => {
   await open(page);
   await openLayout(page);
-  await page.locator("[data-dag-windowrow] [data-dag-details-toggle]").click();
+  await toggleDetails(page);
   await expect(page.locator("[data-dag-details]")).toHaveCount(0);
   expect(read()).toBe(BOARD);
 });

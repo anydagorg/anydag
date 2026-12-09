@@ -6,6 +6,7 @@ import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { openSettings, openVaultMenu } from "./sidebar";
 import { vaultKey } from "./vault";
+import { frontTitle } from "./more";
 
 /**
  * The sidebar: the files as a tree, the account, and the way to the settings.
@@ -197,14 +198,13 @@ test("in the macOS desktop app the top row clears the traffic lights, and full s
   expect(Math.round((await box(".dag-sidebar__head")).height)).toBe(40);
   expect(Math.round((await box("[data-dag-sidebar-toggle]")).y)).toBe(5);
   /* The window row drags the window; the controls in it, and the toggle drawn over it, do not. The
-     page header under it is the page's and does not drag. */
+     page's controls under it are the page's and do not drag. */
   expect(await style("[data-dag-windowrow]", "app-region")).toBe("drag");
   expect(await style(".dag-sidebar__head", "app-region")).toBe("drag");
   expect(await style("[data-dag-sidebar-toggle]", "app-region")).toBe("no-drag");
   expect(await style("[data-dag-history-back]", "app-region")).toBe("no-drag");
   expect(await style("[data-dag-doctab]", "app-region")).toBe("no-drag");
-  expect(await style("[data-dag-details-toggle]", "app-region")).toBe("no-drag");
-  expect(await style(".dag-toolbar", "app-region")).not.toBe("drag");
+  expect(await style("[data-dag-pageheader]", "app-region")).not.toBe("drag");
 
   /* Away, the window row is at the window's edge and keeps the toggle's slot under the toggle. */
   await page.keyboard.press("Control+Backslash");
@@ -229,9 +229,9 @@ test("what is open is marked, and the folders above it are opened to show it", a
   await expect(fileRow(page, board())).toHaveAttribute("aria-current", "page");
   await expect(folderRow(page, folder)).toHaveAttribute("aria-expanded", "true");
   await expect(folderRow(page, `${folder}/inner`)).toHaveAttribute("aria-expanded", "true");
-  /* The breadcrumb names the same two folders, and the title rather than the file name. */
-  await expect(page.locator(`[data-dag-crumb="${folder}/inner"]`)).toHaveText("inner");
-  await expect(page.locator("[data-dag-open-boards]")).toContainText("Plan");
+  /* The tab names the title rather than the file name; no folders are drawn over the board (#1150). */
+  await expect(page.locator("[data-dag-crumb]")).toHaveCount(0);
+  await expect(frontTitle(page)).toContainText("Plan");
 });
 
 test("a folder opens and shuts, and the tree walks on the keyboard", async ({ page }) => {
@@ -539,15 +539,6 @@ test.describe("on a phone", () => {
     await expect(fileRow(page, `${folder}/Untitled`)).toBeVisible();
     await expect(fileRow(page, `${folder}/Untitled`)).toHaveAttribute("data-dag-kind", "note");
   });
-});
-
-test("a folder in the breadcrumb is shown in the sidebar", async ({ page }) => {
-  await fresh(page);
-  await page.keyboard.press("Control+Backslash");
-  await folderRow(page, `${folder}/inner`).count();
-  await page.locator(`[data-dag-crumb="${folder}"]`).click();
-  await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
-  await expect(folderRow(page, folder)).toBeFocused();
 });
 
 test("the sidebar is a head and three sections, divided by labels and space", async ({ page }) => {
@@ -1066,8 +1057,8 @@ test("a file is called its title — Untitled until somebody names it — and it
   await expect(fileRow(page, other())).toHaveText("Other");
   await expect(fileRow(page, note())).toHaveText("idea");
 
-  /* Made in a folder, it is called Untitled: the box that asks — in the top bar, where the title is
-     drawn — holds the title, never `untitled`. */
+  /* Made in a folder, it is called Untitled: the box that asks — in the board's corner, the title's
+     place while it is typed (#1150) — holds the title, never `untitled`. */
   await clickOnHover(page, `[data-dag-sidebar-folder="${folder}"]`, `[data-dag-sidebar-add="${folder}"]`);
   await page.locator('[data-dag-sidebar-menu-item="new-board"]').click();
   const asked = page.locator("[data-dag-toolbar-name]");
@@ -1079,7 +1070,7 @@ test("a file is called its title — Untitled until somebody names it — and it
   await expect(fileRow(page, `${folder}/Untitled`)).toHaveText("Untitled");
   /* The name says the title, so the file does not say it twice. */
   expect(fs.readFileSync(path.join(BOARDS, folder, "Untitled.board.md"), "utf8")).not.toMatch(/^title:/m);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("Untitled");
+  await expect(frontTitle(page)).toHaveText("Untitled");
 
   /* Named, the title is what changes — and the file's name follows it, so what an agent and a URL
      read still says roughly the same thing. The row, the toolbar and the open board all follow. */
@@ -1095,7 +1086,7 @@ test("a file is called its title — Untitled until somebody names it — and it
   expect(fs.readFileSync(path.join(BOARDS, `${named}.board.md`), "utf8")).toMatch(
     /^---\ntitle: "Q3: the plan"\n(id: [0-9a-z]{10}\n)?---\n/,
   );
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("Q3: the plan");
+  await expect(frontTitle(page)).toHaveText("Q3: the plan");
   /* Rows go by what they say: idea, Other, then the plan — not by the names under them. */
   const titles = await page
     .locator(`[data-dag-sidebar-file^="${folder}/"]:not([data-dag-sidebar-file^="${folder}/inner/"]) .dag-sidebar__name`)

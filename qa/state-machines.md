@@ -508,7 +508,7 @@ gone* is an event.
 | `file` | that write meets a 409 | `file` | both kept | held (*a layout written from Details over another writer's change…*) |
 | `file` | that write fails | `file` | said, the value kept | not run (the board's toast; #430, #846 below) |
 | `file` | Escape | `closed` in a drawer or sheet; `file` docked | docked, Escape never closes it (#681) | not run |
-| `file` | the Details toggle | `closed` | — | held (*Details opens the panel…*) |
+| `file` | the Details row of the `⋯`, or `Ctrl/⌘+Shift+\` | `closed` | — | held (*Details opens the panel…*) |
 | `file` | a board switch in the tab, lock | `file` | the next board's properties; read-only when locked | not run |
 | `item` | a click on another item | `item` | ignored: the panel stays on its item | not run |
 | `item` | Enter, a double-click or Edit on another item | `item` | the panel moves to it | not run |

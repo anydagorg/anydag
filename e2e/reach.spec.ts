@@ -4,7 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
-import { pageMore } from "./more";
+import { frontTitle, pageMore } from "./more";
 import { newFile, openSettings, openSidebar } from "./sidebar";
 
 /**
@@ -264,7 +264,7 @@ test("New board makes one, opens it, and names it where it is drawn", async ({ p
   await expect(page.locator("[data-dag-item]")).toHaveCount(0);
   await expect(page.locator("[data-dag-empty-board]")).toBeVisible();
   expect(fs.readFileSync(made, "utf8")).not.toContain("untitled");
-  await expect(page.locator("[data-dag-open-boards]")).toContainText(`${name}-fresh`);
+  await expect(frontTitle(page)).toContainText(`${name}-fresh`);
 
   /* A note from the card is the first item, and the card goes. */
   await page.locator('[data-dag-empty-board-act="note"]').click();

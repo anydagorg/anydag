@@ -85,7 +85,7 @@ test.describe("a fresh start", () => {
 
   test("draws no AI entry point, and the master switch brings every one and is kept", { tag: "@smoke" }, async ({ page }) => {
     await open(page);
-    await expect(page.locator("[data-dag-windowrow] [data-dag-details-toggle]")).toBeVisible();
+    await expect(page.locator("[data-dag-windowrow]")).toBeVisible();
     await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
     await expect(page.locator("[data-dag-dock-prompt]")).toHaveCount(0);
     /* The card in the file is drawn, as what was asked, with nothing to run. */

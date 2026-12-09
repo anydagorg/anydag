@@ -5,6 +5,7 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
+import { expectDetails, toggleDetails } from "./more";
 
 /**
  * Details is the one home for properties (#670, decisions 3.0, 2.3 and 5.0): the selected item's,
@@ -56,7 +57,6 @@ test.afterEach(() => {
   folder = "";
 });
 
-const details = (page: Page) => page.locator("[data-dag-windowrow] [data-dag-details-toggle]");
 const column = (page: Page) => page.locator("[data-dag-sidepanel] [data-dag-details]");
 const section = (page: Page, which: string) => column(page).locator(`[data-dag-details-section="${which}"]`);
 
@@ -96,7 +96,7 @@ test("a board's Details: the item selected first, then the board's own, followin
   await expect(card).toBeVisible({ timeout: 10_000 });
 
   /* Nothing selected: the board's properties alone, under its title. */
-  await details(page).click();
+  await toggleDetails(page);
   await expect(column(page)).toHaveAttribute("data-dag-details", "board");
   await expect(section(page, "file").locator(".dag-details__label")).toHaveText("Launch plan");
   await expect(section(page, "file").locator('[data-dag-propline="flow-width"]')).toBeVisible();
@@ -138,8 +138,8 @@ test("a note's Details are its tags and what links here, and the property line s
   const word = page.locator('.dag-note-view [data-dag-fileline-tag="research"]');
   await expect(word).toBeVisible();
 
-  await details(page).click();
-  await expect(details(page)).toHaveAttribute("aria-pressed", "true");
+  await toggleDetails(page);
+  await expectDetails(page, true);
   await expect(section(page, "file").locator(".dag-details__label")).toHaveText("Field notes");
   await expect(section(page, "file").locator('[data-dag-propline="tags"]')).toContainText("research");
   await expect(section(page, "file").locator('[data-dag-propline="backlinks"]')).toBeVisible();
@@ -158,7 +158,7 @@ test("a note's Details are its tags and what links here, and the property line s
 test("a project's state is pressed to change it in Details, from the pointer and the keyboard", async ({ page }) => {
   await note(page, "launch");
   await openSidebar(page);
-  await details(page).click();
+  await toggleDetails(page);
   const state = section(page, "project").locator("[data-dag-projectbar-state-pick]");
   await expect(state).toHaveText(/Active/);
   await expect(page.locator('.dag-note-view [data-dag-fileline-project-state="active"]')).toBeVisible();
@@ -183,7 +183,7 @@ test("a project's state is pressed to change it in Details, from the pointer and
 test("an event's place is written from its line in Details", async ({ page }) => {
   await note(page, "review");
   await openSidebar(page);
-  await details(page).click();
+  await toggleDetails(page);
   await expect(page.locator(".dag-note-view [data-dag-fileline-when]")).toBeVisible();
   const where = section(page, "event").locator("[data-dag-eventbar-where]");
   await where.click();
@@ -291,7 +291,7 @@ test("an event's time lines in Details are one 32px line too, at the default pan
 }) => {
   await note(page, "review");
   await openSidebar(page);
-  await details(page).click();
+  await toggleDetails(page);
   const event = section(page, "event");
   const lines = ["start", "end"];
   for (const which of lines) await expect(event.locator(`[data-dag-propline="${which}"]`)).toBeVisible();

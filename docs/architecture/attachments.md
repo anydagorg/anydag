@@ -13,7 +13,7 @@ opened at `?file=<name>`.
 | Where | What it does with one |
 |---|---|
 | the sidebar | Upload (the actions, or a folder's `+`) and files dropped from the computer onto a folder; a row wears an icon for its sort — PDF, picture, sheet, slides, document, audio, video, archive, text |
-| its own page, `?file=` | its title at the top, which renames it; the file drawn — a picture, a PDF through pdf.js, audio and video in the browser's players, text as text — or a card with its type, size and Download; all of it in the reading column under the page header, whose More holds the file's rows, and a file that has gone says so in the state form (#680) |
+| its own page, `?file=` | its title at the top, which renames it; the file drawn — a picture, a PDF through pdf.js, audio and video in the browser's players, text as text — or a card with its type, size and Download; all of it in the reading column under the page's corner, whose More holds the file's rows, and a file that has gone says so in the state form (#680) |
 | a note | `/` *Upload file*, or a file dropped from the computer: kept beside the note and embedded at the caret; `![Title](dag:<id>)` draws a picture inline and anything else as a card that previews in place |
 | a board | a file dropped on the canvas, Import, or a sidebar row let go over it: a picture is an `image` fence with `src="dag:<id>"`, anything else the placed card every document is |
 | `?view=1` | the page read-only; a note or board draws the files it names |

@@ -1127,9 +1127,15 @@ const keyProblems = [];
     return m ? [...m[1].matchAll(/"([a-z]+)"/g)].map((x) => x[1]) : [];
   };
   const regions = order(["src", "ui", "regions.ts"], "REGIONS");
-  const REGION_WORDS = { sidebar: "sidebar", window: "window row", header: "page header", page: "page", panel: "side panel" };
+  const REGION_WORDS = {
+    sidebar: "sidebar",
+    window: "window row",
+    controls: "the page's controls",
+    page: "page",
+    panel: "side panel",
+  };
   const saidRegions = regions.map((r) => REGION_WORDS[r] ?? r).join(", ");
-  if (regions.join() !== "sidebar,window,header,page,panel" || !section.includes(`reading order**: ${saidRegions} (`))
+  if (regions.join() !== "sidebar,window,controls,page,panel" || !section.includes(`reading order**: ${saidRegions} (`))
     keyProblems.push(`F6's regions are not walked in the order DESIGN.md says: ${regions.join(", ")}`);
   const layers = order(["src", "ui", "escape.ts"], "ESCAPE_ORDER");
   const LAYER_WORDS = {

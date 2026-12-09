@@ -7,6 +7,7 @@ import { ListPopover } from "@/ui/HeaderPopover";
 import { ListRow } from "@/ui/ListRow";
 import type { MoreItem } from "@/ui/PageMore";
 import { StateForm } from "@/ui/StateForm";
+import { useNameTab } from "@/ui/tabs/named";
 import { Toolbar } from "@/ui/Toolbar";
 import { currentVault } from "@/vault/current";
 import { useVaults } from "@/vault/useVaults";
@@ -123,6 +124,8 @@ function ChatHeader({
   onBoards(): void;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
+  /* The chat's name is its tab's, now that no bar over the page says it (#1150). */
+  useNameTab(id ? title || "Untitled chat" : null);
   /* The question before a delete, and where the focus goes back to if the answer is to keep it. */
   const [asking, setAsking] = useState(false);
   const from = useRef<HTMLElement | null>(null);

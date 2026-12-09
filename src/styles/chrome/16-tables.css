@@ -11,6 +11,11 @@
 /* What the table says of itself, as words above the grid: no rule under it and no fill, since it is
    not a bar (#680). */
 .dag-tablepage__facts { flex: none; display: flex; align-items: baseline; gap: var(--dag-ui-space-3); min-width: 0; margin: var(--dag-ui-space-3) var(--dag-ui-space-4) 0; white-space: nowrap; }
+/* The facts and the table's controls, one line (#1150, decision 3.5): the count at its start, the
+   controls at its end, where a page header used to be a row of its own above both. */
+.dag-tablepage__top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2) var(--dag-ui-space-3); min-width: 0; margin: var(--dag-ui-space-2) var(--dag-ui-space-3) 0 var(--dag-ui-space-4); }
+.dag-tablepage__top > .dag-tablepage__facts { flex: 0 1 auto; margin: 0; }
+.dag-tablepage__top > .dag-pagehead { flex: 1 0 auto; justify-content: flex-end; margin-bottom: 0; }
 .dag-tablepage__status { min-width: 0; overflow: hidden; color: var(--dag-color-warningText); text-overflow: ellipsis; }
 .dag-tablepage__option > .dag-voice-label { margin: 0 0 var(--dag-ui-space-1); }
 .dag-tablepage__option + .dag-tablepage__option { padding-top: var(--dag-ui-space-2); border-top: 1px solid var(--dag-color-outlineSoft); }

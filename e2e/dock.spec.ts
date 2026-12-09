@@ -133,9 +133,9 @@ test("the rare half is behind the ⋯, and Escape puts it away", async ({ page }
   for (const hook of ["data-dag-links", "data-dag-keep", "data-dag-import", "data-dag-help"]) {
     await expect(page.locator(`[${hook}]`)).toHaveCount(1);
   }
-  /* Export sits in the top bar, not in the `⋯` — in one place, not two. */
+  /* Export sits in the board's corner, not in the dock's `⋯` — in one place, not two. */
   await expect(page.locator("[data-dag-more-menu] [data-dag-export], [data-dag-more-menu] [data-dag-export-as]")).toHaveCount(0);
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toHaveCount(1);
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toHaveCount(1);
   /* Settings sits at the sidebar's foot, not in the `⋯`: the dock is this
      board, the sidebar is the app. */
   await expect(page.locator("[data-dag-more-menu] [data-dag-settings-toggle]")).toHaveCount(0);
@@ -162,7 +162,7 @@ test("the zoom figure follows the board, and the percentage is a button back to 
 
 test("a snapshot has no dock, no zoom and no bar — which is what keeps the baselines honest", async ({ page }) => {
   await open(page, "&snapshot=1");
-  for (const sel of ["[data-dag-dock]", "[data-dag-zoombar]", "[data-dag-more]", ".dag-toolbar"]) {
+  for (const sel of ["[data-dag-dock]", "[data-dag-zoombar]", "[data-dag-more]", "[data-dag-pageheader]"]) {
     await expect(page.locator(sel)).toHaveCount(0);
   }
 });

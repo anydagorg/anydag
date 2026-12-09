@@ -125,7 +125,7 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
      everything the board draws. */
   expect(await stepOf(page)).toBe("default");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeCloseTo(13, 1);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeCloseTo(13, 1);
   expect(await sizeOf(page, '[data-dag-item="words"] .dag-md')).toBeCloseTo(14, 1);
   expect(await sizeOf(page, '[data-dag-node="read"] .dag-node__title')).toBeCloseTo(15, 1);
 
@@ -141,7 +141,7 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
 
   await page.keyboard.press("Escape");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeGreaterThan(13);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* Nothing the board draws moved — not its Markdown, not a diagram's card, and not the theme's
      own tokens. This is the half of the setting that would be a defect if it were wrong. */
@@ -156,7 +156,7 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
   await choose(page, "small");
   await expect(page.locator("html")).toHaveAttribute("data-dag-text-size", "small");
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeLessThan(13);
-  expect(await sizeOf(page, ".dag-toolbar")).toBeLessThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeLessThan(13);
   expect(await sizeOf(page, '[data-dag-item="words"] .dag-md')).toBeCloseTo(14, 1);
 
   await choose(page, "default");
@@ -298,12 +298,12 @@ test("the Assistant's subject chip follows the step, and keeps its title inside 
 test("the choice survives a restart, and the tab's reset puts both rows back", async ({ page }) => {
   await openBoard(page);
   await choose(page, "large");
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* A restart: the same browser, a fresh load. The write is a preference like any other. */
   await openBoard(page);
   await expect(page.locator("html")).toHaveAttribute("data-dag-text-size", "large");
-  expect(await sizeOf(page, ".dag-toolbar")).toBeGreaterThan(13);
+  expect(await sizeOf(page, "[data-dag-pageheader]")).toBeGreaterThan(13);
 
   /* The Appearance tab's Reset covers both rows it owns. */
   await openSettings(page, "appearance");

@@ -1,21 +1,22 @@
-import { Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
+import { Link as LinkMark, Lock, PanelRight, Pencil, Tags } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
 import { appLink } from "@/refs/link";
 import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
 
+import { chordName } from "./appKeys";
 import { copyText } from "./clipboard";
 import { useCommands, type RunCommand } from "./commands";
+import { useDetails, type DetailsPanel } from "./details";
 import { foldHeader, type Fold, type HeaderParts } from "./headerFold";
-import { LockButton } from "./Lock";
-import { PageMore, type MoreItem } from "./PageMore";
+import { MoreList, PageMore, type MoreItem } from "./PageMore";
 import { useSidebar } from "./Shell";
 import { useTabActive } from "./tabs/keep";
 import { ancestors, leaf } from "./tree";
 
-/* A file just made from the sidebar, whose title comes next — asked where it is drawn, here, once its
-   page opens. `NoteTitle`'s `nameWhenOpened`, for the kinds whose title is only in this bar. */
+/* A file just made from the sidebar, whose title comes next — asked in its page's controls, once its
+   page opens. `NoteTitle`'s `nameWhenOpened`, for the kinds whose title is only in its tab (#1150). */
 let naming: { name: string; title: string } | null = null;
 
 /**
@@ -67,10 +68,24 @@ export interface PageHeaderParts {
   action?: HeaderAction;
   /** The page's own controls at the end, before Display and the main action: the backlinks, Export, a field. */
   children?: ReactNode;
+  /**
+   * The page's corner as one button (the Graph's, #1150): handed More's rows, drawn as a list for
+   * the foot of its card, it draws the button and the floating menu that holds everything else. Only
+   * read where the page's place is `menu`.
+   */
+  menu?: (rows: ReactNode) => ReactNode;
 }
 
 /** A page's header, as the app draws it for that page: `null` in a snapshot, which has none. */
 export type PageHeader = (parts: PageHeaderParts) => ReactNode;
+
+/**
+ * Where a page's controls are drawn (#1150, decision 3.5). Only the Calendar and the Tasks pages
+ * keep the page header, the `bar` under the window row. A document's are the `corner`: floating
+ * buttons at the page's top right, over it. The Graph's corner is one button, a `menu`. A listing
+ * page's are its `head`: the first line of its own column, with no fill and no rule.
+ */
+export type PagePlace = "bar" | "corner" | "menu" | "head";
 
 /**
  * What a title typed in the header is handed to: the page's own `onRename`, or the file's retitle.
@@ -88,10 +103,17 @@ function titleWriter(
 }
 
 /**
- * The page header: the second of the two rows above every page, under the window row (#667,
- * decisions 3.2 and 5.0). It holds only the page's things, always in one order: where you are (the
- * file's folders and its title), the page's views, then the page's own controls, Display, the main
- * action and More. History, the tabs and the side-panel buttons are the window's, in `WindowRow`.
+ * A page's controls, drawn where the page's `place` says (#1150, decision 3.5): the page header
+ * under the window row on the Calendar and the Tasks pages; the corner floating at a document's top
+ * right; the Graph's corner as one button; or the head of a listing page's column. Whatever the
+ * place, it holds the same parts in the same order and publishes the same `⋯` rows, so a page hands
+ * its controls over once and does not know where they land. Only the header draws the title: on
+ * every other page the tab says it.
+ *
+ * **The header** (`bar`; #667, decisions 3.2 and 5.0) holds only the page's things, always in one
+ * order: where you are (the title, or the Calendar's range), the page's views, then the page's own
+ * controls, Display, the main action and More. History, the tabs, the lock and the Assistant are the
+ * window's, in `WindowRow`.
  *
  * **It never wraps.** It is 40px (`ui.row.bar`) and one line; when the line does not fit it gives
  * things up in a fixed order — the main action shortens to its verb, the other view controls move
@@ -100,19 +122,17 @@ function titleWriter(
  * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
  * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
- * **The title is also where a board, a quiz or a table is named**. A press on it opens Search —
- * a reader looking for "what else is there" looks at the name — and
- * a double-click, *Rename* in the `⋯`, or a file just made puts the title into a box right where it is
- * drawn. It used to be asked in the file's sidebar row, which meant bringing the column over the page
- * on a narrow window to ask it, and a new note asked it twice.
+ * **A board, a quiz or a table is renamed where its controls are.** *Rename* in the `⋯`, or a file
+ * just made (`nameInBar`), puts the title into a box: in the header's title, or at the head of the
+ * corner or the page's head. In the header a press on the title opens Search and a double-click
+ * renames.
  *
- * The class name stays `dag-toolbar` deliberately: `pages.spec.ts` measures this element to know
- * where the board starts, and every page's own controls are styled inside it. The component keeps
- * its name too; every page draws it. The pages that had a bar of their own under it (Tasks, the
- * calendar, the Graph, Quizzes, the Trash) gave theirs up in #668: they hand their controls to this
- * one through `PageHeader`.
+ * The header's class stays `dag-toolbar`, which every page's own controls are styled inside; the
+ * corner is `dag-corner` and the head `dag-pagehead`, and all three are `data-dag-pageheader`, the
+ * region `F6` stops on (decision 6.4).
  */
 export function Toolbar({
+  place = "corner",
   boardName,
   title,
   kind,
@@ -125,7 +145,10 @@ export function Toolbar({
   display,
   action,
   children,
+  menu,
 }: {
+  /** Where the controls are drawn: the page header (`bar`) only on the Calendar and the Tasks pages. */
+  place?: PagePlace;
   /** What is open. `null` before anything has been, which is where `Welcome` takes over. */
   boardName: string | null;
   title?: string;
@@ -217,10 +240,62 @@ export function Toolbar({
       split: rows.length > 0,
     });
 
+  /* Details, which lost its button in the window row (#1150): a row here, beside its chord. Not one
+     of find and run's commands from here: the shell lists it already. */
+  const details = useDetails();
+  const menuRows = [...rows, detailsItem(details, rows.length > 0)];
+
   /* The rows are this page's commands too: find and run lists them while this page is in front. */
   usePageCommands(rows, locked);
   const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown: where?.label ?? shown, renaming }));
   const folders = sidebar && crumbs.length && !fold.noFolders ? crumbs : [];
+  /* With nothing open there is no page to have a menu: the `⋯` held Lock and nothing else. */
+  const moreRows = sidebar && (boardName || title) ? menuRows : null;
+  const status = copied ? (
+    <span className="dag-toolbar__copied" role="status" data-dag-toolbar-copied={copied}>
+      {copied === "yes" ? "Link copied" : "Could not copy"}
+    </span>
+  ) : null;
+  const box =
+    renaming !== null && write ? (
+      <TitleBox
+        key={boardName}
+        value={renaming}
+        onDone={(v) => {
+          setRenaming(null);
+          if (v && v !== renaming) write(v);
+        }}
+        onCancel={() => setRenaming(null)}
+      />
+    ) : null;
+
+  if (place !== "bar")
+    return (
+      <PageControls
+        place={place}
+        menu={menu}
+        rows={moreRows}
+        start={
+          box || status || views || others ? (
+            <>
+              {box}
+              {status}
+              {views}
+              {others}
+            </>
+          ) : null
+        }
+      >
+        {children}
+        {display ? display(null) : null}
+        {/* The action's box is the header's, so it is a finger's on a phone wherever it is drawn (#857). */}
+        {action ? (
+          <div className="dag-toolbar__action" data-dag-part="action">
+            {action.render(action.label)}
+          </div>
+        ) : null}
+      </PageControls>
+    );
 
   return (
     <header className="dag-toolbar" data-dag-toolbar="" data-dag-pageheader="" data-dag-fold={fold.level} ref={bar}>
@@ -232,16 +307,8 @@ export function Toolbar({
           <div className="dag-toolbar__place" data-dag-part="title">
             {where.node}
           </div>
-        ) : renaming !== null && write ? (
-          <TitleBox
-            key={boardName}
-            value={renaming}
-            onDone={(v) => {
-              setRenaming(null);
-              if (v && v !== renaming) write(v);
-            }}
-            onCancel={() => setRenaming(null)}
-          />
+        ) : box ? (
+          box
         ) : shown !== null ? (
           <TitleButton
             shown={shown}
@@ -253,24 +320,94 @@ export function Toolbar({
 
       <HeaderViews views={views} others={fold.intoDisplay ? null : others} />
 
-      <HeaderEnd
-        fold={fold}
-        others={others}
-        display={display}
-        action={action}
-        more={sidebar && (boardName || title) ? rows : null}
-      >
-        {copied ? (
-          <span className="dag-toolbar__copied" role="status" data-dag-toolbar-copied={copied}>
-            {copied === "yes" ? "Link copied" : "Could not copy"}
-          </span>
-        ) : null}
+      <HeaderEnd fold={fold} others={others} display={display} action={action} more={moreRows}>
+        {status}
         {children}
-        {/* The lock, on every page that has a bar: a reader that is not the canvas — the
-            Tasks page, the calendar, a quiz — still writes files, and the lock is about all of them. */}
-        {sidebar && locked ? <LockButton /> : null}
       </HeaderEnd>
     </header>
+  );
+}
+
+/**
+ * The `⋯`'s *Details* row: what the window row's button did, one menu deeper (#1150). It says
+ * whether Details is open as a ticked row, keeps the attributes the page gave the button (`hook`),
+ * and is refused, with the reason, where the page has nothing to open it on.
+ */
+function detailsItem(details: DetailsPanel | null, split: boolean): MoreItem {
+  const toggle = details?.toggle;
+  return {
+    key: "details",
+    label: "Details",
+    icon: PanelRight,
+    hook: "data-dag-details-toggle",
+    attrs: details?.hook,
+    checked: details?.open ?? false,
+    title: toggle ? `Details (${chordName("details")})` : (details?.why ?? "Nothing on this page has details yet"),
+    disabled: !toggle,
+    split,
+    onSelect: () => toggle?.(),
+  };
+}
+
+/**
+ * A page's controls where there is no bar (#1150, decision 3.5). The `corner` floats at the page's
+ * top right, over it, on the zoom bar's surface; the `menu` is the same corner given to the page as
+ * one button and its card; the `head` is the first line of the page's column, with no surface at
+ * all, its fields at its start (`start`: the views and the other view controls, a title being typed)
+ * and its actions at its end. Each is `data-dag-pageheader`, so `F6` stops on it as it did on the
+ * header (decision 6.4).
+ */
+function PageControls({
+  place,
+  menu,
+  rows,
+  start,
+  children,
+}: {
+  place: Exclude<PagePlace, "bar">;
+  menu?: (rows: ReactNode) => ReactNode;
+  rows: MoreItem[] | null;
+  start: ReactNode;
+  children: ReactNode;
+}) {
+  if (place === "menu" && menu)
+    return (
+      <div
+        className="dag-corner dag-corner--menu"
+        data-dag-corner="menu"
+        data-dag-pageheader=""
+        role="region"
+        aria-label="Page controls"
+      >
+        {menu(rows?.length ? <MoreList items={rows} /> : null)}
+      </div>
+    );
+  const head = place === "head";
+  const more = rows ? <PageMore items={rows} /> : null;
+  return (
+    <div
+      className={head ? "dag-pagehead" : "dag-corner"}
+      data-dag-corner={head ? undefined : "corner"}
+      data-dag-pagehead={head ? "" : undefined}
+      data-dag-pageheader=""
+      /* A landmark, as the header was (a `banner`): a screen reader's way to it, and nothing on the
+         page is left outside one. */
+      role="region"
+      aria-label="Page controls"
+    >
+      {start}
+      {head ? (
+        <div className="dag-pagehead__end">
+          {children}
+          {more}
+        </div>
+      ) : (
+        <>
+          {children}
+          {more}
+        </>
+      )}
+    </div>
   );
 }
 

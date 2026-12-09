@@ -89,6 +89,8 @@ test("the top bar's switch and ctrl+shift+L lock and unlock, every tab of the br
   await page.keyboard.press("Control+Shift+L");
   await expect(lock(page)).toHaveAttribute("data-dag-readonly", "on");
   await expect(pill(page)).toHaveText(/Read only/);
+  /* At the end of the window row, where it is seen from every page (#1150). */
+  await expect(page.locator("[data-dag-windowrow] [data-dag-readonly-pill]")).toBeVisible();
   /* The one lock display, with its way out beside it. */
   await expect(page.locator("[data-dag-readonly-unlock]")).toHaveText("Unlock");
   await expect(page.locator("html")).toHaveAttribute("data-dag-locked", "");

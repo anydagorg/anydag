@@ -134,7 +134,7 @@ export function GraphPage({
   theme,
   onOpen,
 }: {
-  /** The page header, which the graph hands its counts, *Find a file* and Display (#668). */
+  /** The page's controls, which the graph hands its counts, *Find a file* and Display as one corner menu (#668, #1150). */
   header: PageHeader;
   theme: Theme;
   onOpen(id: string): void;
@@ -179,6 +179,8 @@ export function GraphPage({
   const surface = useRef<HTMLDivElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
   const find = useRef<FindHandle>(null);
+  /* The corner's one button and its menu (#1150): open while it is looked at, and opened by `/`. */
+  const [menu, setMenu] = useState(false);
   const scene = useRef<GraphScene | null>(null);
   const [made, setMade] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -326,7 +328,7 @@ export function GraphPage({
       else if (e.key === "+" || e.key === "=") s.zoomBy(1.4);
       else if (e.key === "-" || e.key === "_") s.zoomBy(1 / 1.4);
       else if (e.key === "0") s.actual();
-      else if (e.key === "/") find.current?.focus();
+      else if (e.key === "/") toFind(find.current, setMenu);
       else if (e.key === "Escape") {
         if (!letGoOn(e, s)) return;
         find.current?.clear();
@@ -359,24 +361,27 @@ export function GraphPage({
   return (
     <>
       {header({
-        children:
-          graph && sub && !failed ? (
-            <>
-              <span className="dag-graph__counts" data-dag-graph-counts="">
-                {count(n)} of {count(graph.n)} files · {count(m)} links
-                {groupCount ? ` · ${count(groupCount)} groups` : ""}
-              </span>
-              <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} />
-            </>
-          ) : undefined,
-        display:
-          graph && view && !failed
-            ? (folded) => (
+        /* The header's counts, Find a file, Display and More, as one floating button at the corner
+           that opens them as a menu (#1150, decision 3.5). It keeps Display's name and hooks: what
+           it holds is mostly the view, and Find is the first thing in it. */
+        menu:
+          graph && view && sub && !failed
+            ? (rows) => (
                 <DisplayPopover
-                  folded={folded}
                   held={held}
                   hook={{ button: "data-dag-graph-display", card: "data-dag-graph-panel" }}
+                  title="Display: find a file, and choose what the graph shows (/)"
+                  open={menu}
+                  onOpen={setMenu}
+                  foot={rows}
                 >
+                  <div className="dag-graph__menuhead">
+                    <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} />
+                    <span className="dag-graph__counts" data-dag-graph-counts="">
+                      {count(n)} of {count(graph.n)} files · {count(m)} links
+                      {groupCount ? ` · ${count(groupCount)} groups` : ""}
+                    </span>
+                  </div>
                   <Panel graph={graph} view={view} palette={col?.palette ?? null} onView={change} onLayout={changeLayout} />
                 </DisplayPopover>
               )
@@ -400,6 +405,15 @@ export function GraphPage({
       </div>
     </>
   );
+}
+
+/**
+ * `/`: *Find a file*, which lives in the corner's menu (#1150). With the menu shut it opens it, and
+ * the field, its first control, takes the focus as the card opens.
+ */
+function toFind(field: FindHandle | null, openMenu: (open: boolean) => void): void {
+  if (field) field.focus();
+  else openMenu(true);
 }
 
 /** Escape lets go of what is picked only when the press is for what is selected: a tooltip or a drawer has it first (`ui/escape.ts`). */

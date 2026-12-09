@@ -261,8 +261,8 @@ async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
   await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
   /* The window row arrives with the app's answer; a surface caught before it is a surface missing
-     its buttons. And no Assistant among them: AI is off by default (#1066). */
-  await expect(page.locator("[data-dag-details-toggle]")).toBeVisible({ timeout: 15_000 });
+     its tabs. And no Assistant on it: AI is off by default (#1066). */
+  await expect(page.locator('[data-dag-windowrow] [data-dag-doctab][aria-selected="true"]')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
 }
 
@@ -543,7 +543,7 @@ const PAGES: PageSurface[] = [
     name: "graph",
     open: async (page, theme) => {
       await go(page, theme, "graph=1");
-      await expect(page.locator("[data-dag-graph-counts]")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-dag-graph-display]")).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('[data-dag-graph="rest"]')).toBeVisible({ timeout: 30_000 });
       await withSidebar(page);
       await blur(page);

@@ -105,7 +105,7 @@ file begins one way wherever it was asked for.
 `search` place, the tab's identity is one Search tab whatever the words are, and typing replaces
 that entry while opening a result makes one — so Back returns to the page with its query.
 
-**The keyboard.** The query is a field in the page header (`data-dag-search-input`); Escape clears
+**The keyboard.** The query is a field in the page's head, its first line (`data-dag-search-input`, #1150); Escape clears
 it, then the tag. Tab walks the clear ×, the kind switch and every result, and the rows are real
 buttons inside `ListRow`s, so the one ring is the row's. Down from the field is the first row, and
 Home, End and the arrows walk them. Under 720px a passage's words take the second line.

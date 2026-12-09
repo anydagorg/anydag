@@ -346,7 +346,7 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   edited, then `BoardDetails` (`src/ui/BoardDetails.tsx`) — the layout and what links here — under
   the board's title. Two ways in, kept apart by `useBoardDetails`: a double-click, Enter or `space A`
   opens the **item** as before (`editor.ctl.open`), and the panel shuts when the selection leaves it;
-  the window row's *Details* opens the **file** (`fileOpen`), which stays open while the selection
+  *Details* — the row of the corner's `⋯`, or `Ctrl/⌘+Shift+\` — opens the **file** (`fileOpen`), which stays open while the selection
   changes and opens on whatever single item is selected — an effect keyed on the selection alone, so
   Escape on an item leaves the file's section rather than reopening it. Details is never refused on a
   drawn board: with nothing selected it is the file's. Locked, the item cannot be opened and the

@@ -251,11 +251,17 @@ for (const width of [1440, 1024, 390]) {
     const url = `/?trash=1&vault=${ws}`;
     const column = ".dag-trash__column";
 
-    /* An empty trash: the state is the column's first child, its heading where content would begin. */
+    /* An empty trash: the state is the column's first child under its head (the filter and Empty
+       trash, #1150), its heading where content would begin. */
     await page.goto(url);
     const title = "[data-dag-trash-none] .dag-state__title";
     await expect(page.locator(title)).toBeVisible({ timeout: 15_000 });
-    expect(await page.locator(`${column} > :first-child`).evaluate((el) => el.hasAttribute("data-dag-trash-none"))).toBe(true);
+    expect(
+      await page
+        .locator(`${column} > :not([data-dag-pageheader])`)
+        .first()
+        .evaluate((el) => el.hasAttribute("data-dag-trash-none")),
+    ).toBe(true);
     const empty = await textLeft(page, title);
     expect(await textLeft(page, "[data-dag-trash-none] .dag-state__sentence")).toBe(empty);
     const col = (await page.locator(column).boundingBox())!;

@@ -67,12 +67,12 @@ test("one document is one tab, with no close; a middle click on a row opens a ta
   await expect(strip(page)).toBeVisible();
   await expect(tabs(page)).toHaveText(["A"]);
   await expect(page.locator("[data-dag-doctab-close]")).toHaveCount(0);
-  const top = (await page.locator(".dag-toolbar").boundingBox())!.y;
+  const top = (await page.locator(".dag-docs__page:not([data-dag-docs-away]) .dag-viewport").boundingBox())!.y;
 
   await fileRow(page, "b").click({ button: "middle" });
   await expect(tabs(page)).toHaveCount(2);
   await expect(front(page)).toHaveText("A");
-  expect((await page.locator(".dag-toolbar").boundingBox())!.y).toBe(top);
+  expect((await page.locator(".dag-docs__page:not([data-dag-docs-away]) .dag-viewport").boundingBox())!.y).toBe(top);
   /* Behind: the window is still on A, and B is not drawn. */
   expect(here(page)).toBe(name("a"));
   await expect(item(page, "a")).toBeVisible();

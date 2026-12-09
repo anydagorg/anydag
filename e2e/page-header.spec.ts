@@ -6,9 +6,10 @@ import { expect, test, type Locator, type Page } from "./fixture";
 import { suiteVault } from "./vault";
 
 /**
- * A table, an attachment and the Assistant on the page header (#680, decisions 2.4 and 5.0): above
- * each there are the window row and the header and no bar of the page's own, the header's controls
- * never leave it at any width, and each new one is reached by the keyboard and ringed when it is.
+ * A table, an attachment and the Assistant with the page's controls (#680, decisions 2.4 and 5.0;
+ * #1150, decision 3.5): above each there is the window row and no bar of the page's own — a table's
+ * controls are the end of its facts line, a file's and a chat's a corner over the column — the
+ * controls never leave their box at any width, and each is reached by the keyboard and ringed.
  *
  * Every file lives in a folder of this check's own, cleaned up by name.
  */
@@ -67,27 +68,26 @@ async function reach(page: Page, control: Locator): Promise<void> {
 }
 
 /**
- * What a page drew as a top bar of its own: a strip right under the page header, nearly as wide,
- * holding a control and ruled off at its foot.
+ * What a page drew as a top bar of its own: a strip right under the window row, nearly as wide as
+ * the page, holding a control and ruled off at its foot. There is no page header above it since #1150.
  */
 function ownBars(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const frame = document.querySelector(".dag-docs__page:not([data-dag-docs-away])");
     const app = (frame ?? document).querySelector(".dag-app")!;
-    const bar = app.querySelector(":scope > header")!;
-    const under = bar.getBoundingClientRect();
+    const under = document.querySelector("[data-dag-windowrow]")!.getBoundingClientRect();
+    const wide = app.getBoundingClientRect().width;
     return Array.from(app.querySelectorAll<HTMLElement>("*"))
-      .filter((el) => !bar.contains(el))
       .filter((el) => {
         const r = el.getBoundingClientRect();
-        if (Math.abs(r.top - under.bottom) > 1 || r.width < under.width * 0.9 || r.height < 20 || r.height > 64) return false;
+        if (Math.abs(r.top - under.bottom) > 1 || r.width < wide * 0.9 || r.height < 20 || r.height > 64) return false;
         return parseFloat(getComputedStyle(el).borderBottomWidth) > 0 && !!el.querySelector("button, input, select");
       })
       .map((el) => el.className);
   });
 }
 
-/** Whether any of the header's controls hangs out of it. */
+/** Whether any of the page's controls hangs out of their box: the corner, or the head. */
 function spills(page: Page): Promise<boolean> {
   return header(page).evaluate((bar) => {
     const box = bar.getBoundingClientRect();
@@ -147,7 +147,7 @@ test("an attachment is in the reading column, and one that has gone says so in t
   expect(await ownBars(page)).toEqual([]);
 });
 
-test("the Assistant's Chats and New chat are in the header, by the keyboard, and a chat that is not here says so", async ({
+test("the Assistant's Chats and New chat are in its corner, by the keyboard, and a chat that is not here says so", async ({
   page,
 }) => {
   await page.goto("/?chat=c0000000000");

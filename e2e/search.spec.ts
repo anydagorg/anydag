@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
  * Search across the text of every board and note, as a page in a tab (#677).
@@ -179,7 +180,7 @@ test("a name that matches nothing is made from the page, at the vault's top leve
   await expect(page.locator("[data-dag-search-page]")).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(madeName);
   await expect(page.locator("[data-dag-empty-board]")).toBeVisible();
-  await expect(page.locator("[data-dag-open-boards]")).toContainText(madeName);
+  await expect(frontTitle(page)).toContainText(madeName);
   expect(fs.existsSync(path.join(BOARDS, `${madeName}.board.md`))).toBe(true);
 });
 
@@ -193,7 +194,7 @@ test("the note offer makes a note with the words as its title", async ({ page })
   await page.locator("[data-dag-hits-new-note]").click();
   await expect(page.locator("[data-dag-search-page]")).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(madeName);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(madeName);
+  await expect(frontTitle(page)).toHaveText(madeName);
   /* A note is stored as `.md`; `.note.md` is the other suffix it is read under. */
   expect(fs.existsSync(path.join(BOARDS, `${madeName}.md`))).toBe(true);
 });

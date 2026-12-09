@@ -115,7 +115,8 @@ key with `⌃`, as it always has. `check:design` holds `DESIGN.md`'s table to it
 
 ### F6, the regions
 
-`F6` and `Shift+F6` walk the window's regions in reading order — sidebar, window row, page header,
+`F6` and `Shift+F6` walk the window's regions in reading order — sidebar, window row, the page's
+controls (wherever its `place` draws them: a bar, a corner, a head or the Graph's one button, #1150),
 page, side panel (`REGIONS`, `src/ui/regions.ts`) — and wrap. Each region is found by what the window
 already marks it with (`[data-dag-sidebar]`, `[data-dag-windowrow]`, the front tab's
 `[data-dag-pageheader]` and `.dag-docs__page`, the side panel when it is not `hidden`); none was given
@@ -148,12 +149,12 @@ Every Escape handler in `src/`, and where it sits in the order:
 
 | Layer | Handlers |
 |---|---|
-| a menu, popover or tooltip | `Tooltip` (through `installEscape`); `menuCard.ts` (the page header's `⋯` in `PageMore`, the quiz form's menus in `quiz/Menu.tsx`); the dock's `⋯` and the selection bar's menus; `TasksMenu`; `HeaderPopover`; `TagPopover`, `TagChip`, `TagFilter`, `TagEditor`; `Palette`; `ModelPicker`; the Assistant's scope and mentions (`Composer`); `IconPicker`; the sidebar's New, filter and row menus; `Vaults`; `CalendarFrame`'s jump; `Backlinks`; the table's option lists (`Grid`); the graph's matches (`graph/Find.tsx`) |
+| a menu, popover or tooltip | `Tooltip` (through `installEscape`); `menuCard.ts` (the page's `⋯` in `PageMore`, the quiz form's menus in `quiz/Menu.tsx`); the dock's `⋯` and the selection bar's menus; `TasksMenu`; `HeaderPopover`; `TagPopover`, `TagChip`, `TagFilter`, `TagEditor`; `Palette`; `ModelPicker`; the Assistant's scope and mentions (`Composer`); `IconPicker`; the sidebar's New, filter and row menus; `Vaults`; `CalendarFrame`'s jump; `Backlinks`; the table's option lists (`Grid`); the graph's matches (`graph/Find.tsx`) |
 | find and run or a dialog | `Dialog` (find and run, Settings, feedback, the logs question), with what their fields take first — `FindRun` empties its words, then shuts; `Settings` and its panes (`Ai`, `Files`, `Sync`, `Tags`); `FeedbackCard`; *What's sent* (`telemetry/Prompt`); `Export`; `RewriteDialog`; `GenerateCards` |
 | the dock's tray | `Library` (its search empties first) and the board's chain (`onTrayEscape`) |
 | the side panel, as a drawer | under 720px a sheet over the window, from wherever the focus is: `useAppKeys` (`closeDrawer`); the drawer over the page's edge (#671, *What gives way* in `sidebar.md`), from inside it only, after its own controls: `SidePanel` |
 | what is selected | the board's chain in `useEditor` (the pick, the selection, a picked link, then the pen); Tasks and This week, through `useListKeys` and `usePageKeys` (`taskList.tsx`) — on This week the selection, then the Todo column it pulled out; `GraphPage`; the sidebar's chosen rows; a table's active cell (`Grid`) |
-| not in the order: a gesture or a field let go | a drag in flight (`useEditor`, `trayDrag`, `Calendar`); a rename or an edit in place (`Rename`, the page header's title in `Toolbar`, `NoteTitle`, `PlaceRow`, `PageFoot`, `EventBar`, `NewTask`, the Tasks filter's words, `SearchPage`'s field, `CardText`, `PromptItem`, `callout`, `math`, `RichField`, `FieldEditor`, the sidebar's rename); the logs question's toast, where Escape is *No* (`telemetry/Prompt`); the Inspector's source, which hands the focus back to the board and leaves the panel open (`editor.leave`) |
+| not in the order: a gesture or a field let go | a drag in flight (`useEditor`, `trayDrag`, `Calendar`); a rename or an edit in place (`Rename`, the page's title in `Toolbar`, `NoteTitle`, `PlaceRow`, `PageFoot`, `EventBar`, `NewTask`, the Tasks filter's words, `SearchPage`'s field, `CardText`, `PromptItem`, `callout`, `math`, `RichField`, `FieldEditor`, the sidebar's rename); the logs question's toast, where Escape is *No* (`telemetry/Prompt`); the Inspector's source, which hands the focus back to the board and leaves the panel open (`editor.leave`) |
 
 **Before #681 the board's chain closed the editor panel** between the pick and the selection, and the
 Inspector's source closed it on Escape. Docked, the panel now stays: `Ctrl/⌘+Shift+\`, its button or

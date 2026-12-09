@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { frontTitle } from "./more";
 
 /**
  * A file that cannot be opened says why and offers a way forward.
@@ -40,15 +41,21 @@ const card = (page: Page, reason: "missing" | "unreachable" | "unreadable") =>
   page.locator(`[data-dag-file-problem="${reason}"]`);
 
 /**
- * The page header over a failed file says what was asked for (#860, decision 3.2: *a header holds
- * where you are*), never a blank 40px bar. The file is no file to rename or tag, so the header has
- * its title (which searches) and a ⋯, and none of a file's own rows.
+ * A failed file is named, by its tab — its title when the vault lists one, else its name — and by the
+ * card, which says the name asked for (#860); its corner has a ⋯ (#1150), over the card. The file is
+ * no file to rename or tag, so the ⋯ has none of a file's own rows.
  */
 async function asksFor(page: Page, name: string): Promise<void> {
-  const header = page.locator("[data-dag-pageheader]");
-  await expect(header.locator(".dag-toolbar__title")).toHaveText(name);
-  await expect(header.locator("[data-dag-page-more]")).toBeVisible();
-  await expect(header.locator("[data-dag-toolbar-rename], [data-dag-toolbar-copy-link]")).toHaveCount(0);
+  await expect(frontTitle(page)).toHaveText(/\S/);
+  await expect(page.locator("[data-dag-file-problem]")).toContainText(name.slice(name.lastIndexOf("/") + 1));
+  const corner = page.locator("[data-dag-pageheader]");
+  await expect(corner.locator("[data-dag-page-more]")).toBeVisible();
+  await corner.locator("[data-dag-page-more]").click();
+  await expect(page.locator("[data-dag-page-more-menu]")).toBeVisible();
+  await expect(
+    page.locator("[data-dag-page-more-menu]").locator("[data-dag-toolbar-rename], [data-dag-toolbar-copy-link]"),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
 }
 
 test("a missing board says which board and offers search and trash", { tag: "@smoke" }, async ({ page }, info) => {
