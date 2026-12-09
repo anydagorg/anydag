@@ -133,14 +133,14 @@ test("the toggle stays where it is, docked, away and peeking", async ({ page }) 
   await expect(page.locator(".dag-viewport")).toBeFocused();
   await expect(toggle(page)).toHaveAttribute("aria-label", "Show the sidebar");
 
-  /* Peeking, it is still the one toggle, at the same place: the floating column has no header,
-     and so no second button to keep it open. */
+  /* Peeking, it is still the one toggle, at the same place: the floating column's head is the
+     vault's menu and its two tools (#995), with no slot and no second button to keep it open. */
   await page.mouse.move(600, 500);
   await toggle(page).hover();
   await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
   expect(await box()).toEqual(docked0);
   await expect(page.locator('[data-dag-sidebar] button[aria-label*="sidebar" i]')).toHaveCount(0);
-  await expect(page.locator(".dag-sidebar__head")).toHaveCount(0);
+  await expect(page.locator("[data-dag-sidebar] .dag-sidebar-toggle-slot")).toHaveCount(0);
   await expect(toggle(page)).toHaveCount(1);
 
   /* And Enter on it docks the column and puts it away again, without moving it or losing the focus
@@ -1108,7 +1108,11 @@ test("one New control names every kind, and a refused create says why under the 
   const newControl = page.locator("[data-dag-sidebar-new]");
   await expect(newControl).toHaveCount(1);
   await expect(newControl).toHaveAttribute("aria-label", "New");
-  await expect(newControl).toHaveAttribute("title", /new board, note, task, event, quiz, table or folder, or upload files/i);
+  /* An icon in the head (#995): its name is the label, and what it makes is the drawn tooltip. */
+  await newControl.hover();
+  await expect(page.locator("[data-dag-tip]")).toHaveText(
+    /new board, note, task, event, quiz, table or folder, or upload files/i,
+  );
   /* The folder-with-plus beside it is gone: Folder is a row of the one menu, not a second New. */
   await expect(page.locator("[data-dag-sidebar-new-folder]")).toHaveCount(0);
 

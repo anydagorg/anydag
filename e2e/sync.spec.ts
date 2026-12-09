@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { openSettings, openSidebar, openVaultMenu } from "./sidebar";
+import { openSettings, openVaultMenu } from "./sidebar";
 
 /**
  * Sync, the way a person meets it: pair this vault with a server in Settings → Sync,
@@ -266,8 +266,10 @@ test("pair, upload and watch the status in the browser; a second device download
      have taken it back or the modal never hears the key. */
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-settings]")).toBeHidden();
-  await openSidebar(page);
+  /* The sync row is the last of the vault's menu (#995). */
+  await openVaultMenu(page);
   await expect(page.locator("[data-dag-sync-row]")).toHaveAttribute("data-dag-sync-row", "idle");
+  await page.keyboard.press("Escape");
 
   // Second device: pair, download, and the note is on its disk.
   const pass = path.join(tmp, "pass");
