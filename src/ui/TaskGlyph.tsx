@@ -24,8 +24,9 @@ import {
  * Cancelled. The fill grows with the work, so the marks also read in order. One component draws
  * them everywhere, and `test/task-marks.test.ts` holds each one to its shape.
  *
- * No colour here, and no length: the mark is `currentColor`, and `.dag-task-glyph` in
- * `chrome/12-tasks.css` draws all seven in the theme's `slate` (#734, decision T7.1). It imports nothing but
+ * No colour here, and no length: the mark is `currentColor`, and `.dag-task-glyph[data-status]` in
+ * `chrome/12-tasks.css` draws each in its state's role (`stateDone`, …; #1152, decision T7.1 as
+ * amended), a second cue beside the shape. It imports nothing but
  * `src/note/task.ts`, because a card on a board is drawn by `src/refs/` in the read-only view too,
  * and that page must not reach the editor.
  */
@@ -167,8 +168,9 @@ const FILLED: Readonly<Record<Priority, number>> = { urgent: 4, high: 3, medium:
 /**
  * A task's priority (#311): four bars rising left to right, as many filled as it matters — four for
  * urgent, one for low — and none filled for a task with no priority, so the column keeps its place
- * and a row without one reads as *not set* rather than as a gap. How many are filled says the level,
- * so no level has a colour (#734): `chrome.css` fills them slate and the others in the outline.
+ * and a row without one reads as *not set* rather than as a gap. How many are filled says the level.
+ * Urgent and High also have a hue (#1152): `chrome/12-tasks.css` fills them in `priorityUrgent` and
+ * `priorityHigh`, Medium and Low in slate, and a bar not filled in the outline.
  * Drawn on the row, the task's page, the New task row and a card.
  */
 export function PriorityMark({ priority, size = 16 }: { priority?: Priority; size?: number }) {

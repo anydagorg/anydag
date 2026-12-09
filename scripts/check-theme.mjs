@@ -240,8 +240,51 @@ function opaqueRoles(theme) {
     .map(([role, why]) => `color.${role} must be a translucent colour (8-digit hex or rgba) — ${why}`);
 }
 
+/**
+ * The task marks (#1152): every state's and the two priorities' hue is a role of its own, and each
+ * reads at least 3:1 (WCAG 1.4.11, a control's graphic) on `paper` and `paper100`, which a mark is drawn on.
+ */
+const TASK_MARKS = [
+  "stateInbox",
+  "stateBacklog",
+  "stateTodo",
+  "stateInProgress",
+  "stateInReview",
+  "stateDone",
+  "stateCancelled",
+  "priorityUrgent",
+  "priorityHigh",
+];
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrastOf = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+function markErrors(theme) {
+  const out = [];
+  for (const role of TASK_MARKS) {
+    const value = theme.color?.[role];
+    if (!/^#[0-9a-fA-F]{6}$/.test(value ?? "")) {
+      out.push(`color.${role} is missing or not a six-digit hex — a task mark reads it`);
+      continue;
+    }
+    for (const surface of ["paper", "paper100"]) {
+      const ratio = contrastOf(value, theme.color[surface]);
+      if (ratio < 3) out.push(`color.${role} is ${ratio.toFixed(2)}:1 on ${surface} — a task mark needs 3:1`);
+    }
+  }
+  return out;
+}
+
 function shapeErrors(theme) {
   const out = [];
+  out.push(...markErrors(theme));
   for (const hue of HUE_ORDER) {
     if (!theme.color?.hues?.[hue]) out.push(`color.hues.${hue} is missing — parsers assign it by name`);
   }
