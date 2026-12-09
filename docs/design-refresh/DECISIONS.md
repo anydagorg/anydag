@@ -14,6 +14,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026; F6 in 6.0 **amended** 9 December 2026 by 6.4 (#1150) |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
 | 8 | A monochrome theme | **Agreed** 4 December 2026 |
+| 9 | The sidebar's sections | **Agreed** 9 December 2026 |
 
 ## Standing rules
 
@@ -738,6 +739,69 @@ ink on a grey here and passes.
 
 **Decided.** One issue builds this depth, filed on 4 December 2026 and listed in
 [`SPLIT.md`](SPLIT.md): #708, Neutral becomes monochrome and gains Neutral Dark.
+
+## Depth 9: the sidebar's sections
+
+**Agreed 9 December 2026**, after the seven depths and the monochrome theme, in issue
+[#995](https://github.com/anydagorg/anydag/issues/995). Presented as
+[`09-sidebar/SIDEBAR.md`](09-sidebar/SIDEBAR.md) and [`09-sidebar/sidebar.html`](09-sidebar/sidebar.html):
+the sidebar as it ships at 272 by 800 px, and three greyscale directions. The maintainer picked A,
+with three specifics of their own, written in the issue's last comment. It amends 2.0, 2.1, 3.0,
+5.2 and T4.1.
+
+### 9.0 What is settled with no fork
+
+- **Find and run and New are two icons in the sidebar's head**, each with a name and a tooltip
+  (*Find and run (Ctrl+K)*, *New board, note, task…*). The Tools label and its two rows go.
+- **Favourites are a section of their own, above Files**, drawn only when something is a favourite.
+- **Files is the label right above the tree**, with the filter beside it as now.
+- **Every row has a mark**, Tasks' places included: Inbox a tray, This week a week, All tasks a list
+  with ticks, Projects a board of folders, a pinned project its briefcase, a kept view a stack.
+- **Putting a place away is unchanged** (2.1).
+- **F6 still lands on the sidebar as one region**, and Tab walks it top to bottom: the head's
+  controls, then each section.
+
+### 9.1 Folding labels, with housekeeping in the vault's menu
+
+**Decided.** Direction A, with B's raised well for Favourites:
+
+- **The head is the vault's menu, then find and run and New**, in the row beside the window row,
+  right after the toggle. The AnyDag lockup leaves it; the Home place is the way home.
+- **Housekeeping is inside the vault's menu**: below the vaults, opening a folder, making and closing
+  a vault and its settings come **Settings** (which keeps `Ctrl/⌘+,`), **Trash**, **Send feedback**
+  and sync's line. So the column has **no foot**; *Update*, when a new version waits, is still a row
+  at its foot, the one thing housekeeping draws unasked.
+- **Every section's label folds its section**: Places, Favourites and Files. A folded label keeps how
+  many its section holds, and its chevron, which otherwise shows under the pointer and on focus.
+  Folded is the person's preference, the same in every vault (`dag:sidebar-folded`), as Tasks' own
+  fold is.
+- **Favourites sit in a raised well**: `card` on the column's `paper100`, ringed in `outlineSoft`, so
+  they are told from the tree before their label is read. On the well a row follows the page's map
+  (`paper100` under the pointer, `paper200` and heavy for the open file), since `card` is the well.
+- **The order is Places, Favourites, Files.** The maintainer's *Favourites at the top* is read as the
+  top of the files, set apart from them: above the Files label and the tree, under the places, as
+  every direction drew it.
+
+**Why.** It gives the files the most room of the three without anything moving by itself: on an
+800 px window the tree went from four rows to eleven, and to seventeen with sections folded. It is
+Linear's shape in AnyDag's words: the vault and the tools at the top, named sections that fold, and
+nothing drawn that is not pressed often. It is also what 3.0 already half said: housekeeping
+"behind the vault's menu".
+
+**Rejected.** *B, fixed labels and a foot of icons*: the least change, but three unlabelled icons at
+the foot and 40 px of foot kept; its well is taken into A. *C, one scroll that follows the place*:
+the most rows, but rows appear and go by themselves, the places scroll out of view, and the Inbox
+count is in view only while Tasks is open, which undoes T4.1's reason.
+
+**Accepted cost.** Trash and Settings are one press further with the pointer (Settings keeps its
+chord; both are in find and run), the brand leaves the column, a fold to remember per section, and
+sync's state is in view only with the menu open.
+
+**This amends** 2.0 (housekeeping is behind the vault's menu only; the tools are two icons in the
+head), 3.0 (the sidebar holds the vault's menu, find and run and New in its head, then the places,
+Favourites and the files; Trash leaves the column), 5.2 (a section's label also folds it, and
+Favourites are set apart by a well as well as by space) and T4.1 (Tasks' places carry marks). 2.1
+is unchanged: the places, then the files.
 
 ## The landing page
 

@@ -251,7 +251,12 @@ test("the sidebar's field, find and run's commands and the tooltips say the chor
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page);
   await openSidebar(page);
-  await expect(page.locator("[data-dag-sidebar-search] .dag-sidebar__keys")).toHaveText("CtrlK");
+  /* Find and run is an icon in the sidebar's head (#995): its chord is in its tooltip and said to a
+     screen reader. */
+  const findIcon = page.locator("[data-dag-sidebar-search]");
+  await expect(findIcon).toHaveAttribute("aria-keyshortcuts", "Control+K");
+  await findIcon.hover();
+  await expect(page.locator("[data-dag-tip]")).toHaveText("Find and run (Ctrl+K)");
 
   await page.locator("[data-dag-assistant-toggle]").hover();
   await expect(page.locator("[data-dag-tip]")).toHaveText("Assistant (Ctrl+J)");

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
 import { type APIRequestContext, expect, type Locator, type Page, test } from "./fixture";
-import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } from "./sidebar";
+import { newFile, openSettings, openSidebar, openVaultMenu, type SettingsTab, settingsTab } from "./sidebar";
 
 /**
  * **Every top-level surface of the chrome, in light and dark** (#528): one screenshot baseline each,
@@ -705,7 +705,7 @@ const DIALOGS: DialogSurface[] = [
       await page.route("**/api/feedback?**", (route) => route.fulfill({ json: feedback.get }));
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
-      await openSidebar(page);
+      await openVaultMenu(page);
       await page.locator("[data-dag-feedback-open]").click();
       const card = page.locator("[data-dag-feedback]");
       await expect(card).toBeVisible();

@@ -65,10 +65,23 @@ export type SettingsTab =
  * this browser had open last, which is a fact about the check before this one.
  */
 export async function openSettings(page: Page, tab?: SettingsTab): Promise<void> {
-  await openSidebar(page);
+  await openVaultMenu(page);
   await page.locator("[data-dag-settings-toggle]").click();
   await expect(page.locator("[data-dag-settings]")).toBeVisible();
   if (tab) await settingsTab(page, tab);
+}
+
+/**
+ * Open the vault's menu in the sidebar's head, and wait for it: housekeeping — Settings, Trash, Send
+ * feedback and sync's line — is its last rows (#995), so a check that presses one opens it first.
+ */
+export async function openVaultMenu(page: Page): Promise<void> {
+  await openSidebar(page);
+  await expect(async () => {
+    if (await page.locator("[data-dag-vault-menu]").isVisible()) return;
+    await page.locator("[data-dag-sidebar] [data-dag-vault-switcher]").click({ timeout: 1_000 });
+    await expect(page.locator("[data-dag-vault-menu]")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /** Move to one tab of an open Settings modal, and wait for its pane. */

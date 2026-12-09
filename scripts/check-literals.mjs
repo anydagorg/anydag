@@ -355,7 +355,6 @@ const CHROME_ROWS = [
   ".dag-sidebar__line--ask",
   ".dag-sidebar__filter-row",
   ".dag-sidebar__filter-all",
-  ".dag-sidebar__account",
   ".dag-vault__item",
   ".dag-more__item",
   ".dag-tagedit__opt",
