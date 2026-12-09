@@ -42,6 +42,16 @@
 
     "mutedBorder": "#DCDCE0",
 
+    "stateInbox": "#6B6C71",
+    "stateBacklog": "#6B6C71",
+    "stateTodo": "#161618",
+    "stateInProgress": "#B97200",
+    "stateInReview": "#2F6BD8",
+    "stateDone": "#1A9159",
+    "stateCancelled": "#6B6C71",
+    "priorityUrgent": "#C8384B",
+    "priorityHigh": "#D2601A",
+
     "hues": {
       "indigo": "#3F3F3F",
       "teal": "#494949",

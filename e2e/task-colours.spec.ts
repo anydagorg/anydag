@@ -7,14 +7,14 @@ import { auditContrast } from "./contrast";
 import { expect, test, type Page } from "./fixture";
 import { tasksLayout } from "./header";
 import { lineWord } from "./fileline";
-import { css, heavy, huesUnder, THEMES, token, wears } from "./roles";
+import { barsWear, css, heavy, huesUnder, marksWear, THEMES, token, wears } from "./roles";
 import { openSidebar } from "./sidebar";
 import { plusDays, weekDays, weekHolding } from "../src/note/week";
 
 /**
- * **Colour on the task screens** (#734, decisions T7.0 to T7.2 of the design refresh; the table is
- * DESIGN.md's *The task screens*): only what is overdue has a hue beside the accent, a project is its
- * name, and each surface wears the same role in every theme. Read from computed styles against the
+ * **Colour on the task screens** (#734, decisions T7.0 to T7.2 of the design refresh, T7.1 as amended by
+ * #1152; the table is DESIGN.md's *The task screens*): the seven state marks, Urgent and High and what
+ * is overdue have a hue beside the accent, a project is its name, and each surface wears the same role in every theme. Read from computed styles against the
  * theme's own `--dag-color-*`, so it holds in all four, and the two Neutrals read as the two Papers
  * state for state. The text of the screens is measured against 4.5:1 as `settings-contrast.spec.ts`
  * measures Settings'.
@@ -102,7 +102,7 @@ async function go(page: Page, ws: string, theme: string, query: string): Promise
 const row = (page: Page, name: string) => page.locator(`[data-dag-task-row="${name}"]`);
 
 for (const theme of THEMES) {
-  test(`All tasks reads the table's roles, and only Overdue has a hue · ${theme}`, async ({ page }) => {
+  test(`All tasks reads the table's roles; the marks, Urgent and High and Overdue have hues · ${theme}`, async ({ page }) => {
     const ws = await vault(page);
     await go(page, ws, theme, "tasks=1");
     await expect(row(page, "late")).toBeVisible({ timeout: 15_000 });
@@ -123,9 +123,10 @@ for (const theme of THEMES) {
     await wears(page, create, "background-color", "accent");
     await wears(page, create, "color", "card");
 
-    /* The marks, the priority's bars and the numbers are slate; the title is ink. */
-    await wears(page, page.locator(".dag-tasks .dag-task-glyph"), "color", "slate");
-    await wears(page, page.locator(".dag-tasks .dag-task-priority rect[data-on]"), "fill", "slate");
+    /* Each state's mark wears its state's hue, and Urgent's and High's bars theirs; Medium's and Low's
+       bars and the numbers are slate, and the title is ink (#1152, T7.1 as amended). */
+    await marksWear(page, page.locator(".dag-tasks .dag-task-glyph"));
+    await barsWear(page, page.locator(".dag-tasks .dag-task-priority"));
     await wears(page, page.locator(".dag-tasks .dag-tasks__num"), "color", "slate");
     await wears(page, row(page, "late").locator("[data-dag-task-open]"), "color", "ink");
 
@@ -190,7 +191,7 @@ for (const theme of THEMES) {
     await expect(row(page, "late")).toBeVisible({ timeout: 15_000 });
     const bar = page.locator(".dag-week__bar .dag-tasks__bar-fill");
     await wears(page, bar, "background-color", "slate");
-    await wears(page, page.locator(".dag-week .dag-task-glyph"), "color", "slate");
+    await marksWear(page, page.locator(".dag-week .dag-task-glyph"));
     expect((await auditContrast(page, ".dag-week")).failures).toEqual([]);
 
     await go(page, ws, theme, "note=late");
@@ -198,7 +199,7 @@ for (const theme of THEMES) {
     await expect(due).toHaveText(/^Overdue, /, { timeout: 15_000 });
     await wears(page, due, "color", "dangerText");
     await heavy(due);
-    await wears(page, page.locator(".dag-fileline .dag-task-glyph"), "color", "slate");
+    await marksWear(page, page.locator(".dag-fileline .dag-task-glyph"));
     expect((await auditContrast(page, ".dag-fileline")).failures).toEqual([]);
 
     await go(page, ws, theme, "tasks=1");
