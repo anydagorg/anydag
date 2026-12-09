@@ -324,11 +324,12 @@ for (const state of CARD_STATES) {
     rowNote("a state of the board is told by a colour alone, which greyscale loses", state.name);
 }
 
-/* ---- The task screens: only what is overdue has a hue beside the accent (#734) ---- */
+/* ---- The task screens: the marks and *Overdue* have a hue beside the accent (#734, #1152) ---- */
 
 /*
- * DESIGN.md's *The task screens* (decisions T7.0 to T7.2). Three closed rules over every chrome rule
- * for a part of a task screen: the only hues it reads are the accent and `dangerText`, and never a
+ * DESIGN.md's *The task screens* (decisions T7.0 to T7.2, T7.1 as amended by #1152). Closed rules over every chrome rule
+ * for a part of a task screen: the only hues it reads are the accent, `dangerText` and, on a state
+ * mark or a priority's bars alone, that mark's own role (`MARK_HUES`), and never a
  * tag's or a project's `--dag-h`; the accent is on a focus ring, a drop target, a menu's tick or a
  * selected card (a selected row's and a link's are the shared row's and the primary button's, held above); and
  * `dangerText` is on an overdue date, or on the words of a write that failed. Then the table's
@@ -347,6 +348,18 @@ const TASK_NEUTRALS = new Set([
   "mutedBorder",
   "shadow",
 ]);
+/* A state's and a priority's hue: each is read by its own mark and by no other part of a task screen. */
+const MARK_HUES = {
+  stateInbox: '.dag-task-glyph[data-status="inbox"]',
+  stateBacklog: '.dag-task-glyph[data-status="backlog"]',
+  stateTodo: '.dag-task-glyph[data-status="todo"]',
+  stateInProgress: '.dag-task-glyph[data-status="in-progress"]',
+  stateInReview: '.dag-task-glyph[data-status="in-review"]',
+  stateDone: '.dag-task-glyph[data-status="done"]',
+  stateCancelled: '.dag-task-glyph[data-status="cancelled"]',
+  priorityUrgent: '.dag-task-priority[data-priority="urgent"]',
+  priorityHigh: '.dag-task-priority[data-priority="high"]',
+};
 const TASK_ACCENT_ON =
   /:focus|\[data-dag-tasks-over\]|\[data-dag-taskdrop="yes"\]|\.dag-tasks-menu__(?:tick|box\[data-on\])|\.dag-tasks__card(?:\[data-selected\]|-tick)/;
 const TASK_DANGER_ON = /\[data-(?:overdue|late|dag-fileline-due)\]|(?:-|__)(?:problem|refused)/;
@@ -361,7 +374,7 @@ const TASK_ROLES = [
   [".dag-tasks__column[data-dag-tasks-over]", "border-color", "accent"],
   [".dag-button--primary", "background", "accent"],
   [".dag-button--primary", "color", "card"],
-  [".dag-task-glyph", "color", "slate"],
+  ...Object.entries(MARK_HUES).map(([token, selector]) => [selector, "color", token]),
   [".dag-task-priority", "color", "slate"],
   [".dag-tasks__bar-fill", "background", "slate"],
   [".dag-tasks__num", "color", "slate"],
@@ -385,6 +398,9 @@ for (const r of rules) {
         taskColourProblems.push(`the accent is not on a focus ring, a drop target, a menu's tick or a selected card: ${where}`);
     } else if (token === "dangerText") {
       if (!TASK_DANGER_ON.test(r.selector)) taskColourProblems.push(`dangerText is not on *Overdue* or a failure: ${where}`);
+    } else if (MARK_HUES[token]) {
+      if (r.selector !== MARK_HUES[token])
+        taskColourProblems.push(`--dag-color-${token} is on a part of a task screen that is not its own mark: ${where}`);
     } else taskColourProblems.push(`--dag-color-${token} is a hue a task screen does not have: ${where}`);
   }
 }
@@ -1467,5 +1483,5 @@ if (makingProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* and the seven state marks and two priorities have a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );
