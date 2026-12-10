@@ -2730,24 +2730,24 @@ function NoteApp({
   const [event, setEventState] = useState<NoteEvent | undefined>(undefined);
   const noteId = useIndex().docs.find((d) => d.kind === "note" && d.name === name)?.id;
   /* A note's properties (#670): in Details, beside the text, or under its title — and whether the
-     window has room for them beside it at all. A task's is this browser's choice, open until it is
-     folded (#311); any other note's is shut until it is asked for, as decision 4.2 drew it. */
-  const [taskPanel, setTaskPanel] = useState<"open" | "folded">(() => (readPref(TASK_PANEL) === "folded" ? "folded" : "open"));
+     window has room for them beside it at all. Any note's but a task's is shut until it is asked for,
+     as decision 4.2 drew it. A task's are its sheet under the title (#1167), never Details: whether
+     the sheet shows every line is this browser's choice, the few until *Show more* (`dag:task-panel`). */
+  const [sheetAll, setSheetAll] = useState(() => readPref(TASK_PANEL) === "open");
   const [notePanel, setNotePanel] = useState<"open" | "folded">("folded");
   const [panelRoom, setPanelRoom] = useState(true);
+  const [corner, setCorner] = useState<HTMLElement | null>(null);
   const isTask = Boolean(task);
-  const panel = isTask ? taskPanel : notePanel;
-  const togglePanel = useCallback(() => {
-    if (!isTask) return setNotePanel((was) => (was === "open" ? "folded" : "open"));
-    setTaskPanel((was) => {
-      const next = was === "open" ? "folded" : "open";
-      writeLocal(TASK_PANEL, next);
-      return next;
+  const panel = notePanel;
+  const togglePanel = useCallback(() => setNotePanel((was) => (was === "open" ? "folded" : "open")), []);
+  const toggleSheet = useCallback(() => {
+    setSheetAll((was) => {
+      writeLocal(TASK_PANEL, was ? "folded" : "open");
+      return !was;
     });
-  }, [isTask]);
-  /* What the window row's *Details* opens here (#667): the note's properties, in the side panel beside
-     its text (#669). On a task the button carries the attribute the bar's toggle had, with the state
-     it says. While the Assistant holds the side panel the properties step aside under the title —
+  }, []);
+  /* What *Details* opens here (#667): the note's properties, in the side panel beside its text (#669);
+     on a task, its sheet's every line (#1167), the row keeping the attribute the bar's toggle had. While the Assistant holds the side panel the properties step aside under the title —
      the one tenant rule — without touching what was chosen, so they come back when the Assistant is
      closed; pressing *Details* then is asking for them, and swaps the tenant. */
   const hasPage = !problem;
@@ -2760,15 +2760,30 @@ function NoteApp({
   }, [assistantHolds, panel, togglePanel]);
   const details = useMemo<DetailsPanel | null>(
     () =>
-      hasPage
-        ? {
-            open: showPanel,
-            toggle: panelRoom ? detailsToggle : undefined,
-            why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
-            hook: isTask ? { "data-dag-taskpanel-toggle": showPanel ? "open" : "folded" } : undefined,
+      hasPage && isTask
+        ? /* A task's *Details* is its sheet (#1167): the chord and More's row show every line, or the
+             few, and bring the sheet into view. Never the side panel, so `open` stays false. */
+          {
+            open: false,
+            ticked: sheetAll,
+            toggle: () => {
+              toggleSheet();
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLElement>(".dag-docs__page:not([data-dag-docs-away]) [data-dag-tasksheet]")
+                  ?.scrollIntoView({ block: "nearest" }),
+              );
+            },
+            hook: { "data-dag-taskpanel-toggle": sheetAll ? "open" : "folded" },
           }
-        : null,
-    [hasPage, isTask, showPanel, panelRoom, detailsToggle],
+        : hasPage
+          ? {
+              open: showPanel,
+              toggle: panelRoom ? detailsToggle : undefined,
+              why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
+            }
+          : null,
+    [hasPage, isTask, showPanel, panelRoom, detailsToggle, toggleSheet, sheetAll],
   );
   useDetailsPanel(details);
   /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
@@ -3008,6 +3023,8 @@ function NoteApp({
               </IconButton>
             </span>
           ) : null}
+          {/* Where a task's *Properties* goes once its sheet has scrolled away (#1167): the page draws it. */}
+          {task && !problem ? <span ref={setCorner} className="dag-tasksheet-slot" /> : null}
           <Backlinks id={noteId} />
           {noteId ? <ExportButton key={name} what="note" options={NOTE_EXPORTS} onExport={exportNote} /> : null}
         </Toolbar>
@@ -3042,6 +3059,9 @@ function NoteApp({
         onRenamed={renamed}
         panel={assistantHolds ? "folded" : panel}
         onPanelRoom={setPanelRoom}
+        sheetAll={sheetAll}
+        onSheetAll={toggleSheet}
+        corner={corner}
         projects={projectChoices}
         facts={list.tasks[name]}
         parent={parentLine}

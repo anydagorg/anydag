@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS, openSearch } from "./boards";
-import { lineWord } from "./fileline";
+import { sheetAll } from "./fileline";
 import { expect, test, type Page, type Route } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
@@ -306,8 +306,8 @@ test("the New task dialog makes a task with a description, keeps itself open for
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("[data-dag-taskbeside]")).toBeVisible();
   await expect(page).toHaveURL(/tasks=1/);
-  await expect(page.locator("[data-dag-taskbeside] [data-dag-fileline-priority]")).toHaveAttribute(
-    "data-dag-fileline-priority",
+  await expect(page.locator("[data-dag-taskbeside] [data-dag-tasksheet] [data-dag-taskbar-priority]")).toHaveAttribute(
+    "data-dag-taskbar-priority",
     "high",
   );
 });
@@ -376,9 +376,11 @@ test("a task's own page sets its state and its date through the note's save, giv
   const bar = page.locator("[data-dag-taskbar]");
   await expect(bar).toHaveAttribute("data-dag-taskbar", "todo");
 
-  /* The state is a menu in the panel; the mark beside the title is the same checkbox as a row's. The
-     first change gives a task written by hand its number, on the line under its kind (#716). */
-  await expect(bar.locator("[data-dag-taskbar-number]")).toHaveCount(0);
+  /* The state is a menu in the sheet; the mark beside the title is the same checkbox as a row's. The
+     first change gives a task written by hand its number, on the line under its kind (#716), and the
+     title says it after it. */
+  const titleNumber = page.locator(".dag-note-view [data-dag-note-number]");
+  await expect(titleNumber).toHaveCount(0);
   await bar.locator("[data-dag-taskbar-status]").click();
   await page.locator('[data-dag-task-menu-status="in-progress"]').click();
   /* Once the save has landed, the log's line is added at the end, and nothing else moves (#717). */
@@ -393,7 +395,7 @@ test("a task's own page sets its state and its date through the note's save, giv
      editor's (#727). */
   await expect(page.locator("[data-dag-tasklog-line]").last()).toContainText("Todo to In progress");
   await expect(page.locator(".bn-editor")).not.toContainText("Todo to In progress");
-  await expect(bar.locator("[data-dag-taskbar-number]")).toHaveText(`#${number}`);
+  await expect(titleNumber).toHaveText(`#${number}`);
   await bar.locator("[data-dag-taskbar-due]").fill(day(3));
   await expect.poll(() => read("own")).toContain(`\nstate: in-progress\ndue: ${day(3)}\n---\n`);
   await page.locator("[data-dag-taskbar-clear-due]").click();
@@ -500,7 +502,7 @@ test("a task's page saves its next change over the log line the last one left, h
   expect(puts).not.toContain(409);
 });
 
-test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
+test("a task's page: its sheet, what links here once every line shows, its project line, and the steps through the list", async ({
   page,
 }, info) => {
   write("step-a", "Alpha step", ["kind: task", "state: todo", `due: ${day(1)}`]);
@@ -520,18 +522,20 @@ test("a task's page: its properties beside the text, what links here, its projec
   await page.locator("[data-dag-taskbeside-page]").click();
   await ready(page);
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("2 of 2");
-  const panel = page.locator("[data-dag-details]");
+  /* The sheet under the title (#1167): check items are set, so they show; what links here is folded. */
+  const panel = page.locator(".dag-note-view [data-dag-tasksheet]");
+  await expect(panel).toHaveAttribute("data-dag-tasksheet", "few");
   await expect(panel.locator('[data-dag-taskbar-items="1/2"]')).toContainText("1 of 2");
   await expect(panel.locator("[data-dag-taskbar-distance]")).toHaveText("2 days left");
-  await expect(panel.locator("[data-dag-linked-from-row]")).toContainText("Plans", { timeout: 15_000 });
+  await expect(panel.locator("[data-dag-linked-from-row]")).toHaveCount(0);
 
-  /* Folded, remembered, and back: the property line under the title stays either way (#679). */
-  await expect(lineWord(page, "status")).toBeVisible();
+  /* More's *Details* shows every line, what links here among them, and folds them back. */
   await pageMore(page, "data-dag-taskpanel-toggle");
-  await expect(panel).toHaveCount(0);
-  await expect(lineWord(page, "status")).toHaveAttribute("data-dag-fileline-status", "todo");
+  await expect(panel).toHaveAttribute("data-dag-tasksheet", "all");
+  await expect(panel.locator("[data-dag-linked-from-row]")).toContainText("Plans", { timeout: 15_000 });
   await pageMore(page, "data-dag-taskpanel-toggle");
-  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute("data-dag-tasksheet", "few");
+  await expect(page.locator("[data-dag-details]")).toHaveCount(0);
 
   /* The step before is Alpha. */
   await page.locator("[data-dag-taskstep-prev]").click();
@@ -1008,8 +1012,9 @@ test("#31 in a note opens the task carrying it, and the task's page lists the no
   await link.click();
   await expect(page).toHaveURL(/numbered/);
   await ready(page);
-  await expect(page.locator(`[data-dag-details] [data-dag-taskbar-number="${number}"]`)).toHaveText(`#${number}`);
-  await expect(page.locator("[data-dag-details] [data-dag-linked-from-row]")).toContainText("Ops log", {
+  await expect(page.locator(`.dag-note-view [data-dag-note-number="${number}"]`)).toHaveText(`#${number}`);
+  await sheetAll(page);
+  await expect(page.locator(".dag-note-view [data-dag-tasksheet] [data-dag-linked-from-row]")).toContainText("Ops log", {
     timeout: 15_000,
   });
   /* Following it wrote nothing: the note still says `#31`, not an id. */
@@ -1030,7 +1035,7 @@ test("#31 typed into Search is the task carrying it, and Enter opens it", async 
   );
   await box.press("Enter");
   await expect(page).toHaveURL(/found/);
-  await expect(page.locator(`[data-dag-taskbar-number="${number}"]`)).toBeVisible();
+  await expect(page.locator(`.dag-note-view [data-dag-note-number="${number}"]`)).toBeVisible();
 
   /* A number no task carries says so, and opens nothing. */
   await openSearch(page);

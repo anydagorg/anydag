@@ -268,3 +268,51 @@
   .dag-fileline__fact { min-height: var(--dag-ui-control-touch); }
   .dag-fileline__card { min-width: 0; width: 100%; max-width: none; }
 }
+
+/*
+ * ---- A task's sheet (#1167, amending 5.3 for a task) ---------------------------------------------
+ *
+ * A task's properties under its title, as property lines rather than a line of words: the same
+ * `dag-propline`s Details draws, read top to bottom in the reading column — the name in a column of its
+ * own, the value right after it rather than at the far edge — and **the task has no Details**. The few
+ * a task is planned by show; the rest fold under `dag-tasksheet__more`, a quiet word. The corner's
+ * *Properties* card (`dag-tasksheet--card`) is the same lines, every one, once the sheet has scrolled
+ * away. Names grepped first: `dag-tasksheet*` and `data-dag-tasksheet*` were nobody's.
+ */
+.dag-tasksheet {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--dag-ui-space-5);
+  font-size: var(--chrome-text-md);
+  color: var(--dag-color-ink);
+}
+/* The title and its sheet are one heading, as the title and its line were. */
+:is(.dag-note-title, .dag-note-view__titled):has(+ .dag-tasksheet) { margin-bottom: var(--dag-ui-space-2); }
+.dag-tasksheet .dag-propline { grid-template-columns: 128px minmax(0, 1fr); }
+.dag-tasksheet .dag-propline__value { justify-content: flex-start; text-align: left; }
+/* A value's 6px of padding hangs into the gap after the name, so its words start on the value's edge. */
+.dag-tasksheet :is(.dag-propline__press, .dag-propline__field) { margin-right: 0; margin-left: -6px; text-align: left; }
+.dag-tasksheet .dag-propline__said:has(.dag-taskpanel__distance) { text-align: left; }
+.dag-tasksheet .dag-propline__links { align-items: flex-start; margin-right: 0; margin-left: -6px; }
+/* A line whose control drew nothing (*Hand to* with the Assistant off, on a finished task) is no line. */
+.dag-tasksheet .dag-propline:has(> .dag-propline__value:empty) { display: none; }
+.dag-propline__needs { font-weight: var(--dag-ui-weight-strong); }
+.dag-tasksheet__more {
+  align-self: flex-start;
+  min-height: var(--dag-ui-control-sm);
+  margin: 2px 0 0 -6px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-tasksheet__more:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
+.dag-tasksheet__more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* The corner's room for *Properties*: no box of its own, so the corner's gap is the only space. */
+.dag-tasksheet-slot { display: contents; }
+.dag-tasksheet--card { margin: 0; min-width: 320px; max-height: calc(100vh - 160px); overflow-y: auto; }
+.dag-tasksheet--card .dag-propline { grid-template-columns: 104px minmax(0, 1fr); }

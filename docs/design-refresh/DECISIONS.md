@@ -493,6 +493,13 @@ like a tag. *Label and value* (Notion, Obsidian): five lines before the text, re
 **Accepted cost.** It says less clearly that it can be pressed, so the fill under the pointer and
 the focus ring carry that.
 
+**Amended (2026-12-10, #1167): a task's line is a sheet.** The maintainer found a task's page said
+its properties twice, the line under the title and Details beside it, and Details could not be
+folded. A task now has *label and value* under its title after all, and no Details: the five lines
+it is planned by and anything set, the rest under *Show N more*, and a *Properties* card in the
+page's corner once the sheet has scrolled away. The repetition 5.3 rejected it for is gone with
+Details. A project's and an event's line stay words.
+
 ### 5.4 Loading is quiet, then a line
 
 **Decided.** A page's frame is drawn at once and its body stays blank for a beat. If the wait goes

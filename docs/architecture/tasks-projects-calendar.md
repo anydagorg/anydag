@@ -433,12 +433,12 @@ Twelve things are load-bearing:
   `N` and `C` are bare keys on the page, answered only when nothing is being typed into, no menu or
   dialog has the key, and the key does not follow the leader (space).
 - **A task's project on its page is its `project:` line** (#719; it was a move, #311). Choosing
-  another project in the panel writes the line through the note's own save (`withJoin`, `NoteView`'s
+  another project on its sheet writes the line through the note's own save (`withJoin`, `NoteView`'s
   `changeJoin`) and takes out a `milestone:` the old project had; *No project* takes both lines out.
   The file stays where it is. A line that names no project, or a milestone its project lacks, is
-  said under the *Project* row in words (`joinProblem`, `data-dag-taskbar-project-problem`). Details or the line is drawn,
-  never both (`ResizeObserver` on the page, 900px), so each control is on the page once; folded is
-  `dag:task-panel`, this browser's — a task's Details is open until it is folded. The steps (*2 of 13*) are the order the Tasks page last drew,
+  said under the *Project* row in words (`joinProblem`, `data-dag-taskbar-project-problem`). A task's
+  properties are its sheet under its title (#1167, *A task's sheet* below), never Details, so each
+  control is on the page once; whether the sheet shows every line is `dag:task-panel`, this browser's. The steps (*2 of 13*) are the order the Tasks page last drew,
   kept in `taskModel.ts` for this place, or — opened from anywhere else — the open tasks in the page's
   default order.
 - **The listing carries five facts that are never a line in the file**: `doneOn`, the day a done
@@ -1175,19 +1175,33 @@ Names claimed, grepped first: `dag-projectpage*`, `dag-projects*`, `dag-project-
 `data-dag-projectbar-add-milestone`, the preference `dag:project-fold`, and `tasks=projects`.
 
 **Details holds a document's properties (#670).** A note's page draws its Details through
-`NoteDetails` in `NoteView.tsx`: the kind's section first — `TaskPanel`, `ProjectDetails` or
-`EventDetails` — then the file's, under its title: *Tags* and *Backlinks* (`BacklinksLine`). Each is
+`NoteDetails` in `NoteView.tsx`: the kind's section first — `ProjectDetails` or `EventDetails` —
+then the file's, under its title: *Tags* and *Backlinks* (`BacklinksLine`). Each is
 a `PropLine`, and each writes through the page's writers — `changeTask`, `changeJoin`,
 `changeProject`, `changeEvent`, `changeTags`, all the note's one save on `/__board/put` with the
-file's `base`, a 409 merged by `merge3` — so there is no second way to write. A task's Details is
-open until folded (`dag:task-panel`); a project's, an event's and a plain note's open from the window
-row's *Details* and are shut on a new page. Details needs the room it always did (900px of page
+file's `base`, a 409 merged by `merge3` — so there is no second way to write. A project's, an
+event's and a plain note's open from the page's `⋯` *Details* and are shut on a new page. A task has
+none: its properties are its sheet.
+
+**A task's sheet (#1167).** Under a task's title, in the property line's place, `TaskSheet`
+(`src/ui/TaskSheet.tsx`, `data-dag-tasksheet="few|all"`) draws `TaskLines` (`TaskPanel.tsx`) as
+`PropLine`s, then *Tags* and *Backlinks*. Folded, the lines `foldedLines` names are left out (the
+number, a milestone not chosen, a day while no week is, a start not given, check items while there
+are none, when it changed; tags while there are none, backlinks always), and *Show N more*
+(`data-dag-tasksheet-more`) counts them. The choice is `dag:task-panel` (`open` is every line,
+`folded` the few), read in `NotePage` (`App.tsx`), pressed by the sheet's button and by the page's
+`⋯` *Details* row (`ticked` on the `DetailsPanel`, so the row says whether every line shows; it
+still wears `data-dag-taskpanel-toggle`). Once the sheet has scrolled up under the page's corner (an
+`IntersectionObserver` on the page with the corner's 56px off its top), the corner's slot
+(`dag-tasksheet-slot`, before *Backlinks*) gets *Properties* (`PropertiesPopover` in
+`HeaderPopover.tsx`, `data-dag-tasksheet-corner`/`-card`): every line in a card, with its own ids for
+the date fields, since the sheet's are still on the page. The hooks are Details' own,
+`data-dag-taskbar-*`; `e2e/fileline.ts` has `sheetValue` and `sheetAll` for a spec. Details needs the room it always did (900px of page
 beside it); on a narrow window the property line is the page's way to its properties.
 
 **The property line (#679, decisions 4.2, 5.3, T5.3 and C4.0).** Under a note's title, whether
-Details is open or not, `UnderTitle` in `NoteView.tsx` draws one `FileLine` (`src/ui/FileLine.tsx`):
-the kind's words — `TaskWords` (`TaskPanel.tsx`: the state mark and status, priority, project, due
-date), `ProjectWords` (`ProjectBar.tsx`: state, target date, progress) and `EventWords`
+Details is open or not, `UnderTitle` in `NoteView.tsx` draws one `FileLine` (`src/ui/FileLine.tsx`)
+— on every note but a task, whose sheet is in its place (#1167): the kind's words — `ProjectWords` (`ProjectBar.tsx`: state, target date, progress) and `EventWords`
 (`EventBar.tsx`: when, where, how it repeats) — then the file's tags (`TagWords`,
 `src/ui/tags/TagWords.tsx`). Each word is a `<button>` that opens the menu Details opens for it
 (`useMenus` in `TaskPanel.tsx`, `projectStateRows` and `dueRows` for a project) or, for what is typed, a
@@ -1197,8 +1211,7 @@ the handlers above, which rewrites the frontmatter line of that property through
 (`withTask`, `withJoin`, `withProject`, `withEvent`, `withTags`) and saves with the `base`.
 `test/file-line.test.ts` holds that each change on the line leaves every other byte of the file as
 it was, LF, CRLF and behind a byte-order mark; the store then writes the canonical form (#649). What
-the line leaves to Details: a task's plan (week and day), start, who, number and parent, its check
-items; a project's counts per state and problems; an event's all-day switch and end are in the
+the line leaves to Details: a project's counts per state and problems; an event's all-day switch and end are in the
 *when* card. A property not set is its name, quiet, and can be set from the line; *Overdue* and
 *Waiting for you* are heavy. The line's hooks are `data-dag-fileline` (the kind) and
 `data-dag-fileline-<property>` on each word, apart from Details' `data-dag-taskbar-*`,
