@@ -341,7 +341,7 @@ function detailsItem(details: DetailsPanel | null, split: boolean): MoreItem {
     icon: PanelRight,
     hook: "data-dag-details-toggle",
     attrs: details?.hook,
-    checked: details?.open ?? false,
+    checked: details?.ticked ?? details?.open ?? false,
     title: toggle ? `Details (${chordName("details")})` : (details?.why ?? "Nothing on this page has details yet"),
     disabled: !toggle,
     split,

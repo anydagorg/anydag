@@ -656,8 +656,8 @@ as it was. Before #667 a page had one, two or three rows above it depending on t
   are selected (#670); on a note, task, project or event, its properties and then the file's. It is
   reached by `Ctrl/⌘+Shift+\` (`details` in `appKeys.ts`) and by the *Details* row of the page's
   `⋯`, a `menuitemcheckbox` that says whether the panel is open (`detailsItem` in `Toolbar.tsx`,
-  `data-dag-details-toggle`; a task's row also wears `data-dag-taskpanel-toggle`, the bar button it
-  replaced); a page with none draws the row refused, saying why. What it holds is *Details* in
+  `data-dag-details-toggle`; on a task the row shows or folds the lines of the task's sheet instead,
+  and also wears `data-dag-taskpanel-toggle`, #1167); a page with none draws the row refused, saying why. What it holds is *Details* in
   `DESIGN.md`. A page says what its panel is with `useDetailsPanel` while it is the tab in front; a
   note kept mounted behind it says nothing. It draws into the side panel (below).
 - **The page's controls** are `Toolbar` (`src/ui/Toolbar.tsx`): the title (a file's name, renamed
@@ -714,7 +714,7 @@ each a column of their own, added side by side: with all of them open a 1440px w
 
 - **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the top of the
   board's Details, drawn in the side panel, with the board's own properties under it since #670; a
-  task's properties (`TaskPanel`) are a task's Details, drawn there too (folded into the line above the text when there is no room, as before); the Assistant's panel is
+  task's properties were a task's Details until #1167 moved them to its sheet under its title; the Assistant's panel is
   the other tenant. The library was already a tray over the canvas (`dag-library`), and the Graph's
   panel a card over its stage: neither is docked, so neither is a tenant.
 - **Details is the page's state, drawn by the window.** A page says what Details is with

@@ -244,17 +244,16 @@ test("a chip's dot recolours the tag in place, and Backspace in an empty field t
   await expect.poll(() => read(noteFile("plan"))).toContain(`\ntags: [${meeting}]\n`);
 });
 
-test("a task's Tags line sits in its Details, under the task's own, and its tags are words on the property line", async ({
-  page,
-}) => {
+test("a task's Tags line sits in its sheet, after the task's own, while it has tags", async ({ page }) => {
   const name = note("task", ["kind: task", "state: todo", `tags: [${tag("q4")}]`]);
   await page.goto(`/?note=${name}`);
   await ready(page);
-  /* The file's properties follow the task's (#670): tags are the file's, not the task's. */
-  const file = page.locator('[data-dag-details] [data-dag-details-section="file"]');
-  await expect(file.locator(`[data-dag-note-tags] [data-dag-tag="${tag("q4")}"]`)).toBeVisible();
-  await expect(page.locator("[data-dag-details] [data-dag-taskbar] [data-dag-note-tags]")).toHaveCount(0);
-  await expect(page.locator(`.dag-note-view [data-dag-fileline-tag="${tag("q4")}"]`)).toHaveText(tag("q4"));
+  /* The file's properties follow the task's (#670, #1167): a task has tags, so its sheet says them
+     without *Show more*, after the task's own lines; there is no Details column. */
+  const sheet = page.locator('.dag-note-view [data-dag-tasksheet="few"]');
+  await expect(sheet.locator(`[data-dag-propline="tags"] [data-dag-note-tags] [data-dag-tag="${tag("q4")}"]`)).toBeVisible();
+  await expect(sheet.locator("[data-dag-propline]").last()).toHaveAttribute("data-dag-propline", "tags");
+  await expect(page.locator("[data-dag-details]")).toHaveCount(0);
 });
 
 test("Tags… in a board's ⋯ opens the editor under it, and a tag made there is written to the board's frontmatter", async ({

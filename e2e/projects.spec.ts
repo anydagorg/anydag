@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { lineWord } from "./fileline";
+import { lineWord, sheetValue } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter } from "./header";
 import { openSidebar } from "./sidebar";
@@ -623,5 +623,5 @@ test("All tasks, Projects and a project's page draw files called `constructor`, 
   /* And a task called one, on its own page. */
   await page.goto("/?note=constructor");
   await ready(page);
-  await expect(lineWord(page, "status")).toHaveAttribute("data-dag-fileline-status", "todo");
+  await expect(sheetValue(page, "status")).toHaveAttribute("data-dag-taskbar-status", "todo");
 });

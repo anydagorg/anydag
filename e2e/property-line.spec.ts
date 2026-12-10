@@ -2,16 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { lineWord } from "./fileline";
+import { sheetValue } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { suiteVault } from "./vault";
 
 /**
- * The reading column and the property line (#679, decisions 4.0, 4.2 and 5.3). A note, a task, a
- * project and an event read in one column, `--chrome-column` wide and centred in what the page has.
- * Under a file's title its key properties are quiet words with a dot between them, each a control:
- * a fill under the pointer, the focus ring, its menu on a press or on Enter. A word that needs the
- * person is heavy. A change made there writes the property's line of the frontmatter and not a byte
+ * The reading column and what is under a title (#679, decisions 4.0, 4.2 and 5.3; a task's sheet,
+ * #1167). A note, a task, a project and an event read in one column, `--chrome-column` wide and
+ * centred in what the page has. Under a task's title its properties are property lines, each value a
+ * control: a fill under the pointer, the focus ring, its menu on a press or on Enter. A date that has
+ * passed is heavy. A change made there writes the property's line of the frontmatter and not a byte
  * else, with the file's `base`, so a write over another writer's change meets the 409 and keeps both.
  *
  * Every file lives in a folder of this check's own, cleaned up by name (`details.spec.ts`).
@@ -61,31 +61,34 @@ async function open(page: Page, file: string, width = 1440) {
 
 const ring = (page: Page, selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).boxShadow);
 
-test("a task's status is changed from its word by the keyboard, and only its line of the file changes", {
+test("a task's status is changed from its sheet by the keyboard, and only its line of the file changes", {
   tag: "@smoke",
 }, async ({ page }) => {
   await open(page, "copy");
-  const line = page.locator('.dag-note-view [data-dag-fileline="task"]');
-  await expect(line).toBeVisible();
+  const sheet = page.locator('.dag-note-view [data-dag-tasksheet="few"]');
+  await expect(sheet).toBeVisible();
 
-  /* Under the title, in the order the drawing gives: status, priority, project, the week (#727), due,
-     who it is handed to (*Hand to* while nobody has it, #733), then the tags. */
+  /* Under the title, in the task model's order: status, priority, project, who it is handed to
+     (*Hand to* while nobody has it, #733), week and due, then its tags; the rest fold under *Show more*. */
   const title = await page.locator("[data-dag-note-title]").boundingBox();
-  expect((await line.boundingBox())!.y).toBeGreaterThan(title!.y);
-  const words = line.locator(".dag-fileline__word");
-  await expect(words).toHaveText(["Todo", "Medium", "Project", "Week", "Due date", "Hand to", "writing", "launch"]);
-  /* A property with no value is its name, quiet; a set one is not. */
-  await expect(lineWord(page, "project")).toHaveAttribute("data-unset", "");
-  await expect(lineWord(page, "priority")).not.toHaveAttribute("data-unset", "");
+  expect((await sheet.boundingBox())!.y).toBeGreaterThan(title!.y);
+  const lines = await sheet
+    .locator("[data-dag-propline]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-propline")));
+  expect(lines).toEqual(["status", "priority", "project", "who", "week", "due", "tags"]);
+  await expect(sheet.locator("[data-dag-tasksheet-more]")).toHaveText("Show 6 more");
+  /* A property with no value says so, quiet; a set one is its value. */
+  await expect(sheetValue(page, "project").locator(".dag-propline__none")).toHaveText("None");
+  await expect(sheetValue(page, "priority")).toHaveText("Medium");
 
-  /* The title's Tab reaches the first word, and the ring shows on it. */
-  const status = lineWord(page, "status");
+  /* The title's Tab reaches the first value, and the ring shows on it. */
+  const status = sheetValue(page, "status");
   await page.locator("[data-dag-note-title]").focus();
   await page.keyboard.press("Tab");
   await expect(status).toBeFocused();
-  expect(await ring(page, ".dag-note-view [data-dag-fileline-status]")).not.toBe("none");
+  expect(await ring(page, ".dag-note-view [data-dag-tasksheet] [data-dag-taskbar-status]")).not.toBe("none");
 
-  /* Enter opens Details' own menu, its value checked; a row picked by the keyboard writes it. */
+  /* Enter opens the status menu, its value checked; a row picked by the keyboard writes it. */
   await page.keyboard.press("Enter");
   await expect(status).toHaveAttribute("aria-expanded", "true");
   const row = page.locator('[data-dag-task-menu-status="in-progress"]');
@@ -93,7 +96,7 @@ test("a task's status is changed from its word by the keyboard, and only its lin
   await row.focus();
   await page.keyboard.press("Enter");
   await expect(row).toHaveCount(0);
-  /* The focus comes back to the word it was opened from. */
+  /* The focus comes back to the value it was opened from. */
   await expect(status).toBeFocused();
   await expect(status).toHaveText("In progress");
 
@@ -108,30 +111,30 @@ test("a task's status is changed from its word by the keyboard, and only its lin
   expect(after.slice(written.length)).toMatch(/^\n## Log\n- [^\n]* Todo to In progress\n$/);
 });
 
-test("a priority taken off from the line writes that line and nothing else", async ({ page }) => {
+test("a priority taken off from the sheet writes that line and nothing else", async ({ page }) => {
   await open(page, "copy");
-  await lineWord(page, "priority").click();
+  await sheetValue(page, "priority").click();
   await page.locator('[data-dag-task-menu-priority="none"]').click();
-  await expect(lineWord(page, "priority")).toHaveText("Priority");
+  await expect(sheetValue(page, "priority")).toHaveText("None");
   await expect.poll(() => read("copy.note.md"), { timeout: 5_000 }).toBe(TASK.replace("priority: medium\n", ""));
 });
 
-test("a word that needs the person is heavy: a due date that has passed", async ({ page }) => {
+test("a date that has passed is heavy, and says how long ago", async ({ page }) => {
   await open(page, "late");
-  const due = lineWord(page, "due");
-  await expect(due).toHaveAttribute("data-needs", "");
-  await expect(lineWord(page, "status")).not.toHaveAttribute("data-needs", "");
+  const due = page.locator(".dag-note-view [data-dag-tasksheet] .dag-facts__date:has([data-dag-taskbar-due])");
+  await expect(due).toHaveAttribute("data-late", "");
+  await expect(page.locator(".dag-note-view [data-dag-tasksheet] [data-dag-taskbar-distance]")).toHaveAttribute("data-late", "");
   const weight = (selector: string) => page.locator(selector).evaluate((el) => Number(getComputedStyle(el).fontWeight));
-  expect(await weight(".dag-note-view [data-dag-fileline-due]")).toBeGreaterThan(
-    await weight(".dag-note-view [data-dag-fileline-status]"),
+  expect(await weight(".dag-note-view [data-dag-tasksheet] [data-dag-taskbar-due]")).toBeGreaterThan(
+    await weight(".dag-note-view [data-dag-tasksheet] [data-dag-taskbar-status]"),
   );
 });
 
-test("a word filled under the pointer, and the line written over another writer's change meets the 409 and keeps both", async ({
+test("a value filled under the pointer, and the line written over another writer's change meets the 409 and keeps both", async ({
   page,
 }) => {
   await open(page, "copy");
-  const priority = lineWord(page, "priority");
+  const priority = sheetValue(page, "priority");
   const fill = () => priority.evaluate((el) => getComputedStyle(el).backgroundColor);
   const rest = await fill();
   await priority.hover();
@@ -198,15 +201,13 @@ for (const width of [1440, 1024, 390]) {
   });
 }
 
-test("at 390 px the line wraps like a sentence and no word on it is under 44 px tall", async ({ page }) => {
+test("at 390 px every line of a task's sheet is a finger's height and nothing leaves the page", async ({ page }) => {
   await open(page, "copy", 390);
-  const words = page.locator('.dag-note-view [data-dag-fileline="task"] .dag-fileline__word');
-  await expect(words.first()).toBeVisible();
-  const boxes = await words.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  const lines = page.locator(".dag-note-view [data-dag-tasksheet] [data-dag-propline]");
+  await expect(lines.first()).toBeVisible();
+  const boxes = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
   expect(boxes.length).toBeGreaterThan(4);
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  /* More than one row, and every word inside the page. */
-  expect(new Set(boxes.map((b) => Math.round(b.top))).size).toBeGreaterThan(1);
   for (const box of boxes) expect(box.right).toBeLessThanOrEqual(390);
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scroll).toBeLessThanOrEqual(390);

@@ -66,7 +66,8 @@ import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
 import { DetailsSlot } from "./details";
 import { blankDraft, newTaskName, newTaskText } from "./NewTask";
-import { TaskPanel, TaskWords, type ParentLine, type TaskProps } from "./TaskPanel";
+import type { ParentLine, TaskProps } from "./TaskPanel";
+import { TaskSheet } from "./TaskSheet";
 import { SubtaskSection, TaskLogSection, type Subtasks } from "./TaskSections";
 import { Toast } from "./Toast";
 import { readTrash, restoreFromTrash } from "./trashApi";
@@ -328,6 +329,9 @@ export function NoteView({
   handle,
   panel = "open",
   onPanelRoom,
+  sheetAll = false,
+  onSheetAll,
+  corner = null,
   projects = [],
   facts,
   parent,
@@ -376,6 +380,11 @@ export function NoteView({
   panel?: "open" | "folded";
   /** Whether the window has room for the panel beside the text, whenever that changes. */
   onPanelRoom?(room: boolean): void;
+  /** A task's sheet under its title (#1167): every property line, or the few with *Show more*. */
+  sheetAll?: boolean;
+  onSheetAll?(): void;
+  /** Where the page's corner keeps room for the task's *Properties* once its sheet has scrolled away. */
+  corner?: HTMLElement | null;
   /** The projects a task can be moved into, from the listing. */
   projects?: readonly ProjectChoice[];
   /** What the listing knows of this task beside its frontmatter. */
@@ -1479,8 +1488,10 @@ export function NoteView({
   const settled = done || problem !== null;
 
   /* The note's properties: in Details (#670) when there is room and it is open, the bars and the
-     line of pills under the title otherwise. Never both, so each control is on the page once. */
-  const sidePanel = !snapshot && opened !== null && panel === "open" && room;
+     line of pills under the title otherwise. Never both, so each control is on the page once. A task's
+     are its sheet under the title (#1167), never Details. */
+  const sidePanel = !snapshot && opened !== null && panel === "open" && room && !task;
+  const heading = title || leafOf(name);
   const taskProps: TaskProps | null = task
     ? {
         task,
@@ -1700,6 +1711,17 @@ export function NoteView({
               onNext={(newLine) => editor.current?.focusStart(newLine)}
             />
           </TitleWithNumber>
+          <TaskSheet
+            task={taskProps}
+            all={sheetAll}
+            onAll={onSheetAll}
+            tags={tagEditor}
+            hasTags={tags.length > 0}
+            id={noteId}
+            root={view}
+            corner={corner}
+            heading={heading}
+          />
           <UnderTitle
             project={project}
             event={event}
@@ -1779,8 +1801,7 @@ export function NoteView({
       {sidePanel ? (
         <DetailsSlot>
           <NoteDetails
-            heading={title || leafOf(name)}
-            task={taskProps}
+            heading={heading}
             project={project}
             event={event}
             members={members}
@@ -1873,11 +1894,11 @@ function UnderTitle({
   onProject(change: ProjectChange): void;
   onEvent(change: EventEdit): void;
 }) {
-  if (!taskProps && !project && !event && !tags.length && locked) return null;
-  const hook = taskProps ? "task" : project ? "project" : event ? "event" : "note";
+  /* A task's properties and tags are its sheet (#1167), drawn by the page in this line's place. */
+  if (taskProps || (!project && !event && !tags.length && locked)) return null;
+  const hook = project ? "project" : event ? "event" : "note";
   return (
     <FileLine hook={hook}>
-      {taskProps ? <TaskWords {...taskProps} /> : null}
       {project ? <ProjectWords project={project} members={members} onChange={onProject} editable={editable} /> : null}
       {event ? <EventWords event={event} onChange={onEvent} editable={editable} /> : null}
       <TagWords tags={tags} editable={tagsEditable} locked={locked} onChange={onTags} />
@@ -1886,13 +1907,12 @@ function UnderTitle({
 }
 
 /**
- * A note's Details (#670), in the side panel: what the note is first — a task, a project, an event —
+ * A note's Details (#670), in the side panel: what the note is first — a project, an event (a task's are its sheet, #1167) —
  * each a section of property lines, then the file's own under its title: its tags and what links here.
  * Every value writes through the page's one save, with the file's `base`, as the bars under the title do.
  */
 function NoteDetails({
   heading,
-  task,
   project,
   event,
   members,
@@ -1903,7 +1923,6 @@ function NoteDetails({
   id,
 }: {
   heading: string;
-  task: TaskProps | null;
   project?: Project;
   event?: NoteEvent;
   members?: ProjectMembers;
@@ -1915,7 +1934,6 @@ function NoteDetails({
 }) {
   return (
     <DetailsColumn label="Details" hook="note">
-      {task ? <TaskPanel {...task} /> : null}
       {project ? <ProjectDetails project={project} members={members} onChange={onProject} editable={editable} /> : null}
       {event ? <EventDetails event={event} onChange={onEvent} editable={editable} /> : null}
       <PropSection label={heading} hook="file">

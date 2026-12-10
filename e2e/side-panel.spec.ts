@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }, info) => {
     path.join(BOARDS, folder, "job.note.md"),
     "---\ntitle: Ship it\nkind: task\nstate: todo\n---\nWhat it is about.\n",
   );
+  fs.writeFileSync(path.join(BOARDS, folder, "plan.note.md"), "---\ntitle: The plan\n---\nWhat we will do.\n");
   const vault = await suiteVault(page.request);
   await expect
     .poll(
@@ -41,7 +42,7 @@ test.beforeEach(async ({ page }, info) => {
           boards: string[];
           notes: string[];
         };
-        return body.boards.includes(name("a")) && body.notes.includes(name("job"));
+        return body.boards.includes(name("a")) && body.notes.includes(name("job")) && body.notes.includes(name("plan"));
       },
       { timeout: 10_000 },
     )
@@ -239,16 +240,17 @@ test("a tab or a file row changes at once; only a hover fill fades", async ({ pa
 test("a tab brought forward with Details open does not play the arrival", async ({ page }) => {
   test.setTimeout(60_000);
   /*
-   * A task's properties are its Details and are open by preference, so going Home and coming back
-   * un-hides the frame. That is a page arriving, not a press: `Shell` sets `data-dag-arriving` only
-   * when the tenant opens on the page already in front. Record every entrance the frame starts, so
-   * a 160ms one cannot be missed.
+   * A note whose Details is open keeps it open on its tab, so going Home and coming back un-hides the
+   * frame. That is a page arriving, not a press: `Shell` sets `data-dag-arriving` only when the tenant
+   * opens on the page already in front. Record every entrance the frame starts, so a 160ms one cannot
+   * be missed.
    */
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/?note=${name("job")}`);
-  await expect(page.locator(`[data-dag-note-view="${name("job")}"][data-dag-ready]`)).toBeVisible({
+  await page.goto(`/?note=${name("plan")}`);
+  await expect(page.locator(`[data-dag-note-view="${name("plan")}"][data-dag-ready]`)).toBeVisible({
     timeout: 20_000,
   });
+  await toggleDetails(page);
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   await expect(frame(page)).toBeVisible();
   await page.evaluate(() => {
@@ -260,14 +262,14 @@ test("a tab brought forward with Details open does not play the arrival", async 
     });
   });
 
-  /* Home in front shuts the panel; the task keeps its properties open on its tab. */
+  /* Home in front shuts the panel; the note keeps its Details open on its tab. */
   await page.locator("[data-dag-doctab-new]").click();
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(frame(page)).toBeHidden();
 
-  /* Back on the task, the properties un-hide the panel and start nothing. */
+  /* Back on the note, its Details un-hides the panel and starts nothing. */
   await page.locator("[data-dag-doctab]").first().click();
-  await expect(page.locator(`[data-dag-note-view="${name("job")}"][data-dag-ready]`)).toBeVisible({
+  await expect(page.locator(`[data-dag-note-view="${name("plan")}"][data-dag-ready]`)).toBeVisible({
     timeout: 20_000,
   });
   await expect(frame(page)).toBeVisible();
@@ -377,38 +379,28 @@ test("Details and the Assistant are reached by the keyboard, show the ring, and 
   await expect(grip).toBeFocused();
 });
 
-test("a task's properties are its Details: in the side panel, stepping aside while the Assistant holds it", async ({ page }) => {
+test("a task's properties are its sheet, never the side panel, so the Assistant opens beside them", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/?note=${name("job")}`);
   await expect(page.locator(`[data-dag-note-view="${name("job")}"][data-dag-ready]`)).toBeVisible({ timeout: 10_000 });
   await openSidebar(page);
-  const props = page.locator("[data-dag-details] [data-dag-taskbar]");
-  /* The property line under the title (#679), there whoever holds the panel. */
-  const line = page.locator(".dag-note-view [data-dag-fileline-status]");
-
-  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
-  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
-  await expect(line).toBeVisible();
-  await expectDetails(page, true);
-  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
-
-  /* The Assistant opens: Details steps aside, and the line under the title stays. */
-  await assistant(page).click();
-  await expect(chat(page)).toBeVisible();
-  await expect(props).toHaveCount(0);
-  await expect(line).toBeVisible();
+  /* The sheet under the title (#1167), there whoever holds the panel; no Details column at all. */
+  const sheet = page.locator(".dag-note-view [data-dag-tasksheet]");
+  await expect(sheet).toHaveAttribute("data-dag-tasksheet", "few");
+  await expect(frame(page)).toHaveCount(0);
+  await expect(page.locator("[data-dag-details]")).toHaveCount(0);
   await expectDetails(page, false);
 
-  /* Closed, they come back where they were: what this browser chose was never touched. */
+  /* The Assistant opens beside the page, and the sheet stays where it is. */
   await assistant(page).click();
-  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
+  await expect(chat(page)).toBeVisible();
+  await expect(sheet).toBeVisible();
 
-  /* And Details over the Assistant swaps them. */
-  await assistant(page).click();
-  await expect(props).toHaveCount(0);
+  /* *Details* over the Assistant shows every line of the sheet, and leaves the Assistant open. */
   await toggleDetails(page);
-  await expect(chat(page)).toHaveCount(0);
-  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
+  await expect(sheet).toHaveAttribute("data-dag-tasksheet", "all");
+  await expect(chat(page)).toBeVisible();
+  await expectDetails(page, true);
   expect(await rightPanels(page)).toHaveLength(1);
 });
 

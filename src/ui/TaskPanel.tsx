@@ -7,7 +7,7 @@ import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, today, type Task, typ
 import { MonthDrop } from "./DateTime";
 import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { ProjectChip } from "./ProjectBar";
-import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
+import { PropLine, PropNone, PropPress } from "./PropLine";
 import { dueText, overdueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
@@ -19,12 +19,11 @@ import type { Milestone } from "@/note/project";
 import { holderWords, worked } from "@/note/handoff";
 
 /**
- * A task's properties on its own page (#311), two ways: **in Details** (#670), one property line
- * each — status, priority, project, the plan, the two dates, then what the listing knows (check
- * items, when it changed) — and **the key few as words on the property line under its title** (#679),
- * whether Details is open or not. Both open the same menus and write through the note's own save
- * (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line, and
- * the file stays where it is (#719).
+ * A task's properties (#311): **as property lines** (#670), under its title on its own page as its
+ * sheet (#1167) and in the corner's *Properties* card once that has scrolled away — and **the key few
+ * as words** (#679) on the calendar's card. Both open the same menus and write through the note's own
+ * save (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line,
+ * and the file stays where it is (#719).
  */
 
 export interface TaskProps {
@@ -202,41 +201,69 @@ function useMenus({ task, onChange, projects, project, onProject, milestone, mil
 }
 
 /**
- * A task's properties in Details (#670): one property line each, in the task model's order (T2 and
- * T3) — its number and parent, status, priority, project, who, week and day, the two dates, its tags,
- * then what the listing knows (check items, when it changed). Every value is pressed to change it and
- * writes through the note's own save, as the line of pills above the text does.
+ * The lines a task's sheet folds away until *Show more* (#1167): a property with nothing set that is
+ * not one of the five a task is planned by — status, priority, project, week, due — and the facts
+ * nobody sets (its number, which the title already says, and when it changed). A property with a value
+ * is never folded: what is set on a task is what its page says first. *Hand to* is never folded
+ * either; where it has nothing to offer it draws nothing, and its line is not drawn.
  */
-export function TaskPanel(props: TaskProps) {
-  const { task, editable, onChange, projects, project, facts, parent } = props;
-  const { open, element, now } = useMenus(props);
+export function foldedLines(props: TaskProps): string[] {
+  const { task, projects, project, facts } = props;
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
+  const out: string[] = [];
+  if (task.number) out.push("number");
+  if (chosen && hasMilestones(props) && !props.milestone) out.push("milestone");
+  /* The day is picked inside a week (#720): with a week and no day, it is the next thing to set. */
+  if (!task.day && !task.week) out.push("day");
+  if (!task.start) out.push("start");
+  if (!facts?.items) out.push("items");
+  out.push("changed");
+  return out;
+}
+
+/**
+ * A task's properties (#670, #1167): one property line each, in the task model's order (T2 and T3) —
+ * its number and parent, status, priority, project, who, week and day, the two dates, then what the
+ * listing knows (check items, when it changed). Every value is pressed to change it and writes
+ * through the note's own save. Under the task's title, `few` folds away the lines
+ * {@link foldedLines} names; the corner's *Properties* card draws them all.
+ */
+export function TaskLines(props: TaskProps & { few?: boolean }) {
+  const { task, editable, onChange, projects, project, facts, parent, few } = props;
+  const { open, element, now, showing } = useMenus(props);
+  const chosen = project ? projects.find((p) => p.name === project) : undefined;
+  const folded = new Set(few ? foldedLines(props) : []);
+  const waiting = waitingOn(task);
+  const on = (line: string) => !folded.has(line);
   const pick = (field: Field, value: string, children: ReactNode, label: string) => (
-    <PropPress {...{ [`data-dag-taskbar-${field}`]: value }} aria-label={label} disabled={!editable} onClick={open(field)}>
+    <PropPress
+      {...{ [`data-dag-taskbar-${field}`]: value }}
+      aria-label={label}
+      aria-expanded={showing === field}
+      disabled={!editable}
+      onClick={open(field)}
+    >
       {children}
     </PropPress>
   );
   return (
-    <PropSection label="Task" hook="task" data={{ "data-dag-taskbar": task.state }}>
-      {task.number ? (
-        <PropLine name="Number" hook="number">
-          <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span>
-        </PropLine>
-      ) : null}
+    <>
+      {on("number") ? <NumberLine number={task.number} /> : null}
       {parent ? (
         <PropLine name="Parent" hook="parent">
           <ParentWords parent={parent} />
         </PropLine>
       ) : null}
+      {/* The mark turns while an agent works on it (#733), and *Waiting for you* is heavy: it needs the person. */}
       <PropLine name="Status" hook="status">
         {pick(
           "status",
           task.state,
           <>
-            <TaskGlyph state={task.state} />
-            {STATE_LABEL[task.state]}
+            <TaskGlyph state={task.state} turning={worked(task)} />
+            {waiting ? <strong className="dag-propline__needs">Waiting for you</strong> : STATE_LABEL[task.state]}
           </>,
-          `Status: ${STATE_LABEL[task.state]}`,
+          `Status: ${STATE_LABEL[task.state]}${waiting ? ", waiting for you" : ""}`,
         )}
       </PropLine>
       <PropLine name="Priority" hook="priority">
@@ -262,33 +289,75 @@ export function TaskPanel(props: TaskProps) {
           `Project: ${chosen ? chosen.title : "none"}`,
         )}
       </PropLine>
-      {chosen && hasMilestones(props) ? <MilestoneLine milestone={props.milestone} pick={pick} /> : null}
-      {task.who ? <WhoLine who={task.who} /> : null}
-      <PlanRows task={task} now={now} pick={pick} />
-      <PropLine name="Starts" hook="start" htmlFor={`${props.id ?? "task"}-start`}>
-        <DateField
-          id={`${props.id ?? "task"}-start`}
-          value={task.start}
-          max={task.due}
-          editable={editable}
-          hook="data-dag-taskbar-start"
-          label="Start date"
-          onChange={(start) => onChange({ start })}
-        />
-      </PropLine>
+      {chosen && hasMilestones(props) && on("milestone") ? <MilestoneLine milestone={props.milestone} pick={pick} /> : null}
+      <WhoLines task={task} hand={props.hand} editable={editable} />
+      <PlanRows task={task} now={now} pick={pick} day={on("day")} />
+      {on("start") ? <StartLine task={task} editable={editable} id={`${props.id ?? "task"}-start`} onChange={onChange} /> : null}
       <DueLine task={task} editable={editable} id={`${props.id ?? "task"}-due`} onChange={onChange} />
-      <ItemsLine facts={facts} />
-      <PropLine name="Changed" hook="changed">
-        <span className="dag-propline__none">
-          {facts?.changed ? (
-            <span title={new Date(facts.changed).toLocaleString()}>{changedWords(facts.changed)}</span>
-          ) : (
-            "just now"
-          )}
-        </span>
-      </PropLine>
+      {on("items") ? <ItemsLine facts={facts} /> : null}
+      {on("changed") ? <ChangedLine changed={facts?.changed} /> : null}
       {element}
-    </PropSection>
+    </>
+  );
+}
+
+/** The task's number, once it has one (#31). */
+function NumberLine({ number }: { number: Task["number"] }) {
+  if (!number) return null;
+  return (
+    <PropLine name="Number" hook="number">
+      <span data-dag-taskbar-number={number}>{numberText(number)}</span>
+    </PropLine>
+  );
+}
+
+/** Who it is handed to, and *Hand to* (#733) where the page can hand it over; a fact elsewhere. */
+function WhoLines({ task, hand, editable }: { task: Task; hand?: HandLine; editable: boolean }) {
+  if (hand) {
+    return (
+      <PropLine name="Who" hook="who">
+        <HandWord task={task} line={hand} editable={editable} />
+      </PropLine>
+    );
+  }
+  return task.who ? <WhoLine who={task.who} /> : null;
+}
+
+/** The *Starts* line: the date the task can begin, never after its due date. */
+function StartLine({
+  task,
+  editable,
+  id,
+  onChange,
+}: {
+  task: Task;
+  editable: boolean;
+  id: string;
+  onChange(change: TaskChange): void;
+}) {
+  return (
+    <PropLine name="Starts" hook="start" htmlFor={id}>
+      <DateField
+        id={id}
+        value={task.start}
+        max={task.due}
+        editable={editable}
+        hook="data-dag-taskbar-start"
+        label="Start date"
+        onChange={(start) => onChange({ start })}
+      />
+    </PropLine>
+  );
+}
+
+/** When the file last changed, in words, with the time itself on hover. */
+function ChangedLine({ changed }: { changed?: number }) {
+  return (
+    <PropLine name="Changed" hook="changed">
+      <span className="dag-propline__none">
+        {changed ? <span title={new Date(changed).toLocaleString()}>{changedWords(changed)}</span> : "just now"}
+      </span>
+    </PropLine>
   );
 }
 
@@ -530,7 +599,7 @@ function ItemsLine({ facts }: { facts?: TaskFacts }) {
 }
 
 /** The *Week* and *Day* lines (#720), and what the plan says today beside the week. */
-function PlanRows({ task, now, pick }: { task: Task; now: PlanNow; pick: PickFn }) {
+function PlanRows({ task, now, pick, day: showDay = true }: { task: Task; now: PlanNow; pick: PickFn; day?: boolean }) {
   const week = task.week ? (
     <span title={`${task.week}, ${weekSpan(task.week, now.weekStart)}`}>{weekWords(task.week, now)}</span>
   ) : (
@@ -543,9 +612,11 @@ function PlanRows({ task, now, pick }: { task: Task; now: PlanNow; pick: PickFn 
         <PlanMark task={task} now={now} hook="data-dag-taskbar-plan" />
         {pick("week", task.week ?? "", week, `Week: ${task.week ?? "none"}`)}
       </PropLine>
-      <PropLine name="Day" hook="day">
-        {pick("day", task.day ?? "", day, `Day: ${task.day ?? "none"}`)}
-      </PropLine>
+      {showDay ? (
+        <PropLine name="Day" hook="day">
+          {pick("day", task.day ?? "", day, `Day: ${task.day ?? "none"}`)}
+        </PropLine>
+      ) : null}
     </>
   );
 }
