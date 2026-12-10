@@ -1516,14 +1516,14 @@ export function Sidebar({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {/* The head (#995, decision 9.1): the toggle's slot, the vault's menu — which also holds
-          Settings, Trash, Send feedback and sync, so the column has no foot — then find and run and
-          New as two icons. The toggle is `Shell`'s and is drawn over the slot, so it stays where it
-          is when the column goes; floating, the column hangs under the window row, which has the
-          toggle, so there is no slot; on a phone the sheet's own way out ends the row. */}
+      {/* The head (#995, decision 9.1): the toggle's slot, then find and run and New as two icons at
+          the row's end. The toggle is `Shell`'s and is drawn over the slot, so it stays where it is
+          when the column goes; floating, the column hangs under the window row, which has the toggle,
+          so there is no slot; on a phone the sheet's own way out ends the row. The vault's menu —
+          which holds Settings, Trash, Send feedback and sync — is the column's last row, at the foot. */}
       <div className="dag-sidebar__head">
         {place === "docked" ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
-        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} housekeeping={housekeeping} />
+        <span className="dag-sidebar__headgap" aria-hidden="true" />
         <IconButton
           className="dag-sidebar__headtool"
           data-dag-sidebar-search=""
@@ -2357,9 +2357,13 @@ export function Sidebar({
         />
       ) : null}
 
-      {/* No foot (#995, decision 9.1): housekeeping is in the vault's menu. **Update** is the one thing
-          it draws unasked, so when a new version waits it is a row at the column's foot, as before. */}
-      <UpdateFoot sheet={sheet} />
+      {/* The foot: the vault's menu, the column's last row, its name and nothing else (no mark), and
+          its menu opens upward since there is no room below it. Housekeeping is in that menu.
+          **Update** is the one thing it draws unasked, so when a new version waits it sits above. */}
+      <div className="dag-sidebar__foot">
+        <UpdateButton sheet={sheet} />
+        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} housekeeping={housekeeping} menuSide="up" />
+      </div>
 
       {place === "docked" ? <Grip onWidth={onWidth} beside={beside} /> : null}
     </nav>
@@ -3423,42 +3427,40 @@ function SyncRow({ onOpen }: { onOpen(): void }) {
 const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
 /**
- * **Update**, at the column's foot: there only when a new version is waiting — downloaded and ready
- * to restart into (`ready`), or found on a build that cannot install it (`manual`, an unsigned Mac),
- * where it opens the release page and says so. No desktop bridge, no update, a check still running or
- * a download still coming: nothing drawn, not even the foot, so `anydag serve` and `npm run dev` never
+ * **Update**, at the column's foot above the vault's menu: there only when a new version is waiting —
+ * downloaded and ready to restart into (`ready`), or found on a build that cannot install it (`manual`,
+ * an unsigned Mac), where it opens the release page and says so. No desktop bridge, no update, a check
+ * still running or a download still coming: nothing drawn, so `anydag serve` and `npm run dev` never
  * show it. It is the one thing housekeeping draws unasked (#995). The restart writes what the page
  * holds first (`installUpdate`); the person's tabs come back with it, because they are the page's own
  * `localStorage`.
  */
-function UpdateFoot({ sheet }: { sheet: boolean }) {
+function UpdateButton({ sheet }: { sheet: boolean }) {
   const state = useUpdates();
   const [busy, setBusy] = useState(false);
   if (!updateWaiting(state)) return null;
   const manual = state.status === "manual";
   const Mark = manual ? ExternalLink : CircleArrowUp;
   return (
-    <div className="dag-sidebar__foot">
-      <Button
-        size={sheet ? "md" : "sm"}
-        className="dag-sidebar__update"
-        data-dag-update={state.status}
-        disabled={busy}
-        title={
-          manual
-            ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
-            : `Restart to update to version ${state.version}`
-        }
-        onClick={() => {
-          setBusy(true);
-          /* A restart ends this page; the release page leaves it, so the button is there again. */
-          void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
-        }}
-      >
-        <Mark {...ICON} size={14} aria-hidden="true" />
-        <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
-      </Button>
-    </div>
+    <Button
+      size={sheet ? "md" : "sm"}
+      className="dag-sidebar__update"
+      data-dag-update={state.status}
+      disabled={busy}
+      title={
+        manual
+          ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
+          : `Restart to update to version ${state.version}`
+      }
+      onClick={() => {
+        setBusy(true);
+        /* A restart ends this page; the release page leaves it, so the button is there again. */
+        void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
+      }}
+    >
+      <Mark {...ICON} size={14} aria-hidden="true" />
+      <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
+    </Button>
   );
 }
 

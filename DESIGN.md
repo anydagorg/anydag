@@ -338,19 +338,21 @@ told by its form rather than by a rule between them:
 
 | Kind | What is in it | How it is drawn |
 |---|---|---|
-| Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, first in the head (`dag-sidebar__head`); its last rows are `dag-sidebar__housekeeping` |
+| Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, the column's last row (`dag-sidebar__foot`); its last rows are `dag-sidebar__housekeeping` |
 | Tools | find and run, New, the Assistant | two `IconButton`s at the head's end (`dag-sidebar__headtool`), never a row of places |
 | Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
 | Files | the favourites, then the tree | Favourites in a raised well (`dag-sidebar__favs`) under their own label, then the Files label and `dag-sidebar__tree` |
 
-**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, the vault's
-menu as wide as its name, then *Find and run* and *New* as two icons at the row's end, each with its
-name, a tooltip and, for find and run, its chord (`aria-keyshortcuts` too). At 232px the vault's name
-is what gives way, to an ellipsis; the icons never move. **Settings is inside the vault's menu**, with
-Trash, Send feedback and sync's line below the vaults (`data-dag-settings-toggle`,
-`data-dag-sidebar-trash`, `data-dag-feedback-open`, `data-dag-sync-row`), and keeps `Ctrl/⌘+,`. So
-the column has **no foot**: `dag-sidebar__foot` is drawn only while an update waits, the one thing
-housekeeping draws unasked. There is no lockup in the column; Home is the way home.
+**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, then *Find and
+run* and *New* as two icons at the row's end, each with its name, a tooltip and, for find and run, its
+chord (`aria-keyshortcuts` too). **The vault's menu is the foot**, the column's last row: the vault's
+name in the heavy weight and `ChevronsUpDown`, with **no mark** — the two-letter marks are the menu's
+rows, where they tell vaults apart, and on the trigger they read as an account's avatar. The name gives
+way to an ellipsis and the menu opens upward. **Settings is inside the vault's menu**, with Trash, Send
+feedback and sync's line below the vaults (`data-dag-settings-toggle`, `data-dag-sidebar-trash`,
+`data-dag-feedback-open`, `data-dag-sync-row`), and keeps `Ctrl/⌘+,`; nothing sits below the vault.
+While an update waits, *Update* is drawn in the foot above it, the one thing housekeeping draws unasked.
+There is no lockup in the column; Home is the way home.
 
 **The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
 heavy, `slate`, sentence case — and the space above it is the whole of the separation; there is no
