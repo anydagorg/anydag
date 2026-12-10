@@ -104,7 +104,7 @@ for (const { width, height, rows, what } of WINDOWS) {
 }
 
 test("the places scroll before the head or the tree give way", async ({ page }) => {
-  /* With no foot the column has room for the places at 700px (#995): it takes a shorter window. */
+  /* With a one-row foot the column has room for the places at 700px (#995): it takes a shorter window. */
   await open(page, 1024, 480);
   /* At 480px the places are taller than the room they were left: they scroll on their own... */
   const places = await page.locator(".dag-sidebar__places").evaluate((el) => ({

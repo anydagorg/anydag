@@ -69,8 +69,7 @@
  * `ui.row.bar`), so the two read as one row across the window and the toggle does not move when the
  * column goes and the window row takes over its slot (#667). Floating, the window row above has the
  * toggle, so there is no slot and the head starts at the column's own 8px. It is `position:
- * relative` so the vault's menu hangs from the head's width — the column's — rather than from the
- * switcher's, which gives way to the two icons first.
+ * relative` for what hangs from it.
  */
 .dag-sidebar__head {
   position: relative;
@@ -82,12 +81,8 @@
   padding: 0 8px 0 calc(16px + var(--window-inset));
 }
 .dag-sidebar[data-mode="overlay"] .dag-sidebar__head { padding-left: 8px; }
-/* The switcher is as wide as the vault's name, which is what gives way at 232px, to an ellipsis; the
-   two icons keep the row's end and never move. */
-.dag-sidebar__head .dag-vault { position: static; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 0; }
-.dag-sidebar__head > .dag-sidebar-toggle-slot + .dag-vault { margin-left: 4px; }
-.dag-sidebar__head .dag-vault__button { width: auto; max-width: 100%; height: var(--dag-ui-control-md); padding: 0 6px; gap: 6px; }
-.dag-sidebar__head .dag-vault__menu { left: 8px; right: 8px; }
+/* The space between the toggle's slot and the two icons, which keep the row's end. */
+.dag-sidebar__headgap { flex: 1; }
 .dag-sidebar__headtool { flex: none; }
 
 /*
@@ -122,8 +117,13 @@
   flex: none;
   padding: 4px 8px;
 }
-/* The foot is drawn only while an update waits (#995): Update, set off from the tree by 8px of air. */
+/* The foot is the vault's menu, the column's last row, with Update above it while one waits; 8px of
+   air sets it off from the tree. The switcher is a row's width and a list row's height, its name at
+   the rows' own left, and its menu, opening upward, is as wide as the column's rows. */
 .dag-sidebar__foot { padding: 8px; }
+.dag-sidebar__foot .dag-vault { padding: 0; }
+.dag-sidebar__foot .dag-vault__button { height: var(--chrome-row-list); }
+.dag-sidebar__foot .dag-vault__menu { left: 0; right: 0; }
 /* **When the column is short, the places give way first** (#854, decisions 3.4 and 5.2). The head keeps
    its height and the tree keeps four rows (below), so what is left of the window is the places': they
    shrink to what remains, never under two rows, and scroll inside their own box (Tasks open adds four
@@ -632,9 +632,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 
 /*
- * The workspace switcher: the first row of the column, a mark and a name in the account
- * block's type, and a menu that drops *down* from it — the account's opens up from the foot, and
- * this is at the top. Names grepped first: `dag-vault*` and `data-dag-vault*` were nobody's.
+ * The vault switcher: the last row of the column, the vault's name alone, and a menu that opens
+ * *up* from it, since it is at the foot. Names grepped first: `dag-vault*` and `data-dag-vault*`
+ * were nobody's.
  */
 .dag-vault { position: relative; flex: none; padding: 4px 8px 0; }
 .dag-vault__button {
@@ -918,9 +918,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 /* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
 @keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-/* The sheet's head is the desktop's at a finger's size: the vault's menu, find and run and New at
-   44px, then the way out (#995). It stays at the top of the glass when the sheet scrolls, so Settings
-   — in the vault's menu — is always one press away. */
+/* The sheet's head is the desktop's at a finger's size: find and run and New at 44px, then the way
+   out (#995). It stays at the top of the glass when the sheet scrolls, as the foot — the vault's menu,
+   and Settings in it — stays at the bottom. */
 .dag-sidebar[data-sheet] .dag-sidebar__head {
   position: sticky;
   top: 0;

@@ -5,11 +5,13 @@
 ## The sidebar
 
 `src/ui/Shell.tsx` and `src/ui/Sidebar.tsx`. A column the full height
-of the window, in the shape decision 9.1 gave it (#995): **a head, then three sections, and no foot.**
-The **head** is one row beside the window row: the toggle's slot, the vault's menu, then *Find and
+of the window, in the shape decision 9.1 gave it (#995): **a head, three sections, and the vault at
+the foot.** The **head** is one row beside the window row: the toggle's slot, then *Find and
 run* (`data-dag-sidebar-search`, which opens its field: *Find and run* in [`search.md`](search.md),
 #676) and *New* (`data-dag-sidebar-new`, one menu that makes every kind) as two `IconButton`s, each
-named, with a tooltip, find and run's with its chord. **Housekeeping is the vault's menu**: below the
+named, with a tooltip, find and run's with its chord. The **foot** is the vault's menu, the column's
+last row: the vault's name and no mark (the marks are the menu's rows), opening upward, with *Update*
+above it while one waits. **Housekeeping is the vault's menu**: below the
 vaults and the vault's own rows, `VaultSwitcher` draws what the column hands it as `housekeeping` —
 *Settings* with `Ctrl/⌘+,` (`data-dag-settings-toggle`), *Trash*, and in a build with the cloud
 features *Send feedback* and sync's line (`Housekeeping`, `SyncRow`). The lockup is gone from the
@@ -430,8 +432,8 @@ inside pages; titles instead of names (`/list` carries names alone); and Recent,
 (`src/ui/recents.ts`) rather than a second list in the column.
 
 **What gives way when the column is short** (#854). The column is a flex column with a fixed order of
-giving way, so that the head — the vault's menu, and Settings in it — is always inside the window and
-the files always show rows. The head, the section labels and an update's foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
+giving way, so that the head and the foot — the vault's menu, and Settings in it — are always inside
+the window and the files always show rows. The head, the section labels and the foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
 with `overflow-y: auto` and a floor of two rows, so it is what shrinks, and scrolls on its own, when
 Tasks is folded open and the window is short (1024 × 480). `.dag-sidebar__tree` is `flex: 1 1 0` with a
 floor of `--sidebar-tree-rows` rows (four; three on the sheet, whose rows are 44px), read from

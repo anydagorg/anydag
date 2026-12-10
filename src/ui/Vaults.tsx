@@ -388,7 +388,8 @@ export function RecentVaults() {
 }
 
 /**
- * The vault this tab is in, and the way to another: the head of the sidebar (#995, decision 9.1). A
+ * The vault this tab is in, and the way to another: the sidebar's last row, its name alone with no
+ * mark (#995, decision 9.1, moved to the foot). A
  * press opens a menu of the recent vaults, the one this tab is in ticked and a missing one greyed
  * with "not found"; below them opening a folder, making a vault, closing this one and its settings —
  * then **the rest of housekeeping**, which the column hands in as `housekeeping`: Settings, Trash,
@@ -492,8 +493,9 @@ export function VaultSwitcher({
 
   return (
     <div className="dag-vault" ref={wrap} onKeyDown={onKey}>
-      {/* The switcher is a picker's trigger, drawn as the vault it names, not a button with words on
-          it; the menu's own rows below are menu items (`dag-more__item`), moved by the arrow keys. */}
+      {/* The switcher is a picker's trigger, drawn as the vault's name and no mark — the marks are the
+          menu's, where they tell vaults apart; its rows are menu items (`dag-more__item`), moved by
+          the arrow keys. */}
       <button
         ref={button}
         type="button"
@@ -504,7 +506,6 @@ export function VaultSwitcher({
         title={here.path ? `Vault: ${here.name} (${here.path})` : `Vault: ${here.name}`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Mark name={here.name} />
         <span className="dag-vault__name" data-dag-vault-current="">
           {here.name}
         </span>

@@ -31,7 +31,7 @@ test.beforeEach(({}, info) => {
 test.afterEach(() => fs.rmSync(file, { force: true }));
 
 /* The lockup is the read-only view's, at the left of its bar: the rows above the editing page carry
-   none (#667), and since #995 neither does the sidebar, whose head is the vault's menu (decision
+   none (#667), and since #995 neither does the sidebar, whose head is find and run and New (decision
    9.1); the Home place is the way home there. A link opened with `?view=1` is where somebody who
    has never seen the app meets it, so that is where it says its name. */
 const LOCKUP = ".dag-view-bar .dag-lockup";

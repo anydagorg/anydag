@@ -83,9 +83,9 @@ async function fresh(page: Page, url = `/?board=${board()}`): Promise<void> {
 test("it is open by default, and one key puts it away and remembers", { tag: "@smoke" }, async ({ page }) => {
   await fresh(page);
   await expect(docked(page)).toBeVisible();
-  /* The head is the vault's menu, find and run and New (#995): the lockup left it, and the rows above
-     the page are the window's and the page's, and neither carries it (#667). */
-  await expect(page.locator("[data-dag-sidebar] .dag-sidebar__head [data-dag-vault-switcher]")).toHaveCount(1);
+  /* The head is find and run and New, and the vault's menu is the foot (#995): the lockup left the
+     column, and the rows above the page are the window's and the page's, and neither carries it (#667). */
+  await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot [data-dag-vault-switcher]")).toHaveCount(1);
   await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
 
   await page.keyboard.press("Control+Backslash");
@@ -541,21 +541,23 @@ test.describe("on a phone", () => {
   });
 });
 
-test("the sidebar is a head and three sections, divided by labels and space", async ({ page }) => {
+test("the sidebar is a head, three sections and the vault at the foot, divided by labels and space", async ({ page }) => {
   await fresh(page);
-  /* The head, then Places, Favourites and Files, and no foot (#995, decision 9.1): the labels are
-     the divider, not a rule (5.2). */
+  /* The head, then Places, Favourites and Files, then the vault's menu as the last row (#995, decision
+     9.1): the labels are the divider, not a rule (5.2). */
   const head = page.locator("[data-dag-sidebar] .dag-sidebar__head");
   const placesLabel = page.locator("#dag-sidebar-places");
   const filesLabel = page.locator("#dag-sidebar-files");
   await expect(placesLabel).toHaveText("Places");
   await expect(filesLabel).toHaveText("Files");
   await expect(page.locator("#dag-sidebar-tools")).toHaveCount(0);
-  await expect(page.locator(".dag-sidebar__foot")).toHaveCount(0);
+  const foot = page.locator("[data-dag-sidebar] .dag-sidebar__foot");
+  await expect(foot).toHaveCount(1);
 
   const top = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
   expect(await top("[data-dag-sidebar] .dag-sidebar__head")).toBeLessThan(await top("#dag-sidebar-places"));
   expect(await top("#dag-sidebar-places")).toBeLessThan(await top("#dag-sidebar-files"));
+  expect(await top("[data-dag-sidebar] .dag-sidebar__tree")).toBeLessThan(await top("[data-dag-sidebar] .dag-sidebar__foot"));
 
   /* The five places, in the order the app opens them — Home on a desktop too. */
   const places = await page
@@ -570,8 +572,11 @@ test("the sidebar is a head and three sections, divided by labels and space", as
   });
   expect(label).toEqual({ size: "11px", weight: "600", transform: "none" });
 
-  /* The head: the vault's menu, then find and run and New as icons, each named, with a tooltip. */
-  await expect(head.locator("[data-dag-vault-switcher]")).toBeVisible();
+  /* The head: find and run and New as icons, each named, with a tooltip, and no vault. The foot: the
+     vault's name and no mark — the marks are the menu's. */
+  await expect(head.locator("[data-dag-vault-switcher]")).toHaveCount(0);
+  await expect(foot.locator("[data-dag-vault-switcher]")).toBeVisible();
+  await expect(foot.locator("[data-dag-vault-switcher] .dag-vault__mark")).toHaveCount(0);
   const search = head.locator("[data-dag-sidebar-search]");
   const make = head.locator("[data-dag-sidebar-new]");
   await expect(search).toHaveAttribute("aria-label", "Find and run");

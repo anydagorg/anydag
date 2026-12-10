@@ -771,6 +771,11 @@ with three specifics of their own, written in the issue's last comment. It amend
   a vault and its settings come **Settings** (which keeps `Ctrl/⌘+,`), **Trash**, **Send feedback**
   and sync's line. So the column has **no foot**; *Update*, when a new version waits, is still a row
   at its foot, the one thing housekeeping draws unasked.
+- **Amended (2026-12-10): the vault's menu moved to the foot**, as the column's last row with nothing
+  below it, and its trigger lost the two-letter mark (the name and `ChevronsUpDown` alone). In the
+  head the mark read as a signed-in account's avatar, and the name had about 40px between the toggle
+  and the two icons. The head is now the toggle's slot, find and run and New; *Update* sits above the
+  vault in the foot. The marks stay on the menu's rows, where they tell vaults apart.
 - **Every section's label folds its section**: Places, Favourites and Files. A folded label keeps how
   many its section holds, and its chevron, which otherwise shows under the pointer and on focus.
   Folded is the person's preference, the same in every vault (`dag:sidebar-folded`), as Tasks' own
