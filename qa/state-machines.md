@@ -723,6 +723,7 @@ and `installing` (the shell's flag while `ready`). The stub's `restarting` is `i
 | `manual` | check | — | cannot happen: the button is disabled, and `check()` refuses | — |
 | `checking` | nothing newer | `idle` | when it looked is kept | held (*goes back to idle, and remembers when it looked…*) |
 | `checking` | the channel's newest is older | `downgrade` | offered, nothing fetched | held (*a nightly build set to Stable offers the older stable, and never installs it unasked*) |
+| `checking` | the channel's newest tag was never published | as the newest published one answers | passed over, not an error | held (`test/desktop-feed.test.ts` *a tag nobody published (#1175)*) |
 | `checking` | newer, installable | `downloading` | — | held (*goes checking → downloading → ready…*) |
 | `checking` | newer, not installable | `manual` | nothing downloaded; the release page offered | held (*downloads nothing and says manual, with the version*) |
 | `downloading` | progress | `downloading` | `percent` | held (*goes checking → downloading → ready…*) |

@@ -263,17 +263,20 @@ and open that into `develop`, merged the same way (a merge commit, `--admin`). N
    commit's parent is `develop`'s head, it stops with a notice. *Force* in the manual run builds anyway.
 2. It stamps `X.Y.Z-nightly.YYYYMMDDHHmm` — `X.Y.Z` is `develop`'s `VERSION` — into `VERSION`,
    `package.json` and the lockfile in **one commit on a new branch** `nightly/<version>`, and pushes the
-   branch and the tag `v<version>` at that commit. `develop` is never written to. Branches are never
+   branch. `develop` is never written to. Branches are never
    deleted.
-3. It runs everything against the tag — fast tier, `api:converge` and `api:test:pg`, full e2e, the
+3. It runs everything against that branch — fast tier, `api:converge` and `api:test:pg`, full e2e, the
    desktop app on Linux (*Linux only, for now*).
-4. If the AppImage and `nightly-linux.yml` are there, it publishes a **pre-release**
+4. If the AppImage and `nightly-linux.yml` are there, it pushes the tag `v<version>` and publishes a **pre-release**
    (never marked *latest*) named `AnyDag nightly <stamp>`, with the notes of what was merged since the
    previous nightly, and deletes the releases (not the tags, not the branches) of all but the newest seven
    nightlies.
 
-If a step fails after step 2, the branch and the tag stay and nothing is published; the next night
-builds again only if `develop` has moved (or run it with *Force*). A pushed tag from the workflow's own
+If a step fails after step 2, the branch stays, there is no tag and nothing is published; the next night
+builds again only if `develop` has moved (or run it with *Force*). The tag waits for step 4 because
+GitHub's releases feed lists a tag that has no release, and an app installed before #1175 was fixed
+looks no further than the newest one: its every check fails until a newer nightly is out. For the same
+reason, delete a beta's tag if its release is given up. A pushed tag from the workflow's own
 token starts no other workflow, which is why the nightly publishes itself and why `release.yml` — which
 refuses a nightly anyway — never runs for one.
 
@@ -302,7 +305,7 @@ pre-release carries a `latest*.yml` (the file a stable build asks for). An unsig
 ad hoc, as every build is without the Apple secrets — does not update itself on any channel.
 
 Keep the number of nightly releases kept (`NIGHTLY_KEEP` in `nightly.yml`) under ten: the updater reads
-GitHub's releases feed, which lists the ten newest releases, and a beta build looks there for the next beta.
+GitHub's releases feed, which lists the ten newest tags, released or not, and a beta build looks there for the next beta.
 
 ## One-time repository setup
 
