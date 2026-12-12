@@ -4,23 +4,26 @@
 #      `develop`'s head as its parent. Otherwise it stamps a version into a commit of its own,
 #      `X.Y.Z-nightly.YYYYMMDDHHmm` (`X.Y.Z` is `develop`'s `VERSION`, the next release; the stamp is
 #      one number so that semver accepts it before 10:00 and the clock orders it), and pushes
-#      the branch `nightly/<version>` and the tag `v<version>` at that commit. **Each nightly gets its
+#      the branch `nightly/<version>` at that commit. **Each nightly gets its
 #      own branch, and nothing here ever deletes one.** `develop` itself is never touched.
-#   2. **checks, e2e, desktop** — everything, against that tag: the fast tier, the QA suite at 10,000
+#   2. **checks, e2e, desktop** — everything, against that branch: the fast tier, the QA suite at 10,000
 #      runs a property on a random seed (#827) and the api server's suites, the full Playwright run
 #      (`e2e.yml`), and the desktop app — on Linux only for now (#1021), `desktop-build.yml`'s default.
 #      Beside them, **bench**: the two resource guards (`scripts/bench.mjs --guard`), and the whole
 #      bench with its JSON kept as an artifact (`bench, full`), which hold nothing back.
-#   3. **publish** — a pre-release with the AppImage and the nightly update file
+#   3. **publish** — the tag `v<version>`, and a pre-release with the AppImage and the nightly update file
 #      (`nightly-linux.yml`), and only if both are there (`scripts/check-release-assets.mjs`). While
 #      AnyDag ships for Linux alone (#1021) there is no `nightly.yml` or `nightly-mac.yml`.
+#      **The tag is pushed here and no sooner** (#1175): GitHub's releases feed lists every tag, and an
+#      installed app takes the newest for the newest release, so the tag of a nightly that failed
+#      stopped every app on the channel from finding an update until the next one published.
 #
 # Beside them, every night whether or not there is a build: **secrets**, gitleaks over the whole
 # history of `develop` (`scripts/secrets.sh all`), and **waste**, the whole tree's duplicated blocks
 # and over-complex functions (#526) with their totals and worst entries in the run summary.
 #
 # **Why this publishes itself.** A push made with `GITHUB_TOKEN` starts no other workflow, so the tag
-# below does not start `release.yml` — which would refuse it anyway, because a nightly is not a release.
+# does not start `release.yml` — which would refuse it anyway, because a nightly is not a release.
 #
 # **Who gets it.** The update channel is the version's own word (`nightly`): a build installed from
 # one asks for `nightly*.yml` and follows nightlies, and a stable or beta build never sees a nightly,
@@ -63,6 +66,7 @@ jobs:
       build: ${{ steps.decide.outputs.build }}
       version: ${{ steps.stamp.outputs.version }}
       tag: ${{ steps.stamp.outputs.tag }}
+      branch: ${{ steps.stamp.outputs.branch }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,7 +101,7 @@ jobs:
             echo "develop is at $head; $newest was built from $parent."
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Stamp the version, push the branch and the tag
+      - name: Stamp the version, push the branch
         id: stamp
         if: steps.decide.outputs.build == 'true'
         run: |
@@ -112,13 +116,13 @@ jobs:
           git add VERSION package.json package-lock.json
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "chore(release): nightly $version"
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            tag -a "v$version" -m "AnyDag nightly $stamp"
           git push origin "nightly/$version"
-          git push origin "refs/tags/v$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "Pushed nightly/$version and v$version at $(git rev-parse HEAD)."
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "branch=nightly/$version"
+          } >> "$GITHUB_OUTPUT"
+          echo "Pushed nightly/$version at $(git rev-parse HEAD)."
 
   # The whole history of `develop`, every night, whether or not there is a build: a pull request's
   # scan sees only its own commits, and a newer gitleaks can know a key shape an older one did not.
@@ -167,7 +171,7 @@ jobs:
     permissions:
       contents: read
     with:
-      ref: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ needs.prepare.outputs.branch }}
       tag: ${{ needs.prepare.outputs.tag }}
       sync: true
       qa: true
@@ -205,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.branch }}
           sparse-checkout: scripts/flaky.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
@@ -261,7 +265,7 @@ jobs:
     permissions:
       contents: read
     with:
-      ref: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ needs.prepare.outputs.branch }}
       tag: ${{ needs.prepare.outputs.tag }}
       sign: true
       artifact: nightly
@@ -294,7 +298,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.branch }}
       # Scripts are off, as in the e2e job: `prepare` installs git hooks, and the native modules arrive prebuilt.
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx vite build && node server/build.mjs
@@ -322,7 +326,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.branch }}
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx vite build && node server/build.mjs
       - run: node scripts/bench.mjs --json bench.json 2>&1 | tee bench.txt
@@ -356,7 +360,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.branch }}
           fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
@@ -367,6 +371,15 @@ jobs:
         run: |
           ls -la out
           node scripts/check-release-assets.mjs out "$VERSION"
+      # Here, when there is a release to go with it, and not before (#1175). A second run of this job
+      # finds the tag its first one pushed.
+      - name: Push the tag
+        run: |
+          set -euo pipefail
+          if git rev-parse --quiet --verify "refs/tags/$TAG" > /dev/null; then echo "$TAG is there"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$TAG" -m "AnyDag nightly ${VERSION##*-nightly.}"
+          git push origin "refs/tags/$TAG"
       - name: Create the pre-release
         run: |
           # Notes: what was merged since the previous nightly.

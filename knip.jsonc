@@ -32,6 +32,9 @@
   "ignoreDependencies": [
     // desktop/package.mjs runs it through its `electron-builder` binary, spawned by name — no import.
     "electron-builder",
+    // electron-updater's own dependency: its provider knows a 404 by this package's `HttpError` class, so
+    // test/desktop-feed.test.ts throws that very one. It must be the updater's copy, never ours.
+    "builder-util-runtime",
     // scripts/icons/emoji.mjs and build.mjs read these packages' JSON off
     // node_modules/<name>/ by path to generate icons/data/*; nothing imports them.
     "@iconify-json/fluent-emoji-flat",

@@ -1,3 +1,4 @@
+import { HttpError } from "builder-util-runtime";
 import type { AppUpdater } from "electron-updater";
 import { GitHubProvider } from "electron-updater/out/providers/GitHubProvider";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
@@ -16,16 +17,18 @@ import { ChannelGitHubProvider, channelFeed, followingUpdater, RELEASES } from "
 /** Newest first, as GitHub's feed lists them: a beta is the newest, so "the newest of anything" is wrong. */
 const TAGS = ["v0.8.0-beta.2", "v0.8.0-nightly.202611180230", "v0.8.0-nightly.202611170230", "v0.7.0"];
 
-const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
+const feedOf = (tags: readonly string[]) => `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-${TAGS.map(
-  (tag) => `  <entry>
+${tags
+  .map(
+    (tag) => `  <entry>
     <id>tag:github.com,2008:Repository/1/${tag}</id>
     <link rel="alternate" type="text/html" href="https://github.com/${RELEASES.owner}/${RELEASES.repo}/releases/tag/${tag}"/>
     <title>${tag}</title>
     <content type="html">No content.</content>
   </entry>`,
-).join("\n")}
+  )
+  .join("\n")}
 </feed>`;
 
 /** Which update files each release carries: its own channel's (Windows names them without a suffix). */
@@ -37,18 +40,29 @@ const filesOf = (tag: string): string[] => {
 const yml = (version: string) =>
   `version: ${version}\nfiles:\n  - url: AnyDag-Setup-${version}.exe\n    sha512: x\n    size: 1\npath: AnyDag-Setup-${version}.exe\nsha512: x\nreleaseDate: '2026-11-18T02:30:00.000Z'\n`;
 
-function fakeGitHub() {
+/** `unpublished`: tags the feed lists above the `published` ones, with no release behind them (#1175).
+ *  `down` is how GitHub answers for every file, when it is not with the file or a 404. */
+function fakeGitHub({
+  published = TAGS,
+  unpublished = [],
+  down,
+}: {
+  published?: readonly string[];
+  unpublished?: readonly string[];
+  down?: HttpError;
+} = {}) {
   const asked: string[] = [];
   const base = `/${RELEASES.owner}/${RELEASES.repo}/releases`;
   const executor = {
     async request(options: { path?: string }): Promise<string | null> {
       const at = options.path ?? "";
       asked.push(at);
-      if (at === `${base}.atom`) return feedXml;
+      if (at === `${base}.atom`) return feedOf([...unpublished, ...published]);
       if (at === `${base}/latest`) return JSON.stringify({ tag_name: "v0.7.0" });
       const file = new RegExp(`^${base}/download/(v[^/]+)/([^/]+)$`).exec(at);
-      if (file && filesOf(file[1]).includes(file[2])) return yml(file[1].slice(1));
-      throw new Error(`404 ${at}`);
+      if (file && down) throw down;
+      if (file && published.includes(file[1]) && filesOf(file[1]).includes(file[2])) return yml(file[1].slice(1));
+      throw new HttpError(404, `404 ${at}`);
     },
   };
   const runtime = { isUseMultipleRangeRequest: false, platform: "win32", executor } as unknown as ProviderRuntimeOptions;
@@ -78,9 +92,14 @@ function fakeUpdater(current: string, allowPrerelease: boolean) {
 }
 
 /** What `setFeedURL` would build from `channelFeed`: the provider factory's `custom` case. */
-function providerFor(follow: "latest" | "beta" | "nightly" | null, current: string, allowPrerelease: boolean) {
+function providerFor(
+  follow: "latest" | "beta" | "nightly" | null,
+  current: string,
+  allowPrerelease: boolean,
+  github?: Parameters<typeof fakeGitHub>[0],
+) {
   const own = /^\d+\.\d+\.\d+-([a-z]+)/.exec(current)?.[1] ?? "latest";
-  const { asked, runtime } = fakeGitHub();
+  const { asked, runtime } = fakeGitHub(github);
   const updater = fakeUpdater(current, allowPrerelease);
   const feed = channelFeed(follow, own);
   const provider = new feed.updateProvider(feed as unknown as Record<string, unknown>, updater as unknown as AppUpdater, runtime);
@@ -134,6 +153,48 @@ describe("the channel a person chose picks the release", () => {
     const real = fakeUpdater("0.7.0", false) as unknown as AppUpdater;
     expect(followingUpdater(real, null)).toBe(real);
     expect(updater.channelSet).toBe(0);
+  });
+});
+
+/* GitHub's feed lists every tag. A nightly that failed after its tag was pushed is the newest of them,
+   and has no update file. */
+describe("a tag nobody published (#1175)", () => {
+  const unpublished = ["v0.8.0-nightly.202611200230", "v0.8.0-nightly.202611190230"];
+  const NEWEST = "0.8.0-nightly.202611180230";
+
+  it("is passed over on a chosen channel, for the newest nightly that was published", async () => {
+    const { provider, updater } = providerFor("nightly", "0.7.0", true, { unpublished });
+    expect((await provider.getLatestVersion()).version).toBe(NEWEST);
+    expect(updater.channelSet).toBe(0);
+  });
+
+  it("is passed over by a nightly build following its own channel", async () => {
+    const { provider } = providerFor(null, "0.8.0-nightly.202611170230", true, { unpublished });
+    expect((await provider.getLatestVersion()).version).toBe(NEWEST);
+  });
+
+  it("is passed over for a beta, down to the newest beta that was published", async () => {
+    const { provider } = providerFor("beta", "0.7.0", true, { unpublished: ["v0.8.0-beta.3"] });
+    expect((await provider.getLatestVersion()).version).toBe("0.8.0-beta.2");
+  });
+
+  it("is asked for again at the next check, when it may have been published", async () => {
+    const { provider, asked } = providerFor("nightly", "0.7.0", true, { unpublished });
+    await provider.getLatestVersion();
+    asked.length = 0;
+    await provider.getLatestVersion();
+    expect(asked[1]).toContain(unpublished[0]);
+  });
+
+  it("is the only failure passed over: GitHub refusing is an error, and no older release is offered", async () => {
+    const { provider, asked } = providerFor("nightly", "0.7.0", true, { down: new HttpError(429, "Too Many Requests") });
+    await expect(provider.getLatestVersion()).rejects.toThrow(/Too Many Requests/);
+    expect(asked.filter((p) => p.endsWith(".atom"))).toHaveLength(1);
+  });
+
+  it("ends in an error when nothing on the channel was ever published", async () => {
+    const { provider } = providerFor("nightly", "0.7.0", true, { published: ["v0.7.0"], unpublished });
+    await expect(provider.getLatestVersion()).rejects.toThrow(/No published versions/);
   });
 });
 

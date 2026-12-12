@@ -399,7 +399,8 @@ describe("the update state machine", () => {
         /* What `main.ts` set before #525: `allowPrerelease = UPDATE_CHANNEL !== "latest"`, nothing else. */
         expect(updater.allowPrerelease).toBe(word !== "latest");
         expect(updater.allowDowngrade).toBe(false);
-        expect(feeds).toEqual([]);
+        /* A pre-release build reads its own channel through `feed.ts` too (#1175); a stable one does not. */
+        expect(feeds).toEqual(word === "latest" ? [] : [null]);
         expect(saved).toEqual([]);
         expect(updater.channelSet).toBe(0);
         expect(updates.state()).toMatchObject({ channel: word, versionChannel: word });
@@ -413,7 +414,7 @@ describe("the update state machine", () => {
 
     it("choosing the version's own channel is the same as choosing none", () => {
       const { updater, feeds, updates } = setup({ current: NIGHTLY, channel: "nightly" });
-      expect(feeds).toEqual([]);
+      expect(feeds).toEqual([null]);
       expect(updater.allowPrerelease).toBe(true);
       expect(updates.state().channel).toBe("nightly");
     });
@@ -429,10 +430,10 @@ describe("the update state machine", () => {
       expect(updater.channelSet).toBe(0);
     });
 
-    it("…and after it installs, the channel is still Nightly: the version's own now, so the plain feed", () => {
+    it("…and after it installs, the channel is still Nightly: the version's own now, so its own feed", () => {
       const { updater, updates, feeds } = setup({ current: "0.8.0-nightly.202611180230", channel: "nightly" });
       expect(updates.state()).toMatchObject({ channel: "nightly", versionChannel: "nightly" });
-      expect(feeds).toEqual([]);
+      expect(feeds).toEqual([null]);
       expect(updater.allowPrerelease).toBe(true);
     });
 
