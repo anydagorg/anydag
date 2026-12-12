@@ -117,9 +117,11 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "chore(release): nightly $version"
           git push origin "nightly/$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "branch=nightly/$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "branch=nightly/$version"
+          } >> "$GITHUB_OUTPUT"
           echo "Pushed nightly/$version at $(git rev-parse HEAD)."
 
   # The whole history of `develop`, every night, whether or not there is a build: a pull request's
