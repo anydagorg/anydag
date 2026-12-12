@@ -58,8 +58,8 @@ const SIGNED: boolean = typeof __ANYDAG_SIGNED__ === "boolean" ? __ANYDAG_SIGNED
  *
  *  This word is the *default*. A person may choose another channel in Settings → About (#525); the
  *  choice is this machine's (`update-channel.json` in the app's home) and is handed to the updater
- *  through `desktop/feed.ts`, still without `autoUpdater.channel`. With no choice made, nothing in
- *  this paragraph changes (`desktop/updates.ts`, `test/desktop-updates.test.ts`). */
+ *  through `desktop/feed.ts`, still without `autoUpdater.channel`. With no choice made, nothing above
+ *  changes (`desktop/updates.ts`, `test/desktop-updates.test.ts`). */
 const UPDATE_CHANNEL: string = versionChannel(VERSION);
 
 /** Where the built page (`dist/`) is. `__dirname` is `desktop/dist` in dev and

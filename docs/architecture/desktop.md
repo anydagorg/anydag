@@ -143,9 +143,11 @@ Twenty things are load-bearing:
   - **The channel is the version's own until the person chooses another** (#525). Settings → About
     has an *Update channel* select — Stable, Beta, Nightly — in the desktop app only, and only when
     `enabled`. The choice is this machine's: `update-channel.json` in the app's home, written by the
-    main process, never a vault's and never synced. **With no choice made nothing differs from before
-    there was one**: `allowPrerelease` is `UPDATE_CHANNEL !== "latest"` and the updater keeps the
-    provider `app-update.yml` gave it (`test/desktop-updates.test.ts` pins it for all three words).
+    main process, never a vault's and never synced. **With no choice made the channel is the
+    version's own**: `allowPrerelease` is `UPDATE_CHANNEL !== "latest"`, and a stable build keeps the
+    provider `app-update.yml` gave it. A beta or a nightly reads its own channel through `feed.ts`
+    too, only so that an unpublished tag is passed over, below (`test/desktop-updates.test.ts` pins
+    it for all three words).
     A choice that differs from the version's own sets `allowPrerelease` from it and points the
     updater at it with `setFeedURL` (`desktop/feed.ts`), from the next check on; Settings' *Check for
     updates* is the check at once. A check in flight answers for the old channel first, an answer
@@ -160,6 +162,12 @@ Twenty things are load-bearing:
       chosen word and, through the prototype, the live `allowPrerelease` and `currentVersion`, and
       the real updater is not written. `test/desktop-feed.test.ts` runs the provider against a fake
       GitHub whose newest release is a beta.
+    - **A tag nobody published is passed over** (#1175). GitHub's `releases.atom` lists every tag,
+      and the GitHub provider asks the newest one of the channel for its update file and fails the
+      check on the 404. Two nightlies that failed after their tags were pushed hid every update on
+      the channel for three days. `ChannelGitHubProvider` takes that tag out of the feed and asks
+      again, for that check only; any other failure is the check's, so a rate limit never offers an
+      older release. `nightly.yml` pushes the tag last, for the apps installed before this.
     - **A downgrade is asked for, never taken.** On a chosen channel, a check whose newest release is
       older than the running version (`update-not-available` carries it) ends in `downgrade` with
       that version, and About says so — *You are on 0.8.0-nightly…; the newest stable is 0.7.0.
@@ -173,7 +181,7 @@ Twenty things are load-bearing:
       offers a downgrade: an older release there is `idle`, as before.
     - After the update installs, the choice is still on the disk, and is usually the new version's
       own channel: a stable build set to Nightly that installs a nightly is a nightly following
-      nightlies, on the plain provider.
+      nightlies.
   - **Not verified here:** the restart itself. A packaged app updating to a published release can
     be run only on a published release, on each system; nothing in the suite does it. The state
     machine and the quit order are held by the unit test against a fake updater, the page's half
