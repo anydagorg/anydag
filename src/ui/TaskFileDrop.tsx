@@ -28,6 +28,8 @@ export interface LiftedFile {
 }
 
 interface Host {
+  /** Whether every file held is a task, which a project's row in the tree takes as one of its own (#1171). */
+  tasks(files: readonly LiftedFile[]): boolean;
   called: ProjectCalled;
   verdict(files: readonly LiftedFile[], target: Target): Verdict | null;
   run(verdict: Verdict): void;
@@ -50,8 +52,9 @@ export function taskAim() {
   };
   const aim = (files: readonly LiftedFile[], hit: Element | null, ghost: HTMLElement | null): (() => void) | null => {
     const at = host;
-    /* A project's file in the tree is its folder's row there: a drop on it moves the files. */
-    const spot = at ? placeUnder(hit, at.called, false) : null;
+    /* A project's row in the tree holds its tasks (#1171), so a task let go on it joins the project. Any
+       other file is moved into the folder the project is in, as on every other row. */
+    const spot = at ? placeUnder(hit, at.called, at.tasks(files)) : null;
     if (!at || !spot) return null;
     const verdict = at.verdict(files, spot.target);
     unmark = markDrop(spot.el, verdict);
@@ -118,6 +121,7 @@ export function TaskFileDrop({ list }: { list: BoardTree }) {
       setSaid({ text, undo: () => void moved.undo().then((left) => left && setSaid({ text: leftWords(left) })) });
     };
     const mine: Host = {
+      tasks: (files) => files.length > 0 && heldFiles(latest.current.list, files).every((f) => f.task && !f.is),
       called: (name) => (latest.current.list.projects[name] ? (latest.current.list.titles[name] ?? leaf(name)) : null),
       verdict: (files, target) => fileDropOf(heldFiles(latest.current.list, files), target, latest.current.now),
       run: (verdict) => void run(verdict),

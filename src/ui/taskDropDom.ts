@@ -18,17 +18,21 @@ export type ProjectCalled = (name: string) => string | null;
 
 /** The attributes of a project's row, wherever one is listed: a pin under Tasks, the Projects page's. */
 const PROJECT_ROWS = ["data-dag-sidebar-task-pin", "data-dag-project-row"] as const;
-/** A file of the tree, which is a place for a task's row — and, for a file of the tree, a folder. */
-const TREE_FILE = "data-dag-sidebar-file";
+/**
+ * What of the tree is a project for a task held over it: its file's row, and what is drawn under that
+ * while it is open — its tasks, each naming the project it is under, and the line that opens the rest
+ * (#1171). For any other file they are the folder the project is in.
+ */
+const TREE_ROWS = ["data-dag-sidebar-under", "data-dag-sidebar-more-tasks", "data-dag-sidebar-file"] as const;
 
-/** The place of Tasks or the project under `hit`; `tree` is whether a project's file in the tree is one. */
+/** The place of Tasks or the project under `hit`; `tree` is whether a project's rows in the tree are one. */
 export function placeUnder(hit: Element | null, called: ProjectCalled, tree: boolean): Spot | null {
   const place = hit?.closest<HTMLElement>("[data-dag-sidebar-task-place]");
   if (place) {
     const id = place.getAttribute("data-dag-sidebar-task-place");
     return id === "week" || id === "inbox" || id === "projects" ? { el: place, target: { kind: id } } : null;
   }
-  for (const attr of tree ? [...PROJECT_ROWS, TREE_FILE] : PROJECT_ROWS) {
+  for (const attr of tree ? [...PROJECT_ROWS, ...TREE_ROWS] : PROJECT_ROWS) {
     const el = hit?.closest<HTMLElement>(`[${attr}]`);
     const name = el?.getAttribute(attr);
     const title = name ? called(name) : null;

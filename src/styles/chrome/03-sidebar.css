@@ -536,6 +536,14 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 .dag-sidebar__chev { flex: none; width: 14px; height: 14px; color: var(--dag-color-muted); transition: transform var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
 .dag-sidebar__row[aria-expanded="true"] .dag-sidebar__chev { transform: rotate(90deg); }
+/* A project's chevron (#1171) is a press of its own inside the row, which opens the project: it takes the
+   row's whole height and the gaps beside it, so it is hit without aiming at 14px. */
+.dag-sidebar__twist { flex: none; align-self: stretch; display: flex; align-items: center; margin: 0 -4px 0 -8px; padding: 0 4px 0 8px; }
+.dag-sidebar__twist:hover > .dag-sidebar__chev { color: var(--dag-color-ink); }
+.dag-sidebar__number { color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+/* How many tasks a project has to do, under the row's tools when they are up, as the name is. */
+.dag-sidebar__todo { flex: none; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+.dag-sidebar__row--more { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-sidebar__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-sidebar__empty {
   margin: 0;
@@ -936,6 +944,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); gap: 12px; }
 .dag-sidebar[data-sheet] .dag-sidebar__row { padding-left: calc(10px + var(--depth, 0) * 18px); }
 .dag-sidebar[data-sheet] .dag-sidebar__indent { width: calc(var(--depth, 0) * 18px); left: 10px; }
+/* 44px across: the row's own padding, the chevron, and the gap and mark after it. */
+.dag-sidebar[data-sheet] .dag-sidebar__twist { margin: 0 -20px 0 -10px; padding: 0 20px 0 10px; }
+.dag-sidebar[data-sheet] .dag-sidebar__todo { margin-right: 36px; }
 .dag-sidebar[data-sheet] .dag-sidebar__section h2,
 /* A finger has no hover: a row's tools are always there on a phone, not only under a pointer. */
 .dag-sidebar[data-sheet] .dag-sidebar__tools { display: flex; top: 0; background: transparent; }

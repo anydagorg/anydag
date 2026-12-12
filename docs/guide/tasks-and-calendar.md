@@ -25,6 +25,11 @@ or cancelled), a target date and milestones. A task joins it by naming it on its
 can stay in any folder. The project's page says how far along it is, counting its tasks done (a
 cancelled one does not count).
 
+In the sidebar, the arrow beside a project opens its live tasks: the ones in progress, in review or due
+within a week, five at most, each starting with its number. The last line opens the project, where all
+of them are. A task with no project is in **Tasks**, not among your files. Drag a task onto a project to
+put it in; its file stays in the folder it was in.
+
 ## Events and the calendar
 
 ![The calendar](../assets/screenshots/calendar-light.png)

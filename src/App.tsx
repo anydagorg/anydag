@@ -884,6 +884,8 @@ export function App() {
           tasks={list.tasks}
           taskFolder={list.taskFolder}
           projects={list.projects}
+          joins={list.joins}
+          templates={list.templates ?? null}
           events={list.events}
           tags={list.tags}
           quizzes={list.quizzes}

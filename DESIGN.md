@@ -383,6 +383,13 @@ the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it b
 away still opens from find and run**, and **opening a vault still writes no byte of it**: the
 preference is the browser's and the app's home's, never a file in the folder.
 
+**A project in Files folds, and holds few rows** (#1171). Its row is a file's row with a folder's
+chevron (`dag-sidebar__twist`): the chevron folds it, the rest opens the project, and the number at its
+end (`dag-sidebar__todo`, the fact's 11px in `slate`) is the tasks it has to do. Under it are at most
+five tasks, each its status ring, its number in `slate` (`dag-sidebar__number`) and its title, then a
+quiet line, *4 more in AnyDag* (`dag-sidebar__row--more`, 12px, `slate`, no mark), that opens the
+project. The column is never a list of tasks: that is the Tasks pages'.
+
 **One place has places inside it.** Tasks is the only row of the five that opens like a folder
 (#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
 a project or a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
