@@ -55,6 +55,7 @@ export function CardText({
   onChange,
   onDone,
   holdDraft,
+  onLine,
 }: {
   item: BoardItem;
   boardName: string;
@@ -66,6 +67,12 @@ export function CardText({
   onDone(): void;
   /** Where Undo and Redo find what is typed and not sent, to send it before they choose (#603). */
   holdDraft(flush: () => void): () => void;
+  /**
+   * The card is the text of a link (#1170): the middle of its line, and how wide the box is. The box
+   * stands on that point and grows both ways from it, as the card does. Asked for rather than read
+   * off the card, which says nothing yet when its line is first double-clicked, and follows the line.
+   */
+  onLine?: { x: number; y: number; w: number };
 }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [start] = useState(item.body);
@@ -159,7 +166,9 @@ export function CardText({
   );
 
   const style: CSSProperties | undefined = placed
-    ? { transform: `translate(${placed.x}px, ${placed.y}px)`, width: placed.w, minHeight: placed.h }
+    ? onLine
+      ? { transform: `translate(${onLine.x}px, ${onLine.y}px) translate(-50%, -50%)`, width: onLine.w, minHeight: placed.h }
+      : { transform: `translate(${placed.x}px, ${placed.y}px)`, width: placed.w, minHeight: placed.h }
     : { visibility: "hidden" };
 
   return (

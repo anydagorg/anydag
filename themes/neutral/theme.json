@@ -314,6 +314,9 @@
     "md": {
       "notePadY": 20,
       "notePadX": 24,
+      "linePadY": 8,
+      "linePadX": 12,
+      "lineMaxW": 280,
       "blockGap": 12,
       "headGapTop": 24,
       "headGapBottom": 10,

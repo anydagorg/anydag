@@ -3,9 +3,10 @@ import type { PatchOp } from "@/board/patch";
 import { resizeOfItem, type BoardItem } from "@/board/types";
 import { SHAPE_KINDS } from "@/dsl/ir";
 import { replaceLine, setGeometry } from "@/dsl/restate";
+import { union } from "@/layout/boardRoute";
 
 import { boxesOf, fixedGraph, loneShape, scaleFixed, type LaidOut } from "./build";
-import { union, type Box } from "./snap";
+import type { Box } from "./snap";
 
 /**
  * Resizing a group as one thing: what the eight handles on a group's dashed box mean,
@@ -237,4 +238,15 @@ export function memberOps(item: BoardItem, m: Member, g0: Box, g1: Box, laid: La
   for (const k of ["w", "h"] as const) if (attrs[k] === null && item[k] === undefined) delete attrs[k];
   if (body === undefined && Object.keys(attrs).length === 0) return null;
   return body === undefined ? { id: item.id, attrs } : { id: item.id, attrs, body };
+}
+
+/**
+ * The size of a link's text with one of its edges pulled by `by` (#1170). It is centred on its line,
+ * so the edge across goes the same way out, and the size changes by twice what the pointer moved.
+ */
+export function sizeOnLine(from: Box, dir: string, by: { x: number; y: number }, grid: number): { w: number; h: number } {
+  const way = (far: string, near: string) => (dir.includes(far) ? 2 : 0) - (dir.includes(near) ? 2 : 0);
+  const pulled = (size: number, d: number, least: number) =>
+    d === 0 ? size : Math.max(grid * least, Math.round((size + d) / grid) * grid);
+  return { w: pulled(from.w, way("e", "w") * by.x, 8), h: pulled(from.h, way("s", "n") * by.y, 4) };
 }

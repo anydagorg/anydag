@@ -78,3 +78,23 @@
   content-visibility: auto;
   contain-intrinsic-size: 520px 320px;
 }
+/*
+ * The text a link carries (`text=`), drawn over its line with the paper behind it.
+ *
+ * As wide as what it says until it wraps, so a word does not blank out a third of the line; a `w=` is
+ * an inline width and wins. Never skipped off screen: its width is its content's, and a box the
+ * browser has skipped answers with the hint above instead.
+ */
+.dag-item--online {
+  width: max-content;
+  content-visibility: visible;
+}
+.dag-item--online:not([style*="width"]) { max-width: var(--dag-metric-md-lineMaxW); }
+.dag-item--online .dag-md:not(.dag-md--note) {
+  background: var(--dag-color-paper);
+  /* Unseen, since it is the paper on the paper. Square, a hugging card's fractional right edge was
+     composited as a light hairline on a dark theme. */
+  border-radius: var(--dag-metric-radius-group);
+  padding: var(--dag-metric-md-linePadY) var(--dag-metric-md-linePadX);
+}
+.dag-item--online .dag-md--note { padding: var(--dag-metric-md-linePadY) var(--dag-metric-md-linePadX); }

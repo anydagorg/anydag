@@ -1,0 +1,242 @@
+{
+  "about": "`text=` names an `md` item of the page that stands on the link. The first link to name it carries it; a missing item, another type, a card another link carries and a card the link ends on are each a warning, and the link is kept without it.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "a",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ]
+      ],
+      "body": "b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "why",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "why"
+        ],
+        [
+          "hue",
+          "teal"
+        ]
+      ],
+      "body": "## Why\n\n- one",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "hue": "teal"
+    },
+    {
+      "id": "then",
+      "type": "md",
+      "prose": false,
+      "line": 15,
+      "attrs": [
+        [
+          "id",
+          "then"
+        ]
+      ],
+      "body": "then",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "f",
+      "type": "flow",
+      "prose": false,
+      "line": 19,
+      "attrs": [
+        [
+          "id",
+          "f"
+        ]
+      ],
+      "body": "step s \"S\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "links",
+      "type": "edges",
+      "prose": false,
+      "line": 23,
+      "attrs": [
+        [
+          "id",
+          "links"
+        ]
+      ],
+      "body": "a --> b text=why\na --> b \"kept\" text=why\na --> b text=gone\na --> b text=f\na --> then text=then\na --> why text=then --> b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [
+    {
+      "id": "links-1",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "text": "why",
+      "line": 24
+    },
+    {
+      "id": "links-2",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "kept",
+      "line": 25
+    },
+    {
+      "id": "links-3",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 26
+    },
+    {
+      "id": "links-4",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 27
+    },
+    {
+      "id": "links-5",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "then"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 28
+    },
+    {
+      "id": "links-6",
+      "fence": "links",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "why"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "text": "then",
+      "line": 29
+    },
+    {
+      "id": "links-7",
+      "fence": "links",
+      "from": {
+        "item": "why"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 29
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 25,
+      "code": "WB_BAD_TEXT",
+      "severity": "warning"
+    },
+    {
+      "line": 26,
+      "code": "WB_BAD_TEXT",
+      "severity": "warning"
+    },
+    {
+      "line": 27,
+      "code": "WB_BAD_TEXT",
+      "severity": "warning"
+    },
+    {
+      "line": 28,
+      "code": "WB_BAD_TEXT",
+      "severity": "warning"
+    }
+  ]
+}

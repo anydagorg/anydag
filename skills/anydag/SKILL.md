@@ -357,6 +357,18 @@ them.
 `references/dsl/edges.md` is the whole of it. A person can also draw one with the mouse, by
 dragging from a handle on a selected item, which writes the same statement into the same fence.
 
+**When a label is too short, put a text card on the line**: an `md` item with no `x=`/`y=`, named by
+the link. It takes headings, lists and links, stands on the middle of the arrow and moves with it.
+
+    ```md {#why}
+    ## Why
+    - the CV is **anonymised** first
+    ```
+
+    ```edges {#links}
+    cv --> bucket text=why
+    ```
+
 `via="320,180"` bends a link through one point, in board coordinates, and the router stops choosing
 its route. Write one only where the line the router drew is actually wrong; a person sets these by
 dragging the handle at a picked line's middle, and a point you guessed at is one they will have to

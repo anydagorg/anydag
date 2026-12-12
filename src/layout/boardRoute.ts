@@ -109,6 +109,86 @@ const inner = (item: string, node: string) => `${item}\0${node}`;
 /** The route key for a link's loose stub: `\0` again, which no item id or node id can hold. */
 const stubKey = (link: string) => `\0loose\0${link}`;
 
+/** The bounding box of several boxes. */
+export function union(boxes: readonly Box[]): Box {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const b of boxes) {
+    x0 = Math.min(x0, b.x);
+    y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.w);
+    y1 = Math.max(y1, b.y + b.h);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
+ * `boxes` with each board-level group's union box beside them, filed under the group's own name.
+ *
+ * An item id wins a collision, because that is the order `resolveLinks` has already decided in: an
+ * item is a thing somebody named and a group name is generated, so a link that resolved to the item
+ * must not find a group's box here. A group with nothing placed — every member hidden, or on another
+ * page — contributes nothing, and `routeLinks` then drops the link for the same reason it drops one
+ * naming an item that is not on the page. A card a link carries is left out of the union: it stands
+ * where its line goes, and a line to the group would then be what decides the group's edge.
+ */
+export function withGroupBoxes<P extends Box>(
+  boxes: ReadonlyMap<string, P>,
+  groups: ReadonlyMap<string, readonly string[]> | undefined,
+  carried: ReadonlySet<string>,
+): { boxes: Map<string, Box>; names?: ReadonlySet<string> } {
+  const next = new Map<string, Box>(boxes);
+  const names = new Set<string>();
+  for (const [name, members] of groups ?? []) {
+    if (boxes.has(name)) continue;
+    const there = members.flatMap((id) => (carried.has(id) ? [] : (boxes.get(id) ?? [])));
+    if (there.length === 0) continue;
+    next.set(name, union(there));
+    names.add(name);
+  }
+  return names.size ? { boxes: next, names } : { boxes: next };
+}
+
+/**
+ * The board with every text card a link carries put on the middle of its line (#1170).
+ *
+ * `places` is where everything else is: `placeItems` leaves a carried card out, because its place is
+ * an answer of the routing and not an input to it. `sizes` is what each card measured. A card is
+ * centred on the point a bend handle is drawn at, so a line bent with `via=` carries its text through
+ * the bend.
+ *
+ * A link may end on a card another link carries, so this goes round until nothing new lands;
+ * `parseBoard` has refused the loops, so each round places at least one. A card whose line is not
+ * drawn — an end hidden, or on another page — gets no place, and is not drawn either.
+ */
+export function placeLinkTexts<P extends Box>(
+  places: ReadonlyMap<string, P>,
+  sizes: ReadonlyMap<string, { w: number; h: number }>,
+  input: Omit<LinkRouteInput, "boxes" | "groups"> & { groups?: ReadonlyMap<string, readonly string[]> },
+): Map<string, P | (Box & { pinned: true })> {
+  const out = new Map<string, P | (Box & { pinned: true })>(places);
+  let left = input.links.filter((l) => l.text !== undefined);
+  const carried = new Set(left.map((l) => l.text!));
+  while (left.length > 0) {
+    const { boxes, names } = withGroupBoxes(out, input.groups, carried);
+    const ready = left.filter((l) => (["from", "to"] as const).every((s) => l.loose === s || boxes.has(l[s].item)));
+    if (ready.length === 0) break;
+    /* Every link, not only these: two links between the same two things are spread apart, and one
+       routed alone would put its card where the line is not. */
+    const { edges, origin } = routeLinks({ ...input, boxes, groups: names });
+    for (const l of ready) {
+      const mid = edges.find((e) => e.id === l.id)?.mid;
+      if (!mid) continue;
+      const { w, h } = sizes.get(l.text!) ?? { w: 0, h: 0 };
+      out.set(l.text!, { x: origin.x + mid.x - w / 2, y: origin.y + mid.y - h / 2, w, h, pinned: true });
+    }
+    left = left.filter((l) => !ready.includes(l));
+  }
+  return out;
+}
+
 export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: LinkRouteInput): LinkRoute {
   if (links.length === 0 || boxes.size === 0) return EMPTY;
 
@@ -131,6 +211,7 @@ export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: Li
     return node !== undefined && nodeBoxes.get(item)?.[node] ? inner(item, node) : item;
   };
 
+  const texts = new Set(live.flatMap((l) => (l.text === undefined ? [] : [l.text])));
   const hosts = new Set<string>();
   for (const l of live) {
     if (l.loose !== "from" && at(l.from.item, l.from.node) !== l.from.item) hosts.add(l.from.item);
@@ -206,8 +287,9 @@ export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: Li
       surface: "paper",
       /* Transparent to the router, because a link is going inside it. Its own cards go in below.
          A board-level group is transparent for the other half of the same reason: what is inside
-         it is the members, which are items in their own right and are already in this map. */
-      isGroup: hosts.has(id) || groups?.has(id) === true,
+         it is the members, which are items in their own right and are already in this map. And a
+         card on a line is where that line put it: an obstacle, it would push its own line away. */
+      isGroup: hosts.has(id) || groups?.has(id) === true || texts.has(id),
     };
     if (!hosts.has(id)) continue;
     for (const [nodeId, nb] of Object.entries(nodeBoxes.get(id) ?? {})) {
@@ -247,8 +329,9 @@ export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: Li
     quiet: l.quiet === true,
     head: l.head,
     tail: l.tail,
-    label: l.label,
-    label2: l.label2,
+    /* The card on the line stands where a label is written. */
+    label: l.text === undefined ? l.label : undefined,
+    label2: l.text === undefined ? l.label2 : undefined,
     hue: l.hue,
     line: l.line,
   }));

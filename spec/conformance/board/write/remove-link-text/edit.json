@@ -1,0 +1,13 @@
+{
+  "about": "Removing an item takes its links, and each card one of them carried; a carried card removed by itself leaves its link, without the `text=`.",
+  "ops": [
+    {
+      "id": "a",
+      "remove": true
+    },
+    {
+      "id": "then",
+      "remove": true
+    }
+  ]
+}

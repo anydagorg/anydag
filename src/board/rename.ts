@@ -1,4 +1,4 @@
-import { edgeSpan } from "../dsl/restate";
+import { edgeSpan, retextLinks } from "../dsl/restate";
 import type { Token } from "../dsl/tokenizer";
 import { serializeAttrs } from "./attrs";
 import { eolAt } from "./eol";
@@ -33,7 +33,9 @@ const wordSpan = (t: Token): [number, number] => [t.col - 1, t.col - 1 + t.value
  * last-dot split, `arch1` inside `arch1.db`. `ids` is every item id on the board, which is what
  * lets this line tell the two apart the way `parseLinks` alone never can.
  */
-function renameRefs(line: string, from: string, to: string, ids: ReadonlySet<string>): string {
+function renameRefs(src: string, from: string, to: string, ids: ReadonlySet<string>): string {
+  /* The card a line carries is named by its whole id, never through a dot. */
+  const line = retextLinks(src, new Map([[from, to]]));
   const e = edgeSpan(line);
   if (!e) return line;
 

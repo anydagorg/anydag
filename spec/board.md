@@ -188,8 +188,8 @@ modifier  := 'quiet' | WORD '=' ( WORD | STRING )
   in the file.
 - **Modifiers.** `hue=` must be one of the ten hues, or it is `W_UNKNOWN_HUE` (warning) and
   dropped. `via="x,y"` is one point the link bends through, in board coordinates. Anything but
-  exactly one number pair is `WB_BAD_VIA` (warning) and dropped. Any other `key=value` is
-  ignored without a word.
+  exactly one number pair is `WB_BAD_VIA` (warning) and dropped. `text=` names a text card the link
+  carries (below). Any other `key=value` is ignored without a word.
 - **Errors.** A statement that does not parse is one `EB_LINK_SYNTAX` at the first token that is
   wrong (1-based line column), and it makes no links. A lexer error is `EB_LINK_SYNTAX` too.
 - **Link ids** are `<fence id>-<n>`, where n counts the links the fence's statements make, from 1.
@@ -212,6 +212,15 @@ When **one** end fails, the link is kept with `loose` naming the end that failed
 kept as written. When **both** fail, the link is dropped. A diagnostic with the same line and message
 is reported once. Cases: `edges`, `edges-errors`, `edges-nodes`, `edges-pages`.
 
+**A text on a link.** `text=<id>` names an `md` item on the fence's own page that the link carries:
+the item is drawn centred on the middle of the link's line, or on its `via=` point, over the line and
+in place of its labels. Its `x=` and `y=` are not read, and it takes no place in the flow. Without a
+`w=` it is as wide as its content, up to a width the reader chooses. Where a bus or a chain's hop
+makes several links, the first of them carries it. `text=` is `WB_BAD_TEXT` (warning) and dropped, the
+link kept, when no item on the page has that id, when the item is not an `md`, when an earlier link
+already carries it, and when the link ends on it, directly or through another link's carried card. A
+link that is not drawn does not draw its text. Case: `edges-text`.
+
 ### Diagnostics
 
 | Code | Severity | Line | Column |
@@ -224,7 +233,7 @@ is reported once. Cases: `edges`, `edges-errors`, `edges-nodes`, `edges-pages`.
 | `WB_BAD_HUE` `WB_BAD_AS` `WB_OPEN_FENCE` | warning | the opener | — |
 | `EB_UNKNOWN_PAGE` | error | the opener | — |
 | `EB_LINK_SYNTAX` | error | the statement's line | 1-based |
-| `W_UNKNOWN_HUE` `WB_BAD_VIA` | warning | the statement's line | 1-based |
+| `W_UNKNOWN_HUE` `WB_BAD_VIA` `WB_BAD_TEXT` | warning | the statement's line | 1-based |
 | `EB_LINK_UNKNOWN_ITEM` `EB_LINK_UNKNOWN_NODE` | error | the arrow's line | — |
 
 The errors inside a diagram's own body belong to its grammar ([`docs/dsl/`](../docs/dsl/common.md))
@@ -295,7 +304,9 @@ or a node in one, loses that end. An end means the removed item when the whole w
 when the part before the last dot is (unless the whole word is still another item's id). A bus
 (`a & b --> c`) loses one source. A chain through the item is split, never joined into a link
 nobody drew. A statement left with nothing is removed. Links that already named nothing are left
-alone. Case: `remove`.
+alone. Case: `remove`. **The card a removed link carried** (`text=`) is removed with it, and the links
+that named that card in turn. A carried card that is itself removed leaves its link, without the
+`text=`. Case: `remove-link-text`.
 
 **Frontmatter ops** merge their keys into the YAML (`null` removes a key) and change **only the
 lines of the keys they set** (#648). A top-level key's lines are its line at column 0 and the lines

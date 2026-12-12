@@ -11,6 +11,7 @@ import {
   Plus,
   StickyNote,
   Trash2,
+  Type,
   Ungroup,
   type LucideIcon,
 } from "lucide-react";
@@ -49,6 +50,7 @@ import {
   setEdgeHue,
   setEdgeLabel,
   setEdgeLabel2,
+  setLinkVia,
   setExtent,
   setFlag,
   setGroupDir,
@@ -152,6 +154,8 @@ export interface Subject {
   seg: number;
   /** `edges`-fence links are the same grammar one layer out, and say so in the header. */
   link?: boolean;
+  /** The link carries a text card (`text=`), which stands where its labels would be. */
+  text?: boolean;
 }
 
 /** Lucide at one size and weight, stated once. */
@@ -274,11 +278,160 @@ export function Props({
         onOut={() => editor.pickNode(item.id, null)}
         onRepick={(id, what) => (what === "edge" ? editor.pickEdge(item.id, id) : editor.pickNode(item.id, id))}
         linkEnds={linkEnds}
+        linkText={subject.text}
+        onWriteLink={subject.link ? () => editor.ctl.writeLink(subject.id) : undefined}
         onDeleteLink={subject.link ? () => editor.removeLink(subject.id) : undefined}
       />
     );
   }
   return showItem ? <ItemProps item={item} editor={editor} pages={pages} body={body} retired={retired} onBody={onBody} /> : null;
+}
+
+/** One of an edge's two strings, written when the field is left or on Enter, and off with nothing in it. */
+function EdgeText({
+  attr,
+  name,
+  value,
+  at,
+  onSet,
+  ...rest
+}: {
+  attr: Record<`data-dag-prop-${string}`, string>;
+  name: string;
+  placeholder: string;
+  title?: string;
+  disabled?: boolean;
+  value: string;
+  /** Which string of which edge this is: the field starts over on another one, or when the file says otherwise. */
+  at: string;
+  onSet(to: string | null): void;
+}) {
+  return (
+    <div className="dag-props__row">
+      <input
+        className="dag-input dag-props__label"
+        {...attr}
+        {...rest}
+        aria-label={name}
+        defaultValue={value}
+        key={`${at}:${value}`}
+        onBlur={(e) => e.target.value.trim() !== value && onSet(e.target.value.trim() || null)}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </div>
+  );
+}
+
+/**
+ * What an edge says: its two strings, or for a board link with a text card (`text=`, #1170), which
+ * stands where they would be, the way into that card.
+ */
+function EdgeWords({
+  at,
+  src,
+  seg,
+  link,
+  text,
+  onSet,
+  onWrite,
+}: {
+  /** The edge, as a key. */
+  at: string;
+  src: string;
+  seg: number;
+  link: boolean;
+  text: boolean;
+  onSet(line: string): void;
+  onWrite?(): void;
+}) {
+  const [label = "", label2 = ""] = (edgeSpan(src)?.tails[seg + 1]?.strings ?? []).map((t) => t.value);
+  return (
+    <>
+      {text ? null : (
+        <>
+          <EdgeText
+            attr={{ "data-dag-prop-label": "" }}
+            name="Label"
+            placeholder="label"
+            value={label}
+            at={`label:${at}`}
+            onSet={(to) => onSet(setEdgeLabel(src, to, seg))}
+          />
+          {/* The second string — C4's technology chip, drawn under the label. Positional behind the
+              label, and drawn only with one, so it waits for one rather than writing a string nothing
+              would show. */}
+          <EdgeText
+            attr={{ "data-dag-prop-label2": "" }}
+            name={link ? "Second label" : "Technology"}
+            placeholder={link ? "second label" : "technology"}
+            title={label ? "Drawn under the label" : `Give the ${link ? "link" : "edge"} a label first`}
+            disabled={!label}
+            value={label2}
+            at={`label2:${at}`}
+            onSet={(to) => onSet(setEdgeLabel2(src, to, seg))}
+          />
+        </>
+      )}
+      {onWrite ? (
+        <div className="dag-props__row">
+          <button
+            type="button"
+            className="dag-props__add"
+            data-dag-prop-write=""
+            title="A text card on the middle of the line: headings, lists, links (double-click the line)"
+            onClick={onWrite}
+          >
+            <Type {...ICON} aria-hidden="true" /> {text ? "Edit the text" : "Write on it"}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** What can be done to a whole board link: turned round, straightened, deleted. */
+function LinkActions({ src, onSet, onDelete }: { src: string; onSet(line: string): void; onDelete?(): void }) {
+  const reversed = reverseEdge(src);
+  const straight = setLinkVia(src, null);
+  return (
+    <div className="dag-props__row">
+      {/* Only a statement with one arrow turns round: a hop of a chain would have to be split
+          off first, and the writer leaves the line alone, which is what hides the button. */}
+      {reversed !== src ? (
+        <button
+          type="button"
+          className="dag-props__add"
+          data-dag-prop-reverse=""
+          title="Swap the two ends: the link points the other way"
+          onClick={() => onSet(reversed)}
+        >
+          <ArrowLeftRight {...ICON} aria-hidden="true" /> Reverse
+        </button>
+      ) : null}
+      {straight !== src ? (
+        <button
+          type="button"
+          className="dag-props__add"
+          data-dag-prop-straighten=""
+          title="Take the bend out: the line finds its own way again"
+          onClick={() => onSet(straight)}
+        >
+          <Minus {...ICON} aria-hidden="true" /> Straighten
+        </button>
+      ) : null}
+      {onDelete ? (
+        <button
+          type="button"
+          className="dag-props__add"
+          data-dag-prop-delete=""
+          title="Delete this link (Delete)"
+          onClick={onDelete}
+        >
+          <Trash2 {...ICON} aria-hidden="true" /> Delete
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ the thing inside a diagram */
@@ -798,6 +951,8 @@ function PickProps({
   onOut,
   onRepick,
   linkEnds,
+  linkText = false,
+  onWriteLink,
   onDeleteLink,
 }: {
   type: string;
@@ -806,6 +961,10 @@ function PickProps({
   subject: Subject;
   /** What a board link's ends may name — the items on its page and their cards. Only for a link. */
   linkEnds?: EndChoices;
+  /** Whether the picked board link carries a text card. */
+  linkText?: boolean;
+  /** Open that card where it stands, making one first. Only for a link. */
+  onWriteLink?(): void;
   /** Take the picked board link out of its fence. Only for a link. */
   onDeleteLink?(): void;
   /** The word the picked thing could be wrapped in, or `null` where it cannot be — see `wrapPlan`. */
@@ -878,8 +1037,6 @@ function PickProps({
   if (what === "edge") {
     const span = edgeSpan(src);
     const arrow = span?.arrows[seg]?.value ?? "";
-    const label = span?.tails[seg + 1]?.strings[0]?.value ?? "";
-    const label2 = span?.tails[seg + 1]?.strings[1]?.value ?? "";
     const quiet = /(?:^|\s)quiet(?:\s|$)/.test(src.replace(/"[^"]*"/g, '""'));
     /* The tokenizer's own table, plus whatever is written here in case it is not in it — the ER
        cardinalities are matched structurally rather than enumerated, and offering a menu that
@@ -898,40 +1055,19 @@ function PickProps({
             ["Rows", all.rows],
           ] as const;
         })();
-    const reversed = reverseEdge(src);
 
     return (
       <div className="dag-props" data-dag-props={id}>
         <Head what={link ? "link" : "edge"} id={id} line={line} onOut={onOut} />
-        <div className="dag-props__row">
-          <input
-            className="dag-input dag-props__label"
-            data-dag-prop-label=""
-            aria-label="Label"
-            placeholder="label"
-            defaultValue={label}
-            key={`label:${id}:${line}:${seg}:${label}`}
-            onBlur={(e) => e.target.value.trim() !== label && write(setEdgeLabel(src, e.target.value.trim() || null, seg))}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-        </div>
-        {/* The second string — C4's technology chip, drawn under the label. Positional behind the
-            label, and drawn only with one, so it waits for one rather than writing a string nothing
-            would show. */}
-        <div className="dag-props__row">
-          <input
-            className="dag-input dag-props__label"
-            data-dag-prop-label2=""
-            aria-label={link ? "Second label" : "Technology"}
-            placeholder={link ? "second label" : "technology"}
-            title={label ? "Drawn under the label" : `Give the ${link ? "link" : "edge"} a label first`}
-            disabled={!label}
-            defaultValue={label2}
-            key={`label2:${id}:${line}:${seg}:${label2}`}
-            onBlur={(e) => e.target.value.trim() !== label2 && write(setEdgeLabel2(src, e.target.value.trim() || null, seg))}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-        </div>
+        <EdgeWords
+          at={`${id}:${line}:${seg}`}
+          src={src}
+          seg={seg}
+          link={link}
+          text={linkText}
+          onSet={write}
+          onWrite={onWriteLink}
+        />
         <div className="dag-props__row">
           {/* A board link's line is said in words: the arrow spellings are the file's, and a person
               never reads the file. Anything else already written — a `--|>` an agent chose — is
@@ -982,34 +1118,7 @@ function PickProps({
         {/* F3 promoted `hue=` in `parseEdge`, so this recolours the line rather than claiming to.
             `finalize()` still derives one from the source where the author wrote none. */}
         <Hues hue={hue} onSet={(h) => write(setEdgeHue(src, h))} />
-        {link ? (
-          <div className="dag-props__row">
-            {/* Only a statement with one arrow turns round: a hop of a chain would have to be split
-                off first, and the writer leaves the line alone, which is what hides the button. */}
-            {reversed !== src ? (
-              <button
-                type="button"
-                className="dag-props__add"
-                data-dag-prop-reverse=""
-                title="Swap the two ends: the link points the other way"
-                onClick={() => write(reversed)}
-              >
-                <ArrowLeftRight {...ICON} aria-hidden="true" /> Reverse
-              </button>
-            ) : null}
-            {onDeleteLink ? (
-              <button
-                type="button"
-                className="dag-props__add"
-                data-dag-prop-delete=""
-                title="Delete this link (Delete)"
-                onClick={onDeleteLink}
-              >
-                <Trash2 {...ICON} aria-hidden="true" /> Delete
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+        {link ? <LinkActions src={src} onSet={write} onDelete={onDeleteLink} /> : null}
       </div>
     );
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BoardLink } from "@/board/types";
-import { routeLinks } from "@/layout/boardRoute";
+import { placeLinkTexts, routeLinks } from "@/layout/boardRoute";
 import { flatten, meetsRect } from "@/quality/geometry";
 import type { Box } from "@/layout/types";
 import type { Theme } from "@/theme/contract";
@@ -360,5 +360,60 @@ describe("a bent link", () => {
     expect(bent().edges[0]!.d).toBe(
       routeLinks({ links: [link("a", "b")], boxes: scene, nodeBoxes: new Map(), metric: T.metric }).edges[0]!.d,
     );
+  });
+});
+
+describe("placeLinkTexts", () => {
+  const A: Box = { x: 0, y: 0, w: 200, h: 80 };
+  const B: Box = { x: 600, y: 0, w: 200, h: 80 };
+  const place = (links: BoardLink[], at: Record<string, Box>, groups?: ReadonlyMap<string, readonly string[]>) =>
+    placeLinkTexts(
+      boxes(at),
+      new Map([
+        ["why", { w: 100, h: 40 }],
+        ["then", { w: 60, h: 20 }],
+      ]),
+      {
+        links,
+        nodeBoxes: new Map(),
+        groups,
+        metric: T.metric,
+      },
+    );
+  const centre = (b: Box | undefined) => b && { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+
+  it("centres the card on the middle of its line, and on the bend where there is one", () => {
+    expect(centre(place([link("a", "b", { text: "why" })], { a: A, b: B }).get("why"))).toEqual({ x: 400, y: 40 });
+    const bent = place([link("a", "b", { text: "why", via: { x: 380, y: 300 } })], { a: A, b: B });
+    expect(centre(bent.get("why"))).toEqual({ x: 380, y: 300 });
+  });
+
+  it("places a card whose line ends on another line's card", () => {
+    const out = place([link("a", "why", { text: "then" }), link("a", "b", { text: "why" })], { a: A, b: B });
+    expect(out.has("why")).toBe(true);
+    expect(out.has("then")).toBe(true);
+  });
+
+  it("gives no place to the card of a line that is not drawn", () => {
+    expect([...place([link("a", "gone", { text: "why" })], { a: A, b: B }).keys()]).toEqual(["a", "b"]);
+  });
+
+  it("places the card of a line to a group, the group's box left out of the answer", () => {
+    const to = { ...link("a", "g", { text: "why" }), to: { item: "g", group: true as const } };
+    const out = place([to], { a: A, b: B }, new Map([["g", ["b", "why"]]]));
+    expect([...out.keys()]).toEqual(["a", "b", "why"]);
+    expect(centre(out.get("why"))).toEqual({ x: 400, y: 40 });
+  });
+
+  it("draws no label where the card stands, and does not bow the line around it", () => {
+    const route = routeLinks({
+      links: [link("a", "b", { label: "why", text: "why" })],
+      boxes: boxes({ a: A, b: B, why: { x: 350, y: 20, w: 100, h: 40 } }),
+      nodeBoxes: new Map(),
+      metric: T.metric,
+    });
+    const { label, mid } = route.edges[0]!;
+    expect(label).toBeUndefined();
+    expect(mid!.y + route.origin.y).toBe(40);
   });
 });

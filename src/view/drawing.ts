@@ -8,11 +8,14 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { BoardItem } from "@/board/types";
+import { linkTexts, type Placement } from "@/board/flow";
+import type { Board, BoardItem } from "@/board/types";
 import { isDiagramType } from "@/board/types";
 import { hasGraph } from "@/dsl/parse";
+import { placeLinkTexts } from "@/layout/boardRoute";
 import type { InnerBox } from "@/layout/types";
 import { drawnSettled } from "@/render/settled";
+import type { ThemeMetric } from "@/theme/contract";
 
 export type Sizes = Map<string, { w: number; h: number }>;
 export type NodeBoxes = Map<string, Record<string, InnerBox>>;
@@ -82,6 +85,35 @@ export function useGroups(items: BoardItem[]) {
     return out;
   }, [items]);
 }
+
+/**
+ * Puts the text cards the board's links carry on their lines (`text=`, #1170), over wherever
+ * everything else is. A function rather than places, because the canvas has a gesture in progress to
+ * lay over the flow's answer first (`useEditor`), and a card goes where its line then is.
+ */
+export function useLinkTexts(
+  board: Board | null,
+  sizes: Sizes,
+  nodeBoxes: NodeBoxes,
+  solo: ReadonlyMap<string, string>,
+  groups: ReadonlyMap<string, readonly string[]>,
+  metric: ThemeMetric,
+) {
+  return useCallback(
+    (places: Map<string, Placement>): Map<string, Placement> => {
+      if (!board || linkTexts(board).size === 0) return places;
+      return placeLinkTexts(places, sizes, { links: board.links, nodeBoxes, solo, groups, metric });
+    },
+    [board, sizes, nodeBoxes, solo, groups, metric],
+  );
+}
+
+/**
+ * Whether everything that will be drawn has reported its size. A card with no place is the text of a
+ * line that is not drawn, so it never will.
+ */
+export const allMeasured = (items: readonly BoardItem[], places: ReadonlyMap<string, unknown>, sizes: Sizes): boolean =>
+  items.every((it) => sizes.has(it.id) || !places.has(it.id));
 
 /**
  * `data-dag-ready` means *finished*, and the bar is higher than it looks.

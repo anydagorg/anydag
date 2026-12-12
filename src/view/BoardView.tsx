@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode, type Ref } from "react";
 
-import { contentBounds, placeItems } from "@/board/flow";
-import { isLinkType, type Board } from "@/board/types";
+import { contentBounds, linkTexts, placeItems, type Placement } from "@/board/flow";
+import { isLinkType, type Board, type BoardItem } from "@/board/types";
 import { Viewport, type ViewportHandle } from "@/canvas/Viewport";
 import { BoardEdges } from "@/render/BoardEdges";
 import { Item } from "@/render/Item";
 import type { Theme } from "@/theme/contract";
 
-import { useGroups, useMeasures, usePublishReady, useSolo } from "./drawing";
+import { allMeasured, useGroups, useLinkTexts, useMeasures, usePublishReady, useSolo } from "./drawing";
 
 /**
  * A board, drawn and nothing else.
@@ -56,9 +56,6 @@ export function BoardView({
 }) {
   const shown = page && board.pages.some((p) => p.id === page) ? page : (board.pages[0]?.id ?? "page-1");
   const { sizes, nodeBoxes, onMeasure } = useMeasures();
-  const places = useMemo(() => placeItems(board, shown, sizes), [board, shown, sizes]);
-  const bounds = useMemo(() => contentBounds(places), [places]);
-
   /* What is on the paper — which is not everything in the file: an `edges` fence draws nothing, and
      an item that never draws never reports a size, so leaving it in would mean never being ready. */
   const items = useMemo(
@@ -68,7 +65,12 @@ export function BoardView({
   const solo = useSolo(items, nodeBoxes);
   const groups = useGroups(items);
 
-  const ready = items.every((it) => sizes.has(it.id));
+  const texts = useMemo(() => linkTexts(board), [board]);
+  const onLines = useLinkTexts(board, sizes, nodeBoxes, solo, groups, theme.metric);
+  const places = useMemo(() => onLines(placeItems(board, shown, sizes)), [onLines, board, shown, sizes]);
+  const bounds = useMemo(() => contentBounds(places), [places]);
+
+  const ready = allMeasured(items, places, sizes);
   usePublishReady(publish, ready, sizes, bounds);
   const told = useRef(onReady);
   told.current = onReady;
@@ -76,25 +78,25 @@ export function BoardView({
 
   const fallback = useRef<ViewportHandle>(null);
 
+  const draw = (it: BoardItem | undefined, place: Placement | undefined, onLine = false) =>
+    it && place ? (
+      <Item
+        key={it.id}
+        item={it}
+        place={place}
+        boardName={board.name}
+        theme={theme}
+        onMeasure={onMeasure}
+        selected={false}
+        solo={false}
+        picked={false}
+        onLine={onLine}
+      />
+    ) : null;
+
   return (
     <Viewport content={bounds} handleRef={handleRef ?? fallback} tool="hand" onZoom={onZoom} scrollThrough={scrollThrough}>
-      {items.map((it) => {
-        const place = places.get(it.id);
-        if (!place) return null;
-        return (
-          <Item
-            key={it.id}
-            item={it}
-            place={place}
-            boardName={board.name}
-            theme={theme}
-            onMeasure={onMeasure}
-            selected={false}
-            solo={false}
-            picked={false}
-          />
-        );
-      })}
+      {items.map((it) => (texts.has(it.id) ? null : draw(it, places.get(it.id))))}
       {board.links.length > 0 ? (
         <BoardEdges
           links={board.links}
@@ -104,6 +106,13 @@ export function BoardView({
           groups={groups}
           theme={theme}
           picked={null}
+          drawText={(id, at) =>
+            draw(
+              items.find((it) => it.id === id),
+              { ...at, pinned: true },
+              true,
+            )
+          }
         />
       ) : null}
       {children}

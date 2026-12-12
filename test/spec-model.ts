@@ -135,6 +135,7 @@ const boardLink = (l: BoardLink): Obj =>
     hue: l.hue,
     quiet: l.quiet,
     via: l.via,
+    text: l.text,
     loose: l.loose,
     line: l.line,
   });
