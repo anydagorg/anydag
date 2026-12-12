@@ -209,3 +209,21 @@ export function AboutPopover({ card, children }: { card: string; children: React
     </HeaderPopover>
   );
 }
+
+/**
+ * A task's **Properties** in its page's corner (#1167): there only once the sheet under the title has
+ * scrolled out of sight, so a long task's status, dates and project are one press away wherever the
+ * reading is. The card holds every property line, nothing folded.
+ */
+export function PropertiesPopover({ card, children }: { card: string; children: ReactNode }) {
+  return (
+    <HeaderPopover
+      label="Properties"
+      icon={SlidersHorizontal}
+      card={card}
+      hook={{ button: "data-dag-tasksheet-corner", card: "data-dag-tasksheet-card" }}
+    >
+      {children}
+    </HeaderPopover>
+  );
+}

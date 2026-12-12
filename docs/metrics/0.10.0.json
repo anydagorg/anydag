@@ -1,0 +1,902 @@
+{
+  "version": "0.10.0",
+  "tag": "v0.10.0",
+  "date": "2026-12-09T16:10:56.000Z",
+  "previous": "0.9.0",
+  "previous_date": "2026-11-18T18:06:59.000Z",
+  "window": {
+    "from": "2026-11-18T18:06:59.000Z",
+    "to": "2026-12-09T16:10:56.000Z"
+  },
+  "rolling": {
+    "from": "2026-12-02T16:10:56.000Z",
+    "to": "2026-12-09T16:10:56.000Z"
+  },
+  "metrics": {
+    "release-frequency": {
+      "value": {
+        "stable": 1,
+        "nightly": 8,
+        "weeks": 2.988487103174603,
+        "stable_per_week": 0.3346174721442573,
+        "nightly_per_week": 2.6769397771540584
+      },
+      "rolling": {
+        "stable": 1,
+        "nightly": 8,
+        "weeks": 1,
+        "stable_per_week": 1,
+        "nightly_per_week": 8
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "lead-time-for-changes": {
+      "value": {
+        "median_hours": 71.6,
+        "p90_hours": 124.1,
+        "n": 241,
+        "nightly_median_hours": 15,
+        "nightly_p90_hours": 59.5,
+        "nightly_n": 237,
+        "unreleased": 0
+      },
+      "rolling": {
+        "median_hours": 71.1,
+        "p90_hours": 112.5,
+        "n": 231,
+        "nightly_median_hours": 13.7,
+        "nightly_p90_hours": 47.9,
+        "nightly_n": 227,
+        "unreleased": 0
+      },
+      "reason": "no pull request merged in the window reached a stable tag at or before this release",
+      "rollingReason": null
+    },
+    "pr-cycle-time": {
+      "value": {
+        "median_hours": 0.9,
+        "p90_hours": 6.2,
+        "n": 241,
+        "median_lines": 285
+      },
+      "rolling": {
+        "median_hours": 0.8,
+        "p90_hours": 5.3,
+        "n": 231,
+        "median_lines": 296
+      },
+      "reason": "no pull request merged in the window",
+      "rollingReason": null
+    },
+    "merge-queue-wait": {
+      "value": {
+        "median_minutes": 8.4,
+        "p90_minutes": 44.7,
+        "n": 238,
+        "ejected": 52,
+        "reasons": {
+          "`CI passed` failed": 5,
+          "Stacked on #691, which the queue took out because the macOS core job never got a runner (GitHub capacity); this branch still carries #691's commits. Requeued after #691, in stack order.": 1,
+          "The queue's merge of develop conflicts: the branch carries #691's original commits and a merge of develop, while develop has #691 as a squash. Its author rebases its own commit onto develop and requeues it.": 1,
+          "Conflicts with develop in src/ui/BoardBrowser.tsx after #750 landed: this branch moved the tag list into a TagOptions component, while #750 restyled the inline list (dag-voice-label / dag-voice-fact classes, underline match). The resolution keeps TagOptions and carries #750's markup into it. Tier is agent: deep, so it goes back to the author; re-queue when the merge is pushed and green.": 1,
+          "Conflicts with develop on one screenshot, e2e/settings.spec.ts-snapshots/settings-paper-linux.png, which #684 (Paper's accent) and this PR both redrew. Tier is agent: deep, so it goes back to the author: merge origin/develop in, redraw that baseline in the Docker image on the merged code, push, and it is re-queued when green.": 1,
+          "Conflicts with #769 (#736, an event repeats), which merged at 03:06: the event reader (src/note/event.ts), src/board/useBoard.ts, the spec, parity, the MCP tools and the schema. src/board/ is a write-path trap, so this goes back to its thread to merge develop and wire reminders to each occurrence.": 1,
+          "Two screenshot baselines conflict with #771 (a one-page table now draws no page foot): e2e/surfaces.spec.ts-snapshots/table-paper{,-dark}-linux.png. They need regenerating in the Playwright Docker image on the merged tree, so the branch goes back to its author to merge develop.": 1,
+          "Conflicts with #773 (every place on the page header) and #774 (Home): src/ui/Tasks.tsx, scripts/check-design.mjs, docs/architecture/tasks-projects-calendar.md and 13 surfaces baselines. Tasks.tsx needs both the new page header and the new task row, and the baselines need regenerating in Docker, so it goes back to its author.": 1,
+          "its checks passed but GitHub would not merge it — an unresolved review thread or a requested change holds it": 1,
+          "Conflicts with develop after #790 (Inbox) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/tabs/model.ts, test/doctabs.test.ts, e2e/sidebar.spec.ts, docs/architecture/tasks-projects-calendar.md and the surfaces baselines. Both PRs change the sidebar's Tasks rows (Inbox row vs Tasks opening like a folder), so the builder must merge develop and keep both.": 1,
+          "Conflicts with develop after #797 (colour) landed, in the e2e/surfaces.spec.ts-snapshots baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #797 (colour) landed, in screenshot baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #798 (Tasks opens in the sidebar) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx, src/ui/tabs/model.ts, src/styles/chrome/03-sidebar.css, test/doctabs.test.ts, plus the surfaces baselines. Merge develop in keeping both the sidebar Tasks entry and Projects, then regenerate baselines in Docker.": 1,
+          "Conflicts with develop after #804 (colour on the task screens) landed: the home/tasks/this-week surfaces baselines and the scripts/check-design.mjs ok line. Merge develop in, keep both ok-line clauses, regenerate those baselines in Docker.": 1,
+          "Conflicts with develop after #802 (a task beside the list) landed: scripts/check-design.mjs, src/App.tsx, src/ui/Inbox.tsx, src/ui/NoteView.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in keeping #802's task-beside-the-list split and the Projects pages.": 1,
+          "Taken out before merging: the branch's commits carry a wrong author email (32980727+mouhcineToumi@users.noreply.github.com, a typo in the brief; the right one is 32980678+). The builder is rewriting the authors; it goes back in the queue after.": 1,
+          "Conflicts with develop after #798 (Tasks in the sidebar) landed: src/App.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in, keep both #798's sidebar entry and this PR's task-beside-the-list panel, re-run checks (and regenerate any affected baselines in Docker).": 1,
+          "Conflicts with develop (agent: deep, so handed back to the author): DESIGN.md (both add sections; Motion count), scripts/check-design.mjs (both add a check block and ok-line clause), scripts/check-literals.mjs (motion periods list/count), and e2e/task-beside.spec.ts-snapshots/task-beside-1440-linux.png (regenerate in Docker). Merge develop into the branch with a merge commit, keep both sides, regenerate the baseline, and label it queue again when green.": 1,
+          "Conflicts with develop again after #806 (kept views) and #808 (task keys and drags) landed: DESIGN.md, docs/PARITY.md (regenerate with npm run parity), docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs (ok line + check blocks), spec/open-questions.md (changelog rows: keep both). Agent: deep, so handed back to the author: merge develop in with a merge commit, keep both sides, and label it queue again when green.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) and #807 landed: DESIGN.md, docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs, src/ui/Calendar.tsx, src/ui/CalendarHours.tsx, src/ui/FindRun.tsx. Merge develop in keeping #811's keys (N stays this PR's) and your event row.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags): the check-design ok line (keep all of develop's clauses plus yours), and a real clash: #811's .dag-cal-hrs__ghost (src/styles/chrome/25-calendar-moves.css) uses the accent, which your calendar-colour rule refuses. Decide whether the ghost is a drop target (then name it as one in the rule and DESIGN.md) or give it a role from your table.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: scripts/check-design.mjs, src/styles/chrome/11-notes.css, src/styles/chrome/14-calendar.css. Merge develop in; #809's event row being typed takes the accent ring from your table, so check check-design holds on it.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) landed: scripts/check-design.mjs, src/board/useBoard.ts, src/calendar/hours.ts, src/ui/Calendar.tsx, CalendarFrame.tsx, CalendarHours.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #811's keys and drags and your card and event page.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: docs/architecture/tasks-projects-calendar.md, e2e/calendar.spec.ts, scripts/check-design.mjs, src/ui/Calendar.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #809's event row and your card (#809 puts the new event in hand so Enter opens your card).": 1,
+          "`e2e` failed": 2,
+          "removed from GitHub's merge queue": 22
+        }
+      },
+      "rolling": {
+        "median_minutes": 8.1,
+        "p90_minutes": 44.7,
+        "n": 228,
+        "ejected": 52,
+        "reasons": {
+          "`CI passed` failed": 5,
+          "Stacked on #691, which the queue took out because the macOS core job never got a runner (GitHub capacity); this branch still carries #691's commits. Requeued after #691, in stack order.": 1,
+          "The queue's merge of develop conflicts: the branch carries #691's original commits and a merge of develop, while develop has #691 as a squash. Its author rebases its own commit onto develop and requeues it.": 1,
+          "Conflicts with develop in src/ui/BoardBrowser.tsx after #750 landed: this branch moved the tag list into a TagOptions component, while #750 restyled the inline list (dag-voice-label / dag-voice-fact classes, underline match). The resolution keeps TagOptions and carries #750's markup into it. Tier is agent: deep, so it goes back to the author; re-queue when the merge is pushed and green.": 1,
+          "Conflicts with develop on one screenshot, e2e/settings.spec.ts-snapshots/settings-paper-linux.png, which #684 (Paper's accent) and this PR both redrew. Tier is agent: deep, so it goes back to the author: merge origin/develop in, redraw that baseline in the Docker image on the merged code, push, and it is re-queued when green.": 1,
+          "Conflicts with #769 (#736, an event repeats), which merged at 03:06: the event reader (src/note/event.ts), src/board/useBoard.ts, the spec, parity, the MCP tools and the schema. src/board/ is a write-path trap, so this goes back to its thread to merge develop and wire reminders to each occurrence.": 1,
+          "Two screenshot baselines conflict with #771 (a one-page table now draws no page foot): e2e/surfaces.spec.ts-snapshots/table-paper{,-dark}-linux.png. They need regenerating in the Playwright Docker image on the merged tree, so the branch goes back to its author to merge develop.": 1,
+          "Conflicts with #773 (every place on the page header) and #774 (Home): src/ui/Tasks.tsx, scripts/check-design.mjs, docs/architecture/tasks-projects-calendar.md and 13 surfaces baselines. Tasks.tsx needs both the new page header and the new task row, and the baselines need regenerating in Docker, so it goes back to its author.": 1,
+          "its checks passed but GitHub would not merge it — an unresolved review thread or a requested change holds it": 1,
+          "Conflicts with develop after #790 (Inbox) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/tabs/model.ts, test/doctabs.test.ts, e2e/sidebar.spec.ts, docs/architecture/tasks-projects-calendar.md and the surfaces baselines. Both PRs change the sidebar's Tasks rows (Inbox row vs Tasks opening like a folder), so the builder must merge develop and keep both.": 1,
+          "Conflicts with develop after #797 (colour) landed, in the e2e/surfaces.spec.ts-snapshots baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #797 (colour) landed, in screenshot baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #798 (Tasks opens in the sidebar) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx, src/ui/tabs/model.ts, src/styles/chrome/03-sidebar.css, test/doctabs.test.ts, plus the surfaces baselines. Merge develop in keeping both the sidebar Tasks entry and Projects, then regenerate baselines in Docker.": 1,
+          "Conflicts with develop after #804 (colour on the task screens) landed: the home/tasks/this-week surfaces baselines and the scripts/check-design.mjs ok line. Merge develop in, keep both ok-line clauses, regenerate those baselines in Docker.": 1,
+          "Conflicts with develop after #802 (a task beside the list) landed: scripts/check-design.mjs, src/App.tsx, src/ui/Inbox.tsx, src/ui/NoteView.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in keeping #802's task-beside-the-list split and the Projects pages.": 1,
+          "Taken out before merging: the branch's commits carry a wrong author email (32980727+mouhcineToumi@users.noreply.github.com, a typo in the brief; the right one is 32980678+). The builder is rewriting the authors; it goes back in the queue after.": 1,
+          "Conflicts with develop after #798 (Tasks in the sidebar) landed: src/App.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in, keep both #798's sidebar entry and this PR's task-beside-the-list panel, re-run checks (and regenerate any affected baselines in Docker).": 1,
+          "Conflicts with develop (agent: deep, so handed back to the author): DESIGN.md (both add sections; Motion count), scripts/check-design.mjs (both add a check block and ok-line clause), scripts/check-literals.mjs (motion periods list/count), and e2e/task-beside.spec.ts-snapshots/task-beside-1440-linux.png (regenerate in Docker). Merge develop into the branch with a merge commit, keep both sides, regenerate the baseline, and label it queue again when green.": 1,
+          "Conflicts with develop again after #806 (kept views) and #808 (task keys and drags) landed: DESIGN.md, docs/PARITY.md (regenerate with npm run parity), docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs (ok line + check blocks), spec/open-questions.md (changelog rows: keep both). Agent: deep, so handed back to the author: merge develop in with a merge commit, keep both sides, and label it queue again when green.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) and #807 landed: DESIGN.md, docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs, src/ui/Calendar.tsx, src/ui/CalendarHours.tsx, src/ui/FindRun.tsx. Merge develop in keeping #811's keys (N stays this PR's) and your event row.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags): the check-design ok line (keep all of develop's clauses plus yours), and a real clash: #811's .dag-cal-hrs__ghost (src/styles/chrome/25-calendar-moves.css) uses the accent, which your calendar-colour rule refuses. Decide whether the ghost is a drop target (then name it as one in the rule and DESIGN.md) or give it a role from your table.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: scripts/check-design.mjs, src/styles/chrome/11-notes.css, src/styles/chrome/14-calendar.css. Merge develop in; #809's event row being typed takes the accent ring from your table, so check check-design holds on it.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) landed: scripts/check-design.mjs, src/board/useBoard.ts, src/calendar/hours.ts, src/ui/Calendar.tsx, CalendarFrame.tsx, CalendarHours.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #811's keys and drags and your card and event page.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: docs/architecture/tasks-projects-calendar.md, e2e/calendar.spec.ts, scripts/check-design.mjs, src/ui/Calendar.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #809's event row and your card (#809 puts the new event in hand so Enter opens your card).": 1,
+          "`e2e` failed": 2,
+          "removed from GitHub's merge queue": 22
+        }
+      },
+      "reason": "no pull request joined the merge queue in the window",
+      "rollingReason": null
+    },
+    "change-failure-rate": {
+      "value": {
+        "rate": 0,
+        "failed": [],
+        "decided": 9,
+        "pending": "0.10.0"
+      },
+      "rolling": {
+        "rate": 0,
+        "failed": [],
+        "decided": 1,
+        "pending": "0.10.0"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "time-to-restore": {
+      "value": {
+        "median_days": 22.4,
+        "p90_days": 22.4,
+        "n": 5
+      },
+      "rolling": {
+        "median_days": 22.4,
+        "p90_days": 22.4,
+        "n": 5
+      },
+      "reason": "no `escaped` bug closed in the window has a fix in a stable release",
+      "rollingReason": null
+    },
+    "escaped-defect-rate": {
+      "value": {
+        "rate": 0.060240963855421686,
+        "escaped": 10,
+        "closed": 166
+      },
+      "rolling": {
+        "rate": 0.06329113924050633,
+        "escaped": 10,
+        "closed": 158
+      },
+      "reason": "no bug was closed in the window",
+      "rollingReason": null
+    },
+    "regression-rate": {
+      "value": {
+        "rate": 0,
+        "regressions": 0,
+        "closed": 166
+      },
+      "rolling": {
+        "rate": 0,
+        "regressions": 0,
+        "closed": 158
+      },
+      "reason": "no bug was closed in the window",
+      "rollingReason": null
+    },
+    "ci-first-pass-rate": {
+      "value": {
+        "rate": 0.8129032258064516,
+        "green": 126,
+        "measured": 155,
+        "skipped": 86
+      },
+      "rolling": {
+        "rate": 0.8206896551724138,
+        "green": 119,
+        "measured": 145,
+        "skipped": 86
+      },
+      "reason": "no pull request merged in the window has a first `CI passed` and `e2e` run",
+      "rollingReason": null
+    },
+    "flaky-tests": {
+      "value": {
+        "open": 5,
+        "new": 38
+      },
+      "rolling": {
+        "open": 5,
+        "new": 38
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "ci-duration": {
+      "value": {
+        "pr_median_minutes": 6.5,
+        "pr_p90_minutes": 11.5,
+        "pr_n": 240,
+        "develop_median_minutes": 2.4,
+        "develop_p90_minutes": 4.3,
+        "develop_n": 216
+      },
+      "rolling": {
+        "pr_median_minutes": 6.6,
+        "pr_p90_minutes": 11.5,
+        "pr_n": 230,
+        "develop_median_minutes": 2.4,
+        "develop_p90_minutes": 4.4,
+        "develop_n": 206
+      },
+      "reason": "no successful `ci.yml` run in the window",
+      "rollingReason": null
+    },
+    "diff-coverage": {
+      "value": null,
+      "rolling": null,
+      "reason": "vitest coverage is not collected on pull requests",
+      "rollingReason": "vitest coverage is not collected on pull requests"
+    },
+    "dependency-health": {
+      "value": {
+        "dependabot": {
+          "critical": 4,
+          "high": 26,
+          "moderate": 15,
+          "low": 2,
+          "total": 47
+        },
+        "audit": {
+          "critical": 3,
+          "high": 4,
+          "moderate": 22,
+          "low": 2,
+          "total": 31
+        },
+        "audit_reason": null,
+        "major_behind": 7,
+        "major_reason": null
+      },
+      "rolling": {
+        "dependabot": {
+          "critical": 4,
+          "high": 26,
+          "moderate": 15,
+          "low": 2,
+          "total": 47
+        },
+        "audit": {
+          "critical": 3,
+          "high": 4,
+          "moderate": 22,
+          "low": 2,
+          "total": 31
+        },
+        "audit_reason": null,
+        "major_behind": 7,
+        "major_reason": null
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "duplication-and-complexity": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #526",
+      "rollingReason": "depends on #526"
+    },
+    "security-backlog": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #112",
+      "rollingReason": "depends on #112"
+    },
+    "visual-review": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #528",
+      "rollingReason": "depends on #528"
+    },
+    "journeys-baselined": {
+      "value": {
+        "baselined": 26,
+        "total": 26,
+        "journeys": {
+          "J-VAULT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-SHELL": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-NOTES": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-DIAGRAM": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-CANVAS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-FILES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-AGENT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-TASKS": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LINK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-CONVERT": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PLAN": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PROJECTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-EVENTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-TABLES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-SEARCH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-SETTINGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LOCK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-HOME": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-VIEWS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-CALENDARS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-TAGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-QUIZZES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-ASSIST": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1107,
+              "B3": 1107,
+              "B4": 1107,
+              "B5": 1106,
+              "B6": 1107
+            }
+          },
+          "J-GRAPH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-EXPORT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-DESKTOP": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          }
+        }
+      },
+      "rolling": {
+        "baselined": 26,
+        "total": 26
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.desktop.startup.1000.cold.ready": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.page.1000.search.first": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.server.rss.rest": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.list.cold": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.list.warm": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.index.cold": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.index.warm": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.search.cold": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.vault.1000.search.warm": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "bench.board.500.ready": {
+      "value": null,
+      "rolling": null,
+      "reason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0",
+      "rollingReason": "no docs/bench/0.10.0.json — the bench became a release record at 0.8.0"
+    },
+    "interaction-latency": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #527",
+      "rollingReason": "depends on #527"
+    },
+    "throughput": {
+      "value": {
+        "closed": 266,
+        "weeks": 2.988487103174603,
+        "per_week": 89.00824759037245
+      },
+      "rolling": {
+        "closed": 257,
+        "weeks": 1,
+        "per_week": 257
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "work-in-progress": {
+      "value": {
+        "average": 1.4728137135623538,
+        "at_tag": 2
+      },
+      "rolling": {
+        "average": 1.4728137135623538,
+        "at_tag": 2
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "issue-size": {
+      "value": {
+        "within_day_rate": 0.9671052631578947,
+        "within_day": 147,
+        "measured": 152,
+        "sizes": {
+          "S": 120,
+          "M": 54,
+          "L": 41,
+          "none": 51
+        }
+      },
+      "rolling": {
+        "within_day_rate": 0.9666666666666667,
+        "within_day": 145,
+        "measured": 150,
+        "sizes": {
+          "S": 118,
+          "M": 53,
+          "L": 41,
+          "none": 45
+        }
+      },
+      "reason": "no issue closed in the window carried `status: ready`",
+      "rollingReason": null
+    },
+    "bug-to-feature-ratio": {
+      "value": {
+        "ratio": 2.3714285714285714,
+        "bugs": 166,
+        "features": 70
+      },
+      "rolling": {
+        "ratio": 2.257142857142857,
+        "bugs": 158,
+        "features": 70
+      },
+      "reason": "no `type: feature` issue was closed in the window",
+      "rollingReason": null
+    },
+    "reopen-rate": {
+      "value": {
+        "rate": 0.0037593984962406013,
+        "reopened": 1,
+        "closed": 266
+      },
+      "rolling": {
+        "rate": 0.0038910505836575876,
+        "reopened": 1,
+        "closed": 257
+      },
+      "reason": "no issue was closed in the window",
+      "rollingReason": null
+    },
+    "agent-acceptance": {
+      "value": {
+        "merged": 241,
+        "closed": 247,
+        "rate": 0.9757085020242915,
+        "tiers": {
+          "light": {
+            "merged": 47,
+            "closed": 47,
+            "rate": 1
+          },
+          "standard": {
+            "merged": 127,
+            "closed": 127,
+            "rate": 1
+          },
+          "deep": {
+            "merged": 51,
+            "closed": 51,
+            "rate": 1
+          },
+          "untiered": {
+            "merged": 8,
+            "closed": 8,
+            "rate": 1
+          },
+          "unlinked": {
+            "merged": 8,
+            "closed": 14,
+            "rate": 0.5714285714285714
+          }
+        }
+      },
+      "rolling": {
+        "merged": 231,
+        "closed": 234,
+        "rate": 0.9871794871794872,
+        "tiers": {
+          "light": {
+            "merged": 47,
+            "closed": 47,
+            "rate": 1
+          },
+          "standard": {
+            "merged": 125,
+            "closed": 125,
+            "rate": 1
+          },
+          "deep": {
+            "merged": 51,
+            "closed": 51,
+            "rate": 1
+          },
+          "untiered": {
+            "merged": 1,
+            "closed": 1,
+            "rate": 1
+          },
+          "unlinked": {
+            "merged": 7,
+            "closed": 10,
+            "rate": 0.7
+          }
+        }
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-rework": {
+      "value": {
+        "rate": 0.08502024291497975,
+        "reworked": 21,
+        "n": 247,
+        "by_tier": {
+          "light": {
+            "reworked": 3,
+            "n": 47,
+            "rate": 0.06382978723404255
+          },
+          "standard": {
+            "reworked": 11,
+            "n": 127,
+            "rate": 0.08661417322834646
+          },
+          "deep": {
+            "reworked": 4,
+            "n": 51,
+            "rate": 0.0784313725490196
+          },
+          "untiered": {
+            "reworked": 1,
+            "n": 8,
+            "rate": 0.125
+          },
+          "unlinked": {
+            "reworked": 2,
+            "n": 14,
+            "rate": 0.14285714285714285
+          }
+        },
+        "queue_conflicts": 83
+      },
+      "rolling": {
+        "rate": 0.0811965811965812,
+        "reworked": 19,
+        "n": 234,
+        "by_tier": {
+          "light": {
+            "reworked": 3,
+            "n": 47,
+            "rate": 0.06382978723404255
+          },
+          "standard": {
+            "reworked": 11,
+            "n": 125,
+            "rate": 0.088
+          },
+          "deep": {
+            "reworked": 4,
+            "n": 51,
+            "rate": 0.0784313725490196
+          },
+          "untiered": {
+            "reworked": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "unlinked": {
+            "reworked": 1,
+            "n": 10,
+            "rate": 0.1
+          }
+        },
+        "queue_conflicts": 82
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-revert": {
+      "value": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 241,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 47,
+            "rate": 0
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 127,
+            "rate": 0
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 51,
+            "rate": 0
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 8,
+            "rate": 0
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 8,
+            "rate": 0
+          }
+        }
+      },
+      "rolling": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 231,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 47,
+            "rate": 0
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 125,
+            "rate": 0
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 51,
+            "rate": 0
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 7,
+            "rate": 0
+          }
+        }
+      },
+      "reason": "no pull request was merged in the window",
+      "rollingReason": null
+    }
+  }
+}

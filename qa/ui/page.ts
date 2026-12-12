@@ -316,6 +316,7 @@ function Page({ name, tab, rig }: { name: string | null; tab: string; rig: Rig }
     board: handle.board,
     page: handle.board?.pages[0]?.id ?? "",
     laidOut: NO_PLACES,
+    onLines: (places) => places,
     handle,
     viewport,
     grid: 8,

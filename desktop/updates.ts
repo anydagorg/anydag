@@ -17,10 +17,10 @@
  * `ready` and `manual` are final until the app restarts: a newer release than the one found is
  * found by the next launch, and re-checking while one waits would only repeat the answer.
  *
- * **The channel** (#525). With no choice made, the channel is the version's own word and nothing here
- * differs from before there was a choice: `allowPrerelease` is what it always was and the updater is
- * pointed nowhere new. A person who chooses another channel gets `allowPrerelease` and the feed of the
- * one they chose (`useFeed`, `desktop/feed.ts`); `autoUpdater.channel` is never set, because its setter
+ * **The channel** (#525). With no choice made, the channel is the version's own word, and
+ * `allowPrerelease` is what it always was. A person who chooses another channel gets `allowPrerelease`
+ * and the feed of the one they chose (`useFeed`, `desktop/feed.ts`). A beta or a nightly following its
+ * own channel is pointed at that feed too, for what it does with a tag nobody published (#1175); `autoUpdater.channel` is never set, because its setter
  * turns on `allowDowngrade`. **`allowDowngrade` is on only inside one check**, the one `downgrade(version)`
  * runs after the person confirmed that version — and that check downloads nothing by itself, so a
  * different older version it might find is offered again rather than fetched.
@@ -130,8 +130,8 @@ export interface UpdatesOptions {
   channel: UpdateChannel | null;
   /** Keep the person's choice for the next launch. */
   saveChannel(channel: UpdateChannel): void;
-  /** Point the updater at the releases of `channel`, or back at the version's own with `null`.
-   *  Called only for a choice that differs from the version's own, or when one is taken back. */
+  /** Point the updater at the releases of `channel`, or at the version's own with `null`. Never called
+   *  for a stable build that follows stable, unless it is coming back from another channel. */
   useFeed(channel: UpdateChannel | null): void;
   /** Where a version's release is, for `manual`. */
   releaseUrl(version: string): string;
@@ -242,10 +242,11 @@ export function createUpdates(opts: UpdatesOptions): Updates {
   /* Nothing is downloaded on a build that cannot install what it fetched. */
   updater.autoDownload = opts.canInstall;
   /* A pre-release is seen on every channel but the stable one. With no choice made this is the
-     version's own word, as it always was; only a choice that differs is pointed at another feed. */
+     version's own word, as it always was. */
   updater.allowPrerelease = state.channel !== "latest";
   updater.allowDowngrade = false;
   if (state.channel !== own) opts.useFeed(state.channel as UpdateChannel);
+  else if (opts.enabled && own !== "latest") opts.useFeed(null);
 
   updater.on("checking-for-update", () => {
     if (state.status !== "checking") set({ status: "checking", error: null });

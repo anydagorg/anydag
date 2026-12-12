@@ -151,13 +151,29 @@ export function parseLinks(body: string, baseLine: number, idPrefix: string): Pa
     return words.join(" ");
   };
 
+  const hueOf = (t: Token, value: string): string | undefined => {
+    if ((HUE_ORDER as readonly string[]).includes(value)) return value;
+    const guess = suggestHue(value, HUE_ORDER);
+    diagnostics.push({
+      line: baseLine + t.line,
+      col: t.col,
+      code: CODES.W_UNKNOWN_HUE,
+      message: guess
+        ? `no hue named \`${value}\`. Did you mean \`${guess}\`? (${HUE_ORDER.join(", ")})`
+        : `no hue named \`${value}\`: expected one of ${HUE_ORDER.join(", ")}`,
+      severity: "warn",
+    });
+    return undefined;
+  };
+
   /* An unknown key is kept quiet about rather than refused: a fence line preserves attributes it
      has never heard of, and a link statement disagreeing with that would be a trap. `hue` and
-     `via` are the two keys read here, so they are the two checked — the same drop-and-warn
+     `via` are the two keys whose values this grammar can judge, so they are the two checked (what
+     `text=` names only `parseBoard` knows) — the same drop-and-warn
      `modifiers()` in `common.ts` does inside a diagram, because a link is drawn from the theme's
      own hue tokens too. */
-  const modifiers = (): { hue?: string; quiet?: boolean; via?: { x: number; y: number } } => {
-    const out: { hue?: string; quiet?: boolean; via?: { x: number; y: number } } = {};
+  const modifiers = (): Pick<BoardLink, "hue" | "quiet" | "via" | "text"> => {
+    const out: Pick<BoardLink, "hue" | "quiet" | "via" | "text"> = {};
     while (modifierNext()) {
       const t = cur.next();
       if (t.value === "quiet") {
@@ -171,7 +187,9 @@ export function parseLinks(body: string, baseLine: number, idPrefix: string): Pa
         return out;
       }
       cur.next();
-      if (t.value === "via") {
+      if (t.value === "text") {
+        out.text = v.value || undefined;
+      } else if (t.value === "via") {
         const at = pointOf(v.value);
         if (at) out.via = at;
         else
@@ -183,19 +201,7 @@ export function parseLinks(body: string, baseLine: number, idPrefix: string): Pa
             severity: "warn",
           });
       } else if (t.value === "hue") {
-        if ((HUE_ORDER as readonly string[]).includes(v.value)) out.hue = v.value;
-        else {
-          const guess = suggestHue(v.value, HUE_ORDER);
-          diagnostics.push({
-            line: baseLine + t.line,
-            col: t.col,
-            code: CODES.W_UNKNOWN_HUE,
-            message: guess
-              ? `no hue named \`${v.value}\`. Did you mean \`${guess}\`? (${HUE_ORDER.join(", ")})`
-              : `no hue named \`${v.value}\`: expected one of ${HUE_ORDER.join(", ")}`,
-            severity: "warn",
-          });
-        }
+        out.hue = hueOf(t, v.value);
       }
     }
     return out;
@@ -223,6 +229,8 @@ export function parseLinks(body: string, baseLine: number, idPrefix: string): Pa
       const text2 = text === undefined ? undefined : cur.eat("string")?.value;
       const mods = modifiers();
       if (spoiled) return;
+      /* One card is in one place, so on a hop that makes several links the first one carries it. */
+      let carried = mods.text;
       for (const from of left) {
         for (const to of right) {
           links.push({
@@ -238,8 +246,10 @@ export function parseLinks(body: string, baseLine: number, idPrefix: string): Pa
             hue: mods.hue,
             quiet: mods.quiet,
             via: mods.via,
+            text: carried,
             line: baseLine + arrowTok.line,
           });
+          carried = undefined;
         }
       }
       left = right;

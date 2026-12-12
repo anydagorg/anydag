@@ -43,7 +43,7 @@ import {
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
-import type { Project } from "@/note/project";
+import type { Joined, Project } from "@/note/project";
 import { TASKS_FOLDER_DEFAULT, type Task } from "@/note/task";
 import {
   FAVOURITES,
@@ -97,8 +97,9 @@ import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
 import { SyncWorkNotice } from "@/sync/WorkNotice";
 import { SettingsUnread } from "./SettingsUnread";
+import { wayTo } from "./projectRows";
 import type { NewTab } from "./tabs/intent";
-import { ancestors, counted, follow, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
+import { ancestors, counted, follow, followFold, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
 
 /**
  * What the sidebar is doing, for the one other place that has to know: the toolbar, which keeps
@@ -346,6 +347,8 @@ export function Shell({
   tasks,
   taskFolder = TASKS_FOLDER_DEFAULT,
   projects,
+  joins,
+  templates,
   events,
   tags,
   quizzes,
@@ -394,6 +397,10 @@ export function Shell({
   taskFolder?: string;
   /** Which notes are projects, and their state — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
+  /** Which project each note names, by the note's name — what puts a task under its project's row (#1171). */
+  joins: Readonly<Record<string, Joined>>;
+  /** The folder the vault's templates are in: a task in it is a template, and no project's. */
+  templates: string | null;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
   events: Readonly<Record<string, NoteEvent>>;
   /** Each text's tags, by name — what *Tags…* draws. */
@@ -536,7 +543,13 @@ export function Shell({
   );
   usePersisted(favourites, rememberFavourites);
   /** Keep the favourites in step with what just happened to a file or a folder here. */
-  const moved = useCallback((change: Change) => saveFavourites((had) => follow(had, change)), [saveFavourites]);
+  const moved = useCallback(
+    (change: Change) => {
+      saveFavourites((had) => follow(had, change));
+      setOpenFolders((had) => followFold(had, change));
+    },
+    [saveFavourites],
+  );
   const nameNext = useCallback((key: string) => setNaming((was) => ({ key, n: (was?.n ?? 0) + 1 })), []);
   /* What the last delete moved to the trash, which the notice offers to put back. A counter
      beside it, so a second delete is a second notice with its own time to read it. */
@@ -616,12 +629,18 @@ export function Shell({
      Home, a listing page, an attachment or an empty vault. `kind:name` so moving between two files
      of one name, or between kinds, starts the wait again. */
   const asking = LOGS_PAGES.map((kind) => (opened[kind] ? `${kind}:${opened[kind]}` : null)).find((key) => key !== null) ?? null;
+  /* A task is drawn under its project, so it is the project that is opened for one (#1171). Read as
+     one string: the listing changes for every write in the vault, and a project somebody folded over
+     the open task stays folded until the way to it is another. */
+  const way = useMemo(
+    () => (current ? wayTo(current, { tasks, projects, titles, joins, templates }).join("\n") : ""),
+    [current, tasks, projects, titles, joins, templates],
+  );
   useEffect(() => {
-    if (!current) return;
-    const up = ancestors(current);
-    if (up.length === 0) return;
+    if (!way) return;
+    const up = way.split("\n");
     setFolders((had) => (up.every((f) => had.has(f)) ? had : new Set([...had, ...up])));
-  }, [current, setFolders]);
+  }, [way, setFolders]);
 
   const leave = useRef<number | undefined>(undefined);
   const cancelLeave = () => window.clearTimeout(leave.current);
@@ -1250,6 +1269,8 @@ export function Shell({
               ids={ids}
               tasks={tasks}
               projects={projects}
+              joins={joins}
+              templates={templates}
               events={events}
               quizzes={quizzes}
               questions={questions}

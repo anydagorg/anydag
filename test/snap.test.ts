@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { guidesToSvg, snapBox, union, type Box } from "@/edit/snap";
+import { guidesToSvg, snapBox, type Box } from "@/edit/snap";
+import { union } from "@/layout/boardRoute";
 
 /**
  * Smart guides, as arithmetic.

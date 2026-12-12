@@ -68,7 +68,7 @@ test("the page's More menu turns a task into a note and back, the same file byte
   /* And back: the same bytes, with the same number. */
   await pageMore(page, 'data-dag-page-more-item="turn-task"');
   await expect.poll(() => read("own")).toBe(TASK);
-  await expect(page.locator("[data-dag-taskbar-number]")).toHaveText("#9031");
+  await expect(page.locator(".dag-note-view [data-dag-note-number]")).toHaveText("#9031");
 
   /* Into an event, and Undo: a version of the file, so it is the task again, exactly. */
   await pageMore(page, 'data-dag-page-more-item="turn-event"');

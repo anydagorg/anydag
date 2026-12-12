@@ -294,7 +294,7 @@ test("deleting an item takes the links that named it, in one undo, and leaves no
   await expect(page.locator(".dag-board-edges [data-dag-edge]")).toHaveCount(3);
 });
 
-test("the handle at a picked link's middle bends it, and a double-click straightens it", async ({ page }) => {
+test("the handle at a picked link's middle bends it, and the panel straightens it", async ({ page }) => {
   await open(page);
   const hit = page.locator(".dag-board-edges .dag-edge-hit");
   await hit.click({ force: true });
@@ -317,11 +317,132 @@ test("the handle at a picked link's middle bends it, and a double-click straight
   await page.mouse.up();
 
   await expect.poll(() => /via="(-?\d+),(-?\d+)"/.exec(read())?.[0], { timeout: 5_000 }).toMatch(/^via="/);
-  /* Straight back out again, on the handle that put it there. */
-  const bent = (await handle.boundingBox())!;
-  await page.mouse.dblclick(bent.x + bent.width / 2, bent.y + bent.height / 2);
+  /* Straight back out again, from the link's own controls. */
+  await page.keyboard.press("Enter");
+  await page.locator("[data-dag-prop-straighten]").click();
   await expect.poll(() => read().includes("via="), { timeout: 5_000 }).toBe(false);
   await expect(page.locator("[data-dag-error]")).toHaveCount(0);
+});
+
+/** The middle of a box, on the screen. */
+const middle = async (page: Page, sel: string) => {
+  const b = (await box(page, sel))!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+const handleAt = async (page: Page) => {
+  await page.locator(".dag-board-edges .dag-edge-hit").click({ force: true });
+  return middle(page, ".dag-bend-handle");
+};
+const writing = (page: Page) => page.locator('[data-dag-card-text] [contenteditable="true"]');
+
+test("a double-click on a link writes a text card in its middle, in one undo", async ({ page }) => {
+  fs.writeFileSync(file, BOARD.replace(' "reads"', ""));
+  const bare = read();
+  await open(page);
+  const at = await handleAt(page);
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick(at.x, at.y);
+
+  await expect(writing(page)).toBeFocused();
+  await page.keyboard.type("## Why");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await page.keyboard.press("Escape");
+
+  const text = "[data-dag-item^='text-']";
+  const card = page.locator(text);
+  await expect(card.locator("h2")).toHaveText("Why");
+  await expect(card.locator("li")).toHaveCount(2);
+  expect(read()).toMatch(/who --> stack\.db text=(text-\w+)\n```\n\n```md \{#\1\}\n## Why/);
+  const mid = await middle(page, text);
+  expect(Math.abs(mid.x - at.x)).toBeLessThan(3);
+  expect(Math.abs(mid.y - at.y)).toBeLessThan(3);
+
+  await expect(page.locator("[data-dag-undo]")).toBeEnabled();
+  await page.keyboard.press("Control+z");
+  await expect.poll(read).toBe(bare);
+  await expect(card).toHaveCount(0);
+});
+
+test("a link's label is what its text starts from, and an empty text leaves the link bare", async ({ page }) => {
+  await open(page);
+  await page.locator(".dag-board-edges .dag-edge-label").dblclick({ force: true });
+  await expect(writing(page)).toHaveText("reads");
+  await expect.poll(read).toMatch(/who --> stack\.db text=text-\w+\n/);
+
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await expect.poll(read).toContain("who --> stack.db\n");
+  expect(read()).not.toContain("```md");
+  await expect(page.locator("[data-dag-problems-pill]")).toHaveCount(0);
+});
+
+const CARRIED = BOARD.replace(' "reads"', " text=why").replace("```edges", "```md {#why}\n**Because**\n```\n\n```edges");
+
+test("a link's text follows the link, bends it when dragged, and goes with it", async ({ page }) => {
+  fs.writeFileSync(file, CARRIED);
+  await open(page);
+  const sel = '[data-dag-item="why"]';
+  const before = await middle(page, sel);
+
+  /* An end is dragged: the text is under way with the line before anything is written. */
+  const who = await middle(page, '[data-dag-item="who"]');
+  await page.mouse.move(who.x, who.y);
+  await page.mouse.down();
+  await page.mouse.move(who.x, who.y + 200, { steps: 6 });
+  expect((await middle(page, sel)).y).toBeGreaterThan(before.y + 40);
+  expect(read()).toBe(CARRIED);
+  await page.mouse.up();
+  await expect.poll(read).toMatch(/\{#who x=0 y=(?!0)/);
+  expect(read()).toContain("```md {#why}");
+
+  /* The text is dragged: the line bends to it, and the card itself is given no position. */
+  const from = await middle(page, sel);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(read).toMatch(/text=why via="/);
+  expect(read()).toContain("```md {#why}");
+  await expect.poll(async () => Math.abs((await middle(page, sel)).y - from.y - 120)).toBeLessThan(20);
+
+  /* The link is deleted: its text goes in the same write, and one undo brings both back. */
+  const kept = read();
+  await page.locator(".dag-board-edges .dag-edge-hit").click({ force: true, position: { x: 4, y: 4 } });
+  await page.locator(".dag-board-edges .dag-edge-hit").dispatchEvent("pointerdown", { button: 0, bubbles: true });
+  await page.keyboard.press("Delete");
+  await expect.poll(read).not.toContain("why");
+  await page.keyboard.press("Control+z");
+  await expect.poll(read).toBe(kept);
+});
+
+test("a link's text is resized about its line, and opened again from the link's panel", async ({ page }) => {
+  fs.writeFileSync(file, CARRIED);
+  await open(page);
+  const sel = '[data-dag-item="why"]';
+  const at = await middle(page, sel);
+  const was = (await box(page, sel))!;
+  await page.locator(sel).click();
+  const e = await middle(page, `${sel} [data-dag-handle="e"]`);
+  await page.mouse.move(e.x, e.y);
+  await page.mouse.down();
+  await page.mouse.move(e.x + 60, e.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(read).toMatch(/\{#why w=\d+\}/);
+  await expect.poll(async () => (await box(page, sel))!.width).toBeGreaterThan(was.width + 80);
+  await expect.poll(async () => Math.abs((await middle(page, sel)).x - at.x)).toBeLessThan(3);
+
+  /* The panel of the link has no label to fill in, since the card stands there, and opens the card. */
+  await page.keyboard.press("Escape");
+  await page.locator(".dag-board-edges .dag-edge-hit").dispatchEvent("pointerdown", { button: 0 });
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-prop-write]")).toHaveText("Edit the text");
+  await expect(page.locator("[data-dag-prop-label]")).toHaveCount(0);
+  await page.locator("[data-dag-prop-write]").click();
+  await expect(writing(page)).toHaveText("Because");
 });
 
 test("a link follows the item it is attached to, while it is being dragged", async ({ page }) => {

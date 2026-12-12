@@ -35,6 +35,14 @@ describe("History", () => {
     expect(h.canRedo).toBe(false);
   });
 
+  it("keeps no entry for a run that ended where it started", () => {
+    const h = new History();
+    h.push(v("a"), v("b"));
+    h.push(v("b"), v("bc"), "body:x");
+    h.push(v("bc"), v("b"), "body:x");
+    expect(h.undo("sha:b")).toBe("a");
+  });
+
   it("coalesces a run of writes under one key into one entry", () => {
     const h = new History();
     h.push(v("a"), v("ab"), "body:x");

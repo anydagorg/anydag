@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { linkTexts } from "@/board/flow";
 import type { BoardLink } from "@/board/types";
-import { routeLinks } from "@/layout/boardRoute";
+import { placeLinkTexts, routeLinks, withGroupBoxes } from "@/layout/boardRoute";
 import type { Box, InnerBox } from "@/layout/types";
 import type { Theme } from "@/theme/contract";
 
@@ -57,8 +58,9 @@ export function BoardEdges({
   onPick,
   picked,
   onBend,
-  onStraighten,
   onLoose,
+  onWrite,
+  drawText,
 }: {
   links: BoardLink[];
   boxes: Map<string, Box>;
@@ -78,11 +80,14 @@ export function BoardEdges({
   /** Absent under `?snapshot=1`, where the page is being photographed rather than used. */
   onPick?(id: string): void;
   picked?: string | null;
-  /** Bend the picked line through a point, and straighten it again. Absent under `?snapshot=1`. */
+  /** Bend the picked line through a point. Absent under `?snapshot=1`. */
   onBend?(id: string, e: ReactPointerEvent<SVGCircleElement>): void;
-  onStraighten?(id: string): void;
   /** Pull a hanging link's loose stub onto something (#173). Absent where nothing may be written. */
   onLoose?(link: string, e: ReactPointerEvent<SVGGElement>): void;
+  /** A double-click on a line: write on it (#1170). Absent where nothing may be written. */
+  onWrite?(id: string): void;
+  /** Draw the text card `id` at `at`, the middle of the line that carries it. */
+  drawText?(id: string, at: Box): ReactNode;
 }) {
   const [moves, setMoves] = useState<LinkPreview["moves"]>(null);
   const [bend, setBend] = useState<BendPreview | null>(null);
@@ -117,48 +122,24 @@ export function BoardEdges({
     return next;
   }, [boxes, moves]);
 
-  /*
-   * A group's union box, filed under the group's own name, beside the items.
-   *
-   * An item id wins a collision, because that is the order `resolveLinks` has already decided in:
-   * an item is a thing somebody named and a group name is generated, so a link that resolved to
-   * the item must not find a group's box here. A group with nothing placed — every member hidden,
-   * or on another page — contributes nothing, and `routeLinks` then drops the link for the same
-   * reason it drops one naming an item that is not on the page.
-   */
-  const { boxes: withGroups, names } = useMemo(() => {
-    if (!groups?.size) return { boxes: live, names: undefined };
-    const next = new Map(live);
-    const names = new Set<string>();
-    for (const [name, members] of groups) {
-      if (next.has(name)) continue;
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      for (const id of members) {
-        const b = live.get(id);
-        if (!b) continue;
-        x0 = Math.min(x0, b.x);
-        y0 = Math.min(y0, b.y);
-        x1 = Math.max(x1, b.x + b.w);
-        y1 = Math.max(y1, b.y + b.h);
-      }
-      if (x0 === Infinity) continue;
-      next.set(name, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-      names.add(name);
-    }
-    return { boxes: next, names: names.size ? names : undefined };
-  }, [live, groups]);
+  /* Where the cards the links carry stand *now* (`text=`, #1170). `boxes` already has them where the
+     file puts their lines; while a drag or a bend is held the line is somewhere else, and its card
+     goes with it, by the same arithmetic. */
+  const carried = useMemo(() => linkTexts({ links: drawn }), [drawn]);
+  const placed = useMemo(() => {
+    if ((!moves && !bend) || carried.size === 0) return live;
+    const rest = new Map([...live].filter(([id]) => !carried.has(id)));
+    return placeLinkTexts(rest, live, { links: drawn, nodeBoxes, solo, groups, metric: theme.metric });
+  }, [live, moves, bend, carried, drawn, nodeBoxes, solo, groups, theme]);
 
-  const routed = useMemo(
-    () => routeLinks({ links: drawn, boxes: withGroups, nodeBoxes, solo, groups: names, metric: theme.metric }),
-    [drawn, withGroups, nodeBoxes, solo, names, theme],
-  );
+  const routed = useMemo(() => {
+    const { boxes: withGroups, names } = withGroupBoxes(placed, groups, carried);
+    return routeLinks({ links: drawn, boxes: withGroups, nodeBoxes, solo, groups: names, metric: theme.metric });
+  }, [drawn, placed, carried, nodeBoxes, solo, groups, theme]);
 
   if (routed.edges.length === 0) return null;
 
-  return (
+  const layer = (
     <div
       className="dag-board-edges"
       style={{
@@ -175,10 +156,22 @@ export function BoardEdges({
         onPick={onPick}
         picked={picked}
         onBend={onBend}
-        onStraighten={onStraighten}
         loose={routed.loose}
         onLoose={onLoose}
+        onWrite={onWrite}
       />
     </div>
+  );
+  if (!drawText || carried.size === 0) return layer;
+  return (
+    <>
+      {layer}
+      {/* Over the lines, where everything else on the paper is under them: the card clears the piece
+          of line behind it with its own paper, which is what makes it read as written on the line. */}
+      {[...carried].map((id) => {
+        const at = placed.get(id);
+        return at ? <Fragment key={id}>{drawText(id, at)}</Fragment> : null;
+      })}
+    </>
   );
 }

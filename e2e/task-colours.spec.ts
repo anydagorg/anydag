@@ -6,7 +6,6 @@ import { BOARDS } from "./boards";
 import { auditContrast } from "./contrast";
 import { expect, test, type Page } from "./fixture";
 import { tasksLayout } from "./header";
-import { lineWord } from "./fileline";
 import { barsWear, css, heavy, huesUnder, marksWear, THEMES, token, wears } from "./roles";
 import { openSidebar } from "./sidebar";
 import { plusDays, weekDays, weekHolding } from "../src/note/week";
@@ -194,13 +193,18 @@ for (const theme of THEMES) {
     await marksWear(page, page.locator(".dag-week .dag-task-glyph"));
     expect((await auditContrast(page, ".dag-week")).failures).toEqual([]);
 
+    /* A task's page: its sheet under the title (#1167), the date passed and how long ago both heavy. */
     await go(page, ws, theme, "note=late");
-    const due = lineWord(page, "due");
-    await expect(due).toHaveText(/^Overdue, /, { timeout: 15_000 });
+    const sheet = page.locator(".dag-note-view [data-dag-tasksheet]");
+    const due = sheet.locator("[data-dag-taskbar-due]");
+    const distance = sheet.locator("[data-dag-taskbar-distance]");
+    await expect(distance).toHaveAttribute("data-late", "", { timeout: 15_000 });
     await wears(page, due, "color", "dangerText");
+    await wears(page, distance, "color", "dangerText");
     await heavy(due);
-    await marksWear(page, page.locator(".dag-fileline .dag-task-glyph"));
-    expect((await auditContrast(page, ".dag-fileline")).failures).toEqual([]);
+    await heavy(distance);
+    await marksWear(page, sheet.locator(".dag-task-glyph"));
+    expect((await auditContrast(page, ".dag-note-view .dag-tasksheet")).failures).toEqual([]);
 
     await go(page, ws, theme, "tasks=1");
     await expect(row(page, "late")).toBeVisible({ timeout: 15_000 });

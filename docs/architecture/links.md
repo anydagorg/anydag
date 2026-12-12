@@ -154,7 +154,7 @@ does, and the editor writes both as one string, so one undo. Any diagram's renam
 
 **Bending one is `via="320,180"`**, and the one input the router takes that is a person's
 rather than a layout's. A picked link grows a round handle at its middle; pulling it writes the
-point, double-clicking it takes the point off. **The point wins outright**: an edge carrying one
+point, and *Straighten* in the link's panel takes the point off. **The point wins outright**: an edge carrying one
 takes neither the bow, nor the dogleg, nor the side arc, because all three exist to guess at what
 somebody has now said. **It is a quadratic elevated to a cubic**, so the curve passes through the
 point exactly and the router keeps one spine type — `pathOf`, `pointOn`, `labelFor` and the markers
@@ -174,6 +174,33 @@ would have reached a file with the curve cut off. The handle is drawn by `Edges`
 one. And the preview rides its **own** event, `dag:link-bend`, rather than a second field on
 `LinkPreview`: the two gestures clear independently, and an item drag ending with `moves: null`
 would otherwise take a standing bend with it.
+
+**A link's text is an `md` item it names: `text=why`** (#1170). Double-click a board link, its label
+or its handle, and a card opens on the middle of the line. It is an ordinary item rather than a longer
+label, so everything a text card has — the editor, `hue=`, `note`, `w=`, search, export — is there
+with no second copy of it, and an agent writes one with the two fences it already knows. What makes it
+the line's is four rules, each in one place:
+
+- **Where it stands is the route's answer, never the flow's.** `placeItems` leaves a carried card out
+  and `placeLinkTexts` (`src/layout/boardRoute.ts`) centres it on the routed edge's `mid`, the point
+  the bend handle is drawn at. A link may end on a card another link carries, so it goes round until
+  nothing new lands; `settleTexts` (`parseBoard.ts`) has refused the loops. A card whose line is not
+  drawn has no place and is not drawn, which `allMeasured` knows, or the page would never be ready.
+  The card is scenery to the router (`isGroup`), and out of its group's union box: either way round it
+  would push the line that places it.
+- **It is drawn after the lines**, by `BoardEdges`' `drawText`, with the paper's colour behind it, and
+  the SVG export keeps that order (`over`). Everything else on the paper is under the lines.
+  With no `w=` it hugs its text (`dag-item--online`), so `Item` reports its width as well as its height.
+- **No gesture writes it a position.** `lineOf` in `useEditor` is the one question: drags, nudges, the
+  tidy and a group's resize leave a carried card out, and dragging one alone is `pullLink`, the bend
+  handle's own gesture. While an end is dragged or a line bent, `BoardEdges` places the cards again off
+  the preview.
+- **It goes with its line.** `dropLinks` (`patch.ts`) removes the card of a link a patch took away, and
+  takes `text=` off when the card itself is removed; `removeLink` does the first for a picked link.
+  `renameItemId` renames it. A card closed empty is removed by `stopWriting` under the typing's own
+  key, so a double-click and an Escape leave no bytes and no undo entry.
+
+A diagram's own edge keeps its one-line label: ELK made room for that text, and a card would not fit it.
 
 `docs/dsl/edges.md` is the cheat sheet, and it is the one file in there that is not a diagram type
 — `check:skill` exempts it beside `common.md`.

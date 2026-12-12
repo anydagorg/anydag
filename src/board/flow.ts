@@ -1,5 +1,9 @@
 import { isLinkType, type Board, type BoardItem } from "./types";
 
+/** The text cards this board's links carry (`text=`), which stand on their lines and nowhere else. */
+export const linkTexts = (board: Pick<Board, "links">): ReadonlySet<string> =>
+  new Set(board.links.flatMap((l) => (l.text === undefined ? [] : [l.text])));
+
 export interface Placement {
   x: number;
   y: number;
@@ -25,7 +29,10 @@ export function placeItems(board: Board, page: string, sizes: Map<string, { w: n
   const out = new Map<string, Placement>();
   /* An `edges` fence is an item in the file and nothing on the paper: it draws no box, so giving it
      a place would leave a hole in the flow the size of an item nobody can see. */
-  const items = board.items.filter((it) => it.page === page && !it.hidden && !isLinkType(it.type));
+  /* A card a link carries (`text=`, #1170) stands on its line, which is routed from these places:
+     `placeLinkTexts` places it once they are known. */
+  const carried = linkTexts(board);
+  const items = board.items.filter((it) => it.page === page && !it.hidden && !isLinkType(it.type) && !carried.has(it.id));
 
   const sizeOf = (it: BoardItem): { w: number; h: number } => {
     const measured = sizes.get(it.id);

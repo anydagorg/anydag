@@ -4,7 +4,7 @@ import { parseBoard } from "../src/board/parseBoard";
 import type { BoardItem } from "../src/board/types";
 import { parseDiagram } from "../src/dsl/parse";
 import type { LaidOut } from "../src/edit/build";
-import { groupOf, memberOf, memberOps, minimum, paintOf, place, type Member } from "../src/edit/resize";
+import { groupOf, memberOf, memberOps, minimum, paintOf, place, sizeOnLine, type Member } from "../src/edit/resize";
 import type { Box } from "../src/edit/snap";
 
 /**
@@ -207,5 +207,17 @@ describe("what the release writes", () => {
       attrs: { h: Math.round(48 * (south.h / g0.h)) },
     });
     expect(memberOps(item("note"), byId("note"), g0, g0, null, 8)).toBeNull();
+  });
+});
+
+describe("the text of a link, resized about its line", () => {
+  const from = { x: 100, y: 100, w: 120, h: 60 };
+  it("grows by twice the pull, whichever edge is pulled", () => {
+    expect(sizeOnLine(from, "e", { x: 20, y: 9 }, 8)).toEqual({ w: 160, h: 60 });
+    expect(sizeOnLine(from, "w", { x: -20, y: 9 }, 8)).toEqual({ w: 160, h: 60 });
+    expect(sizeOnLine(from, "se", { x: 20, y: 10 }, 8)).toEqual({ w: 160, h: 80 });
+  });
+  it("stops at a size that can still be taken hold of", () => {
+    expect(sizeOnLine(from, "nw", { x: 500, y: 500 }, 8)).toEqual({ w: 64, h: 32 });
   });
 });

@@ -124,8 +124,8 @@ test("in a browser, with no desktop bridge, there is no Update button", { tag: "
   await open(page);
   await expect(page.locator("[data-dag-sidebar] [data-dag-vault-switcher]")).toBeVisible();
   await expect(button(page)).toHaveCount(0);
-  /* Nothing waits, so the column has no foot at all (#995). */
-  await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot")).toHaveCount(0);
+  /* Nothing waits, so the foot is the vault's menu alone. */
+  await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot [data-dag-vault-switcher]")).toBeVisible();
   /* ...and Settings → About has no update facts to show. */
   await openSettings(page, "about");
   await expect(page.locator("[data-dag-setting-version]")).toBeVisible();
@@ -152,8 +152,8 @@ test("the button shows only when an update is ready, at the column's foot, and a
   await expect(button(page)).toHaveText("Update");
   await expect(button(page)).toHaveAttribute("title", /0\.6\.0/);
 
-  /* The column's foot, under the tree: the one thing housekeeping draws unasked now that Settings is in
-     the vault's menu (#995). */
+  /* The column's foot, under the tree and above the vault's menu: the one thing housekeeping draws
+     unasked now that Settings is in the vault's menu (#995). */
   await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot").locator("[data-dag-update]")).toHaveCount(1);
   const tree = (await page.locator("[data-dag-sidebar] .dag-sidebar__tree").boundingBox())!;
   const update = (await button(page).boundingBox())!;

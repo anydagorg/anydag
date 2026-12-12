@@ -643,6 +643,11 @@ export interface ThemeMetric {
   md: {
     notePadY: number;
     notePadX: number;
+    /** A text card a link carries (`text=`): the paper it clears around itself on the line. */
+    linePadY: number;
+    linePadX: number;
+    /** How wide that card grows before it wraps, when its fence gives it no `w=`. */
+    lineMaxW: number;
     blockGap: number;
     headGapTop: number;
     headGapBottom: number;

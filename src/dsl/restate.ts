@@ -1015,6 +1015,55 @@ export function setLinkVia(line: string, at: { x: number; y: number } | null): s
   return writeModifier(line, "via", at === null ? null : `${Math.round(at.x)},${Math.round(at.y)}`, true);
 }
 
+/** The `text=` values on one statement of an `edges` fence: each word or string, in the order written. */
+function linkTextTokens(line: string): { whole: [number, number]; value: Token }[] {
+  const tokens = lineTokens(line);
+  if (!tokens.some((t) => t.kind === "arrow")) return [];
+  return tokens.flatMap((key, i) => {
+    const [eq, value] = [tokens[i + 1], tokens[i + 2]];
+    if (key.kind !== "word" || key.value !== "text" || eq?.kind !== "punct" || eq.value !== "=") return [];
+    if (value?.kind !== "word" && value?.kind !== "string") return [];
+    return [{ whole: [span(key)[0], span(value)[1]] as [number, number], value }];
+  });
+}
+
+/** Every text card an `edges` body names with `text=` (#1170). */
+export const linkTextsOf = (body: string): string[] =>
+  splitLines(body).flatMap((line) => linkTextTokens(line).map((t) => t.value.value));
+
+/**
+ * Give hop `seg` of a board link's statement the text card `id`, in the place of any it had.
+ *
+ * On the hop rather than at the end of the line, where `writeModifier` writes: on `a --> b --> c` a
+ * modifier belongs to the arrow before it, and the end of the line is the last one's.
+ */
+export function setLinkText(line: string, id: string, seg = 0): string {
+  const e = edgeSpan(line);
+  if (!e?.arrows[seg]) return line;
+  const until = e.arrows[seg + 1] ? span(e.arrows[seg + 1]!)[0] : line.length;
+  const from = span(e.arrows[seg]!)[0];
+  const had = linkTextTokens(line).find((t) => t.whole[0] > from && t.whole[0] < until);
+  if (had) return replaceSpan(line, had.whole, `text=${id}`);
+  if (!e.arrows[seg + 1]) return splice(line, insertAt(line, lineTokens(line)), `text=${id}`);
+  return `${line.slice(0, until).trimEnd()} text=${id} ${line.slice(until)}`;
+}
+
+/** An `edges` body with each `text=` that names a card in `to` renamed, or taken off where it says `null`. */
+export function retextLinks(body: string, to: ReadonlyMap<string, string | null>): string {
+  return splitLines(body)
+    .map((line) => {
+      let out = line;
+      /* Right to left, so each splice leaves the spans still to come where they were. */
+      for (const t of linkTextTokens(line).reverse()) {
+        const next = to.get(t.value.value);
+        if (next === undefined) continue;
+        out = next === null ? cut(out, t.whole) : replaceSpan(out, t.whole, `text=${next}`);
+      }
+      return out;
+    })
+    .join("\n");
+}
+
 /**
  * Delete a whole edge statement.
  *

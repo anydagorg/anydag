@@ -338,19 +338,21 @@ told by its form rather than by a rule between them:
 
 | Kind | What is in it | How it is drawn |
 |---|---|---|
-| Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, first in the head (`dag-sidebar__head`); its last rows are `dag-sidebar__housekeeping` |
+| Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, the column's last row (`dag-sidebar__foot`); its last rows are `dag-sidebar__housekeeping` |
 | Tools | find and run, New, the Assistant | two `IconButton`s at the head's end (`dag-sidebar__headtool`), never a row of places |
 | Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
 | Files | the favourites, then the tree | Favourites in a raised well (`dag-sidebar__favs`) under their own label, then the Files label and `dag-sidebar__tree` |
 
-**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, the vault's
-menu as wide as its name, then *Find and run* and *New* as two icons at the row's end, each with its
-name, a tooltip and, for find and run, its chord (`aria-keyshortcuts` too). At 232px the vault's name
-is what gives way, to an ellipsis; the icons never move. **Settings is inside the vault's menu**, with
-Trash, Send feedback and sync's line below the vaults (`data-dag-settings-toggle`,
-`data-dag-sidebar-trash`, `data-dag-feedback-open`, `data-dag-sync-row`), and keeps `Ctrl/⌘+,`. So
-the column has **no foot**: `dag-sidebar__foot` is drawn only while an update waits, the one thing
-housekeeping draws unasked. There is no lockup in the column; Home is the way home.
+**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, then *Find and
+run* and *New* as two icons at the row's end, each with its name, a tooltip and, for find and run, its
+chord (`aria-keyshortcuts` too). **The vault's menu is the foot**, the column's last row: the vault's
+name in the heavy weight and `ChevronsUpDown`, with **no mark** — the two-letter marks are the menu's
+rows, where they tell vaults apart, and on the trigger they read as an account's avatar. The name gives
+way to an ellipsis and the menu opens upward. **Settings is inside the vault's menu**, with Trash, Send
+feedback and sync's line below the vaults (`data-dag-settings-toggle`, `data-dag-sidebar-trash`,
+`data-dag-feedback-open`, `data-dag-sync-row`), and keeps `Ctrl/⌘+,`; nothing sits below the vault.
+While an update waits, *Update* is drawn in the foot above it, the one thing housekeeping draws unasked.
+There is no lockup in the column; Home is the way home.
 
 **The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
 heavy, `slate`, sentence case — and the space above it is the whole of the separation; there is no
@@ -380,6 +382,13 @@ list of what is away so a place added later is drawn by default. Settings → Ap
 the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it back. **A place put
 away still opens from find and run**, and **opening a vault still writes no byte of it**: the
 preference is the browser's and the app's home's, never a file in the folder.
+
+**A project in Files folds, and holds few rows** (#1171). Its row is a file's row with a folder's
+chevron (`dag-sidebar__twist`): the chevron folds it, the rest opens the project, and the number at its
+end (`dag-sidebar__todo`, the fact's 11px in `slate`) is the tasks it has to do. Under it are at most
+five tasks, each its status ring, its number in `slate` (`dag-sidebar__number`) and its title, then a
+quiet line, *4 more in AnyDag* (`dag-sidebar__row--more`, 12px, `slate`, no mark), that opens the
+project. The column is never a list of tasks: that is the Tasks pages'.
 
 **One place has places inside it.** Tasks is the only row of the five that opens like a folder
 (#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
@@ -1288,8 +1297,9 @@ has no tab for one file (the board's *Layout* left it for here).
 
 - **The selected thing first, then the file.** On a board, the item picked is on top (the item's
   panel, `dag-inspector`), and the board's own properties under it, under the board's title. On a
-  note, its kind's section — *Task*, *Project* or *Event* — is on top, and the file's (tags, what
-  links here) under it. Details follows the selection while it is open; with nothing selected it
+  note, its kind's section — *Project* or *Event* — is on top, and the file's (tags, what links
+  here) under it. **A task has no Details**: its properties are its sheet, under its title (*A
+  task's sheet*, below). Details follows the selection while it is open; with nothing selected it
   shows the file alone.
 - **A property is one line**, `PropLine` (`src/ui/PropLine.tsx`, `dag-propline`), **32px**
   (`--chrome-row-prop`), its words' height beyond that: the name quiet on the left
@@ -1313,7 +1323,7 @@ has no tab for one file (the board's *Layout* left it for here).
   so another writer's change is kept.
 - **Details holds every property; the property line under a note's title holds the key few**, and
   stays while Details is open (*The property line*, below): the two open the same menus and write
-  through the same writer.
+  through the same writer. A task is the exception: its sheet is both, so it says each property once.
 
 `scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
 `--chrome-row-prop`, and Settings has no tab for one document's properties.
@@ -1322,10 +1332,10 @@ has no tab for one file (the board's *Layout* left it for here).
 
 **A file's key properties are one line of quiet words under its title** (#679, decisions 4.2 and
 5.3), so the page says what it is at a glance, at every width: `FileLine` in `src/ui/FileLine.tsx`,
-`dag-fileline`. A task's line is its status with the state mark in front, its priority, its project
-and its due date; a project's its state, its target date and how far along it is; an event's when,
-where and how it repeats; then the file's tags, each a word. *To do · High · Launch · Due Fri 4 Dec
-· writing*. Details holds the rest, and the line is drawn whether Details is open or not.
+`dag-fileline`. A project's line is its state, its target date and how far along it is; an event's
+when, where and how it repeats; then the file's tags, each a word. *Active · Due Fri 4 Dec · 3 of 7
+· writing*. Details holds the rest, and the line is drawn whether Details is open or not. **A task
+has no line**: its sheet is in the line's place (*A task's sheet*, below).
 
 - **Words at 12px, a dot between them** (`dag-fileline__item`; the dot is the style's `::after`, only
   between two words, so a wrapped line ends on a dot and the next begins with a word). It is one line
@@ -1352,6 +1362,31 @@ where and how it repeats; then the file's tags, each a word. *To do · High · L
 the bars or the line of pills it had; a word has a fill under the pointer and the focus ring, no
 border, and the strong weight only where it needs the person; the dot is the style's; and under
 720px a word is 44px.
+
+## A task's sheet
+
+**A task's properties are one sheet under its title** (#1167, amending decision 5.3 for a task):
+`TaskSheet` in `src/ui/TaskSheet.tsx`, `dag-tasksheet`, a region named *Properties*. It is in the
+property line's place, and a task has no Details, so each property is on the page once. A task is
+planned by more than a line of words holds, and a side panel that repeated the line was two places
+to look.
+
+- **Property lines, as Details draws them** (`PropLine`, `PropPress`, `DateField`): the name quiet in
+  a 128px column, the value left-aligned beside it. The lines are the task model's order: number,
+  parent, status, priority, project, milestone, who, week, day, starts, due, check items, changed,
+  then the file's tags and what links here.
+- **The few, then *Show N more*.** The lines a task is planned by and anything set are drawn; a line
+  with nothing to say is folded: the number the title already shows, a milestone not chosen, a day
+  while no week is, a start not given, check items while there are none, when it changed, tags while
+  it has none, and what links here (`foldedLines` in `TaskPanel.tsx`). *Show N more* and *Show less*
+  (`dag-tasksheet__more`, `aria-expanded`) are this browser's choice, `dag:task-panel`; the page's
+  `⋯` *Details* row and `Ctrl/⌘+Shift+\` press it.
+- **A long task keeps them in reach.** Once the sheet has scrolled up under the page's corner, the
+  corner has *Properties* (`PropertiesPopover`, `data-dag-tasksheet-corner`), left of *Export*: a
+  card with every line (`dag-tasksheet--card`) on the popover layer.
+- **Heavy only where it needs the person**: *Waiting for you* on the status line and a date that has
+  passed, as on the line it replaced. Under 720px every line is 44px tall.
+- **No new way to write**: every value is the note's one save with the file's `base`, as Details'.
 
 ## Settings
 

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { lineWord } from "./fileline";
+import { lineWord, sheetValue } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter } from "./header";
 import { openSidebar } from "./sidebar";
@@ -623,5 +623,147 @@ test("All tasks, Projects and a project's page draw files called `constructor`, 
   /* And a task called one, on its own page. */
   await page.goto("/?note=constructor");
   await ready(page);
-  await expect(lineWord(page, "status")).toHaveAttribute("data-dag-fileline-status", "todo");
+  await expect(sheetValue(page, "status")).toHaveAttribute("data-dag-taskbar-status", "todo");
+});
+
+/* ---- a project's tasks in the sidebar (#1171) ---- */
+
+/** Seven tasks of one project in a folder of their own: two live, five to do, and one that no project has. */
+function sevenTasks(): { project: string; live: string; next: string; loose: string } {
+  const project = write("launch", called, ["kind: project", "state: active"]);
+  const live = write("tasks/live", "Write the copy", ["kind: task", "state: in-progress", "number: 9001", `project: ${called}`]);
+  write("tasks/review", "Book the room", ["kind: task", "state: in-review", "number: 9002", `project: ${called}`]);
+  let next = "";
+  for (let i = 3; i < 8; i++)
+    next = write(`tasks/t${i}`, `Step ${i}`, ["kind: task", "state: todo", `number: 900${i}`, `project: ${called}`]);
+  const loose = write("tasks/loose", "Buy milk", ["kind: task", "state: in-progress", "number: 9009"]);
+  return { project, live, next, loose };
+}
+
+/**
+ * Carry one row of Files onto another and hold it there. Other workers make and remove folders above
+ * these rows while this runs, so a row is looked for again until it is the one under the pointer, and
+ * the press is made once.
+ */
+async function carryRow(page: Page, from: string, to: string): Promise<void> {
+  const over = async (name: string, dx: number) => {
+    const box = (await page.locator(`[data-dag-sidebar-file="${name}"]`).boundingBox())!;
+    const at = { x: box.x + dx, y: box.y + box.height / 2 };
+    await page.mouse.move(at.x, at.y, { steps: 4 });
+    const under = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-dag-sidebar-file]")?.getAttribute("data-dag-sidebar-file"),
+      at,
+    );
+    expect(under).toBe(name);
+  };
+  await expect(() => over(from, 60)).toPass({ timeout: 10_000 });
+  await page.mouse.down();
+  await expect(() => over(to, 90)).toPass({ timeout: 10_000 });
+}
+
+test("a project folds in Files: its live tasks, each starting with its number, then the rest as one line that opens it", async ({
+  page,
+}) => {
+  const { project, live, loose } = sevenTasks();
+  await page.goto(`/?note=${project}`);
+  await ready(page);
+  await openSidebar(page);
+  const row = (name: string) => page.locator(`[data-dag-sidebar-file="${name}"]`);
+  const under = page.locator(`[data-dag-sidebar-under="${project}"]`);
+  await expect(row(project)).toHaveAttribute("aria-expanded", "false");
+  await expect(row(project).locator("[data-dag-sidebar-todo]")).toHaveText("7");
+  await expect(under).toHaveCount(0);
+
+  /* The chevron opens the tasks and not the file; the folder the files are in draws none of them. */
+  await row(project).locator("[data-dag-sidebar-twist]").click();
+  await expect(under).toHaveText(["#9001 Write the copy", "#9002 Book the room"]);
+  const more = page.locator(`[data-dag-sidebar-more-tasks="${project}"]`);
+  await expect(more).toHaveText(`5 more in ${called}`);
+  await page.locator(`[data-dag-sidebar-folder="${folder}/tasks"]`).click();
+  await expect(page.locator(".dag-sidebar__empty").filter({ hasText: "Only tasks, listed in Tasks" })).toBeVisible();
+  await expect(row(loose)).toHaveCount(0);
+
+  /* The keyboard walks them as it walks a folder: Left from a task is its project, Left again folds it. */
+  await row(live).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(row(project)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(under).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(under).toHaveCount(2);
+  await page.keyboard.press("ArrowRight");
+  await expect(row(live)).toBeFocused();
+});
+
+test("the open task is always in Files: under its project though it is not live, or in its folder with no project", async ({
+  page,
+}) => {
+  const { project, next, loose } = sevenTasks();
+  await page.goto(`/?note=${next}`);
+  await ready(page);
+  await openSidebar(page);
+  const row = (name: string) => page.locator(`[data-dag-sidebar-file="${name}"]`);
+  const more = page.locator(`[data-dag-sidebar-more-tasks="${project}"]`);
+  await expect(row(next)).toHaveText("#9007 Step 7");
+  await expect(row(next)).toHaveAttribute("data-dag-sidebar-under", project);
+  await expect(more).toHaveText(`4 more in ${called}`);
+  /* Pressed again when a folder another worker made moved the row out from under the press. */
+  await expect(async () => {
+    await more.click({ timeout: 1_000 });
+    await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(project).replaceAll("%2F", "(%2F|/)")}`), {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(row(next)).toHaveCount(0);
+  await page.goto(`/?note=${loose}`);
+  await ready(page);
+  await expect(row(loose)).toHaveText("#9009 Buy milk");
+});
+
+test("a task let go among a project's tasks joins it, and a note let go there is only moved beside the project", async ({
+  page,
+}) => {
+  const { project, live, loose } = sevenTasks();
+  const plain = write("tasks/plain", "Plain note");
+  await page.goto(`/?note=${loose}`);
+  await ready(page);
+  await openSidebar(page);
+  const row = (name: string) => page.locator(`[data-dag-sidebar-file="${name}"]`);
+  await row(project).locator("[data-dag-sidebar-twist]").click();
+  await expect(row(live)).toBeVisible();
+  await carryRow(page, loose, live);
+  await expect(page.locator("[data-dag-sidebar-ghost]")).toContainText(`Add to ${called}`);
+  await page.mouse.up();
+  await expect.poll(() => read("tasks/loose")).toContain(`\nproject: ${called}\n`);
+  await carryRow(page, plain, live);
+  await expect(row(live)).toHaveAttribute("data-dag-sidebar-over", "");
+  await page.mouse.up();
+  await expect.poll(() => read("plain")).toContain("Plain note");
+  expect(read("plain")).not.toContain("project:");
+});
+
+test("a task renamed in Files keeps its number out of its title, and one let go on a project joins it", async ({ page }) => {
+  const { project, live, loose } = sevenTasks();
+  await page.goto(`/?note=${loose}`);
+  await ready(page);
+  await openSidebar(page);
+  const row = (name: string) => page.locator(`[data-dag-sidebar-file="${name}"]`);
+  await expect(row(loose)).toBeVisible();
+
+  await carryRow(page, loose, project);
+  await expect(page.locator("[data-dag-sidebar-ghost]")).toContainText(`Add to ${called}`);
+  await page.mouse.up();
+  await expect.poll(() => read("tasks/loose")).toContain(`\nproject: ${called}\n`);
+  /* Its file is where it was, and its row is the project's now. */
+  await expect(row(loose)).toHaveAttribute("data-dag-sidebar-under", project);
+
+  await row(live).focus();
+  await page.keyboard.press("F2");
+  const box = page.locator("[data-dag-sidebar] .dag-sidebar__name-input");
+  await expect(box).toHaveValue("Write the copy");
+  await box.fill("Write all the copy");
+  await box.press("Enter");
+  await expect(page.locator(`[data-dag-sidebar-under="${project}"]`).filter({ hasText: "#9001" })).toHaveText(
+    "#9001 Write all the copy",
+  );
 });

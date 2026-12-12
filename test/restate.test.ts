@@ -19,6 +19,9 @@ import {
   setEdgeFlag,
   setEdgeHue,
   setLinkVia,
+  setLinkText,
+  linkTextsOf,
+  retextLinks,
   setEdgeLabel,
   setEdgeLabel2,
   setEdgeEnd,
@@ -453,6 +456,24 @@ describe("edge writers", () => {
     expect(setLinkVia('a --> b "calls" via="320,180"', null)).toBe('a --> b "calls"');
     /* Rounded, for `setGeometry`'s reason: nobody meant to write `via="241.60000000000002,88"`. */
     expect(setLinkVia("a --> b", { x: 241.60000000000002, y: 88.4 })).toBe('a --> b via="242,88"');
+  });
+
+  it("gives a hop its text card, changes it and takes it off", () => {
+    expect(setLinkText('a --> b "calls" quiet', "why")).toBe('a --> b "calls" quiet text=why');
+    expect(setLinkText("a --> b text=old hue=teal", "why")).toBe("a --> b text=why hue=teal");
+    expect(setLinkText("a --> b --> c", "why", 0)).toBe("a --> b text=why --> c");
+    expect(setLinkText("a --> b text=one --> c", "two", 1)).toBe("a --> b text=one --> c text=two");
+    const body = "a --> b text=one --> c text=two\nc --> d text=three %% text=one";
+    expect(linkTextsOf(body)).toEqual(["one", "two", "three"]);
+    expect(
+      retextLinks(
+        body,
+        new Map([
+          ["one", "uno"],
+          ["two", null],
+        ]),
+      ),
+    ).toBe("a --> b text=uno --> c\nc --> d text=three %% text=one");
   });
 
   it("takes a whole statement out, chain and bus alike", () => {

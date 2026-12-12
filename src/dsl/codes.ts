@@ -186,6 +186,12 @@ export const CODES = {
    */
   WB_BAD_VIA: "WB_BAD_VIA",
   /**
+   * A link's `text=` cannot be drawn on it: it names nothing on the page, or something that is not a
+   * text card, or a card another link already carries. `WB_` for `WB_BAD_VIA`'s reason: the link is
+   * still drawn, without the text.
+   */
+  WB_BAD_TEXT: "WB_BAD_TEXT",
+  /**
    * A fence with no closing line (#644). `WB_` for the reason the three above are: the item is
    * still read, its body running to the end of the file, but every fence written after it lands
    * inside it.

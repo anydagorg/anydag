@@ -1,4 +1,4 @@
-import type { JSX, PointerEvent as ReactPointerEvent } from "react";
+import type { JSX, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 import type { LooseStub } from "@/layout/boardRoute";
 import type { MarkerAt, RoutedEdge } from "@/layout/types";
@@ -45,8 +45,6 @@ interface Props {
    * *means* is `ctl.bendLink`'s, which is where every other gesture's meaning lives.
    */
   onBend?(id: string, e: ReactPointerEvent<SVGCircleElement>): void;
-  /** Straighten it again. Double-click, on the handle, because the handle is the thing to undo. */
-  onStraighten?(id: string): void;
   /**
    * The loose stubs of links that name nothing at one end (#173), the board layer's alone: a
    * diagram's own loose end is a node (`LooseEnd`), laid out with its cards.
@@ -57,6 +55,12 @@ interface Props {
    * where nothing may be written — a locked board picks on the press, and a snapshot does neither.
    */
   onLoose?(link: string, e: ReactPointerEvent<SVGGElement>): void;
+  /**
+   * A double-click on a line, its label or its handle: write on it (#1170). The board layer's alone:
+   * a double-click on a diagram's edge reaches its `Item`, which opens the label the layout made room
+   * for.
+   */
+  onWrite?(id: string): void;
 }
 
 const hueVar = (hue: string | undefined) => (hue ? `var(--dag-color-hues-${hue})` : "var(--dag-color-slate)");
@@ -120,10 +124,17 @@ function markerPath(mk: MarkerAt, theme: Theme): JSX.Element | null {
 const surfaceFill = (surface: MarkerAt["surface"]) =>
   surface === "group" ? "var(--dag-color-paper100)" : surface === "card" ? "var(--dag-color-card)" : "var(--dag-color-paper)";
 
-export function Edges({ edges, width, height, theme, onPick, picked, onBend, onStraighten, loose, onLoose }: Props) {
+export function Edges({ edges, width, height, theme, onPick, picked, onBend, loose, onLoose, onWrite }: Props) {
   const m = theme.metric.edge;
   /* How hard the line is laid down is a colour decision, not a geometric one — see `ThemeColor`. */
   const op = theme.color.opacity;
+  const write = (id: string) =>
+    onWrite
+      ? (ev: ReactMouseEvent) => {
+          ev.stopPropagation();
+          onWrite(id);
+        }
+      : undefined;
 
   return (
     <svg className="dag-edges" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
@@ -144,6 +155,7 @@ export function Edges({ edges, width, height, theme, onPick, picked, onBend, onS
                   ev.stopPropagation();
                   onPick(e.id, ev.shiftKey);
                 }}
+                onDoubleClick={write(e.id)}
               />
             ) : null}
             <path
@@ -203,12 +215,9 @@ export function Edges({ edges, width, height, theme, onPick, picked, onBend, onS
                   ev.stopPropagation();
                   onBend(e.id, ev);
                 }}
-                onDoubleClick={(ev) => {
-                  ev.stopPropagation();
-                  onStraighten?.(e.id);
-                }}
+                onDoubleClick={write(e.id)}
               >
-                <title>Drag to bend this line; double-click to straighten it</title>
+                <title>Drag to bend this line; double-click to write on it</title>
               </circle>
             ) : null,
           )
@@ -262,6 +271,7 @@ export function Edges({ edges, width, height, theme, onPick, picked, onBend, onS
               /* The router has always recorded which surface a label lands on; nothing read it
                  until the halo needed to know what colour to paint out. */
               e.label.surface === "group" ? "dag-edge-label--on-group" : "",
+              onWrite ? "dag-edge-label--live" : "",
             ]
               .filter(Boolean)
               .join(" ")}
@@ -269,6 +279,16 @@ export function Edges({ edges, width, height, theme, onPick, picked, onBend, onS
             y={e.label.y}
             textAnchor={e.label.anchor}
             dominantBaseline="middle"
+            /* What somebody double-clicks to change is the words, which stand clear of the line. */
+            onPointerDown={
+              onWrite
+                ? (ev) => {
+                    ev.stopPropagation();
+                    onPick?.(e.id, ev.shiftKey);
+                  }
+                : undefined
+            }
+            onDoubleClick={write(e.id)}
           >
             {e.label.text2 ? (
               <>

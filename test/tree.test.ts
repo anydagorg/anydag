@@ -36,6 +36,8 @@ import { FILE_KINDS } from "@/board/useBoard";
 const B = (...names: string[]): Entry[] => names.map((name) => ({ kind: "board", name }));
 const N = (...names: string[]): Entry[] => names.map((name) => ({ kind: "note", name }));
 const Q = (...names: string[]): Entry[] => names.map((name) => ({ kind: "quiz", name }));
+/** What a row is of, whichever it is. */
+const nameOf = (r: Row): string => (r.type === "folder" ? r.path : r.type === "file" ? r.entry.name : r.project);
 const T = (...names: string[]): Entry[] => names.map((name) => ({ kind: "table", name }));
 
 /** The tree as indented text, which is what a reader of the list would see — and what a diff of a failure shows. */
@@ -212,7 +214,7 @@ describe("names", () => {
 describe("rows", () => {
   const t = tree(B("clients/acme/arch", "clients/kickoff", "scratch"), ["clients/archive"]);
   const line = (r: Row) =>
-    `${"  ".repeat(r.depth)}${r.type === "folder" ? `${r.name}/${r.open ? "" : " (shut)"}` : leaf(r.entry.name)}`;
+    `${"  ".repeat(r.depth)}${r.type === "folder" ? `${r.name}/${r.open ? "" : " (shut)"}` : leaf(nameOf(r))}`;
 
   it("leaves a shut folder's contents out", () => {
     expect(rows(t, new Set()).map(line)).toEqual(["clients/ (shut)", "scratch"]);
@@ -317,7 +319,7 @@ describe("a third kind", () => {
   it("files a quiz in its folder beside the boards and notes, and draws it as itself", () => {
     const t = tree([...B("work/plan"), ...N("work/idea"), ...Q("work/postgres", "trivia")], []);
     expect(flatten(t).map(keyOf)).toEqual(["note:work/idea", "board:work/plan", "quiz:work/postgres", "quiz:trivia"]);
-    expect(rows(t, new Set(["work"])).map((r) => (r.type === "folder" ? `${r.path}/` : keyOf(r.entry)))).toEqual([
+    expect(rows(t, new Set(["work"])).map((r) => (r.type === "file" ? keyOf(r.entry) : `${nameOf(r)}/`))).toEqual([
       "work/",
       "note:work/idea",
       "board:work/plan",

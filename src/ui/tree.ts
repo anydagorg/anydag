@@ -298,10 +298,56 @@ export function rebase(name: string, from: string, to: string): string {
   return name;
 }
 
+/** What a project's row holds while it is open (`projectRows.ts`): a few of its tasks, and how many it has besides. */
+export interface Under {
+  tasks: readonly Entry[];
+  /** Its unfinished tasks that are not among `tasks`: the line after them says so, and opens the project. */
+  more: number;
+  /** All of its unfinished tasks, which is what the row counts. */
+  unfinished: number;
+}
+
+/**
+ * How an unfolded project is kept in the set of open folders: by its file, `Work/AnyDag.md`, so a
+ * folder of the same name beside it folds on its own.
+ */
+export const projectFold = (project: string): string => `${project}.md`;
+
 /** One line of the sidebar's tree, in the order it is drawn. */
 export type Row =
-  | { type: "folder"; path: string; name: string; depth: number; open: boolean; empty: boolean; size: number; pos: number }
-  | { type: "file"; entry: Entry; depth: number; size: number; pos: number };
+  | {
+      type: "folder";
+      path: string;
+      name: string;
+      depth: number;
+      open: boolean;
+      empty: boolean;
+      /** Every file in it is a task, and is drawn under its project instead. */
+      onlyTasks?: boolean;
+      size: number;
+      pos: number;
+    }
+  | {
+      type: "file";
+      entry: Entry;
+      depth: number;
+      size: number;
+      pos: number;
+      /** A project with tasks: whether its row is open, and how many it has to do. */
+      fold?: { open: boolean; unfinished: number };
+      /** A task: the project whose row it is under. */
+      project?: string;
+    }
+  | { type: "more"; project: string; n: number; alone: boolean; depth: number; size: number; pos: number };
+
+/** A row of a folder or a file, which is every row but the line that opens a project. */
+export type FileRow = Exclude<Row, { type: "more" }>;
+
+/** What `rows` draws beyond the tree itself: the tasks under each project, and the folders that held only tasks. */
+export interface RowsExtra {
+  under: ReadonlyMap<string, Under>;
+  onlyTasks: ReadonlySet<string>;
+}
 
 /**
  * The tree as the lines that are visible, with the folders that are shut left shut.
@@ -317,17 +363,54 @@ export type Row =
  * in `node`: a filtered tree keeps a folder whose every file is hidden, and calling that one *Empty*
  * would say the vault holds nothing where it holds only something switched off.
  */
-export function rows(node: Tree, open: ReadonlySet<string>, depth = 0, out: Row[] = [], empty?: ReadonlySet<string>): Row[] {
+export function rows(
+  node: Tree,
+  open: ReadonlySet<string>,
+  depth = 0,
+  out: Row[] = [],
+  empty?: ReadonlySet<string>,
+  extra?: RowsExtra,
+): Row[] {
   const size = node.folders.length + node.files.length;
   let pos = 0;
   for (const f of node.folders) {
     const shown = open.has(f.path);
     const none = empty ? empty.has(f.path) : f.folders.length === 0 && f.files.length === 0;
-    out.push({ type: "folder", path: f.path, name: f.name, depth, open: shown, empty: none, size, pos: ++pos });
-    if (shown) rows(f, open, depth + 1, out, empty);
+    const onlyTasks = extra?.onlyTasks.has(f.path) ? { onlyTasks: true } : {};
+    out.push({ type: "folder", path: f.path, name: f.name, depth, open: shown, empty: none, ...onlyTasks, size, pos: ++pos });
+    if (shown) rows(f, open, depth + 1, out, empty, extra);
   }
-  for (const entry of node.files) out.push({ type: "file", entry, depth, size, pos: ++pos });
+  for (const entry of node.files) {
+    const under = entry.kind === "note" ? extra?.under.get(entry.name) : undefined;
+    if (!under) {
+      out.push({ type: "file", entry, depth, size, pos: ++pos });
+      continue;
+    }
+    const fold = { open: open.has(projectFold(entry.name)), unfinished: under.unfinished };
+    out.push({ type: "file", entry, depth, size, pos: ++pos, fold });
+    if (fold.open) tasksUnder(entry.name, under, depth + 1, out);
+  }
   return out;
+}
+
+/** An open project's lines: its tasks, then the one that opens it when it has more. */
+function tasksUnder(project: string, { tasks, more }: Under, depth: number, out: Row[]): void {
+  const size = tasks.length + (more ? 1 : 0);
+  tasks.forEach((entry, i) => out.push({ type: "file", entry, depth, size, pos: i + 1, project }));
+  if (more) out.push({ type: "more", project, n: more, alone: tasks.length === 0, depth, size, pos: size });
+}
+
+/** A row that folds, as what the set of open folders calls it — or `null` for one that does not. */
+export function foldOf(r: Row): { key: string; open: boolean } | null {
+  if (r.type === "folder") return { key: r.path, open: r.open };
+  return r.type === "file" && r.fold ? { key: projectFold(r.entry.name), open: r.fold.open } : null;
+}
+
+/** What an open folder with no row in it says in their place, or `null` when it has rows or is shut. */
+export function bareWords(r: Row): string | null {
+  if (r.type !== "folder" || !r.open) return null;
+  if (r.empty) return "Empty";
+  return r.onlyTasks ? "Only tasks, listed in Tasks" : null;
 }
 
 /**
@@ -386,6 +469,17 @@ export function follow(keys: readonly string[], change: Change): string[] {
     if (next !== null) out.push(keyOf({ kind, name: next }));
   }
   return [...new Set(out)];
+}
+
+/** The set of open folders after `change`: a project renamed or moved on its own stays as it was, open or shut. */
+export function followFold(open: Set<string>, change: Change): Set<string> {
+  if (change.kind !== "file" || change.file !== "note") return open;
+  const was = projectFold(change.from);
+  if (!open.has(was)) return open;
+  const next = new Set(open);
+  next.delete(was);
+  if (change.to !== null) next.add(projectFold(change.to));
+  return next;
 }
 
 /**

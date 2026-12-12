@@ -4,7 +4,7 @@ import type { AttrValue } from "@/board/attrs";
 import { freshId, itemsToText, textToItems } from "@/board/clipboard";
 import { importKind, openId, sealId } from "@/board/envelope";
 import { rebind } from "@/dsl/rebind";
-import type { Placement } from "@/board/flow";
+import { linkTexts, type Placement } from "@/board/flow";
 import { endText } from "@/board/links";
 import { appendPart, fileCard, isFragment, NOTE_CARD, noteCard, render, type Component } from "@/board/library";
 import { uploadFile } from "@/files/upload";
@@ -46,6 +46,7 @@ import { gitBranch, gitCommit, gitRenameBranch } from "@/dsl/graph/gitgraph";
 import type { DiagnosticTarget } from "@/dsl/ir";
 import { hasGraph, parseDiagram } from "@/dsl/parse";
 import {
+  linkTextsOf,
   outdentTopic,
   removeEdge,
   removeNode,
@@ -59,6 +60,7 @@ import {
   type WrapOpts,
 } from "@/dsl/restate";
 import { seqIdOf, type FragmentKind } from "@/dsl/sequence";
+import { union } from "@/layout/boardRoute";
 import {
   branchesOf,
   noteParts,
@@ -84,6 +86,7 @@ import {
   removeLinkLine,
   removeLooseLink,
   targetAt,
+  textOps,
   wholeCard,
   type Join,
   type Side as ConnectSide,
@@ -116,8 +119,18 @@ import {
 import { columnOf, dragMode, dropEdit, type Over } from "./drag";
 import { duplicateStatement, edgeAt, edgeLabelOf, looseOf, reattachLoose, type PickedEdge, type PickedNode } from "./pick";
 import { columnAt as lifelineAt, drawMessage, runOf, slotAt, wrapRun } from "./message";
-import { guidesToSvg, snapBox, union, type Box } from "./snap";
-import { framesOf, groupOf, memberOf, memberOps, minimum, paintOf, place as placeMember, type Member } from "./resize";
+import { guidesToSvg, snapBox, type Box } from "./snap";
+import {
+  framesOf,
+  groupOf,
+  memberOf,
+  memberOps,
+  minimum,
+  paintOf,
+  place as placeMember,
+  sizeOnLine,
+  type Member,
+} from "./resize";
 import { inkStatement } from "./ink";
 import { placedWidth, storedWidth } from "./image";
 import { replacement, requestDiagram, type Draft, type Generated } from "./generate";
@@ -397,8 +410,8 @@ export interface EditorCtl {
    * now said outright.
    */
   bendLink(id: string, e: ReactPointerEvent<SVGCircleElement>): void;
-  /** The same handle, double-clicked: the bend comes off and the router has the line back. */
-  straightenLink(id: string): void;
+  /** A double-click on a board link: open the text it carries where it stands, making one first. */
+  writeLink(id: string): void;
   /**
    * A press on a hanging board link's loose stub (#173): dragged onto an item or a card, the end
    * that named nothing names that instead; let go where it was, and the link is picked.
@@ -716,6 +729,8 @@ interface Options {
   page: string;
   /** What the flow decided, before any gesture. */
   laidOut: Map<string, Placement>;
+  /** Puts the texts the links carry on their lines, over the gesture in progress (`useLinkTexts`). */
+  onLines(places: Map<string, Placement>): Map<string, Placement>;
   handle: BoardHandle;
   viewport: RefObject<ViewportHandle | null>;
   grid: number;
@@ -765,6 +780,7 @@ export function useEditor({
   board,
   page,
   laidOut,
+  onLines,
   handle,
   viewport,
   grid,
@@ -867,16 +883,20 @@ export function useEditor({
   lockedRef.current = locked;
 
   const places = useMemo(() => {
-    if (overrides.size === 0) return laidOut;
+    if (overrides.size === 0) return onLines(laidOut);
     const out = new Map(laidOut);
     for (const [id, o] of overrides) {
       const was = out.get(id);
       if (was) out.set(id, { ...was, ...o, pinned: true });
     }
-    return out;
-  }, [laidOut, overrides]);
+    return onLines(out);
+  }, [laidOut, overrides, onLines]);
   const placesRef = useRef(places);
   placesRef.current = places;
+
+  /* The link that carries this card as its text (#1170). Its line says where it stands, so a gesture
+     that writes a position leaves it out: the `x=`/`y=` would be a place nothing reads. */
+  const lineOf = useCallback((id: string) => boardRef.current?.links.find((l) => l.text === id), []);
 
   /* Drop an override the moment the file says the same thing, so a later rewrite by Claude is never
      fighting a stale local value. */
@@ -1426,11 +1446,13 @@ export function useEditor({
   );
 
   const move = useCallback(
-    (moves: Map<string, Point>, key?: string): Promise<boolean> => {
+    (asked: Map<string, Point>, key?: string): Promise<boolean> => {
+      const moves = new Map([...asked].filter(([id]) => !lineOf(id)));
+      if (moves.size === 0) return Promise.resolve(true);
       paintMove(moves);
       return writeMove(moves, key);
     },
-    [paintMove, writeMove],
+    [lineOf, paintMove, writeMove],
   );
 
   /*
@@ -1490,7 +1512,7 @@ export function useEditor({
       if (!b) return 0;
       const sel = ids ? new Set(ids) : selectedRef.current.size > 1 ? selectedRef.current : null;
       const boxes: TidyBox[] = [];
-      for (const it of visible()) {
+      for (const it of visible().filter((v) => !lineOf(v.id))) {
         if (sel && !sel.has(it.id)) continue;
         const p = placesRef.current.get(it.id);
         if (p) boxes.push({ id: it.id, x: p.x, y: p.y, w: p.w, h: p.h, group: it.group });
@@ -1506,7 +1528,7 @@ export function useEditor({
       document.documentElement.dataset.dagTidy = JSON.stringify({ moved, of: boxes.length, ids: [...moves.keys()], dry });
       return moved;
     },
-    [move, visible],
+    [lineOf, move, visible],
   );
 
   /* `dag:tidy` on the document tidies the whole page, whatever is selected and whether or not the
@@ -1711,10 +1733,20 @@ export function useEditor({
 
   /* As the panel's `close`: the sitting is one undo, and the keys are the canvas's again. */
   const stopWriting = useCallback(() => {
+    const id = writingRef.current;
     setWriting(null);
-    history.seal();
+    /* A link's text left empty is no text: the card goes, and its `text=` with it (`dropLinks`). Text
+       typed and taken back out is `&nbsp;`, the empty paragraph Markdown can keep. Read off what the
+       queued writes will leave, since the last keystrokes are still on their way. */
+    const b = handleRef.current.ahead()?.board ?? boardRef.current;
+    const it = id === null ? undefined : b?.items.find((x) => x.id === id);
+    if (b && it && it.body.replaceAll("&nbsp;", "").trim() === "" && linkTexts(b).has(it.id) && !lockedRef.current) {
+      setSelected((prev) => new Set([...prev].filter((x) => x !== it.id)));
+      void commit([{ id: it.id, remove: true }], `body:${it.id}`);
+    }
+    history.sealLanded();
     viewport.current?.focus();
-  }, [history, viewport]);
+  }, [commit, history, viewport]);
 
   /*
    * The other way into the panel: a problem rather than a click. A diagnostic's target is the thing
@@ -1835,7 +1867,10 @@ export function useEditor({
          keeps its other sources and a chain the hops that did not run through it. */
       const line = link.line - fence.line;
       const body = link.loose ? removeLooseLink(fence.body, line, endText(link[link.loose])) : removeLinkLine(fence.body, line);
-      void commit([{ id: fence.id, body }]);
+      /* The texts on the lines that went are the lines' own, and go with them in the one write. */
+      const kept = new Set(linkTextsOf(body));
+      const texts = linkTextsOf(fence.body).filter((t) => !kept.has(t) && lineOf(t));
+      void commit([{ id: fence.id, body }, ...texts.map((t) => ({ id: t, remove: true as const }))]);
     },
     [commit],
   );
@@ -2637,6 +2672,96 @@ export function useEditor({
     [commit],
   );
 
+  /**
+   * Where a link's statement is: the `edges` fence it was read from, and the line inside it.
+   *
+   * The board is one round trip stale after a write, so this is read at the moment of the
+   * gesture rather than carried from the press — the same reason `nodeDrag` re-reads its item
+   * before it writes.
+   */
+  const linkAt = useCallback((id: string): { fence: BoardItem; line: number; src: string } | null => {
+    const b = boardRef.current;
+    const link = b?.links.find((l) => l.id === id);
+    const fence = link && b!.items.find((it) => it.id === link.fence);
+    if (!link || !fence) return null;
+    const line = link.line - fence.line;
+    const src = fence.body.split("\n")[line - 1];
+    return src === undefined ? null : { fence, line, src };
+  }, []);
+
+  /**
+   * Writing on a link (#1170): its text card opened where it stands, and made first when it has none.
+   *
+   * The card and the `text=` that names it are one write, under the key the typing that follows uses,
+   * so the whole sitting is one undo and a card closed empty leaves no entry (`stopWriting`). A
+   * label the line already had is what the card starts from, and comes off the line: two texts in
+   * one place is what the card is instead of.
+   */
+  const writeLink = useCallback<EditorCtl["writeLink"]>(
+    (id) => {
+      const b = boardRef.current;
+      const link = b?.links.find((l) => l.id === id);
+      const spot = linkAt(id);
+      if (!b || !link || !spot) return;
+      if (link.text !== undefined) return write(link.text);
+      const { card, ops } = textOps(b, link, spot);
+      setPickedLink(null);
+      const made = commit(ops, `body:${card}`);
+      void made.then((ok) => {
+        if (ok) write(card);
+      });
+    },
+    [commit, linkAt, write],
+  );
+
+  /**
+   * Resize the text of a link (#1170). It is centred on its line, so an edge pulled out takes the
+   * other with it, and there is no position to write: the line has it.
+   */
+  const resizeOnLine = useCallback(
+    (id: string, e: ReactPointerEvent, el: HTMLElement, dir: Dir, from: Box, zoom: number) => {
+      const g = gridRef.current;
+      const { clientX: sx, clientY: sy } = e;
+      const was = { transform: el.style.transform, width: el.style.width, height: el.style.height };
+      let { w, h } = from;
+      const onMove = (ev: PointerEvent) => {
+        ({ w, h } = sizeOnLine(from, dir, { x: (ev.clientX - sx) / zoom, y: (ev.clientY - sy) / zoom }, g));
+        el.style.transform = `translate(${from.x - (w - from.w) / 2}px, ${from.y - (h - from.h) / 2}px)`;
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
+      };
+      const putBack = () => void Object.assign(el.style, was);
+      const onUp = () => {
+        const attrs: Record<string, AttrValue> = {};
+        if (w !== from.w) attrs.w = Math.round(w);
+        if (h !== from.h) attrs.h = Math.round(h);
+        if (Object.keys(attrs).length === 0) return putBack();
+        el.style.height = was.height;
+        /* The line puts it back on its middle once it has measured at the new size. Where that is
+         where it already stood — a height under what the text needs — React has nothing to write
+         over what was painted here. */
+        void commit([{ id, attrs }]).then((ok) => {
+          if (!ok) return putBack();
+          requestAnimationFrame(() => {
+            const now = placesRef.current.get(id);
+            if (now) el.style.transform = `translate(${now.x}px, ${now.y}px)`;
+          });
+        });
+      };
+      armGesture(onMove, onRelease(onUp, putBack));
+    },
+    [commit],
+  );
+
+  /** What a drag snaps to: everything on the page but `moving`, and but the texts on lines, which move with them. */
+  const boxesBut = useCallback(
+    (moving: ReadonlySet<string>): Box[] =>
+      [...placesRef.current]
+        .filter(([id]) => !moving.has(id) && !lineOf(id))
+        .map(([, p]) => ({ x: p.x, y: p.y, w: p.w, h: p.h })),
+    [lineOf],
+  );
+
   const ctl = useMemo<EditorCtl>(() => {
     const press: EditorCtl["press"] = (id, e, el, node) => {
       if (e.button !== 0) return false;
@@ -2757,9 +2882,16 @@ export function useEditor({
       const layer = el.closest<HTMLElement>(".dag-layer");
       const overlay = layer?.querySelector<SVGElement>(".dag-guides") ?? null;
       /* Every selected item moves together; their elements are looked up once, on the press. */
+      const movable = [...next].filter((sid) => !lineOf(sid));
+      /* The text of a link goes where the link goes, which `previewLinks` sees to. Pressed with
+         nothing else, it is a hold on the line. */
+      if (movable.length === 0) {
+        pullLink(lineOf(id)!.id, e);
+        return true;
+      }
       const parts: { id: string; el: HTMLElement; from: Point }[] = [];
       const boxes: Box[] = [];
-      for (const sid of next) {
+      for (const sid of movable) {
         const node = sid === id ? el : layer?.querySelector<HTMLElement>(`[data-dag-item="${CSS.escape(sid)}"]`);
         const from = placesRef.current.get(sid);
         if (node && from) {
@@ -2805,10 +2937,7 @@ export function useEditor({
       /* The selection moves as one box, snapped as one box: a row of three stays a row, and it
          aligns to the rest of the board by its own outer edges and centre. */
       const group = union(boxes);
-      const others: Box[] = [];
-      for (const [oid, p] of placesRef.current) {
-        if (!next.has(oid)) others.push({ x: p.x, y: p.y, w: p.w, h: p.h });
-      }
+      const others = boxesBut(next);
 
       const sx = e.clientX;
       const sy = e.clientY;
@@ -2909,6 +3038,7 @@ export function useEditor({
       const item = boardRef.current?.items.find((x) => x.id === id);
       const mode = item ? resizeOfItem(item) : "box";
       if (mode === "none") return;
+      if (lineOf(id)) return resizeOnLine(id, e, el, dir, from, zoom);
       /* One sketch shape standing alone: its handles resize the shape, not a frame around it. */
       const lone = item ? loneShape(item) : null;
       /* Behind it, hand-placed content — a sketch with two or more shapes, or any fence opened
@@ -2920,8 +3050,7 @@ export function useEditor({
       const sx = e.clientX;
       const sy = e.clientY;
       const overlay = el.closest<HTMLElement>(".dag-layer")?.querySelector<SVGElement>(".dag-guides") ?? null;
-      const others: Box[] = [];
-      for (const [oid, p] of placesRef.current) if (oid !== id) others.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+      const others = boxesBut(new Set([id]));
       const t = SNAP_PX / zoom;
 
       let box: Box = { x: from.x, y: from.y, w: from.w, h: from.h };
@@ -3096,7 +3225,7 @@ export function useEditor({
       const layer = box.closest<HTMLElement>(".dag-layer");
       const zoom = Number(box.closest<HTMLElement>(".dag-viewport")?.dataset.zoom ?? 1) || 1;
       const g = gridRef.current;
-      const items = visible().filter((it) => it.group === name);
+      const items = visible().filter((it) => it.group === name && !lineOf(it.id));
       const members: Member[] = [];
       for (const it of items) {
         const from = placesRef.current.get(it.id);
@@ -3107,8 +3236,7 @@ export function useEditor({
       const least = minimum(members, g0, g);
       const overlay = layer?.querySelector<SVGElement>(".dag-guides") ?? null;
       const inGroup = new Set(members.map((m) => m.id));
-      const others: Box[] = [];
-      for (const [oid, p] of placesRef.current) if (!inGroup.has(oid)) others.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+      const others = boxesBut(inGroup);
       const t = SNAP_PX / zoom;
       const sx = e.clientX;
       const sy = e.clientY;
@@ -3312,23 +3440,6 @@ export function useEditor({
       armGesture(onMove, onUp);
     };
 
-    /**
-     * Where a link's statement is: the `edges` fence it was read from, and the line inside it.
-     *
-     * The board is one round trip stale after a write, so this is read at the moment of the
-     * gesture rather than carried from the press — the same reason `nodeDrag` re-reads its item
-     * before it writes.
-     */
-    const linkAt = (id: string): { fence: BoardItem; line: number; src: string } | null => {
-      const b = boardRef.current;
-      const link = b?.links.find((l) => l.id === id);
-      const fence = link && b!.items.find((it) => it.id === link.fence);
-      if (!link || !fence) return null;
-      const line = link.line - fence.line;
-      const src = fence.body.split("\n")[line - 1];
-      return src === undefined ? null : { fence, line, src };
-    };
-
     /* `BoardEdges` is the only listener, and its `BendPreview` is the shape. Built inline, the way
        `previewLinks` above builds `LinkPreview`'s: this layer does not import from `src/render/`. */
     const previewBend = (detail: { id: string; at: Point | null } | null) =>
@@ -3345,15 +3456,20 @@ export function useEditor({
      * frame and `BoardEdges` simply routes again. Nothing else on the page hears it.
      *
      * Snapped to the grid, like every other coordinate a drag writes, and written once on release.
-     * A press that never moved leaves the line alone: the handle is also the thing you double-click
-     * to straighten, and a click that quietly rewrote the statement to the value it already held
-     * would put an undo entry in the way of the gesture that follows it.
+     * A press that never moved leaves the line alone: the handle is also a thing you double-click,
+     * and a click that quietly rewrote the statement to the value it already held would put an undo
+     * entry in the way of the gesture that follows it.
+     *
+     * The text a link carries is the other way to take hold of it (#1170): the card stands where the
+     * handle is drawn, so pulling the card is pulling the line.
      */
-    const bendLink: EditorCtl["bendLink"] = (id, e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
+    const pullLink = (id: string, e: ReactPointerEvent) => {
       const sx = e.clientX;
       const sy = e.clientY;
+      /* Taken by its text, the line keeps the pointer where on the card it was pressed. */
+      const card = placesRef.current.get(boardRef.current?.links.find((l) => l.id === id)?.text ?? "");
+      const press = toBoard(sx, sy);
+      const grab = card ? { x: press.x - card.x - card.w / 2, y: press.y - card.y - card.h / 2 } : { x: 0, y: 0 };
       let moved = false;
       let at: Point | null = null;
 
@@ -3365,7 +3481,7 @@ export function useEditor({
         }
         const p = toBoard(ev.clientX, ev.clientY);
         const g = gridRef.current;
-        at = { x: snap(p.x, g), y: snap(p.y, g) };
+        at = { x: snap(p.x - grab.x, g), y: snap(p.y - grab.y, g) };
         previewBend({ id, at });
       };
 
@@ -3374,13 +3490,19 @@ export function useEditor({
         previewBend(null);
         if (how !== "release" || !moved || !at) return;
         /* Eat the click that ends the drag, or the release counts as a second press on the handle
-           and the double-click that straightens is one press closer than it should be. */
+           and a double-click is one press closer than it should be. */
         eatClick();
         const spot = linkAt(id);
         if (spot) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, setLinkVia(spot.src, at)) }]);
       };
 
       armGesture(onMove, onUp);
+    };
+
+    const bendLink: EditorCtl["bendLink"] = (id, e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      pullLink(id, e);
     };
 
     /**
@@ -3449,11 +3571,6 @@ export function useEditor({
       };
 
       armGesture(onMove, onUp);
-    };
-
-    const straightenLink: EditorCtl["straightenLink"] = (id) => {
-      const spot = linkAt(id);
-      if (spot) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, setLinkVia(spot.src, null)) }]);
     };
 
     /**
@@ -3526,7 +3643,7 @@ export function useEditor({
       resizeGroup: held(resizeGroup, undefined),
       connect: held(connect, undefined),
       bendLink: held(bendLink, undefined),
-      straightenLink: held(straightenLink, undefined),
+      writeLink: held(writeLink, undefined),
       looseLink: held(looseLink, undefined),
       grow: held(growHandle, undefined),
       growTopic: held(growTopicHandle, undefined),
@@ -3573,6 +3690,11 @@ export function useEditor({
     acceptDraft,
     rewrite,
     applyRewrite,
+    lineOf,
+    linkAt,
+    resizeOnLine,
+    boxesBut,
+    writeLink,
   ]);
 
   const onMarquee = useCallback(
@@ -3837,13 +3959,14 @@ export function useEditor({
               title,
               margin: gridRef.current * opts.margin,
               overlay: linkLayer(),
+              over: parts.filter((p) => lineOf(p.id)),
               paper: opts.paper,
             });
       if (kind === "svg") return svg;
       const size = /width="(\d+)" height="(\d+)"/.exec(svg);
       return svgToPng(svg, Number(size?.[1] ?? 0), Number(size?.[2] ?? 0), opts.scale);
     },
-    [partsFor, linkLayer],
+    [partsFor, linkLayer, lineOf],
   );
 
   const exportAs = useCallback(
@@ -4247,7 +4370,7 @@ export function useEditor({
       for (const id of selectedRef.current) {
         /* The pending target first: a repeat that arrives before React has rendered the last one
            would otherwise read a stale `places` and ask for a step that has already been taken. */
-        const from = pending.get(id) ?? placesRef.current.get(id);
+        const from = lineOf(id) ? undefined : (pending.get(id) ?? placesRef.current.get(id));
         if (from) moves.set(id, { x: from.x + dx, y: from.y + dy });
       }
       if (!moves.size) return;

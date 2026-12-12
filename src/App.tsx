@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { contentBounds, placeItems } from "@/board/flow";
+import { contentBounds, linkTexts, placeItems, type Placement } from "@/board/flow";
 import { isDiagramType, isLinkType, type Board, type BoardItem } from "@/board/types";
 import { fileCard, noteCard, toBlueprint, type Component } from "@/board/library";
 import { nameMap } from "@/board/nameMap";
@@ -124,6 +124,7 @@ import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
 import { Item } from "@/render/Item";
+import type { Theme } from "@/theme/contract";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
 import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
@@ -183,7 +184,7 @@ import { listProblems, type Problem } from "@/ui/problemList";
 import { Problems } from "@/ui/Problems";
 import { Toolbar, type PageHeader, type PageHeaderParts, type PagePlace } from "@/ui/Toolbar";
 import type { MoreItem } from "@/ui/PageMore";
-import { useGroups, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
+import { allMeasured, useGroups, useLinkTexts, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
 import { usePublishDrawn } from "@/view/drawn";
 import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
@@ -883,6 +884,8 @@ export function App() {
           tasks={list.tasks}
           taskFolder={list.taskFolder}
           projects={list.projects}
+          joins={list.joins}
+          templates={list.templates ?? null}
           events={list.events}
           tags={list.tags}
           quizzes={list.quizzes}
@@ -2730,24 +2733,24 @@ function NoteApp({
   const [event, setEventState] = useState<NoteEvent | undefined>(undefined);
   const noteId = useIndex().docs.find((d) => d.kind === "note" && d.name === name)?.id;
   /* A note's properties (#670): in Details, beside the text, or under its title — and whether the
-     window has room for them beside it at all. A task's is this browser's choice, open until it is
-     folded (#311); any other note's is shut until it is asked for, as decision 4.2 drew it. */
-  const [taskPanel, setTaskPanel] = useState<"open" | "folded">(() => (readPref(TASK_PANEL) === "folded" ? "folded" : "open"));
+     window has room for them beside it at all. Any note's but a task's is shut until it is asked for,
+     as decision 4.2 drew it. A task's are its sheet under the title (#1167), never Details: whether
+     the sheet shows every line is this browser's choice, the few until *Show more* (`dag:task-panel`). */
+  const [sheetAll, setSheetAll] = useState(() => readPref(TASK_PANEL) === "open");
   const [notePanel, setNotePanel] = useState<"open" | "folded">("folded");
   const [panelRoom, setPanelRoom] = useState(true);
+  const [corner, setCorner] = useState<HTMLElement | null>(null);
   const isTask = Boolean(task);
-  const panel = isTask ? taskPanel : notePanel;
-  const togglePanel = useCallback(() => {
-    if (!isTask) return setNotePanel((was) => (was === "open" ? "folded" : "open"));
-    setTaskPanel((was) => {
-      const next = was === "open" ? "folded" : "open";
-      writeLocal(TASK_PANEL, next);
-      return next;
+  const panel = notePanel;
+  const togglePanel = useCallback(() => setNotePanel((was) => (was === "open" ? "folded" : "open")), []);
+  const toggleSheet = useCallback(() => {
+    setSheetAll((was) => {
+      writeLocal(TASK_PANEL, was ? "folded" : "open");
+      return !was;
     });
-  }, [isTask]);
-  /* What the window row's *Details* opens here (#667): the note's properties, in the side panel beside
-     its text (#669). On a task the button carries the attribute the bar's toggle had, with the state
-     it says. While the Assistant holds the side panel the properties step aside under the title —
+  }, []);
+  /* What *Details* opens here (#667): the note's properties, in the side panel beside its text (#669);
+     on a task, its sheet's every line (#1167), the row keeping the attribute the bar's toggle had. While the Assistant holds the side panel the properties step aside under the title —
      the one tenant rule — without touching what was chosen, so they come back when the Assistant is
      closed; pressing *Details* then is asking for them, and swaps the tenant. */
   const hasPage = !problem;
@@ -2760,15 +2763,30 @@ function NoteApp({
   }, [assistantHolds, panel, togglePanel]);
   const details = useMemo<DetailsPanel | null>(
     () =>
-      hasPage
-        ? {
-            open: showPanel,
-            toggle: panelRoom ? detailsToggle : undefined,
-            why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
-            hook: isTask ? { "data-dag-taskpanel-toggle": showPanel ? "open" : "folded" } : undefined,
+      hasPage && isTask
+        ? /* A task's *Details* is its sheet (#1167): the chord and More's row show every line, or the
+             few, and bring the sheet into view. Never the side panel, so `open` stays false. */
+          {
+            open: false,
+            ticked: sheetAll,
+            toggle: () => {
+              toggleSheet();
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLElement>(".dag-docs__page:not([data-dag-docs-away]) [data-dag-tasksheet]")
+                  ?.scrollIntoView({ block: "nearest" }),
+              );
+            },
+            hook: { "data-dag-taskpanel-toggle": sheetAll ? "open" : "folded" },
           }
-        : null,
-    [hasPage, isTask, showPanel, panelRoom, detailsToggle],
+        : hasPage
+          ? {
+              open: showPanel,
+              toggle: panelRoom ? detailsToggle : undefined,
+              why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
+            }
+          : null,
+    [hasPage, isTask, showPanel, panelRoom, detailsToggle, toggleSheet, sheetAll],
   );
   useDetailsPanel(details);
   /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
@@ -3008,6 +3026,8 @@ function NoteApp({
               </IconButton>
             </span>
           ) : null}
+          {/* Where a task's *Properties* goes once its sheet has scrolled away (#1167): the page draws it. */}
+          {task && !problem ? <span ref={setCorner} className="dag-tasksheet-slot" /> : null}
           <Backlinks id={noteId} />
           {noteId ? <ExportButton key={name} what="note" options={NOTE_EXPORTS} onExport={exportNote} /> : null}
         </Toolbar>
@@ -3042,6 +3062,9 @@ function NoteApp({
         onRenamed={renamed}
         panel={assistantHolds ? "folded" : panel}
         onPanelRoom={setPanelRoom}
+        sheetAll={sheetAll}
+        onSheetAll={toggleSheet}
+        corner={corner}
         projects={projectChoices}
         facts={list.tasks[name]}
         parent={parentLine}
@@ -3110,6 +3133,16 @@ function NoteApp({
 /** The board's body while its file is read: blank for the beat, then one quiet line (#665). */
 function BoardLoading({ name, board, problem }: { name: string | null; board: unknown; problem: unknown }) {
   return name && !board && !problem ? <PageLoading label={`Reading “${name}”…`} className="dag-board-loading" /> : null;
+}
+
+/** Where the box a link's text is written in stands: the middle of its line, as wide as the card may grow. */
+function boxOnLine(
+  item: BoardItem,
+  places: ReadonlyMap<string, Placement>,
+  theme: Theme,
+): { x: number; y: number; w: number } | undefined {
+  const at = places.get(item.id);
+  return at && { x: at.x + at.w / 2, y: at.y + at.h / 2, w: item.w ?? theme.metric.md.lineMaxW };
 }
 
 function BoardApp({
@@ -3239,6 +3272,17 @@ function BoardApp({
   const { sizes, nodeBoxes, onMeasure } = useMeasures();
 
   const laidOut = useMemo(() => (board ? placeItems(board, page, sizes) : new Map()), [board, page, sizes]);
+  const onPaper = useMemo(
+    () => board?.items.filter((it) => it.page === page && !it.hidden && !isLinkType(it.type)) ?? [],
+    [board, page],
+  );
+  /* The items that are one node and nothing else, so a link naming one lands on the node. */
+  const solo = useSolo(onPaper, nodeBoxes);
+  /* Every group on the page and the items in it — what a link may name. */
+  const groups = useGroups(onPaper);
+  /* And the cards the links carry, which stand on them. */
+  const texts = useMemo(() => linkTexts({ links: board?.links ?? [] }), [board]);
+  const onLines = useLinkTexts(board, sizes, nodeBoxes, solo, groups, theme.metric);
 
   /* What this board's tab keeps while another is in front (`ui/tabs/keep.ts`): its undo and
      selection, and the view of each page. */
@@ -3250,6 +3294,7 @@ function BoardApp({
     board,
     page,
     laidOut,
+    onLines,
     handle,
     viewport,
     grid: theme.metric.grid,
@@ -3539,14 +3584,11 @@ function BoardApp({
    * rather than handing back the old drawing's answer.
    */
   const items = useMemo(() => {
-    if (!board) return [];
     const shown = preview && !snapshot ? preview : null;
-    return board.items
-      .filter((it) => it.page === page && !it.hidden && !isLinkType(it.type))
-      .map((it) => {
-        if (!shown || shown.id !== it.id || !isDiagramType(it.type)) return it;
-        return proposedItem(it, shown.draft);
-      });
+    return onPaper.map((it) => {
+      if (!shown || shown.id !== it.id || !isDiagramType(it.type)) return it;
+      return proposedItem(it, shown.draft);
+    });
   }, [board, page, preview, snapshot]);
 
   /*
@@ -3561,7 +3603,7 @@ function BoardApp({
      An empty *page* is legitimately finished the moment it is parsed — there is nothing on it to
      wait for — and requiring an item meant a page a person had just added never became ready and
      `snapshot.mjs` sat on it until it timed out. */
-  const ready = board !== null && items.every((it) => sizes.has(it.id));
+  const ready = board !== null && allMeasured(items, places, sizes);
   usePublishReady(true, ready, sizes, bounds);
 
   /*
@@ -3798,9 +3840,6 @@ function BoardApp({
      wears four dots and four plusses in exactly the dialects that have an edge to write, and a
      picked series has none — so a chart keeps the item's, or a picked series would leave the chart
      with no way to be resized or linked without letting go of the pick first. */
-  /* The items that are one node and nothing else, so a link naming one lands on the node. */
-  const solo = useSolo(items, nodeBoxes);
-
   const pickedType = pickedNode ? (items.find((it) => it.id === pickedNode.item)?.type ?? "") : "";
   /* A topic's two `+`: which side each is on depends on where the layout put the topic relative to
      the root, which only the boxes know. */
@@ -3811,9 +3850,6 @@ function BoardApp({
     return it && boxes ? topicHandles(it.body, pickedNode.node, boxes) : undefined;
   }, [pickedNode, pickedType, items, nodeBoxes]);
   const handedOver = pickedNode !== null && growable(pickedType);
-
-  /* Every group on the page and the items in it — what a link may name. */
-  const groups = useGroups(items);
 
   /* One dashed box per group in the selection, around every member. Derived from the selection,
      which is state, so this is a render rather than a paint — and it is one div per group. */
@@ -3828,7 +3864,7 @@ function BoardApp({
       let x1 = -Infinity;
       let y1 = -Infinity;
       for (const m of items) {
-        if (m.group !== it.group) continue;
+        if (m.group !== it.group || texts.has(m.id)) continue;
         const p = places.get(m.id);
         if (!p) continue;
         x0 = Math.min(x0, p.x);
@@ -3839,7 +3875,7 @@ function BoardApp({
       if (x0 < Infinity) out.push({ id: it.group, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     }
     return out;
-  }, [selectedItems, items, places]);
+  }, [selectedItems, items, places, texts]);
 
   /*
    * The one group whose handles are up: exactly one group in the selection, and nothing selected
@@ -3867,6 +3903,26 @@ function BoardApp({
     const members = groups.get(soloGroup) ?? [];
     return members.length > 1 && members.every((id) => selected.has(id)) ? soloGroup : null;
   }, [soloGroup, groups, selected]);
+
+  const drawItem = (it: BoardItem | undefined, place: Placement | undefined, onLine = false) =>
+    it && place ? (
+      <Item
+        key={it.id}
+        item={it}
+        place={place}
+        boardName={board!.name}
+        theme={theme}
+        onMeasure={onMeasure}
+        ctl={snapshot ? undefined : ctl}
+        locked={locked}
+        selected={selected.has(it.id)}
+        /* Written on, a line's text is under a box wider than it is, and its handles would stand
+           out around that. */
+        solo={selected.size === 1 && selected.has(it.id) && !(onLine && it === writingItem)}
+        picked={handedOver && pickedNode?.item === it.id}
+        onLine={onLine}
+      />
+    ) : null;
 
   return (
     <main className="dag-app" data-snapshot={snapshot ? "1" : undefined}>
@@ -3990,25 +4046,7 @@ function BoardApp({
             </div>
           ))}
 
-          {items.map((it) => {
-            const place = places.get(it.id);
-            if (!place) return null;
-            return (
-              <Item
-                key={it.id}
-                item={it}
-                place={place}
-                boardName={board!.name}
-                theme={theme}
-                onMeasure={onMeasure}
-                ctl={snapshot ? undefined : ctl}
-                locked={locked}
-                selected={selected.has(it.id)}
-                solo={selected.size === 1 && selected.has(it.id)}
-                picked={handedOver && pickedNode?.item === it.id}
-              />
-            );
-          })}
+          {items.map((it) => (texts.has(it.id) ? null : drawItem(it, places.get(it.id))))}
 
           {/* The standing rewrite proposal is marked on the item it would replace. Painted after
               the render, like the pick ring: `Item` is memoised and renders `data-dag-item` alone,
@@ -4061,6 +4099,7 @@ function BoardApp({
               toBoard={editor.toBoard}
               onChange={(id, body, on) => void editor.setBody(id, body, on)}
               onDone={editor.stopWriting}
+              onLine={texts.has(writingItem.id) ? boxOnLine(writingItem, places, theme) : undefined}
               holdDraft={editor.holdDraft}
             />
           ) : null}
@@ -4085,8 +4124,15 @@ function BoardApp({
               onPick={snapshot ? undefined : editor.pickLink}
               picked={editor.pickedLink}
               onBend={snapshot || locked || !ctl ? undefined : ctl.bendLink}
-              onStraighten={snapshot || locked || !ctl ? undefined : ctl.straightenLink}
               onLoose={snapshot || locked || !ctl ? undefined : ctl.looseLink}
+              onWrite={snapshot || !ctl ? undefined : ctl.writeLink}
+              drawText={(id, at) =>
+                drawItem(
+                  items.find((it) => it.id === id),
+                  { ...at, pinned: true },
+                  true,
+                )
+              }
             />
           ) : null}
         </Viewport>

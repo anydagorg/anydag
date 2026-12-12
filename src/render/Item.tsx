@@ -104,7 +104,16 @@ interface Props {
    * nothing over — and `App` passes false, or the chart would be left with no handles at all.
    */
   picked: boolean;
+  /**
+   * The item is the text a link carries (`text=`, #1170): it stands on the middle of its line, with
+   * the board's paper behind it, and with no `w=` it is as wide as what it says.
+   */
+  onLine?: boolean;
 }
+
+/** The wrapper's class and width. No width is a card on a line with no `w=`: it hugs its text. */
+const frameOf = (item: BoardItem, place: Placement, onLine: boolean): { className: string; width: number | undefined } =>
+  onLine ? { className: "dag-item dag-item--online", width: item.w } : { className: "dag-item", width: place.w };
 
 /**
  * One thing on the board.
@@ -118,25 +127,40 @@ interface Props {
  * body, the size report, and the chrome a selected item wears.
  */
 export const Item = memo(
-  function Item({ item, place, boardName, theme, onMeasure, ctl, locked = false, selected, solo, picked }: Props) {
+  function Item({
+    item,
+    place,
+    boardName,
+    theme,
+    onMeasure,
+    ctl,
+    locked = false,
+    selected,
+    solo,
+    picked,
+    onLine = false,
+  }: Props) {
     const ref = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
+    const frame = frameOf(item, place, onLine);
 
     /* `md` and `image` size themselves from their content: the width is known (author or default),
        the height is whatever the text wraps to. A diagram is the other way round — it reports both,
-       from the layout — so it goes through `onSize` instead and this observer skips it. */
+       from the layout — so it goes through `onSize` instead and this observer skips it. A card on a
+       line reports its width too: with no `w=` the width is its content's, and the line needs it to
+       put the middle of the card on the middle of itself. */
     const selfSizing = item.type === "md" || item.type === "image" || item.type === "prompt";
     useEffect(() => {
       const el = ref.current;
       /* An `h=` is drawn as a minimum height by the body, so the measure already includes it —
          and it must still be reported, or a board with one such item never becomes ready. */
       if (!el || !selfSizing) return;
-      const report = () => onMeasure(item.id, { w: place.w, h: el.offsetHeight });
+      const report = () => onMeasure(item.id, { w: frame.width ?? el.offsetWidth, h: el.offsetHeight });
       report();
       const ro = new ResizeObserver(report);
       ro.observe(el);
       return () => ro.disconnect();
-    }, [item.id, item.h, place.w, selfSizing, onMeasure]);
+    }, [item.id, item.h, frame.width, selfSizing, onMeasure]);
 
     /* Stable, so the body's own memo holds while only this wrapper changes — selected, moved, a
        card picked in it. As fresh closures they re-rendered every card of a diagram on
@@ -222,13 +246,13 @@ export const Item = memo(
     return (
       <div
         ref={box}
-        className="dag-item"
+        className={frame.className}
         data-dag-item={item.id}
         data-dag-type={item.type}
         data-dag-movable={ctl && !locked ? "" : undefined}
         data-dag-selected={selected ? "" : undefined}
         data-dag-group={item.group}
-        style={{ transform: `translate(${place.x}px, ${place.y}px)`, width: place.w }}
+        style={{ transform: `translate(${place.x}px, ${place.y}px)`, width: frame.width }}
         onPointerDown={onPointerDown}
         onDoubleClick={ctl ? onDoubleClick : undefined}
       >
@@ -304,5 +328,6 @@ export const Item = memo(
     a.locked === b.locked &&
     a.selected === b.selected &&
     a.solo === b.solo &&
-    a.picked === b.picked,
+    a.picked === b.picked &&
+    a.onLine === b.onLine,
 );

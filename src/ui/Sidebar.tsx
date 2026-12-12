@@ -70,7 +70,7 @@ import { draggedFiles, fileUrl } from "@/files/upload";
 import { Said } from "@/files/Said";
 import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
-import type { Project, ProjectChange } from "@/note/project";
+import type { Joined, Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
 import { ariaKeys, chordCaps, chordName } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
@@ -102,14 +102,18 @@ import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
 import { FileMark } from "./FileMark";
+import { underProjects } from "./projectRows";
+import { FileName, MoreTasks, ProjectTwist, onTwist, spoken } from "./ProjectTwist";
 import { TaskGlyph } from "./TaskGlyph";
 import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "./turn";
 import { openTemplates } from "./templates";
 import {
   ancestors,
+  bareWords,
   between,
   counted,
   emptyFolders,
+  foldOf,
   keyOf,
   labelOf,
   leaf,
@@ -120,6 +124,7 @@ import {
   rows as rowsOf,
   tree,
   type Entry,
+  type FileRow,
   type Picked,
   type Row,
 } from "./tree";
@@ -176,12 +181,40 @@ export interface PlaceFile {
 
 /** A row's identity — in the roving focus, in the one question asked at a time, and in a request to name it. */
 export const folderKey = (path: string): string => `folder:${path}`;
-const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
+const rowKey = (r: Row): string =>
+  r.type === "folder" ? folderKey(r.path) : r.type === "more" ? `more:${r.project}` : keyOf(r.entry);
 
-const whereOf = (r: Row): string => (r.type === "folder" ? r.path : r.entry.name);
+const whereOf = (r: FileRow): string => (r.type === "folder" ? r.path : r.entry.name);
+
+/** The row a row is under — its folder's, or its project's — or `null` at the top level. */
+const overOf = (r: Row): string | null => {
+  if (r.type !== "folder" && r.project !== undefined) return keyOf({ kind: "note", name: r.project });
+  const folder = r.type === "more" ? "" : parentOf(whereOf(r));
+  return folder ? folderKey(folder) : null;
+};
+
+/**
+ * What → and ← do on a row: → opens what folds, then goes into it; ← folds it, then goes to what the row
+ * is in. `null` is a key with nothing to do there, and `to: null` a row at the top level.
+ */
+function sideways(
+  key: "ArrowRight" | "ArrowLeft",
+  line: Row | undefined,
+  next: Row | undefined,
+): { fold: string; open: boolean } | { to: string | null } | null {
+  if (!line) return null;
+  const fold = foldOf(line);
+  if (key === "ArrowLeft") return fold?.open ? { fold: fold.key, open: false } : { to: overOf(line) };
+  if (!fold) return null;
+  if (!fold.open) return { fold: fold.key, open: true };
+  return { to: next && next.depth === line.depth + 1 ? rowKey(next) : null };
+}
+
+/** The folder a file let go on a row is filed in: the folder the row is in, where it is *drawn*. */
+const dropOf = (r: FileRow): string => (r.type === "folder" ? r.path : parentOf(r.project ?? r.entry.name));
 
 /** The files a drag carries: the selection's, else the row's own — none for a folder alone. */
-const filesOf = (group: Picked | null, r: Row) => (group ? group.files : r.type === "file" ? [r.entry] : []);
+const filesOf = (group: Picked | null, r: FileRow) => (group ? group.files : r.type === "file" ? [r.entry] : []);
 
 /**
  * Files held off the column and over a board's canvas, at `x`, `y`: the canvas marked, and what
@@ -201,6 +234,7 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_TITLES: Readonly<Record<string, string>> = {};
 const NO_TASKS: Readonly<Record<string, Task>> = {};
 const NO_PROJECTS: Readonly<Record<string, Project>> = {};
+const NO_JOINS: Readonly<Record<string, Joined>> = {};
 const NO_EVENTS: Readonly<Record<string, NoteEvent>> = {};
 const NO_QUESTIONS: Readonly<Record<string, number>> = {};
 const NO_SIZES: Readonly<Record<string, number>> = {};
@@ -449,6 +483,8 @@ export function Sidebar({
   ids = NO_TITLES,
   tasks = NO_TASKS,
   projects = NO_PROJECTS,
+  joins = NO_JOINS,
+  templates = null,
   events = NO_EVENTS,
   quizzes = EMPTY,
   questions = NO_QUESTIONS,
@@ -512,6 +548,9 @@ export function Sidebar({
   tasks?: Readonly<Record<string, Task>>;
   /** Which notes are projects, and their state — `/__board/list`'s `projects`. */
   projects?: Readonly<Record<string, Project>>;
+  /** Which project each note names — `/__board/list`'s `joins` — and the folder of the vault's templates. */
+  joins?: Readonly<Record<string, Joined>>;
+  templates?: string | null;
   /** Which notes are events, and when — `/__board/list`'s `events`. */
   events?: Readonly<Record<string, NoteEvent>>;
   /** Every quiz, the third kind of file — `/__board/list`'s `quizzes` — and how many questions each asks. */
@@ -685,7 +724,13 @@ export function Sidebar({
   const visible = useMemo(() => filterByKind(all, hiddenKinds, kinds, currentKey), [all, hiddenKinds, kinds, currentKey]);
   /* How many listed tasks are not finished — the count beside Tasks. */
   const openTasks = useMemo(() => notes.filter((n) => tasks[n] && !finished(tasks[n]!.state)).length, [notes, tasks]);
-  const lines = useMemo(() => rowsOf(visible, openFolders, 0, [], vacant), [visible, openFolders, vacant]);
+  /* A task is drawn under its project, a few at a time, and not in the folder its file is in (#1171). */
+  const now = usePlanNow();
+  const placed = useMemo(
+    () => underProjects(all, visible, entries, { tasks, projects, titles, joins, templates }, hiddenKinds, currentKey, now.today),
+    [all, visible, entries, tasks, projects, titles, joins, templates, hiddenKinds, currentKey, now.today],
+  );
+  const lines = useMemo(() => rowsOf(placed.tree, openFolders, 0, [], vacant, placed), [placed, openFolders, vacant]);
   /* The rows' keys in the order they are drawn, and where each is: what the keyboard, a selection and
      the reveal ask of a row that may not be in the DOM, answered from the list and never from the page. */
   const order = useMemo(() => lines.map(rowKey), [lines]);
@@ -818,10 +863,7 @@ export function Sidebar({
     const empty = Number.parseFloat(css.getPropertyValue("--sidebar-empty")) || 26;
     setMetrics((m) => (m.row === row && m.empty === empty ? m : { row, empty }));
   }, [sheet, textSize]);
-  const offsets = useMemo(
-    () => offsetsOf(lines.map((l) => metrics.row + (l.type === "folder" && l.open && l.empty ? metrics.empty : 0))),
-    [lines, metrics],
-  );
+  const offsets = useMemo(() => offsetsOf(lines.map((l) => metrics.row + (bareWords(l) ? metrics.empty : 0))), [lines, metrics]);
   /* Read by the scroll handler and the reveal, which must not be recreated on every list. */
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
@@ -984,6 +1026,8 @@ export function Sidebar({
   );
 
   const openMenu = (line: Row, el: Element | null, add = false, at?: { x: number; y: number }) => {
+    /* The line that opens a project has nothing to rename, move or delete. */
+    if (line.type === "more") return;
     const r = el?.getBoundingClientRect();
     const where = at ?? { x: r ? r.left : 0, y: r ? r.bottom + 2 : 0 };
     /* On a row that is part of a selection of two or more, the menu is the selection's. */
@@ -1032,24 +1076,17 @@ export function Sidebar({
       case "End":
         return go(lines.length - 1, -1);
       case "F2":
-        if (!line) return;
+        if (!line || line.type === "more") return;
         e.preventDefault();
         if (lockedRef.current) return void refuseLocked();
         return setMode({ kind: "rename", key: rowKey(line) });
-      case "ArrowRight": {
-        if (line?.type !== "folder") return;
-        e.preventDefault();
-        const next = lines[at + 1];
-        if (!line.open) onFolder(line.path, true);
-        else if (next && next.depth === line.depth + 1) focusRow(order[at + 1]!);
-        return;
-      }
+      case "ArrowRight":
       case "ArrowLeft": {
-        if (!line) return;
+        const side = sideways(e.key, line, lines[at + 1]);
+        if (!side) return;
         e.preventDefault();
-        if (line.type === "folder" && line.open) return onFolder(line.path, false);
-        const parent = parentOf(whereOf(line));
-        if (parent) focusRow(folderKey(parent));
+        if ("fold" in side) onFolder(side.fold, side.open);
+        else if (side.to) focusRow(side.to);
         return;
       }
       default:
@@ -1265,7 +1302,7 @@ export function Sidebar({
    * tree, so a folder that is a screen away can be reached without letting go. All three are painted:
    * the chip is an element on `<body>` moved by a transform, and nothing re-renders on a move.
    */
-  const onRowPointerDown = (line: Row) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onRowPointerDown = (line: FileRow) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
     held.current = false;
     if (e.button !== 0 || (mode && mode.kind !== "menu")) return;
@@ -1428,7 +1465,6 @@ export function Sidebar({
   const [taskPins, setTaskPin] = useTaskPins();
   /* Whether the Tasks row is unfolded is the person's, and a preference: absent is open. */
   const tasksUnfolded = usePref(TASKS_OPEN, "1") !== "0";
-  const now = usePlanNow();
   /* The kept views are asked for only when a pin or the page in front is one (#731). */
   const views = useKeptList(
     tasksUnfolded && (taskPins.some((p) => p.kind === "view") || keptIdOf(taskPlace ?? null) !== null),
@@ -1503,7 +1539,8 @@ export function Sidebar({
     />
   );
   const hiddenSaid = hiddenWords(hiddenKinds);
-  const menuLine = mode?.kind === "menu" ? lines.find((r) => rowKey(r) === mode.key) : undefined;
+  const menuLine =
+    mode?.kind === "menu" ? lines.find((r): r is FileRow => r.type !== "more" && rowKey(r) === mode.key) : undefined;
 
   return (
     <nav
@@ -1516,14 +1553,14 @@ export function Sidebar({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {/* The head (#995, decision 9.1): the toggle's slot, the vault's menu — which also holds
-          Settings, Trash, Send feedback and sync, so the column has no foot — then find and run and
-          New as two icons. The toggle is `Shell`'s and is drawn over the slot, so it stays where it
-          is when the column goes; floating, the column hangs under the window row, which has the
-          toggle, so there is no slot; on a phone the sheet's own way out ends the row. */}
+      {/* The head (#995, decision 9.1): the toggle's slot, then find and run and New as two icons at
+          the row's end. The toggle is `Shell`'s and is drawn over the slot, so it stays where it is
+          when the column goes; floating, the column hangs under the window row, which has the toggle,
+          so there is no slot; on a phone the sheet's own way out ends the row. The vault's menu —
+          which holds Settings, Trash, Send feedback and sync — is the column's last row, at the foot. */}
       <div className="dag-sidebar__head">
         {place === "docked" ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
-        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} housekeeping={housekeeping} />
+        <span className="dag-sidebar__headgap" aria-hidden="true" />
         <IconButton
           className="dag-sidebar__headtool"
           data-dag-sidebar-search=""
@@ -1723,9 +1760,7 @@ export function Sidebar({
                     {...pressed(ahead(e.kind, e.name, current))}
                   >
                     <FileMark entry={e} kinds={kinds} />
-                    <span className="dag-sidebar__name" title={labelOf(e)}>
-                      {labelOf(e)}
-                    </span>
+                    <FileName entry={e} tasks={tasks} />
                   </button>
                   <span className="dag-sidebar__tools">
                     <IconButton
@@ -1858,6 +1893,20 @@ export function Sidebar({
             /* Every line is placed by its offset, so the rows that are not drawn leave the ones that are where they were. */
             const at = { position: "absolute", top: offsets[i], left: 0, right: 0 } as const;
             const ask = { ...depth, ...at };
+            if (line.type === "more")
+              return (
+                <MoreTasks
+                  key={key}
+                  line={line}
+                  rowKey={key}
+                  title={titles[line.project] ?? leaf(line.project)}
+                  tabStop={key === stopKey}
+                  drop={parentOf(line.project)}
+                  style={at}
+                  onFocus={() => setStop(key)}
+                  onOpen={(tab) => onOpen("note", line.project, tab)}
+                />
+              );
             const name = line.type === "folder" ? line.name : labelOf(line.entry);
             const where = whereOf(line);
 
@@ -1871,7 +1920,7 @@ export function Sidebar({
               "aria-setsize": line.size,
               "aria-posinset": line.pos,
               "aria-selected": sel.has(key),
-              "aria-label": name,
+              "aria-label": spoken(line, name, tasks),
             };
 
             if (mode?.kind === "rename" && mode.key === key && line.type === "file") {
@@ -2063,6 +2112,7 @@ export function Sidebar({
 
             if (line.type === "folder") {
               /* A folder is only a folder: a project is a note, and a folder means no membership (#719). */
+              const bare = bareWords(line);
               return (
                 <div key={key} className="dag-sidebar__line" style={at} {...treeItem} aria-expanded={line.open}>
                   <button
@@ -2089,13 +2139,13 @@ export function Sidebar({
                     </span>
                   </button>
                   {tools}
-                  {line.open && line.empty ? (
+                  {bare ? (
                     <p
                       className="dag-sidebar__empty"
                       data-dag-sidebar-drop={line.path}
                       style={{ "--depth": line.depth + 1 } as CSSProperties}
                     >
-                      Empty
+                      {bare}
                     </p>
                   ) : null}
                 </div>
@@ -2109,6 +2159,7 @@ export function Sidebar({
                 className={current ? "dag-sidebar__line dag-sidebar__line--on" : "dag-sidebar__line"}
                 style={at}
                 {...treeItem}
+                aria-expanded={line.fold?.open}
               >
                 <button
                   type="button"
@@ -2117,12 +2168,17 @@ export function Sidebar({
                   data-dag-kind={kind}
                   data-dag-sidebar-task={kind === "note" ? tasks[where]?.state : undefined}
                   data-dag-sidebar-event={kind === "note" && events[where] ? events[where].start : undefined}
-                  data-dag-sidebar-drop={parentOf(where)}
+                  data-dag-sidebar-drop={dropOf(line)}
+                  data-dag-sidebar-under={line.project}
+                  aria-expanded={line.fold?.open}
                   aria-current={current ? "page" : undefined}
                   title={hintOf(line.entry, questions, sizes)}
                   onClick={(e) => {
                     if (held.current) return void (held.current = false);
                     if (dragged.current || select(e, key)) return;
+                    /* A project's chevron opens its tasks; the rest of its row opens the project. */
+                    const fold = onTwist(e) ? foldOf(line) : null;
+                    if (fold) return onFolder(fold.key, !fold.open);
                     onOpen(kind, where);
                   }}
                   /* A middle click opens it in a new tab behind this one. Ctrl/⌘ and a click is the
@@ -2132,11 +2188,14 @@ export function Sidebar({
                   {...hover(ahead(kind, where, current))}
                 >
                   <span className="dag-sidebar__indent" aria-hidden="true" />
-                  <span className="dag-sidebar__chev" aria-hidden="true" />
+                  <ProjectTwist fold={line.fold} />
                   <FileMark entry={line.entry} kinds={kinds} />
-                  <span className="dag-sidebar__name" title={name}>
-                    {name}
-                  </span>
+                  <FileName entry={line.entry} tasks={tasks} />
+                  {line.fold?.unfinished ? (
+                    <span className="dag-sidebar__todo" data-dag-sidebar-todo={line.fold.unfinished} aria-hidden="true">
+                      {line.fold.unfinished}
+                    </span>
+                  ) : null}
                 </button>
                 {tools}
               </div>
@@ -2357,9 +2416,13 @@ export function Sidebar({
         />
       ) : null}
 
-      {/* No foot (#995, decision 9.1): housekeeping is in the vault's menu. **Update** is the one thing
-          it draws unasked, so when a new version waits it is a row at the column's foot, as before. */}
-      <UpdateFoot sheet={sheet} />
+      {/* The foot: the vault's menu, the column's last row, its name and nothing else (no mark), and
+          its menu opens upward since there is no room below it. Housekeeping is in that menu.
+          **Update** is the one thing it draws unasked, so when a new version waits it sits above. */}
+      <div className="dag-sidebar__foot">
+        <UpdateButton sheet={sheet} />
+        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} housekeeping={housekeeping} menuSide="up" />
+      </div>
 
       {place === "docked" ? <Grip onWidth={onWidth} beside={beside} /> : null}
     </nav>
@@ -2803,7 +2866,7 @@ function RowMenu({
   onPick,
   onClose,
 }: {
-  line: Row;
+  line: FileRow;
   /** The folder's `+`: what can be made in it, rather than what can be done to it. */
   add: boolean;
   at: { x: number; y: number };
@@ -3423,42 +3486,40 @@ function SyncRow({ onOpen }: { onOpen(): void }) {
 const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
 /**
- * **Update**, at the column's foot: there only when a new version is waiting — downloaded and ready
- * to restart into (`ready`), or found on a build that cannot install it (`manual`, an unsigned Mac),
- * where it opens the release page and says so. No desktop bridge, no update, a check still running or
- * a download still coming: nothing drawn, not even the foot, so `anydag serve` and `npm run dev` never
+ * **Update**, at the column's foot above the vault's menu: there only when a new version is waiting —
+ * downloaded and ready to restart into (`ready`), or found on a build that cannot install it (`manual`,
+ * an unsigned Mac), where it opens the release page and says so. No desktop bridge, no update, a check
+ * still running or a download still coming: nothing drawn, so `anydag serve` and `npm run dev` never
  * show it. It is the one thing housekeeping draws unasked (#995). The restart writes what the page
  * holds first (`installUpdate`); the person's tabs come back with it, because they are the page's own
  * `localStorage`.
  */
-function UpdateFoot({ sheet }: { sheet: boolean }) {
+function UpdateButton({ sheet }: { sheet: boolean }) {
   const state = useUpdates();
   const [busy, setBusy] = useState(false);
   if (!updateWaiting(state)) return null;
   const manual = state.status === "manual";
   const Mark = manual ? ExternalLink : CircleArrowUp;
   return (
-    <div className="dag-sidebar__foot">
-      <Button
-        size={sheet ? "md" : "sm"}
-        className="dag-sidebar__update"
-        data-dag-update={state.status}
-        disabled={busy}
-        title={
-          manual
-            ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
-            : `Restart to update to version ${state.version}`
-        }
-        onClick={() => {
-          setBusy(true);
-          /* A restart ends this page; the release page leaves it, so the button is there again. */
-          void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
-        }}
-      >
-        <Mark {...ICON} size={14} aria-hidden="true" />
-        <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
-      </Button>
-    </div>
+    <Button
+      size={sheet ? "md" : "sm"}
+      className="dag-sidebar__update"
+      data-dag-update={state.status}
+      disabled={busy}
+      title={
+        manual
+          ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
+          : `Restart to update to version ${state.version}`
+      }
+      onClick={() => {
+        setBusy(true);
+        /* A restart ends this page; the release page leaves it, so the button is there again. */
+        void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
+      }}
+    >
+      <Mark {...ICON} size={14} aria-hidden="true" />
+      <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
+    </Button>
   );
 }
 

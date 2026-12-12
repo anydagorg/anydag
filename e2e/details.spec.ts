@@ -194,18 +194,26 @@ test("an event's place is written from its line in Details", async ({ page }) =>
   await expect(section(page, "event").locator("[data-dag-eventbar-start-day]")).toHaveAttribute("data-value", "2026-12-10");
 });
 
-test("a task's field written from Details over another writer's change meets the 409 and keeps both", async ({ page }) => {
+test("a task's Details is its sheet, and a field written there over another writer's change meets the 409 and keeps both", async ({
+  page,
+}) => {
   await note(page, "copy");
   await openSidebar(page);
-  /* A task's Details is open until it is folded. */
-  await expect(section(page, "task")).toBeVisible();
+  /* A task has no side panel (#1167): *Details* shows every line of the sheet under its title. */
+  const sheet = page.locator(".dag-note-view [data-dag-tasksheet]");
+  await expect(sheet).toHaveAttribute("data-dag-tasksheet", "few");
+  await toggleDetails(page);
+  await expect(sheet).toHaveAttribute("data-dag-tasksheet", "all");
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveCount(0);
+  await toggleDetails(page);
+  await expect(sheet).toHaveAttribute("data-dag-tasksheet", "few");
   let refused = 0;
   page.on("response", (r) => {
     if (r.url().includes("/__board/put") && r.status() === 409) refused += 1;
   });
 
   const done = await external(page, "copy.note.md", TASK.replace("The release note.", "The release note, theirs."));
-  await section(page, "task").locator("[data-dag-taskbar-priority]").click();
+  await sheet.locator("[data-dag-taskbar-priority]").click();
   await page.locator('[data-dag-task-menu-priority="high"]').click();
   await expect.poll(() => read("copy.note.md"), { timeout: 5_000 }).toContain("\npriority: high\n");
   expect(refused).toBeGreaterThan(0);
@@ -229,12 +237,11 @@ async function panelToMinimum(page: Page) {
   await expect.poll(async () => Math.round((await page.locator("[data-dag-sidepanel]").boundingBox())!.width)).toBe(320);
 }
 
-test("a task's date lines in Details are one 32px line, at the default panel width and at its 320px floor", async ({ page }) => {
-  /* One day left is the line that wrapped (#856); a late task has the longest note. */
+test("a task's date lines in its sheet are one 32px line, in a wide window and a narrow one", async ({ page }) => {
+  /* One day left is the line that wrapped in Details (#856); a late task has the longest note. */
   fs.writeFileSync(at("copy.note.md"), TASK.replace("state: todo\n", `state: todo\nstart: ${dayFrom(-3)}\ndue: ${dayFrom(1)}\n`));
   await note(page, "copy");
-  await openSidebar(page);
-  const task = section(page, "task");
+  const task = page.locator(".dag-note-view [data-dag-tasksheet]");
   await expect(task.locator("[data-dag-taskbar-due]")).toHaveValue(dayFrom(1));
   await expect(task.locator("[data-dag-taskbar-distance]")).toHaveText("1 day left");
 
@@ -245,16 +252,16 @@ test("a task's date lines in Details are one 32px line, at the default panel wid
   const oneLine = async (which: string) => {
     const line = task.locator(`[data-dag-propline="${which}"]`);
     await expect(line).toBeVisible();
-    const width = Math.round((await page.locator("[data-dag-sidepanel]").boundingBox())!.width);
+    const width = page.viewportSize()!.width;
     const value = (await line.locator(".dag-propline__value").boundingBox())!;
     expect(Math.round(value.height), `${which} value at ${width}px`).toBe(32);
     expect(Math.round((await line.locator(".dag-propline__name").boundingBox())!.height), `${which} name at ${width}px`).toBe(32);
-    const panel = (await column(page).boundingBox())!;
+    const sheet = (await task.boundingBox())!;
     for (const part of await line.locator(".dag-propline__value > *").all()) {
       const b = (await part.boundingBox())!;
       expect(b.y, `${which} part at ${width}px`).toBeGreaterThanOrEqual(value.y - 1);
       expect(b.y + b.height, `${which} part at ${width}px`).toBeLessThanOrEqual(value.y + value.height + 1);
-      expect(b.x + b.width, `${which} part at ${width}px`).toBeLessThanOrEqual(panel.x + panel.width + 1);
+      expect(b.x + b.width, `${which} part at ${width}px`).toBeLessThanOrEqual(sheet.x + sheet.width + 1);
     }
     /* The clear button beside the date field, not over its picker mark (it would take the press). */
     const clear = line.locator("[data-dag-taskbar-clear-due]");
@@ -269,7 +276,7 @@ test("a task's date lines in Details are one 32px line, at the default panel wid
   await oneLine("due");
   await expect(task.locator("[data-dag-taskbar-clear-due]")).toBeVisible();
 
-  await panelToMinimum(page);
+  await page.setViewportSize({ width: 800, height: 900 });
   await oneLine("start");
   await oneLine("due");
   await expect(task.locator("[data-dag-taskbar-clear-due]")).toBeVisible();
@@ -280,9 +287,7 @@ test("a task's date lines in Details are one 32px line, at the default panel wid
     TASK.replace("state: todo\n", `state: todo\nstart: ${dayFrom(-300)}\ndue: ${dayFrom(-200)}\n`),
   );
   await note(page, "copy");
-  await openSidebar(page);
   await expect(task.locator("[data-dag-taskbar-distance]")).toHaveText("200 days late");
-  await panelToMinimum(page);
   await oneLine("due");
 });
 

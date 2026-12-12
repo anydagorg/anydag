@@ -23,6 +23,8 @@ import { useTabActive } from "@/ui/tabs/keep";
 export interface DetailsPanel {
   /** Whether the page's Details is showing in the side panel. */
   open: boolean;
+  /** Whether More's *Details* row is ticked, where Details is not the side panel: a task's sheet showing every line (#1167). */
+  ticked?: boolean;
   /** Open it, or shut it. Absent when there is nothing to open it on — the button is drawn, refused. */
   toggle?: () => void;
   /**

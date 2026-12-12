@@ -253,7 +253,8 @@ export function Inspector({
       if (!link) return null;
       const line = link.line - item.line;
       const nth = boardLinks.filter((l) => l.fence === item.id && l.line === link.line).indexOf(link);
-      return { id: link.id, what: "edge", line, seg: segOf(draft.split("\n")[line - 1] ?? "", nth), link: true };
+      const seg = segOf(draft.split("\n")[line - 1] ?? "", nth);
+      return { id: link.id, what: "edge", line, seg, link: true, text: link.text !== undefined };
     }
     if (!isDiagramType(item.type)) return null;
     if (pickedNode && pickedNode.item === item.id) {

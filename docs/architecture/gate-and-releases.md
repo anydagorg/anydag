@@ -186,8 +186,10 @@ security-counts-only rule: [`docs/metrics/README.md`](../metrics/README.md).
 
 **A nightly is built from develop by itself.** `nightly.yml` runs at 02:00 UTC (and by hand): if
 develop has moved since the last one, it makes a `nightly/<version>` branch holding one commit that
-stamps the version, tags it `v<version>`, runs the whole tier against it, and publishes a
-pre-release. It keeps the GitHub *releases* of the newest seven nightlies and never deletes a tag or a
+stamps the version, runs the whole tier against it, and then tags it `v<version>` and publishes a
+pre-release. **The tag comes last** (#1175): GitHub's releases feed lists every tag, released or not,
+and an installed app takes the newest one, so a failed nightly's tag stopped every update check on the
+channel until the next nightly published. It keeps the GitHub *releases* of the newest seven nightlies and never deletes a tag or a
 branch — electron-updater reads the ten newest releases, and ten nightlies in a row would hide a
 beta's next version from it. Beside the build it runs the two resource guards,
 `node scripts/bench.mjs --guard` (idle CPU on a 1k-file vault, a 200-node layout), which go red on a
@@ -214,7 +216,8 @@ its channel. Without it every nightly wrote `latest*.yml` and none published (#1
 *default*: Settings → About lets a person follow another channel on their machine (#525), handed to
 the updater as a feed (`desktop/feed.ts`), still without `autoUpdater.channel`, and going back to a
 steadier channel installs an older version only after the person confirms it (*Updates* in
-[`desktop.md`](desktop.md)). Nothing about how a release or a nightly publishes changed with it.
+[`desktop.md`](desktop.md)). A tag in the feed with no
+update file is passed over there (#1175).
 
 **The file names are the updater's URLs**, so none has a space (Windows' and macOS' are kept for when
 they ship again): `AnyDag-<v>.AppImage`,

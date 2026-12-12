@@ -265,11 +265,11 @@ for (const on of [false, true])
     expect(await rowOffers(page, "theirs")).toEqual(on ? ["assistant", "send"] : ["send"]);
     expect(await rowOffers(page, "review")).toEqual(on ? ["assistant", "send"] : []);
 
-    /* The task's own page: the property line's word, and what it opens. */
+    /* The task's own page: the *Who* line of its sheet, and what it opens. */
     const who = page.locator("[data-dag-fileline-who]");
     const open = async (name: string) => {
       await page.goto(`/?note=${name}&vault=${ws}`);
-      await expect(page.locator("[data-dag-fileline-status]")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-dag-tasksheet] [data-dag-taskbar-status]")).toBeVisible({ timeout: 15_000 });
     };
     const offers = async () => {
       await who.click();

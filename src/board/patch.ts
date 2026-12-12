@@ -1,4 +1,4 @@
-import { removeRefs } from "../dsl/restate";
+import { linkTextsOf, removeRefs, retextLinks } from "../dsl/restate";
 import { serializeAttrs, str, type Attrs, type AttrValue } from "./attrs";
 import { BOM, eolAt, eolOf, lf, withEol } from "./eol";
 import { rewriteFenceAttrs, type RawFence } from "./fences";
@@ -356,6 +356,10 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
  * that tidied it would be a change the caller did not ask for. An empty fence stays, as it does when
  * its last link is deleted by hand.
  *
+ * **And what a link carried goes with it, or comes off it** (#1170). The text card on a line is the
+ * line's, so a link this patch took away takes its `text=` card too, and anything linked to that
+ * card in turn. A card removed by itself leaves the line, without the `text=` that named it.
+ *
  * `arch1.db` is a card inside item `arch1` unless an item is called `arch1.db` — `parseBoard`'s
  * resolver, which tries the whole string first; `renameItemId` reads a reference the same way.
  */
@@ -368,15 +372,23 @@ function dropLinks(text: string, gone: ReadonlySet<string>): string {
     const dot = word.lastIndexOf(".");
     return dot > 0 && gone.has(word.slice(0, dot));
   };
-  const ops: SetOp[] = [];
+  const ops: PatchOp[] = [];
+  const bare = new Map([...gone].map((id) => [id, null]));
+  const before = new Set<string>();
+  const after = new Set<string>();
   for (const it of located.items) {
     if (!isLinkType(it.type)) continue;
-    const body = removeRefs(it.body, named);
+    const body = removeRefs(retextLinks(it.body, bare), named);
+    for (const id of linkTextsOf(it.body)) before.add(id);
+    for (const id of linkTextsOf(body)) after.add(id);
     if (body !== it.body) ops.push({ id: it.id, body });
   }
   if (ops.length === 0) return text;
-  /* The bodies go back through the one writer that knows how a fence's body is spliced; with no
-     `remove` among these ops, this does not come back here. */
+  for (const it of located.items) {
+    if ((it.type === "md" || it.type === "note") && before.has(it.id) && !after.has(it.id)) ops.push({ id: it.id, remove: true });
+  }
+  /* The bodies go back through the one writer that knows how a fence's body is spliced. It comes
+     back here only for the cards removed with their lines, and each time there are fewer. */
   const done = applyPatch(text, ops);
   return done.ok ? done.text : text;
 }

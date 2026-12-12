@@ -1315,64 +1315,40 @@ async function pageGroup(n, s, v, b) {
     record(`${p}.idle.cpu`, idle, "%", "all Chromium processes, a note open, 15 s");
     record(`${p}.idle.main-thread`, ((task1 - task0) / 15) * 100, "%", "the page's main thread busy, 15 s");
 
-    /* The search card: open it, type, wait for a match in the text. */
+    /* The first search: find and run opened from the sidebar's Search, a word only the text holds, and
+       the wait for the first passage — the server fetches the corpus and builds its index for it. */
+    const passageOf = (word) =>
+      page.waitForFunction(
+        (w) => [...document.querySelectorAll(".dag-find__snippet mark")].some((m) => m.textContent?.toLowerCase().startsWith(w)),
+        word,
+        { timeout: STEP_MS, polling: 20 },
+      );
     t = now();
     let first = "timeout";
     try {
-      await page.locator("[data-dag-open-boards]").first().click({ timeout: 10_000 });
-      await page.locator("[data-dag-boards] input").fill("ledger");
-      await page.waitForFunction(
-        () =>
-          [...document.querySelectorAll("[data-dag-hits] mark")].some((m) => m.textContent?.toLowerCase().startsWith("ledger")),
-        null,
-        { timeout: STEP_MS, polling: 50 },
-      );
+      await page.locator("[data-dag-sidebar-search]").first().click({ timeout: 10_000 });
+      await page.locator("[data-dag-find-input]").fill("ledger");
+      await passageOf("ledger");
       first = now() - t;
     } catch {
       /* first stays timeout */
     }
-    record(`${p}.search.first`, first, "ms", "card opened to the first match in the text (corpus fetched, index built)");
+    record(`${p}.search.first`, first, "ms", "find and run opened to the first match in the text (corpus fetched, index built)");
     if (first !== "timeout") {
       t = now();
       let next = "timeout";
       try {
-        await page.locator("[data-dag-boards] input").fill("harbour");
-        await page.waitForFunction(
-          () =>
-            [...document.querySelectorAll("[data-dag-hits] mark")].some((m) =>
-              m.textContent?.toLowerCase().startsWith("harbour"),
-            ),
-          null,
-          { timeout: STEP_MS, polling: 20 },
-        );
+        await page.locator("[data-dag-find-input]").fill("harbour");
+        await passageOf("harbour");
         next = now() - t;
       } catch {
         /* next stays timeout */
       }
       record(`${p}.search.next`, next, "ms", "a second query on the built index");
-      record(`${p}.heap.search`, mb((await metrics()).JSHeapUsedSize), "MB", "the page's JS heap with the search index");
+      record(`${p}.heap.search`, mb((await metrics()).JSHeapUsedSize), "MB", "the page's JS heap after two searches");
       record(`${p}.rss.renderer.search`, mb(sumRss(chromiumProcs(b.pid).renderers)), "MB");
     }
-
-    /* The search card opened with nothing typed: it lists every name in the vault, as a tree. */
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    t = now();
-    let opened = "timeout";
-    try {
-      await page.locator("[data-dag-open-boards]").first().click({ timeout: 10_000 });
-      await page.locator("[data-dag-boards] [data-dag-note]").first().waitFor({ timeout: STEP_MS });
-      opened = now() - t;
-    } catch {
-      /* opened stays timeout */
-    }
-    record(`${p}.search.open`, opened, "ms", "the card opened, nothing typed, to its first row");
-    record(
-      `${p}.search.open.dom`,
-      await page.evaluate(() => document.querySelector("[data-dag-boards]")?.getElementsByTagName("*").length ?? null),
-      "count",
-      "elements in the card",
-    );
     await page.keyboard.press("Escape");
 
     /* Find and run (#676): the sidebar's Search, typed into a key at a time. The names are matched in

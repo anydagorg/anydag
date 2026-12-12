@@ -38,7 +38,8 @@ there rather than with its own `pointerup` and `pointercancel`.
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |
 | drag a round handle onto another item or a card | one `a --> b` statement appended to that fence |
 | click a link, then Delete · or Enter | that statement's line gone · the `edges` fence it lives in, opened in the panel |
-| drag the handle at a picked link's middle · double-click it | `via="x,y"` on that statement — the point the line bends through · the bend gone |
+| double-click a board link, its label or its handle | its text card (`text=`), open on the middle of the line; made, with the label in it, when it has none — *A link's text* in [`links.md`](links.md) |
+| drag the handle at a picked link's middle, or the text it carries · Straighten in its panel | `via="x,y"` on that statement — the point the line bends through · the bend gone |
 | ctrl+shift+K, Keep in the dock's `⋯`, the selection toolbar | a new `<vault>/components/<name>.board.md` holding the selection's own source |
 | a file dropped on the board, or Import | an `image` fence and an attachment in `attachments/`; `md` items; or a new board file |
 | `space P`, or the library's *Generate* | a new `prompt` fence, `w=420`, with the caret in it — its centre in the middle of the view when the chord makes it |

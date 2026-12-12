@@ -80,6 +80,9 @@ export class History {
     if (key && top && top.key === key && top.undoExpect === before.base) {
       top.redoText = after.text;
       top.undoExpect = after.base;
+      /* The run came back to where it started — a text opened on a link and left empty — so there
+         is nothing to undo, and an undo that changed nothing would be a press that looks lost. */
+      if (after.base === top.redoExpect) this.undos.pop();
       return;
     }
     this.undos.push({ undoText: before.text, undoExpect: after.base, redoText: after.text, redoExpect: before.base, key });
@@ -165,6 +168,11 @@ export class History {
   seal(): void {
     const top = this.undos[this.undos.length - 1];
     if (top) top.key = undefined;
+  }
+
+  /** `seal`, once the edits already sent have landed: the last of a run is still part of it. */
+  sealLanded(): void {
+    void Promise.allSettled([...this.writes]).then(() => this.seal());
   }
 
   clear(): void {

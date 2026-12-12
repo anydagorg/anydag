@@ -352,7 +352,20 @@ export interface BoardPart {
  */
 export async function boardToSvg(
   parts: BoardPart[],
-  { title, margin, overlay, paper = true }: { title: string; margin: number; overlay?: BoardPart; paper?: boolean },
+  {
+    title,
+    margin,
+    overlay,
+    over: above = [],
+    paper = true,
+  }: {
+    title: string;
+    margin: number;
+    overlay?: BoardPart;
+    /** The parts of `parts` that stand over the links: the texts the links carry. */
+    over?: readonly BoardPart[];
+    paper?: boolean;
+  },
 ): Promise<string> {
   if (parts.length === 0) throw new Error("nothing to export");
   let x0 = Infinity;
@@ -374,12 +387,15 @@ export async function boardToSvg(
    *
    * Deliberately outside the bounds above. The layer reaches a control arm's worth of paper past
    * every item so a curve is never clipped, and letting that set the page would put a wide empty
-   * border on every export that happens to contain a link. It is drawn last, which is where it
-   * sits on the page.
+   * border on every export that happens to contain a link. It is drawn after the items, which is
+   * where it sits on the page, and under the texts the links carry.
    */
   const over = overlay ? await freeze(overlay.el) : null;
   const css = await fontFaces();
   const ground = getComputedStyle(document.documentElement).getPropertyValue("--dag-color-paper").trim();
+
+  const placed = (p: BoardPart, i: number) =>
+    `<foreignObject x="${Math.round(p.x - x0 + margin)}" y="${Math.round(p.y - y0 + margin)}" width="${Math.ceil(p.width)}" height="${Math.ceil(p.height)}">${bodies[i]}</foreignObject>`;
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
@@ -389,13 +405,11 @@ export async function boardToSvg(
        turned it off, which is what putting a board onto a dark slide wants. One item exported from
        its own chip has never had any, and still does not. */
     paper && ground ? `<rect width="${width}" height="${height}" fill="${escapeXml(ground)}"/>` : "",
-    ...parts.map(
-      (p, i) =>
-        `<foreignObject x="${Math.round(p.x - x0 + margin)}" y="${Math.round(p.y - y0 + margin)}" width="${Math.ceil(p.width)}" height="${Math.ceil(p.height)}">${bodies[i]}</foreignObject>`,
-    ),
+    ...parts.flatMap((p, i) => (above.includes(p) ? [] : [placed(p, i)])),
     over && overlay
       ? `<foreignObject x="${Math.round(overlay.x - x0 + margin)}" y="${Math.round(overlay.y - y0 + margin)}" width="${Math.ceil(overlay.width)}" height="${Math.ceil(overlay.height)}" style="overflow:visible">${over}</foreignObject>`
       : "",
+    ...parts.flatMap((p, i) => (above.includes(p) ? [placed(p, i)] : [])),
     `</svg>`,
   ]
     .filter(Boolean)

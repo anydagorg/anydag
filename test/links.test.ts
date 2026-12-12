@@ -431,3 +431,47 @@ describe("the second label of a link", () => {
     expect(links('a --> b "Uses"').links[0]!.label2).toBeUndefined();
   });
 });
+
+describe("the text a link carries (#1170)", () => {
+  const board = (edges: string) =>
+    parseBoard(
+      "t",
+      ["a", "b", "why", "then"].map((id) => `\`\`\`md {#${id}}\n${id}\n\`\`\`\n`).join("\n") +
+        `\n\`\`\`flow {#f}\nstep s "S"\n\`\`\`\n\n\`\`\`edges {#l}\n${edges}\n\`\`\`\n`,
+    );
+  const texts = (edges: string) => board(edges).links.map((l) => l.text);
+
+  it("names the card, on the hop it is written after", () => {
+    expect(texts("a --> b text=why")).toEqual(["why"]);
+    expect(texts("a --> b text=why --> f text=then")).toEqual(["why", "then"]);
+    expect(board("a --> b text=why").errors).toEqual([]);
+  });
+
+  it("is the first link's, where a statement makes several", () => {
+    expect(texts("a & b --> f text=why")).toEqual(["why", undefined]);
+    expect(board("a & b --> f text=why").errors).toEqual([]);
+  });
+
+  it("is refused, and the link kept, for a card it cannot carry", () => {
+    for (const [edges, kept] of [
+      ["a --> b text=gone", [undefined]],
+      ["a --> b text=f", [undefined]],
+      ["a --> b text=why\nb --> a text=why", ["why", undefined]],
+      ["a --> why text=why", [undefined]],
+      ["a --> then text=why\nb --> why text=then", ["why", undefined]],
+    ] as const) {
+      const b = board(edges);
+      expect(
+        b.links.map((l) => l.text),
+        edges,
+      ).toEqual(kept);
+      expect(codes(b.errors), edges).toEqual([CODES.WB_BAD_TEXT]);
+    }
+  });
+
+  it("gives the card no place in the flow", () => {
+    const b = board("a --> b text=why");
+    const places = placeItems(b, "page-1", new Map());
+    expect([...places.keys()].sort()).toEqual(["a", "b", "f", "then"]);
+  });
+});

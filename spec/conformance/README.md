@@ -77,7 +77,7 @@ A **diagnostic** is `{"line", "col"?, "code", "severity": "error" | "warning", "
     "id", "fence",
     "from": {"item", "node"?, "group"?: true}, "to": {…},
     "dash": bool, "head", "tail", "label"?, "label2"?, "hue"?, "quiet"?: true,
-    "via"?: {"x", "y"}, "loose"?: "from" | "to", "line"
+    "via"?: {"x", "y"}, "text"?, "loose"?: "from" | "to", "line"
   }],
   "diagnostics": [ … ]                     // the board's; `warn` is written `warning`
 }
