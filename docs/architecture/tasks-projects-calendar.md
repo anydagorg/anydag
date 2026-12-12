@@ -1035,7 +1035,8 @@ this is where it lives.
   heard off its board: a column is the board's own drag.
 - **A note dragged from the files** is the sidebar's own drag: while it is over a place of Tasks or a
   pin, `taskAim` (`TaskFileDrop.tsx`, mounted by the shell, which holds the listing) says what a drop
-  would do and does it. A project's file in the tree stays a folder's row there.
+  would do and does it. A project's row in the tree holds its tasks (#1171), so a task let go on it
+  joins the project; any other file is moved to the folder the project is in.
 - **A calendar day is a target** (#747): `Target` has `day` and `noday` kinds, and `dropOf` answers a
   task's row dragged onto a day of the calendar, the same writes `T` and `W` make. What the
   *calendar's* own drags mean is `calendarMoves.ts` (*The calendar's keys and drags*), which reuses

@@ -139,6 +139,32 @@ Fifteen things are load-bearing:
   **A row's `⋯` and a folder's `+` live inside its `role="treeitem"`**, because they act on that
   row; the tree owns only treeitems and groups. The loading line, *Nothing here yet* and a refused
   create sit beside it rather than in it, so the tree is never a tree with a paragraph in it.
+- **A task is drawn under its project, and nowhere else in *Files*** (#1171). Every task used to be a
+  row in the folder its file is in, beside its project and looking like its equal, so a project of two
+  hundred tasks filled the column. `underProjects` in `src/ui/projectRows.ts` takes every task out of
+  the tree and hangs it under its project's row, wherever the two files are. **The nesting is drawn and
+  never stored**: membership is the task's `project:` line (#719) and no file moves.
+  - **A project folds as a folder does**, and holds at most five of its tasks (`LIVE_SHOWN`): in
+    progress, in review, overdue, or due within seven days (`live`), in the Tasks pages' order
+    (`compareTasks`). The last line says how many more it has to do — *4 more in AnyDag*, or *4 tasks in
+    AnyDag* when none is live — and opens the project. So 500 tasks are seven rows. The number at the
+    end of the project's row is every task it has to do; a finished task is counted nowhere.
+  - **The chevron folds, the rest of the row opens the project** (`onTwist`). A project with nothing
+    left to do has no chevron. Which are open is kept with the open folders in `dag:sidebar-open`, by the
+    project's file (`Work/AnyDag.md`, `projectFold`), so a folder of the same name folds on its own;
+    `followFold` carries it through a rename.
+  - **A task's row starts with its number**, `#8 Backlog` (`FileName`, in the favourites too). The number
+    is no part of the title: a rename's box holds the title alone.
+  - **A task with no project is not in *Files***: Inbox and All tasks list it. A folder that holds only
+    tasks says *Only tasks, listed in Tasks*, since it is not empty.
+  - **The open task is always drawn**: under its project though it is not live, and one with no project
+    in its own folder while it is open. Opening a task opens its project's row (`wayTo`, in `Shell`),
+    and a project folded over the open task stays folded.
+  - **A task let go on a project's row, or on what is drawn under it, joins the project** (`taskAim`).
+    Any other file let go there is moved to the folder the project is in (`dropOf`). A template with a status is a template, and stays in its folder.
+
+  `test/project-rows.test.ts` holds the rules, and `e2e/projects.spec.ts` the presses, the keys, the
+  rename and the drop.
 - **Only the rows in view, and a margin, are in the DOM** (#281). A folder of 5,000 files was 5,000 rows,
   90,000 elements and 6.7 s to draw (`limits.md`); it is a window of about forty rows now, so what it
   costs is the tree's height, not the folder's size. `src/ui/virtual.ts` is the window with no DOM in it
@@ -323,7 +349,8 @@ While anything is hidden the button is drawn in the accent and the heading says 
 hidden* (or *notes and boards hidden*, or *3 kinds hidden*), so a filtered tree is never mistaken
 for an empty vault. **A folder stays even when everything in it is hidden**, so the tree keeps its
 shape, and *Empty* is still read off the vault's own tree rather than the filtered one — a folder
-holding only hidden tasks is not empty. **The open file's row stays** whatever its kind, so the
+holding only hidden tasks is not empty. With *Tasks* hidden no project folds, and with *Projects*
+hidden its tasks go with it. **The open file's row stays** whatever its kind, so the
 column never hides where somebody is. The rule is `filterByKind` in `src/ui/filter.ts`, with no DOM
 in it (`test/filter.test.ts`); the sidebar draws its rows from the filtered tree, so `rows()` — and
 with it the virtual window, the keyboard walk, rename and every drop target — sees exactly what is
@@ -346,7 +373,8 @@ every width nothing in the shell, the search, a quiz's answer ticks or a table's
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
 `dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places`, `dag:sidebar-folded`,
-`dag:tasks-open`, `dag:tasks-pins` and `dag:favourites`, the find-and-run and Settings hooks
+`dag:tasks-open`, `dag:tasks-pins` and `dag:favourites`, a project's tasks' hooks
+`data-dag-sidebar-twist`, `data-dag-sidebar-under`, `data-dag-sidebar-todo` and `data-dag-sidebar-more-tasks`, the find-and-run and Settings hooks
 `data-dag-search-place` and `data-dag-setting-place`, and the event `dag:chrome` — and for Tasks'
 places `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`, `data-dag-sidebar-task-pin`,
 `data-dag-sidebar-task-pin-more`, `data-dag-sidebar-task-pin-menu`, `data-dag-sidebar-task-unpin`,

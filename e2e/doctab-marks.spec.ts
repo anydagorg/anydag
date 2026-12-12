@@ -73,10 +73,11 @@ const KINDS = [
 ] as const;
 
 test("a task, a project and an event tab draw the mark their sidebar row draws, not the note's", async ({ page }) => {
-  await page.goto(`/?note=${name("idea")}`);
+  /* The task is the one in front: one with no project is in Files only while it is open (#1171). */
+  await page.goto(`/?note=${name("write")}`);
   await ready(page);
   await openSidebar(page);
-  for (const [f] of KINDS) await row(page, f).click({ button: "middle" });
+  for (const f of ["idea", "launch", "talk"]) await row(page, f).click({ button: "middle" });
   for (const [, label] of KINDS) await expect(tab(page, label)).toHaveCount(1);
 
   const plain = await markOf(tab(page, "Idea"));

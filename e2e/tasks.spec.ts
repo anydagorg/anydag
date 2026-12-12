@@ -938,16 +938,23 @@ test("a task's card on a board changes the task's file", async ({ page }) => {
 });
 
 test("a sidebar row dropped on the canvas places that task's card where it was let go", async ({ page }) => {
-  const name = write("dropped", "Write the onboarding copy", ["kind: task", "state: todo"]);
+  /* In a project and under way, so its row is in Files: one with no project is in Tasks alone (#1171). */
+  const project = write("project", `Onboarding ${folder}`, ["kind: project", "state: active"]);
+  const name = write("dropped", "Write the onboarding copy", [
+    "kind: task",
+    "state: in-progress",
+    `project: Onboarding ${folder}`,
+  ]);
   const id = await idOf(page, name);
   const board = path.join(dir, "board.board.md");
   fs.writeFileSync(board, "---\ntitle: Launch\n---\n\n```md {#intro x=0 y=0 w=320}\n# Launch\n```\n");
   await page.goto(`/?board=${folder}/board`);
   await ready(page);
   await openSidebar(page);
-  /* The open board's folder is opened for it, so the row is there to take. */
+  /* The open board's folder is opened for it, so the project is there to unfold and its task to take. */
+  await page.locator(`[data-dag-sidebar-file="${project}"] [data-dag-sidebar-twist]`).click();
   const row = page.locator(`[data-dag-sidebar-file="${name}"]`);
-  await expect(row).toHaveAttribute("data-dag-sidebar-task", "todo");
+  await expect(row).toHaveAttribute("data-dag-sidebar-task", "in-progress");
 
   const from = (await row.boundingBox())!;
   const canvas = (await page.locator(".dag-viewport").boundingBox())!;

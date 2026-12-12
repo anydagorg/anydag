@@ -216,7 +216,7 @@ test("a tab or a file row changes at once; only a hover fill fades", async ({ pa
   expect(await current.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
 
   /* A hover fill still moves, at the fast token; selecting that row makes it instant. */
-  const other = page.locator('.dag-sidebar__row[data-dag-sidebar-file$="/job"]');
+  const other = page.locator('.dag-sidebar__row[data-dag-sidebar-file$="/plan"]');
   await other.hover();
   expect(await other.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0.12s");
   await other.click({ modifiers: ["Control"] });
