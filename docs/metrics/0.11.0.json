@@ -1,0 +1,887 @@
+{
+  "version": "0.11.0",
+  "tag": "v0.11.0",
+  "date": "2026-12-12T19:10:41.000Z",
+  "previous": "0.10.0",
+  "previous_date": "2026-12-09T16:10:56.000Z",
+  "window": {
+    "from": "2026-12-09T16:10:56.000Z",
+    "to": "2026-12-12T19:10:41.000Z"
+  },
+  "rolling": {
+    "from": "2026-12-05T19:10:41.000Z",
+    "to": "2026-12-12T19:10:41.000Z"
+  },
+  "metrics": {
+    "release-frequency": {
+      "value": {
+        "stable": 1,
+        "nightly": 3,
+        "weeks": 0.44640376984126984,
+        "stable_per_week": 2.2401244513584087,
+        "nightly_per_week": 6.720373354075226
+      },
+      "rolling": {
+        "stable": 2,
+        "nightly": 11,
+        "weeks": 1,
+        "stable_per_week": 2,
+        "nightly_per_week": 11
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "lead-time-for-changes": {
+      "value": {
+        "median_hours": 54.9,
+        "p90_hours": 74.4,
+        "n": 9,
+        "nightly_median_hours": 1.4,
+        "nightly_p90_hours": 5,
+        "nightly_n": 5,
+        "unreleased": 0
+      },
+      "rolling": {
+        "median_hours": 55.8,
+        "p90_hours": 84.7,
+        "n": 178,
+        "nightly_median_hours": 9,
+        "nightly_p90_hours": 23.9,
+        "nightly_n": 174,
+        "unreleased": 0
+      },
+      "reason": "no pull request merged in the window reached a stable tag at or before this release",
+      "rollingReason": null
+    },
+    "pr-cycle-time": {
+      "value": {
+        "median_hours": 0.2,
+        "p90_hours": 0.6,
+        "n": 9,
+        "median_lines": 837
+      },
+      "rolling": {
+        "median_hours": 0.6,
+        "p90_hours": 2.9,
+        "n": 178,
+        "median_lines": 203
+      },
+      "reason": "no pull request merged in the window",
+      "rollingReason": null
+    },
+    "merge-queue-wait": {
+      "value": {
+        "median_minutes": 5.6,
+        "p90_minutes": 6.6,
+        "n": 6,
+        "ejected": 0,
+        "reasons": {}
+      },
+      "rolling": {
+        "median_minutes": 7,
+        "p90_minutes": 52.2,
+        "n": 172,
+        "ejected": 41,
+        "reasons": {
+          "Conflicts with develop after #790 (Inbox) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/tabs/model.ts, test/doctabs.test.ts, e2e/sidebar.spec.ts, docs/architecture/tasks-projects-calendar.md and the surfaces baselines. Both PRs change the sidebar's Tasks rows (Inbox row vs Tasks opening like a folder), so the builder must merge develop and keep both.": 1,
+          "Conflicts with develop after #797 (colour) landed, in the e2e/surfaces.spec.ts-snapshots baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #797 (colour) landed, in screenshot baselines only. They need regenerating in Docker on top of develop.": 1,
+          "Conflicts with develop after #798 (Tasks opens in the sidebar) landed: src/App.tsx, src/ui/Shell.tsx, src/ui/Sidebar.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx, src/ui/tabs/model.ts, src/styles/chrome/03-sidebar.css, test/doctabs.test.ts, plus the surfaces baselines. Merge develop in keeping both the sidebar Tasks entry and Projects, then regenerate baselines in Docker.": 1,
+          "Conflicts with develop after #804 (colour on the task screens) landed: the home/tasks/this-week surfaces baselines and the scripts/check-design.mjs ok line. Merge develop in, keep both ok-line clauses, regenerate those baselines in Docker.": 1,
+          "Conflicts with develop after #802 (a task beside the list) landed: scripts/check-design.mjs, src/App.tsx, src/ui/Inbox.tsx, src/ui/NoteView.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in keeping #802's task-beside-the-list split and the Projects pages.": 1,
+          "Taken out before merging: the branch's commits carry a wrong author email (32980727+mouhcineToumi@users.noreply.github.com, a typo in the brief; the right one is 32980678+). The builder is rewriting the authors; it goes back in the queue after.": 1,
+          "Conflicts with develop after #798 (Tasks in the sidebar) landed: src/App.tsx, src/ui/Tasks.tsx, src/ui/ThisWeek.tsx. Merge develop in, keep both #798's sidebar entry and this PR's task-beside-the-list panel, re-run checks (and regenerate any affected baselines in Docker).": 1,
+          "Conflicts with develop (agent: deep, so handed back to the author): DESIGN.md (both add sections; Motion count), scripts/check-design.mjs (both add a check block and ok-line clause), scripts/check-literals.mjs (motion periods list/count), and e2e/task-beside.spec.ts-snapshots/task-beside-1440-linux.png (regenerate in Docker). Merge develop into the branch with a merge commit, keep both sides, regenerate the baseline, and label it queue again when green.": 1,
+          "Conflicts with develop again after #806 (kept views) and #808 (task keys and drags) landed: DESIGN.md, docs/PARITY.md (regenerate with npm run parity), docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs (ok line + check blocks), spec/open-questions.md (changelog rows: keep both). Agent: deep, so handed back to the author: merge develop in with a merge commit, keep both sides, and label it queue again when green.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) and #807 landed: DESIGN.md, docs/architecture/tasks-projects-calendar.md, scripts/check-design.mjs, src/ui/Calendar.tsx, src/ui/CalendarHours.tsx, src/ui/FindRun.tsx. Merge develop in keeping #811's keys (N stays this PR's) and your event row.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags): the check-design ok line (keep all of develop's clauses plus yours), and a real clash: #811's .dag-cal-hrs__ghost (src/styles/chrome/25-calendar-moves.css) uses the accent, which your calendar-colour rule refuses. Decide whether the ghost is a drop target (then name it as one in the rule and DESIGN.md) or give it a role from your table.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: scripts/check-design.mjs, src/styles/chrome/11-notes.css, src/styles/chrome/14-calendar.css. Merge develop in; #809's event row being typed takes the accent ring from your table, so check check-design holds on it.": 1,
+          "Conflicts with develop after #811 (calendar keys and drags) landed: scripts/check-design.mjs, src/board/useBoard.ts, src/calendar/hours.ts, src/ui/Calendar.tsx, CalendarFrame.tsx, CalendarHours.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #811's keys and drags and your card and event page.": 1,
+          "Conflicts with develop after #809 (an event made as a row) landed: docs/architecture/tasks-projects-calendar.md, e2e/calendar.spec.ts, scripts/check-design.mjs, src/ui/Calendar.tsx, CalendarList.tsx, CalendarMonth.tsx. Merge develop in keeping #809's event row and your card (#809 puts the new event in hand so Enter opens your card).": 1,
+          "`e2e` failed": 2,
+          "`CI passed` failed": 2,
+          "removed from GitHub's merge queue": 22
+        }
+      },
+      "reason": "no pull request joined the merge queue in the window",
+      "rollingReason": null
+    },
+    "change-failure-rate": {
+      "value": {
+        "rate": 0,
+        "failed": [],
+        "decided": 10,
+        "pending": "0.11.0"
+      },
+      "rolling": {
+        "rate": 0,
+        "failed": [],
+        "decided": 2,
+        "pending": "0.11.0"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "time-to-restore": {
+      "value": null,
+      "rolling": {
+        "median_days": 22.4,
+        "p90_days": 22.4,
+        "n": 5
+      },
+      "reason": "no `escaped` bug closed in the window has a fix in a stable release",
+      "rollingReason": null
+    },
+    "escaped-defect-rate": {
+      "value": {
+        "rate": 0,
+        "escaped": 0,
+        "closed": 2
+      },
+      "rolling": {
+        "rate": 0.06756756756756757,
+        "escaped": 10,
+        "closed": 148
+      },
+      "reason": "no bug was closed in the window",
+      "rollingReason": null
+    },
+    "regression-rate": {
+      "value": {
+        "rate": 0,
+        "regressions": 0,
+        "closed": 2
+      },
+      "rolling": {
+        "rate": 0,
+        "regressions": 0,
+        "closed": 148
+      },
+      "reason": "no bug was closed in the window",
+      "rollingReason": null
+    },
+    "ci-first-pass-rate": {
+      "value": {
+        "rate": 0.5714285714285714,
+        "green": 4,
+        "measured": 7,
+        "skipped": 2
+      },
+      "rolling": {
+        "rate": 0.8014705882352942,
+        "green": 109,
+        "measured": 136,
+        "skipped": 42
+      },
+      "reason": "no pull request merged in the window has a first `CI passed` and `e2e` run",
+      "rollingReason": null
+    },
+    "flaky-tests": {
+      "value": {
+        "open": 7,
+        "new": 2
+      },
+      "rolling": {
+        "open": 7,
+        "new": 38
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "ci-duration": {
+      "value": {
+        "pr_median_minutes": 6.3,
+        "pr_p90_minutes": 19.6,
+        "pr_n": 9,
+        "develop_median_minutes": 2.2,
+        "develop_p90_minutes": 3.8,
+        "develop_n": 7
+      },
+      "rolling": {
+        "pr_median_minutes": 6.3,
+        "pr_p90_minutes": 11,
+        "pr_n": 177,
+        "develop_median_minutes": 2.4,
+        "develop_p90_minutes": 3.5,
+        "develop_n": 159
+      },
+      "reason": "no successful `ci.yml` run in the window",
+      "rollingReason": null
+    },
+    "diff-coverage": {
+      "value": null,
+      "rolling": null,
+      "reason": "vitest coverage is not collected on pull requests",
+      "rollingReason": "vitest coverage is not collected on pull requests"
+    },
+    "dependency-health": {
+      "value": null,
+      "rolling": null,
+      "reason": "the token cannot read Dependabot alerts",
+      "rollingReason": "the token cannot read Dependabot alerts"
+    },
+    "duplication-and-complexity": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #526",
+      "rollingReason": "depends on #526"
+    },
+    "security-backlog": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #112",
+      "rollingReason": "depends on #112"
+    },
+    "visual-review": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #528",
+      "rollingReason": "depends on #528"
+    },
+    "journeys-baselined": {
+      "value": {
+        "baselined": 26,
+        "total": 26,
+        "journeys": {
+          "J-VAULT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-SHELL": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-NOTES": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-DIAGRAM": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-CANVAS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-FILES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-AGENT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-TASKS": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LINK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-CONVERT": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PLAN": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PROJECTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-EVENTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-TABLES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-SEARCH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-SETTINGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LOCK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-HOME": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-VIEWS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-CALENDARS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-TAGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-QUIZZES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-ASSIST": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1107,
+              "B3": 1107,
+              "B4": 1107,
+              "B5": 1106,
+              "B6": 1107
+            }
+          },
+          "J-GRAPH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-EXPORT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-DESKTOP": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          }
+        }
+      },
+      "rolling": {
+        "baselined": 26,
+        "total": 26
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.desktop.startup.1000.cold.ready": {
+      "value": {
+        "value": 1125,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 1125,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.page.1000.search.first": {
+      "value": {
+        "value": 317,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 317,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.server.rss.rest": {
+      "value": {
+        "value": 191,
+        "unit": "MB"
+      },
+      "rolling": {
+        "value": 191,
+        "unit": "MB"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.list.cold": {
+      "value": {
+        "value": 171,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 171,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.list.warm": {
+      "value": {
+        "value": 2.7,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 2.7,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.index.cold": {
+      "value": {
+        "value": 2083,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 2083,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.index.warm": {
+      "value": {
+        "value": 3.4,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 3.4,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.search.cold": {
+      "value": {
+        "value": 3040,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 3040,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.search.warm": {
+      "value": {
+        "value": 7.9,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 7.9,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.board.500.ready": {
+      "value": {
+        "value": 1060,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 1060,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "interaction-latency": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #527",
+      "rollingReason": "depends on #527"
+    },
+    "throughput": {
+      "value": {
+        "closed": 6,
+        "weeks": 0.44640376984126984,
+        "per_week": 13.440746708150453
+      },
+      "rolling": {
+        "closed": 202,
+        "weeks": 1,
+        "per_week": 202
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "work-in-progress": {
+      "value": {
+        "average": 2.070070559475526,
+        "at_tag": 3
+      },
+      "rolling": {
+        "average": 1.7714421365189401,
+        "at_tag": 2.5
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "issue-size": {
+      "value": {
+        "within_day_rate": 1,
+        "within_day": 2,
+        "measured": 2,
+        "sizes": {
+          "S": 3,
+          "M": 1,
+          "L": 2,
+          "none": 0
+        }
+      },
+      "rolling": {
+        "within_day_rate": 1,
+        "within_day": 113,
+        "measured": 113,
+        "sizes": {
+          "S": 109,
+          "M": 30,
+          "L": 19,
+          "none": 44
+        }
+      },
+      "reason": "no issue closed in the window carried `status: ready`",
+      "rollingReason": null
+    },
+    "bug-to-feature-ratio": {
+      "value": {
+        "ratio": 0.5,
+        "bugs": 2,
+        "features": 4
+      },
+      "rolling": {
+        "ratio": 5.103448275862069,
+        "bugs": 148,
+        "features": 29
+      },
+      "reason": "no `type: feature` issue was closed in the window",
+      "rollingReason": null
+    },
+    "reopen-rate": {
+      "value": {
+        "rate": 0,
+        "reopened": 0,
+        "closed": 6
+      },
+      "rolling": {
+        "rate": 0,
+        "reopened": 0,
+        "closed": 202
+      },
+      "reason": "no issue was closed in the window",
+      "rollingReason": null
+    },
+    "agent-acceptance": {
+      "value": {
+        "merged": 9,
+        "closed": 10,
+        "rate": 0.9,
+        "tiers": {
+          "light": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "standard": {
+            "merged": 4,
+            "closed": 4,
+            "rate": 1
+          },
+          "deep": {
+            "merged": 1,
+            "closed": 1,
+            "rate": 1
+          },
+          "untiered": {
+            "merged": 2,
+            "closed": 2,
+            "rate": 1
+          },
+          "unlinked": {
+            "merged": 2,
+            "closed": 3,
+            "rate": 0.6666666666666666
+          }
+        }
+      },
+      "rolling": {
+        "merged": 178,
+        "closed": 181,
+        "rate": 0.9834254143646409,
+        "tiers": {
+          "light": {
+            "merged": 39,
+            "closed": 39,
+            "rate": 1
+          },
+          "standard": {
+            "merged": 91,
+            "closed": 91,
+            "rate": 1
+          },
+          "deep": {
+            "merged": 37,
+            "closed": 37,
+            "rate": 1
+          },
+          "untiered": {
+            "merged": 3,
+            "closed": 3,
+            "rate": 1
+          },
+          "unlinked": {
+            "merged": 8,
+            "closed": 11,
+            "rate": 0.7272727272727273
+          }
+        }
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-rework": {
+      "value": {
+        "rate": 0.3,
+        "reworked": 3,
+        "n": 10,
+        "by_tier": {
+          "light": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reworked": 2,
+            "n": 4,
+            "rate": 0.5
+          },
+          "deep": {
+            "reworked": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "untiered": {
+            "reworked": 0,
+            "n": 2,
+            "rate": 0
+          },
+          "unlinked": {
+            "reworked": 1,
+            "n": 3,
+            "rate": 0.3333333333333333
+          }
+        },
+        "queue_conflicts": 0
+      },
+      "rolling": {
+        "rate": 0.09944751381215469,
+        "reworked": 18,
+        "n": 181,
+        "by_tier": {
+          "light": {
+            "reworked": 3,
+            "n": 39,
+            "rate": 0.07692307692307693
+          },
+          "standard": {
+            "reworked": 10,
+            "n": 91,
+            "rate": 0.10989010989010989
+          },
+          "deep": {
+            "reworked": 3,
+            "n": 37,
+            "rate": 0.08108108108108109
+          },
+          "untiered": {
+            "reworked": 0,
+            "n": 3,
+            "rate": 0
+          },
+          "unlinked": {
+            "reworked": 2,
+            "n": 11,
+            "rate": 0.18181818181818182
+          }
+        },
+        "queue_conflicts": 44
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-revert": {
+      "value": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 9,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 4,
+            "rate": 0
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 2,
+            "rate": 0
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 2,
+            "rate": 0
+          }
+        }
+      },
+      "rolling": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 178,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 39,
+            "rate": 0
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 91,
+            "rate": 0
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 37,
+            "rate": 0
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 3,
+            "rate": 0
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 8,
+            "rate": 0
+          }
+        }
+      },
+      "reason": "no pull request was merged in the window",
+      "rollingReason": null
+    }
+  }
+}

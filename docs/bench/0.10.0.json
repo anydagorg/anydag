@@ -1,0 +1,57 @@
+{
+  "version": "0.10.0",
+  "date": "2026-12-12T18:25:48.971Z",
+  "machine": "Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz · 8 cores · 12 GB · Linux 7.2.15-1-omarchy (Omarchy) · x64 · Node v26.14.0 · Chromium 158.0.8127.18",
+  "results": [
+    {
+      "metric": "desktop.startup.1000.cold.ready",
+      "value": 1141,
+      "unit": "ms"
+    },
+    {
+      "metric": "page.1000.search.first",
+      "value": 327,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.server.rss.rest",
+      "value": 197,
+      "unit": "MB"
+    },
+    {
+      "metric": "vault.1000.list.cold",
+      "value": 162,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.list.warm",
+      "value": 2.6,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.index.cold",
+      "value": 2344,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.index.warm",
+      "value": 3.4,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.search.cold",
+      "value": 4455,
+      "unit": "ms"
+    },
+    {
+      "metric": "vault.1000.search.warm",
+      "value": 28,
+      "unit": "ms"
+    },
+    {
+      "metric": "board.500.ready",
+      "value": 1204,
+      "unit": "ms"
+    }
+  ]
+}
