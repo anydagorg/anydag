@@ -164,6 +164,14 @@
   pointer-events: stroke;
   cursor: pointer;
 }
+/* A board link's words are the link too: press them to pick it, twice to write on it (#1170). */
+.dag-edge-label--live {
+  pointer-events: auto;
+  cursor: pointer;
+}
+[data-dag-connecting] .dag-edge-label--live,
+[data-dag-bending] .dag-edge-label--live,
+.dag-viewport[data-tool="pen"] .dag-edge-label--live { pointer-events: none; }
 /* While a link is being pulled, the strokes must not answer `elementFromPoint` before the card
    under them does. */
 [data-dag-connecting] .dag-edge-hit { pointer-events: none; }

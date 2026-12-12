@@ -1,7 +1,23 @@
 import { endText } from "@/board/links";
-import type { BoardLink, LinkEnd } from "@/board/types";
+import type { AttrValue } from "@/board/attrs";
+import { freshId } from "@/board/clipboard";
+import type { PatchOp } from "@/board/patch";
+import type { Board, BoardItem, BoardLink, LinkEnd } from "@/board/types";
 import { holdsEnd, type Graph } from "@/dsl/ir";
-import { addEdgeEnd, appendHop, edgeSpan, removeRefs, retargetRef, type EdgeSpan } from "@/dsl/restate";
+import {
+  addEdgeEnd,
+  appendHop,
+  edgeSpan,
+  removeRefs,
+  replaceLine,
+  retargetRef,
+  setEdgeLabel,
+  setEdgeLabel2,
+  setLinkText,
+  type EdgeSpan,
+} from "@/dsl/restate";
+
+import { segOf } from "./pick";
 import type { Box } from "./snap";
 
 /**
@@ -290,4 +306,30 @@ export function connectSvg(
     `<path class="dag-connect" d="M${r(from.x)},${r(from.y)} C${r(c1.x)},${r(c1.y)} ${r(c2.x)},${r(c2.y)} ${r(to.x)},${r(to.y)}"/>`,
     `<circle class="dag-connect__end${over ? " dag-connect__end--over" : ""}" cx="${r(to.x)}" cy="${r(to.y)}" r="${dotR}"/>`,
   ].join("");
+}
+
+/**
+ * The write that gives a board link its text card (#1170): the card, and the `text=` that names it.
+ *
+ * A label the line already had is what the card starts from, and comes off the line: two texts in
+ * one place is what the card is instead of. `at` is the link's statement and the fence it is in.
+ */
+export function textOps(
+  board: Pick<Board, "links" | "items">,
+  link: BoardLink,
+  at: { fence: BoardItem; line: number; src: string },
+): { card: string; ops: PatchOp[] } {
+  const nth = board.links.filter((l) => l.fence === link.fence && l.line === link.line).indexOf(link);
+  const seg = segOf(at.src, nth);
+  const card = freshId("text", new Set(board.items.map((it) => it.id)));
+  const attrs: Record<string, AttrValue> = { id: card };
+  if (at.fence.page !== "page-1") attrs.page = at.fence.page;
+  const bare = setEdgeLabel(setEdgeLabel2(at.src, null, seg), null, seg);
+  return {
+    card,
+    ops: [
+      { insert: { type: "md", attrs, body: [link.label, link.label2].filter(Boolean).join("\n\n") } },
+      { id: at.fence.id, body: replaceLine(at.fence.body, at.line, setLinkText(bare, card, seg)) },
+    ],
+  };
 }

@@ -180,21 +180,6 @@ export function snapBox(mover: Box, others: Box[], threshold: number): Snap {
   return out;
 }
 
-/** The bounding box of several boxes. */
-export function union(boxes: Box[]): Box {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const b of boxes) {
-    x0 = Math.min(x0, b.x);
-    y0 = Math.min(y0, b.y);
-    x1 = Math.max(x1, b.x + b.w);
-    y1 = Math.max(y1, b.y + b.h);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
-
 /** The guides as SVG markup, for the painted overlay. Board coordinates; the layer scales them. */
 export function guidesToSvg(guides: Guide[], tick: number): string {
   const line = (x1: number, y1: number, x2: number, y2: number, cls: string) =>

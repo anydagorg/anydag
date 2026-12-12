@@ -10,6 +10,7 @@
 
 **A person draws these with the mouse**: select an item, drag from one of the four round handles on
 its sides, and let go on another item or on a card inside a diagram. That writes one statement here.
+Double-clicking a line writes on it (*Writing on a line* below).
 Clicking a line picks it and Delete takes its statement out; a picked line also grows a handle at
 its middle, which bends it. Everything below is the same thing in text, which is how Claude writes
 them.
@@ -45,6 +46,7 @@ The split is on the last `.`, and an item whose id contains a dot wins over it.
     a --> b hue=teal   its own hue, never an endpoint's — an item has none to inherit
     a --> b quiet      a lighter line
     a --> b via="320,180"   bend it through a point
+    a --> b text=why   carry the text card `why` on the middle of the line
 
 Arrows are the shared vocabulary: `-->` `->` `-.->` `..>` `<->` `-.-` `---` `--` `..`, and the UML
 and sequence heads besides. Each carries its own dash, head and tail.
@@ -55,6 +57,32 @@ place, write `""`. A person sets it in the panel on a picked link; both strings 
 A label and the modifiers belong to the **hop** just written, not to the statement, so each arrow
 of a chain takes its own: `a --> b via="10,20" --> c via="30,40"`.
 
+## Writing on a line
+
+    ```md {#why}
+    ## Why this one
+    - the CV is **anonymised** first
+    - nothing else leaves the machine
+    ```
+
+    ```edges {#links}
+    cv --> bucket text=why
+    ```
+
+`text=` names an ordinary `md` item on the same page, and the link carries it: the card stands on the
+middle of the line, over it, and goes wherever the line goes. It is a text card like any other —
+headings, lists, checklists, links, code, `hue=`, `note` — so write one where a label is too short to
+say it. Give it **no `x=` or `y=`**: the line says where it is. It is as wide as its text until it
+wraps; a `w=` fixes the width.
+
+It stands where the labels would be, so a link with a `text=` draws no label. One card is on one line;
+a link that ends on the card it carries is refused. Each of those is a `WB_BAD_TEXT` warning, and the
+line is drawn without it.
+
+**A person double-clicks the line** and types. A label the line already had is what the card starts
+from. Dragging the card bends the line (`via=`), closing it empty leaves the line bare, and deleting
+the line takes the card with it — a `remove` op over MCP too.
+
 ## Bending a line
 
     a --> b via="320,180"
@@ -64,7 +92,7 @@ on a fence line. It is the author's answer rather than the router's, so a line t
 stops bowing around whatever was in its way: somebody has said where it goes.
 
 **A person drags it**: click the line to pick it, and a round handle appears at its middle. Pull the
-handle and the curve follows it; double-click the handle and the bend comes off.
+handle and the curve follows it. **Straighten**, in the picked link's panel (Enter), takes the bend off.
 
 One point, and only on a board link. Two points would be a polyline, and a polyline through points
 placed by hand is a drawing rather than a line between two things — which is what `sketch` is for. A
@@ -83,6 +111,7 @@ warning and the line is drawn straight.
 | `EB_LINK_UNKNOWN_ITEM` | nothing on this page has that id |
 | `EB_LINK_UNKNOWN_NODE` | the item is a diagram, and it declares no such node |
 | `WB_BAD_VIA` | `via=` was not one `x,y` pair; the bend is dropped and the line drawn straight |
+| `WB_BAD_TEXT` | `text=` names no `md` item on this page, one another link carries, or one this link ends on; the line is drawn without it |
 
 A link with one end that does not resolve is drawn hanging: from the end it has to a small dashed
 circle, which a person drags onto something to point the link there, or clicks to pick and delete.

@@ -227,6 +227,14 @@ export interface BoardLink {
    * it was put, which is the same bargain a hand-placed anything makes on this board.
    */
   via?: { x: number; y: number };
+  /**
+   * The text card drawn on the middle of the line — `text=why`, the id of an `md` item on the same
+   * page (#1170). The card is an ordinary item and this is the only thing that says it belongs to a
+   * line: `placeItems` leaves it out of the flow and `placeLinkTexts` puts it where the line goes, so
+   * its own `x=`/`y=` are not read while a link carries it. `parseBoard` keeps only one that can be
+   * drawn, so a reader never has to ask whether the item is there.
+   */
+  text?: string;
   /** 1-based line in the board file, so a diagnostic can point at it. */
   line: number;
   /**

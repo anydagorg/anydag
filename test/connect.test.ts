@@ -9,8 +9,11 @@ import {
   joinEdge,
   linkStatement,
   removeLinkLine,
+  textOps,
   wholeCard,
 } from "@/edit/connect";
+import { parseBoard } from "@/board/parseBoard";
+import { applyPatch } from "@/board/patch";
 import { parseDiagram } from "@/dsl/parse";
 
 /**
@@ -176,5 +179,35 @@ describe("joinEdge", () => {
   it("does not continue a chain from a card that is not where a statement ends", () => {
     expect(joinEdge("a --> b --> c", "b", "d", "chain")).toBeNull();
     expect(joinEdge("a & b --> c", "a", "d", "chain")).toBeNull();
+  });
+});
+
+describe("textOps", () => {
+  const written = (edges: string, nth: number) => {
+    const text = `\`\`\`md {#a}\na\n\`\`\`\n\n\`\`\`md {#b}\nb\n\`\`\`\n\n\`\`\`edges {#l}\n${edges}\n\`\`\`\n`;
+    const board = parseBoard("t", text);
+    const link = board.links[nth]!;
+    const fence = board.items.find((it) => it.id === "l")!;
+    const { card, ops } = textOps(board, link, { fence, line: link.line - fence.line, src: edges });
+    const out = applyPatch(text, ops);
+    const after = parseBoard("t", out.ok ? out.text : "");
+    expect(after.errors).toEqual([]);
+    return {
+      line: after.items.find((it) => it.id === "l")!.body.replaceAll(card, "CARD"),
+      body: after.items.find((it) => it.id === card)!.body,
+    };
+  };
+
+  it("makes an empty card and names it on the line", () => {
+    expect(written("a --> b hue=teal", 0)).toEqual({ line: "a --> b hue=teal text=CARD", body: "" });
+  });
+
+  it("moves the line's labels into the card", () => {
+    expect(written('a --> b "Uses" "HTTPS" quiet', 0)).toEqual({ line: "a --> b quiet text=CARD", body: "Uses\n\nHTTPS" });
+  });
+
+  it("writes on the hop that was pressed", () => {
+    expect(written('a --> b "one" --> a "two"', 0)).toEqual({ line: 'a --> b text=CARD --> a "two"', body: "one" });
+    expect(written('a --> b "one" --> a "two"', 1)).toEqual({ line: 'a --> b "one" --> a text=CARD', body: "two" });
   });
 });

@@ -92,6 +92,7 @@ function Page() {
     board: handle.board,
     page: handle.board?.pages[0]?.id ?? "",
     laidOut: NO_PLACES,
+    onLines: (places) => places,
     handle,
     viewport,
     grid: 8,

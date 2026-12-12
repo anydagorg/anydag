@@ -196,3 +196,10 @@ sales.web --> shop.web --> notes hue=teal
     expect(renameNodeLinks(CHART, "sales", "web", "web")).toEqual({ ok: true, text: CHART });
   });
 });
+
+it("carries a rename to the link that has the item as its text (#1170)", () => {
+  const board = "```md {#a}\na\n```\n\n```md {#b}\nb\n```\n\n```md {#why}\nw\n```\n\n```edges {#l}\na --> b text=why\n```\n";
+  const out = renameItemId(board, "why", "reason");
+  expect(out.ok && out.text).toContain("{#reason}");
+  expect(out.ok && out.text).toContain("a --> b text=reason");
+});

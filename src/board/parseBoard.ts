@@ -289,6 +289,44 @@ function fenceDiagnostics(loc: Located, errors: BoardDiagnostic[]): void {
     });
 }
 
+/**
+ * Keep the `text=` a link can draw (#1170), and say why for each it cannot.
+ *
+ * A link carries an `md` item of its own page. One card is drawn in one place, so the first link to
+ * name it keeps it. And a card stands where its line goes, so a line may not be what decides its own
+ * place: one that ends on the card it carries, directly or through another carried card, is refused
+ * rather than left for the layout to go round. A link drawn with no text is the line it always was.
+ */
+function settleTexts(links: BoardLink[], items: readonly BoardItem[], errors: BoardDiagnostic[]): void {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  /** Each card a line carries so far, and the items that line ends on. */
+  const carried = new Map<string, string[]>();
+  const refused = (link: BoardLink, id: string, ends: string[]): string | null => {
+    const item = byId.get(id);
+    if (!item || item.page !== byId.get(link.fence)?.page) return `nothing on this page is called \`${id}\``;
+    if (item.type !== "md") return `\`${id}\` is not a text card`;
+    if (carried.has(id)) return `\`${id}\` is already the text of another link`;
+    const seen = new Set<string>();
+    const reaches = (at: string): boolean => {
+      if (at === id) return true;
+      if (seen.has(at)) return false;
+      seen.add(at);
+      return (carried.get(at) ?? []).some(reaches);
+    };
+    return ends.some(reaches) ? `this link ends on \`${id}\`, so it cannot carry it` : null;
+  };
+  for (const link of links) {
+    if (link.text === undefined) continue;
+    const ends = (["from", "to"] as const).filter((side) => link.loose !== side).map((side) => link[side].item);
+    const why = refused(link, link.text, ends);
+    if (why === null) carried.set(link.text, ends);
+    else {
+      errors.push({ line: link.line, code: CODES.WB_BAD_TEXT, message: `\`text=\`: ${why}`, severity: "warn" });
+      delete link.text;
+    }
+  }
+}
+
 function resolveLinks(items: BoardItem[], errors: BoardDiagnostic[]): BoardLink[] {
   const fences = items.filter((it) => isLinkType(it.type));
   if (fences.length === 0) return [];
@@ -426,6 +464,7 @@ function resolveLinks(items: BoardItem[], errors: BoardDiagnostic[]): BoardLink[
     }
   }
 
+  settleTexts(out, items, errors);
   return out;
 }
 
