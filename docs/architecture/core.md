@@ -173,8 +173,9 @@ send a whole class of text to remark rather than prove the two agree on it. Thre
 
 - **comrak is vendored and patched** where the two disagreed on text people write — excess and short
   table rows, the backtick cache (a bug upstream too), numeric references, punctuation past U+FFFF,
-  and line endings in a code span: `core/vendor/comrak/PATCHES.md`, each with a test in
-  `anydag-core/tests/markdown.rs` that fails on comrak as published.
+  line endings in a code span, and the rule of 3 counted on what is left of a run:
+  `core/vendor/comrak/PATCHES.md`, each with a test in `anydag-core/tests/markdown.rs` that fails on
+  comrak as published.
 - **The guards** (`server/markdown.ts`): a regular expression per class of text where the two still
   part — math against code or emphasis, tildes of two lengths, a link literal running into
   something, tables starting oddly, indented code then a numbered item, bare list markers,

@@ -1525,7 +1525,13 @@ impl<'a, 'r, 'o, 'd, 'c, 'p> Subject<'a, 'r, 'o, 'd, 'c, 'p> {
                 // This search short-circuits for openers we've previously
                 // failed to find, avoiding repeatedly rescanning the bottom of
                 // the stack, using the openers_bottom array.
-                while opener.is_some_and(|o| o.position >= openers_bottom[ix]) {
+                // anydag: micromark's rule of 3 counts what is left of each run, not its
+                // original length, and keeps no `openers_bottom`: for `*` and `_` the search
+                // goes to the bottom, where a run consumed since can match.
+                let attention = matches!(c.delim_byte, b'*' | b'_');
+                let bottom = if attention { stack_bottom } else { openers_bottom[ix] };
+                let left = |d: &Delimiter<'_, '_>| d.inl.data().value.text().map_or(0, |t| t.len());
+                while opener.is_some_and(|o| o.position >= bottom) {
                     if self.cancellation.step() {
                         break;
                     }
@@ -1540,10 +1546,11 @@ impl<'a, 'r, 'o, 'd, 'c, 'p> Subject<'a, 'r, 'o, 'd, 'c, 'p> {
                         // that matches the last ** or *, we need to skip it,
                         // and this algorithm ensures we do. (The sum of the
                         // lengths are a multiple of 3.)
+                        let (ol, cl) = if attention { (left(o), left(c)) } else { (o.length, c.length) };
                         let odd_match = c.delim_byte != b'|'
                             && (c.can_open || o.can_close)
-                            && ((o.length + c.length) % 3 == 0)
-                            && !(o.length % 3 == 0 && c.length % 3 == 0);
+                            && ((ol + cl) % 3 == 0)
+                            && !(ol % 3 == 0 && cl % 3 == 0);
                         if !odd_match {
                             opener_found = true;
                             break;
