@@ -3,7 +3,7 @@
 [comrak](https://github.com/kivikakk/comrak) 1.4.0, BSD-2-Clause (`COPYING`), vendored for the
 Rust core's Markdown slice (#1183, `docs/architecture/core.md`). AnyDag reads a note's tree with it,
 in place of remark's, to find its references and its search units. Those answers must be the ones
-remark gives. Six rules below are where comrak and micromark read the same text differently, and
+remark gives. Seven rules below are where comrak and micromark read the same text differently, and
 they matter to what AnyDag reads off a note. Each one is changed here, marked `// anydag:` in the
 source, and tested in `anydag-core/tests/markdown.rs`, where every test fails without its change.
 
@@ -42,6 +42,14 @@ names a file that is not here. Nothing builds the crate's tests.
    is ` ^name` at the end of a *line*, so a code span across lines read with spaces made an anchor
    inside it a word, and changed a link's words. The HTML renderer, which AnyDag does not use, now
    shows them as written.
+7. **The rule of 3 counts what is left of each run** (`parser/inlines.rs`, `process_emphasis`). A
+   `*` or `_` that can both open and close does not match a run when the two lengths sum to a
+   multiple of 3. comrak, like cmark, sums the runs' original lengths; micromark sums what is left of
+   them after earlier matches. In `****5**&*!` the `**` closes against the `****`, leaving `**`, and
+   micromark leaves the last `*` as text (2 + 1) where comrak made it emphasis (4 + 1). For `*` and
+   `_` the opener search also no longer uses `openers_bottom`, the cache of where a search failed:
+   it is keyed by the closer's original length, and with lengths that shrink a run below the mark
+   can come to match. micromark keeps no such cache either.
 
 ## Not changed
 

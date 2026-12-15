@@ -78,6 +78,16 @@ fn a_character_past_u_ffff_is_not_punctuation() {
 }
 
 #[test]
+fn the_rule_of_three_counts_what_is_left_of_a_run() {
+    // Patch 7: `**` closes against `****`, leaving `**`; the last `*` can open and close, and
+    // 2 + 1 is a multiple of 3 where micromark counts it, so it stays text (4 + 1 is not).
+    assert_eq!(words("****&5**&*!x"), vec!["**&5&*!x"]);
+    // A run of a closer that cannot open is not held to it.
+    assert_eq!(words("****a**b*!x"), vec!["***a**b!x"]);
+    assert_eq!(words("***a*b**c*!x"), vec!["abc*!x"]);
+}
+
+#[test]
 fn candidates_are_links_images_and_text_that_could_hold_a_wikilink() {
     let md = "See [the *plan* ![i](a.png)](dag:k3f9x2m1qa), ![alt *x*](dag:abcdefghij) and [[Plan]] #31.\n\n\
               `[[code]]` and [ref][r] and plain words.\n\n[r]: dag:zzzzzzzzzz";
