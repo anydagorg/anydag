@@ -104,7 +104,9 @@ impl FlankingCheckHelper for char {
     }
     #[inline]
     fn is_cmark_punctuation(&self) -> bool {
-        self.is_punctuation() || self.is_symbol()
+        // anydag: micromark classifies UTF-16 code units, so a character past U+FFFF reaches it as a
+        // surrogate, which is neither punctuation nor space: `*(x)*🎉` flanks as it does there.
+        u32::from(*self) <= 0xFFFF && (self.is_punctuation() || self.is_symbol())
     }
     #[inline]
     fn is_cjk_ambiguous_punctuation_candidate(&self) -> bool {

@@ -1475,7 +1475,12 @@ fn render_table_cell<T>(
             render_sourcepos(context, node)?;
         }
 
-        let alignment = alignments[context.table_cell_indexer.index(node)];
+        // anydag: a body row may hold more cells than the header (`parser/table.rs` keeps them); the
+        // extra ones have no alignment.
+        let alignment = alignments
+            .get(context.table_cell_indexer.index(node))
+            .copied()
+            .unwrap_or(TableAlignment::None);
         render_alignment(context, alignment)?;
 
         context.write_str(">")?;

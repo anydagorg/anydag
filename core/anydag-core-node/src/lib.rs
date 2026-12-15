@@ -4,12 +4,15 @@
 //! document; the TypeScript builds the objects it always built.
 //!
 //! Synchronous on purpose: the listing runs on its own worker thread already (`server/listing.ts`),
-//! and `Vault.walk` asks on the server's thread for an answer it needs now.
+//! and `Vault.walk` asks on the server's thread for an answer it needs now; the Markdown is read on
+//! the grammar's worker and its helpers (`server/markdown.ts`), which are the parallelism.
 
 use std::collections::HashSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use anydag_core::markdown::{self, BlockKind, Candidate};
 use anydag_core::{Entry, Found, Kind, Listed, Read, Walked};
-use napi::bindgen_prelude::{Float64Array, Uint8Array};
+use napi::bindgen_prelude::{Float64Array, Uint8Array, Uint32Array};
 use napi_derive::napi;
 
 /// A document's kind as one byte; a folder is `FOLDER`. `server/core.ts` reads them back.
@@ -192,6 +195,118 @@ impl JsLister {
             })
             .collect();
         RawRead { found: found.into(), texts }
+    }
+}
+
+/// A text's count when reading it panicked: the TypeScript reads that one with remark.
+const FAILED: u32 = u32::MAX;
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(FAILED - 1)
+}
+
+/// Each text's reference candidates (`markdown::candidates`), one text after another.
+#[napi(object)]
+pub struct RawCandidates {
+    /// Per text, how many candidates it has; `FAILED` for one that could not be read.
+    pub counts: Uint32Array,
+    /// Per candidate: 0 a link, 1 an image, 2 a run of text.
+    pub kinds: Uint8Array,
+    /// A link's or an image's URL, or the run.
+    pub a: Vec<String>,
+    /// A link's words or an image's alt; empty for a run.
+    pub b: Vec<String>,
+}
+
+/// The candidates of each Markdown text (#1183).
+#[napi]
+pub fn markdown_refs(texts: Vec<String>) -> RawCandidates {
+    let mut counts = Vec::with_capacity(texts.len());
+    let (mut kinds, mut a, mut b) = (Vec::new(), Vec::new(), Vec::new());
+    for t in &texts {
+        let Ok(cs) = catch_unwind(AssertUnwindSafe(|| markdown::candidates(t))) else {
+            counts.push(FAILED);
+            continue;
+        };
+        counts.push(count(cs.len()));
+        for c in cs {
+            let (k, x, y) = match c {
+                Candidate::Link { url, text } => (0, url, text),
+                Candidate::Image { url, alt } => (1, url, alt),
+                Candidate::Text(run) => (2, run, String::new()),
+            };
+            kinds.push(k);
+            a.push(x);
+            b.push(y);
+        }
+    }
+    RawCandidates { counts: counts.into(), kinds: kinds.into(), a, b }
+}
+
+/// Each text's blocks and carriers (`markdown::note_blocks`), one text after another.
+#[napi(object)]
+pub struct RawBlocks {
+    /// Per text, how many blocks; `FAILED` for one that could not be read.
+    pub block_counts: Uint32Array,
+    /// Per text, how many carriers.
+    pub carrier_counts: Uint32Array,
+    /// Per block: its kind (`block_code`), 1-based line, and UTF-16 start and end.
+    pub kinds: Uint8Array,
+    pub lines: Uint32Array,
+    pub starts: Uint32Array,
+    pub ends: Uint32Array,
+    pub plains: Vec<String>,
+    /// Three per carrier: UTF-16 start and end, and 1-based line.
+    pub carriers: Uint32Array,
+}
+
+/// A block's kind as one byte, in `server/markdown.ts`' `BLOCK_KINDS` order.
+fn block_code(k: BlockKind) -> u8 {
+    match k {
+        BlockKind::Heading => 0,
+        BlockKind::Paragraph => 1,
+        BlockKind::List => 2,
+        BlockKind::Quote => 3,
+        BlockKind::Code => 4,
+        BlockKind::Table => 5,
+        BlockKind::Equation => 6,
+    }
+}
+
+/// The blocks of each note's body (#1183).
+#[napi]
+pub fn markdown_blocks(texts: Vec<String>) -> RawBlocks {
+    let (mut block_counts, mut carrier_counts) = (Vec::with_capacity(texts.len()), Vec::with_capacity(texts.len()));
+    let (mut kinds, mut lines, mut starts, mut ends, mut plains, mut carriers) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for t in &texts {
+        let Ok(read) = catch_unwind(AssertUnwindSafe(|| markdown::note_blocks(t))) else {
+            block_counts.push(FAILED);
+            carrier_counts.push(0);
+            continue;
+        };
+        block_counts.push(count(read.blocks.len()));
+        carrier_counts.push(count(read.carriers.len()));
+        for b in read.blocks {
+            kinds.push(block_code(b.kind));
+            lines.push(b.line);
+            starts.push(b.start);
+            ends.push(b.end);
+            plains.push(b.plain);
+        }
+        for c in read.carriers {
+            carriers.extend([c.start, c.end, c.line]);
+        }
+    }
+    RawBlocks {
+        block_counts: block_counts.into(),
+        carrier_counts: carrier_counts.into(),
+        kinds: kinds.into(),
+        lines: lines.into(),
+        starts: starts.into(),
+        ends: ends.into(),
+        plains,
+        carriers: carriers.into(),
     }
 }
 

@@ -2150,7 +2150,9 @@ impl<'a, 'r, 'o, 'd, 'c, 'p> Subject<'a, 'r, 'o, 'd, 'c, 'p> {
             self.scanner.pos += index;
             let numticks = self.take_while(b'`');
             if numticks <= MAXBACKTICKS {
-                self.backticks[numticks] = self.scanner.pos - numticks;
+                // anydag: the last run of each length seen only moves forward. A rescan from an earlier
+                // opener used to pull it back, and a later span of that length was then refused unscanned.
+                self.backticks[numticks] = self.backticks[numticks].max(self.scanner.pos - numticks);
             }
             if numticks == openticklength {
                 return Some(self.scanner.pos);

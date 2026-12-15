@@ -41,7 +41,12 @@ pub fn unescape(text: &str) -> Option<(Cow<'static, str>, usize)> {
         }
     };
 
-    if codepoint == 0 || UTF16_SURROGATE_RANGE.contains(&codepoint) {
+    // anydag: micromark's rule (decodeNumericCharacterReference): C0 and C1 controls, surrogates and
+    // noncharacters are U+FFFD, not only NUL and surrogates.
+    let c = codepoint;
+    if c < 9 || c == 11 || (c > 13 && c < 32) || (c > 126 && c < 160) || UTF16_SURROGATE_RANGE.contains(&c)
+        || (c > 64975 && c < 65008) || (c & 0xFFFF) == 0xFFFF || (c & 0xFFFF) == 0xFFFE || c > 0x10FFFF
+    {
         codepoint = 0xFFFD;
     }
 

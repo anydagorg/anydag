@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::cmp::min;
 use std::mem;
 
 use crate::Arena;
@@ -190,8 +189,8 @@ fn try_opening_row<'a>(
     );
     new_row.data_mut().sourcepos.end.column = parser.curline_end_col;
 
-    let parsed_cells = min(alignments.len(), this_row.cells.len());
-    let mut last_column = start_column;
+    // anydag: keep every cell, as mdast does; the HTML renderer drops the excess, the tree does not.
+    let parsed_cells = this_row.cells.len();
 
     for i in 0..parsed_cells {
         if parser.cancellation.step() {
@@ -216,18 +215,12 @@ fn try_opening_row<'a>(
             parser.line_number,
             &lines.offsets,
         );
-
-        last_column = cell_ast.sourcepos.end.column;
     }
 
-    for _ in parsed_cells..alignments.len() {
-        if parser.cancellation.step() {
-            break;
-        }
-        let cell_node = parser.add_child(new_row, NodeValue::TableCell, last_column + 1);
-        cell_node.data_mut().sourcepos.end.column = last_column;
-        parser.autocompleted_cells += 1;
-    }
+    // anydag: a short row keeps only the cells it has, as mdast does, where upstream fills it out
+    // with empty ones. The cells it lacks are still counted, so `max_autocompleted_cells` still
+    // bounds a table built to make the parser quadratic.
+    parser.autocompleted_cells += alignments.len().saturating_sub(parsed_cells);
 
     let offset = line.len() - parser.offset - newlines_of(line);
     parser.advance_offset(line, offset, false);
