@@ -105,6 +105,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27, F-90, F-91 | J-DIAGRAM |
 | `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-VAULT |
+| `props/markdown-core.test.ts` | PR25: the Rust core's Markdown — `/index`'s references and `/corpus`'s units — equal to remark's wherever `server/markdown.ts` lets it read, on fuzzed Markdown, M1–M2; a counterexample is a new guard or comrak patch; **only where `core/dist` is built** | J-NOTES, J-SEARCH, J-VAULT |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
@@ -127,6 +128,7 @@ npm run qa -- qa/props/turn.test.ts           # one file
 QA_SHOW=1 npm run qa -- -t F-                 # the findings as plain tests, to read what each one got
 ANYDAG_TEST_WATCH=1 npm run qa -- qa/server   # the server tests on a watched vault, as `anydag serve` runs
 npm run core:build && npm run qa -- qa/props/core-listing.test.ts   # the core's listing: skipped, with its reason, where no binding is built
+npm run core:build && npm run qa -- qa/props/markdown-core.test.ts  # the core's Markdown, the same way
 ```
 
 ## Run counts and seeds

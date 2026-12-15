@@ -1,0 +1,43 @@
+# comrak 1.4.0, vendored with AnyDag's patches (#1183): see PATCHES.md. Upstream:
+# https://github.com/kivikakk/comrak, BSD-2-Clause (COPYING). Built only as `anydag-core`'s
+# dependency, with no default features; it is outside the core's workspace (`core/Cargo.toml`), so
+# the core's fmt, clippy and tests do not run over it. Upstream's manifest, less its binary, benches,
+# examples, dev-dependencies and the optional dependencies of the features AnyDag never turns on.
+[package]
+name = "comrak"
+version = "1.4.0"
+authors = ["Asherah Connor <ashe@kivikakk.ee>", "Brett Walker <github@digitalmoksha.com>", "gjtorikian"]
+rust-version = "1.89"
+description = "A 100% CommonMark-compatible GitHub Flavored Markdown parser and formatter"
+repository = "https://github.com/kivikakk/comrak"
+license = "BSD-2-Clause"
+edition = "2024"
+publish = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[dependencies]
+typed-arena = "2.0.2"
+caseless = "0.2"
+memchr-n = "0.1.7"
+phf = "0.14"
+rustc-hash = "2"
+smallvec = "1.13"
+finl_unicode = { version = "1.4.0", features = ["categories"] }
+
+[build-dependencies]
+entities = "1"
+phf_codegen = "0.14"
+
+# The features upstream's sources still test for, declared so they compile clean; none is on, and
+# those that need a dependency upstream has (`cli`, `shortcodes`, `grid_table`, `bon`, `serde`,
+# `syntect`, `arbitrary`) are not buildable here.
+[features]
+default = []
+phoenix_heex = []
+attributes = []
+
+[lints.rust]
+unexpected_cfgs = { level = "allow" }
