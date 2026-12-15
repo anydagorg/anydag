@@ -3,11 +3,14 @@
 [workspace]
 resolver = "3"
 members = ["anydag-core", "anydag-core-node"]
+# The patched comrak (#1183, `vendor/comrak/PATCHES.md`) is a dependency, not ours to lint or test.
+exclude = ["vendor/comrak"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+# comrak 1.4 needs 1.89.
+rust-version = "1.89"
 license = "MIT"
 publish = false
 
