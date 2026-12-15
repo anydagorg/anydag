@@ -17,8 +17,9 @@
 //! Offsets are UTF-16 code units and lines are 1-based, as mdast's `position` is.
 //!
 //! Where comrak and micromark disagree on what a text *is*, either comrak is patched
-//! (`vendor/comrak/PATCHES.md`) or `server/markdown.ts` holds a guard that sends the text to remark
-//! instead. Whether the two answers are equal is `test/server/core-markdown.test.ts`' and
+//! (`vendor/comrak/PATCHES.md`), or `server/markdown.ts` holds a guard that sends the text to remark
+//! instead, or — where only the tree can tell — this declines the text (`None`) and the TypeScript
+//! sends it to remark the same way. Whether the two answers are equal is `test/server/core-markdown.test.ts`' and
 //! `qa/props/markdown-core.test.ts`' question.
 //!
 //! What it must not know: what a reference *is* (a `dag:` URL, a wikilink's target, a task's
@@ -56,13 +57,129 @@ pub enum Candidate {
     Text(String),
 }
 
-/// Every candidate of `md`.
-pub fn candidates(md: &str) -> Vec<Candidate> {
+/// A text's candidates, and where its code and math are (`code_of`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Candidates {
+    pub candidates: Vec<Candidate>,
+    pub code: Vec<Code>,
+}
+
+/// Every candidate of `md`, or `None` where its tree is not mdast's (`declines`).
+pub fn candidates(md: &str) -> Option<Candidates> {
     let arena = Arena::new();
     let root = parse_document(&arena, md, &options());
-    let mut out = Vec::new();
-    walk(root, false, &mut out);
-    out
+    if declines(md, root) {
+        return None;
+    }
+    let mut out = Candidates { code: code_of(root, &Pos::new(md)), ..Candidates::default() };
+    walk(root, false, &mut out.candidates);
+    Some(out)
+}
+
+/// A range of a text that is not prose, as UTF-16 `[start, end)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Code {
+    pub start: u32,
+    pub end: u32,
+    pub kind: CodeKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeKind {
+    /// A code span, its backticks included.
+    Span,
+    /// A fenced or indented code block.
+    Block,
+    /// An inline equation, its dollars included.
+    Math,
+    /// An equation on lines of its own.
+    MathBlock,
+}
+
+/// Where `md`'s code and math are: its code spans and inline equations, delimiters included, and
+/// its code blocks and equations on lines of their own. `server/markdown.ts` tests its guards on the
+/// text around them, so that a `[^…]` in a regular expression or an `ES_*` in backticks sends
+/// nothing to remark.
+fn code_of(root: Node<'_>, pos: &Pos<'_>) -> Vec<Code> {
+    root.descendants()
+        .filter_map(|n| {
+            let d = n.data();
+            let kind = match d.value {
+                NodeValue::Code(_) => CodeKind::Span,
+                NodeValue::CodeBlock(_) => CodeKind::Block,
+                NodeValue::Math(_) => CodeKind::Math,
+                NodeValue::MathBlock(_) => CodeKind::MathBlock,
+                _ => return None,
+            };
+            let (start, end) = pos.span(&d.sourcepos);
+            Some(Code { start, end, kind })
+        })
+        .collect()
+}
+
+/// Whether `md` holds a code span or an inline equation across a line that starts with a space or
+/// a tab past its containers' indent: mdast keeps that whitespace in the code's value, comrak drops
+/// it, and an anchor or a link's words can turn on it. A guard could only guess where the spans are.
+fn declines(md: &str, root: Node<'_>) -> bool {
+    let lines: Vec<&str> = md.split('\n').collect();
+    root.descendants().any(|n| {
+        let d = n.data();
+        if !matches!(d.value, NodeValue::Code(_) | NodeValue::Math(_)) {
+            return false;
+        }
+        // The lines the source spans, not the literal: a span opening at a line's end loses that
+        // line ending to the space either side comrak strips, and micromark still keeps the indent.
+        let (from, to) = (d.sourcepos.start.line, d.sourcepos.end.line);
+        if from == to {
+            return false;
+        }
+        let mut chain: Vec<Node<'_>> = n.ancestors().skip(1).collect();
+        chain.reverse();
+        lines.iter().skip(from).take(to.saturating_sub(from)).any(|line| indented(line, &chain))
+    })
+}
+
+/// Whether a continuation line has whitespace left once its containers' prefixes are off — or
+/// could have, where a container's prefix is not known here (a task item's, a footnote's, a tab).
+fn indented(line: &str, chain: &[Node<'_>]) -> bool {
+    let mut rest = line;
+    for c in chain {
+        match &c.data().value {
+            NodeValue::BlockQuote => {
+                let after = rest.trim_start_matches(' ');
+                let Some(after) = after.strip_prefix('>').filter(|_| rest.len() - after.len() <= 3) else {
+                    // A lazy line: whatever it starts with is its own.
+                    break;
+                };
+                if after.starts_with('\t') {
+                    return true;
+                }
+                rest = after.strip_prefix(' ').unwrap_or(after);
+            }
+            NodeValue::Item(l) => {
+                let want = l.marker_offset + l.padding;
+                let have = rest.len() - rest.trim_start_matches(' ').len();
+                if have >= want {
+                    rest = &rest[want..];
+                    continue;
+                }
+                // A lazy line is read from its start; one indented short of the item, or with a
+                // tab where the indent is, is not known here.
+                return have > 0 || rest[have..].starts_with('\t');
+            }
+            NodeValue::Document
+            | NodeValue::List(_)
+            | NodeValue::Paragraph
+            | NodeValue::Heading(_)
+            | NodeValue::Emph(_)
+            | NodeValue::Strong(_)
+            | NodeValue::Strikethrough(_)
+            | NodeValue::Link(_)
+            | NodeValue::Image(_) => {}
+            _ => return line.starts_with([' ', '\t']),
+        }
+    }
+    rest.starts_with([' ', '\t'])
 }
 
 /// A link's words: text, code, math and inline HTML; an image adds nothing.
@@ -170,12 +287,17 @@ pub struct Carrier {
 pub struct NoteBlocks {
     pub blocks: Vec<Block>,
     pub carriers: Vec<Carrier>,
+    /// Where its code and math are (`code_of`).
+    pub code: Vec<Code>,
 }
 
-/// `md`'s blocks and carriers.
-pub fn note_blocks(md: &str) -> NoteBlocks {
+/// `md`'s blocks and carriers, or `None` where its tree is not mdast's (`declines`).
+pub fn note_blocks(md: &str) -> Option<NoteBlocks> {
     let arena = Arena::new();
     let root = parse_document(&arena, md, &options());
+    if declines(md, root) {
+        return None;
+    }
     let pos = Pos::new(md);
     let mut out = NoteBlocks::default();
     let mut push = |n: Node<'_>, kind: BlockKind| {
@@ -200,7 +322,8 @@ pub fn note_blocks(md: &str) -> NoteBlocks {
         }
     }
     carriers(root, &pos, &mut out.carriers);
-    out
+    out.code = code_of(root, &pos);
+    Some(out)
 }
 
 fn line_of(sp: &Sourcepos) -> u32 {

@@ -3,7 +3,7 @@
 [comrak](https://github.com/kivikakk/comrak) 1.4.0, BSD-2-Clause (`COPYING`), vendored for the
 Rust core's Markdown slice (#1183, `docs/architecture/core.md`). AnyDag reads a note's tree with it,
 in place of remark's, to find its references and its search units. Those answers must be the ones
-remark gives. Five rules below are where comrak and micromark read the same text differently, and
+remark gives. Six rules below are where comrak and micromark read the same text differently, and
 they matter to what AnyDag reads off a note. Each one is changed here, marked `// anydag:` in the
 source, and tested in `anydag-core/tests/markdown.rs`, where every test fails without its change.
 
@@ -35,16 +35,26 @@ names a file that is not here. Nothing builds the crate's tests.
    surrogates, so `&#31;` was a control character where remark gives U+FFFD.
 5. **A character past U+FFFF is not punctuation when a delimiter run flanks it**
    (`parser/inlines/cjk.rs`, `is_cmark_punctuation`). micromark classifies UTF-16 code units, so 🎉
-   reaches it as a surrogate, which is neither punctuation nor whitespace. `*(x)*🎉` is emphasis in
-   remark, and was not in comrak.
+   reaches it as a surrogate, which is neither punctuation nor whitespace, and the `*` before it
+   cannot close: `*(x)*🎉` is no emphasis in remark, and was in comrak.
+6. **A code span keeps its line endings** (`strings.rs`, `normalize_code`). CommonMark's HTML turns
+   them into spaces, and comrak did so in the tree; mdast's `inlineCode` keeps them. A note's anchor
+   is ` ^name` at the end of a *line*, so a code span across lines read with spaces made an anchor
+   inside it a word, and changed a link's words. The HTML renderer, which AnyDag does not use, now
+   shows them as written.
 
 ## Not changed
 
 The rest of the differences are guarded instead: `server/markdown.ts` sends a note whose text could
-hold one to remark, and `qa/props/markdown-core.test.ts` looks for new ones. They are a `$$` math
-fence with more on its line, dollar runs of more than one length, a footnote definition, a GFM link
-literal running into a reference, a wikilink holding `|` in a text with a table, a line that is only a
-list marker, and a link reference definition. `core.md` says why each is guarded rather than ported.
+hold one to remark, and `qa/props/markdown-core.test.ts` looks for new ones. They are math against
+code, emphasis or a tilde, dollar runs of more than one length, a `$$` fence with more on its line,
+tildes of two lengths, a link literal running into code, math or a reference, a table whose start
+is odd, a wikilink holding `|` in a text with a table, indented code then a numbered item, a line of
+only list markers, a link reference definition, a footnote, `_*`, an email starting with `_`, an escape before emphasis, and
+HTML. One more is declined by `anydag-core/src/markdown.rs` itself: a code span or an equation
+across a line indented past its containers, whose whitespace mdast keeps and comrak drops with the
+indent. *The Markdown slice* in `docs/architecture/core.md` says why these are guarded rather than
+ported.
 
 ## Updating comrak
 

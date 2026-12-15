@@ -32,7 +32,7 @@ import type { Graph } from "../dsl/ir";
 import { hasDialect } from "../dsl/parse";
 import type { SequenceModel, SeqEvent } from "../dsl/sequence";
 import type { ChartModel } from "../dsl/chart";
-import { anchorsOf } from "../note/anchors";
+import { anchorsIn, anchorsOf, type CarrierSpan } from "../note/anchors";
 import { splitNote } from "../note/format";
 import { parseQuiz } from "../quiz/parse";
 import { parseTable } from "../table/parse";
@@ -174,26 +174,58 @@ const BLOCK_NAMES: Partial<Record<RootContent["type"], string>> = {
  * what an agent reading the file sees; the editor takes the frontmatter back off.
  */
 export function noteCorpus(text: string): CorpusDoc {
-  const { front, body, title } = splitNote(text);
-  const lead = front.split("\n").length - 1;
-  const anchors = anchorsOf(body);
-  const units: Unit[] = [];
-  if (title) units.push({ what: "title", text: title });
+  return noteUnits(splitNote(text));
+}
 
+/** One of a note's blocks, as `noteCorpus` reads it: what it is called, where it is, and its words. */
+interface NoteBlock {
+  what: string;
+  /** 1-based, in the body. */
+  line: number;
+  start: number;
+  end: number;
+  /** `plain`'s words, not yet squashed. */
+  plain: string;
+}
+
+/** A note's body read by another parser than remark (#1183, `server/markdown.ts`): its blocks and carriers. */
+export interface NoteRead {
+  blocks: NoteBlock[];
+  carriers: CarrierSpan[];
+}
+
+/**
+ * Many note bodies read at once, in order — or, for a body the reader leaves to remark, `null`.
+ * Whoever passes one to `corpusTexts` holds it to `noteCorpus`.
+ */
+export type NotesOf = (bodies: string[]) => (NoteRead | null)[];
+
+function remarkBlocks(body: string): NoteBlock[] {
+  const blocks: NoteBlock[] = [];
   const push = (n: Nodes, what: string) => {
     const start = n.position?.start.offset ?? 0;
-    const end = n.position?.end.offset ?? start;
-    const words = squash(plain(n));
-    if (!words) return;
-    const anchor = anchors.find((a) => a.start >= start && a.end <= end);
-    units.push({ part: anchor ? `^${anchor.id}` : `L${(n.position?.start.line ?? 1) + lead}`, what, text: words });
+    blocks.push({ what, line: n.position?.start.line ?? 1, start, end: n.position?.end.offset ?? start, plain: plain(n) });
   };
-
   for (const n of (parser.parse(body) as Root).children) {
     const what = BLOCK_NAMES[n.type];
     if (!what) continue;
     if (n.type === "list") for (const item of n.children) push(item, "list");
     else push(n, what);
+  }
+  return blocks;
+}
+
+function noteUnits({ front, body, title }: ReturnType<typeof splitNote>, read?: NoteRead): CorpusDoc {
+  const lead = front.split("\n").length - 1;
+  const blocks = read?.blocks ?? remarkBlocks(body);
+  const anchors = read ? anchorsIn(body, read.carriers) : anchorsOf(body);
+  const units: Unit[] = [];
+  if (title) units.push({ what: "title", text: title });
+  for (const { what, line, start, end, plain } of blocks) {
+    const words = squash(plain);
+    if (!words) continue;
+    const anchor = anchors.find((a) => a.start >= start && a.end <= end);
+    units.push({ part: anchor ? `^${anchor.id}` : `L${line + lead}`, what, text: words });
   }
   return { title, units };
 }
@@ -258,15 +290,26 @@ function tableCorpus(text: string): CorpusDoc {
  * `Store.texts` keys them: a key ending `.note.md` is a note, `.quiz.md` a quiz, `.table.md` a
  * table, and anything else a board.
  */
-export function corpusTexts(texts: Record<string, string>): Record<string, CorpusDoc> {
+export function corpusTexts(texts: Record<string, string>, notesOf?: NotesOf): Record<string, CorpusDoc> {
+  const keys = Object.keys(texts);
+  const notes = new Map(keys.filter((k) => k.endsWith(".note.md")).map((k) => [k, splitNote(texts[k]!)]));
+  /* Every note's body read in one call, when there is a faster reader than remark (#1183). */
+  const read = new Map<string, NoteRead | null>();
+  if (notesOf) {
+    const sent = [...notes.keys()];
+    notesOf(sent.map((k) => notes.get(k)!.body)).forEach((r, i) => read.set(sent[i]!, r));
+  }
   const out: Record<string, CorpusDoc> = {};
-  for (const [key, text] of Object.entries(texts))
-    out[key] = key.endsWith(".note.md")
-      ? noteCorpus(text)
+  for (const key of keys) {
+    const text = texts[key]!;
+    const note = notes.get(key);
+    out[key] = note
+      ? noteUnits(note, read.get(key) ?? undefined)
       : key.endsWith(".quiz.md")
         ? quizCorpus(text)
         : key.endsWith(".table.md")
           ? tableCorpus(text)
           : boardCorpus(text);
+  }
   return out;
 }

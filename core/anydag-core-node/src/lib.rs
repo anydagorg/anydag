@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use anydag_core::markdown::{self, BlockKind, Candidate};
+use anydag_core::markdown::{self, BlockKind, Candidate, CodeKind};
 use anydag_core::{Entry, Found, Kind, Listed, Read, Walked};
 use napi::bindgen_prelude::{Float64Array, Uint8Array, Uint32Array};
 use napi_derive::napi;
@@ -198,7 +198,8 @@ impl JsLister {
     }
 }
 
-/// A text's count when reading it panicked: the TypeScript reads that one with remark.
+/// A text's count when the core declined it or reading it panicked: the TypeScript reads that one
+/// with remark.
 const FAILED: u32 = u32::MAX;
 
 fn count(n: usize) -> u32 {
@@ -208,7 +209,7 @@ fn count(n: usize) -> u32 {
 /// Each text's reference candidates (`markdown::candidates`), one text after another.
 #[napi(object)]
 pub struct RawCandidates {
-    /// Per text, how many candidates it has; `FAILED` for one that could not be read.
+    /// Per text, how many candidates it has; `FAILED` for one the core declined or could not read.
     pub counts: Uint32Array,
     /// Per candidate: 0 a link, 1 an image, 2 a run of text.
     pub kinds: Uint8Array,
@@ -216,20 +217,28 @@ pub struct RawCandidates {
     pub a: Vec<String>,
     /// A link's words or an image's alt; empty for a run.
     pub b: Vec<String>,
+    /// Per text, how many ranges of code or math; three per range: its UTF-16 start and end, and
+    /// its `code_kind`.
+    pub code_counts: Uint32Array,
+    pub code: Uint32Array,
 }
 
 /// The candidates of each Markdown text (#1183).
 #[napi]
 pub fn markdown_refs(texts: Vec<String>) -> RawCandidates {
     let mut counts = Vec::with_capacity(texts.len());
-    let (mut kinds, mut a, mut b) = (Vec::new(), Vec::new(), Vec::new());
+    let mut code_counts = Vec::with_capacity(texts.len());
+    let (mut kinds, mut a, mut b, mut code) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for t in &texts {
-        let Ok(cs) = catch_unwind(AssertUnwindSafe(|| markdown::candidates(t))) else {
+        let Ok(Some(read)) = catch_unwind(AssertUnwindSafe(|| markdown::candidates(t))) else {
             counts.push(FAILED);
+            code_counts.push(0);
             continue;
         };
-        counts.push(count(cs.len()));
-        for c in cs {
+        counts.push(count(read.candidates.len()));
+        code_counts.push(count(read.code.len()));
+        code.extend(read.code.into_iter().flat_map(|c| [c.start, c.end, code_kind(c.kind)]));
+        for c in read.candidates {
             let (k, x, y) = match c {
                 Candidate::Link { url, text } => (0, url, text),
                 Candidate::Image { url, alt } => (1, url, alt),
@@ -240,13 +249,13 @@ pub fn markdown_refs(texts: Vec<String>) -> RawCandidates {
             b.push(y);
         }
     }
-    RawCandidates { counts: counts.into(), kinds: kinds.into(), a, b }
+    RawCandidates { counts: counts.into(), kinds: kinds.into(), a, b, code_counts: code_counts.into(), code: code.into() }
 }
 
 /// Each text's blocks and carriers (`markdown::note_blocks`), one text after another.
 #[napi(object)]
 pub struct RawBlocks {
-    /// Per text, how many blocks; `FAILED` for one that could not be read.
+    /// Per text, how many blocks; `FAILED` for one the core declined or could not read.
     pub block_counts: Uint32Array,
     /// Per text, how many carriers.
     pub carrier_counts: Uint32Array,
@@ -258,6 +267,20 @@ pub struct RawBlocks {
     pub plains: Vec<String>,
     /// Three per carrier: UTF-16 start and end, and 1-based line.
     pub carriers: Uint32Array,
+    /// Per text, how many ranges of code or math; three per range: its UTF-16 start and end, and
+    /// its `code_kind`.
+    pub code_counts: Uint32Array,
+    pub code: Uint32Array,
+}
+
+/// A range's kind, in `server/markdown.ts`' `SPAN`, `BLOCK`, `MATH`, `MATH_BLOCK` order.
+fn code_kind(k: CodeKind) -> u32 {
+    match k {
+        CodeKind::Span => 0,
+        CodeKind::Block => 1,
+        CodeKind::Math => 2,
+        CodeKind::MathBlock => 3,
+    }
 }
 
 /// A block's kind as one byte, in `server/markdown.ts`' `BLOCK_KINDS` order.
@@ -277,16 +300,20 @@ fn block_code(k: BlockKind) -> u8 {
 #[napi]
 pub fn markdown_blocks(texts: Vec<String>) -> RawBlocks {
     let (mut block_counts, mut carrier_counts) = (Vec::with_capacity(texts.len()), Vec::with_capacity(texts.len()));
+    let (mut code_counts, mut code) = (Vec::with_capacity(texts.len()), Vec::new());
     let (mut kinds, mut lines, mut starts, mut ends, mut plains, mut carriers) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for t in &texts {
-        let Ok(read) = catch_unwind(AssertUnwindSafe(|| markdown::note_blocks(t))) else {
+        let Ok(Some(read)) = catch_unwind(AssertUnwindSafe(|| markdown::note_blocks(t))) else {
             block_counts.push(FAILED);
             carrier_counts.push(0);
+            code_counts.push(0);
             continue;
         };
         block_counts.push(count(read.blocks.len()));
         carrier_counts.push(count(read.carriers.len()));
+        code_counts.push(count(read.code.len()));
+        code.extend(read.code.into_iter().flat_map(|c| [c.start, c.end, code_kind(c.kind)]));
         for b in read.blocks {
             kinds.push(block_code(b.kind));
             lines.push(b.line);
@@ -307,6 +334,8 @@ pub fn markdown_blocks(texts: Vec<String>) -> RawBlocks {
         ends: ends.into(),
         plains,
         carriers: carriers.into(),
+        code_counts: code_counts.into(),
+        code: code.into(),
     }
 }
 

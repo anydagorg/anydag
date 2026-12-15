@@ -1,7 +1,8 @@
 # The properties
 
-> Twenty-four rules that hold for every input, agreed on 6 December 2026 (#814). PR1–PR23 are phase 1;
-> PR24, the convergence of sync, is phase 2.
+> Twenty-five rules that hold for every input: twenty-four agreed on 6 December 2026 (#814), of which
+> PR1–PR23 are phase 1 and PR24, the convergence of sync, is phase 2; and PR25, the Rust core's
+> Markdown, landed with it (#1183).
 
 A property is a rule that holds for every input, not one example: "any note, opened and saved
 untouched, is the same bytes". [fast-check](https://fast-check.dev) generates the inputs, and when one
@@ -57,6 +58,7 @@ it is named.
 | PR21 | **The index can be thrown away.** Delete the index and rebuild it: search, backlinks, the task list and the calendar answer the same. | P1 | J-SEARCH, J-LINK | B4 | proposed, #836 |
 | PR22 | **The Rust core lists what the TypeScript lists.** Random file trees (odd names, case, sizes): the two listings are equal to the byte. | P1 | J-VAULT | B4 | proposed, #838. Fixed cases today (#704) |
 | PR23 | **Layout is stable.** The same source and fonts give the same positions; no NaN; no two nodes overlap. | P11 | J-DIAGRAM | B4 | proposed, #838. The layout and quality tests check fixed boards |
+| PR25 | **The Rust core reads Markdown as remark does.** Random Markdown — delimiters half-closed, run together and nested, among references, wikilinks, tasks and anchors: wherever `server/markdown.ts` lets the core read a note, `/index`'s references and `/corpus`'s units are equal to the byte. | P1, P13 | J-NOTES, J-SEARCH | B4 | exists: `props/markdown-core.test.ts` (M1, M2), #1183; only where `core/dist` is built |
 | PR24 | **Devices converge.** The convergence harness: the same bytes, nothing lost, no id twice, no link to nothing. | P12 | J-SYNC | B2 | **phase 2** (#840). `api/test/converge.test.ts`, `phase2/sync.test.ts`; F-09 (#819) |
 
 The named tests (`N1`, `T1`, `O3b`, `I1`…) are the labels the test files already carry. The first ten

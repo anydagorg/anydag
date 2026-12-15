@@ -46,7 +46,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`groups-guides-tidy.md`](groups-guides-tidy.md) | `group=`, alignment and spacing guides, and the tidy arithmetic. |
 | [`diagnostics.md`](diagnostics.md) | Diagnostic codes and how they are earned; where a person reads what is wrong with a board. |
 | [`server.md`](server.md) | The one Node process, the token and `Host` gate, the store, and several vaults in one server. |
-| [`core.md`](core.md) | The Rust core: what `core/` owns and must not know, the napi binding, `ANYDAG_CORE` and the fallback, and the order of the slices. |
+| [`core.md`](core.md) | The Rust core: what `core/` owns and must not know, the napi binding, `ANYDAG_CORE` and the fallback, the Markdown slice, and the order of the slices. |
 | [`desktop.md`](desktop.md) | The Electron shell: the server child, the scheme, the token, signing, and the shim. |
 | [`sync.md`](sync.md) | The end-to-end-encrypted sync client and its server half (`api/`), and the convergence harness. |
 | [`assistant.md`](assistant.md) | The chat about the vault, run on the person's own Claude Code, OpenCode or Codex. |
@@ -147,6 +147,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |
 | The document tabs | [`sidebar.md`](sidebar.md) |
 | The keys every page shares | [`getting-around.md`](getting-around.md) |
+| The Markdown slice | [`core.md`](core.md) |
 | The merge queue | [`gate-and-releases.md`](gate-and-releases.md) |
 | The Rust core | [`core.md`](core.md) |
 | The switch and the fallback | [`core.md`](core.md) |

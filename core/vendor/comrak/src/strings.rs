@@ -51,14 +51,13 @@ pub fn clean_autolink(mut url: &str, kind: AutolinkType) -> Cow<'_, str> {
 }
 
 /// Applies whitespace rules to code matched in backtick delimiters:
-/// - Newlines are replaced with whitespace
+/// - Newlines are kept (anydag: upstream replaces them with whitespace)
 /// - One space at the beginning and end are removed when both are present
 ///   and the text contains non-space characters
 pub fn normalize_code(v: &str) -> Cow<'_, str> {
     let mut starts_with_space = false;
     let mut ends_with_space = false;
     let mut contains_nonspace = false;
-    let mut contains_newline = false;
 
     for (idx, c) in v.bytes().enumerate() {
         let is_space = c == b' ' || c == b'\n';
@@ -70,11 +69,9 @@ pub fn normalize_code(v: &str) -> Cow<'_, str> {
             ends_with_space = is_space;
         }
 
-        match c {
-            b'\n' => contains_newline = true,
-            b' ' => {}
-            _ => contains_nonspace = true,
-        };
+        if !is_space {
+            contains_nonspace = true;
+        }
     }
 
     let trimmed = if contains_nonspace && starts_with_space && ends_with_space {
@@ -83,13 +80,10 @@ pub fn normalize_code(v: &str) -> Cow<'_, str> {
         v
     };
 
-    if contains_newline {
-        // This might end up doing extra work if newlines were only seen at the
-        // start or end of the code fence. ¯\_(ツ)_/¯
-        trimmed.replace('\n', " ").into()
-    } else {
-        trimmed.into()
-    }
+    // anydag: the line endings are kept, as mdast's `inlineCode` keeps them, where upstream turns
+    // them into spaces as CommonMark's HTML does. AnyDag reads the words, never the HTML, and its
+    // anchor rule is about where a line ends.
+    trimmed.into()
 }
 
 pub fn line_endings_to_spaces(v: &str) -> Cow<'_, str> {
@@ -431,7 +425,7 @@ pub mod tests {
 
     #[test]
     fn normalize_code_handles_lone_newline() {
-        assert_eq!(normalize_code("\n"), " ");
+        assert_eq!(normalize_code("\n"), "\n");
     }
 
     #[test]

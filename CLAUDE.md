@@ -143,6 +143,8 @@ One line each; the full account with the defect that found it is in
   it ends: work whose memory must come back runs in a process that exits (the grammar's worker, #279).
 - **The Rust core's listing must equal the TypeScript's to the byte** ([`core.md`](docs/architecture/core.md)): strings
   compare as UTF-16, a stat is libuv's doubles, and what a frontmatter says is read in TypeScript either way.
+- **The core's Markdown is held to remark's, not derived from it**: a change to how `/index` or `/corpus` read a note (a remark
+  plugin, `math.ts`, `wikilinks.ts`) needs `core-markdown.test.ts` and the `markdown-core` property run with `ANYDAG_CORE=on` (#1183).
 - **The token and the `Host` are the whole security model** — both checked on every API request; a
   browser on `anydag serve` gets the cookie bound to a per-launch secret path (`/s/<secret>/`, #339),
   never on `/`, since a cookie reaches every port; a script that `fetch`es the server needs

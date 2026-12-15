@@ -157,7 +157,8 @@ jobs:
         run: npx vitest run test/server
 
   # The Rust core (#640): its formatter, its lints and its tests, then the binding built and the two
-  # listings held to each other (`test/server/core-listing.test.ts`) on each system the binding is
+  # listings held to each other (`test/server/core-listing.test.ts`), and its Markdown to remark's
+  # (`test/server/core-markdown.test.ts`, `qa/props/markdown-core.test.ts`), on each system the binding is
   # built for — a stat is the system's, so the equality is proved per system. `ANYDAG_CORE=on` makes
   # a missing binding a failure there rather than a skip. On Linux the store's contracts then run
   # with every listing the core's, as the watched job runs them over a kept listing. Linux only for
@@ -210,6 +211,12 @@ jobs:
         env:
           ANYDAG_CORE: "on"
         run: npx vitest run test/server/core-listing.test.ts
+      # The core's Markdown against remark's (#1183): the repository's own Markdown and the cases of
+      # each patch and guard, then the fuzz property at the gate's count and seed.
+      - name: The core's Markdown against remark's
+        env:
+          ANYDAG_CORE: "on"
+        run: npx vitest run test/server/core-markdown.test.ts && npm run qa -- qa/props/markdown-core.test.ts
       - name: The store's contracts with the core listing
         if: runner.os == 'Linux'
         env:
