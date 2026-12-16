@@ -60,12 +60,29 @@ function carriers(md: string): Carrier[] {
 
 const spanOf = (n: Carrier) => ({ start: n.position?.start.offset ?? 0, end: n.position?.end.offset ?? 0 });
 
+/** Where a block that can carry an anchor is in its note: its span and the line it starts on. */
+export interface CarrierSpan {
+  start: number;
+  end: number;
+  line: number;
+}
+
 /** Every anchored block in a note, in order. A second block claiming an anchor already seen is ignored. */
 export function anchorsOf(md: string): Anchor[] {
+  return anchorsIn(
+    md,
+    carriers(md).map((n) => ({ ...spanOf(n), line: n.position?.start.line ?? 1 })),
+  );
+}
+
+/**
+ * `anchorsOf`, given where the note's carriers are — read by another parser than remark (#1183,
+ * `server/markdown.ts`), which is held to `carriers`.
+ */
+export function anchorsIn(md: string, spans: readonly CarrierSpan[]): Anchor[] {
   const out: Anchor[] = [];
   const seen = new Set<string>();
-  for (const n of carriers(md)) {
-    const { start, end } = spanOf(n);
+  for (const { start, end, line } of spans) {
     const source = md.slice(start, end);
     const m = TRAILING.exec(source);
     if (!m || seen.has(m[1]!)) continue;
@@ -74,7 +91,7 @@ export function anchorsOf(md: string): Anchor[] {
       id: m[1]!,
       start,
       end,
-      line: n.position?.start.line ?? 1,
+      line,
       text: source
         .slice(0, m.index)
         .replace(/^#{1,6}[ \t]+/, "")

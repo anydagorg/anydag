@@ -12,6 +12,7 @@ import { indexTexts } from "../src/refs/extract";
 import { corpusTexts, type Unit } from "../src/search/corpus";
 import { snippet, type SearchDoc } from "../src/search/engine";
 import type { Found } from "../src/search/wire";
+import { candidatesOf, notesOf } from "./markdown";
 import { searchDocs } from "./words";
 import { parseQuiz, pinned } from "../src/quiz/parse";
 import { applyQuizOps } from "../src/quiz/ops";
@@ -224,7 +225,7 @@ export async function handle(req: DslRequest): Promise<DslResponse> {
     const texts = body.texts;
     if (!texts || typeof texts !== "object" || Array.isArray(texts) || !Object.values(texts).every((t) => typeof t === "string"))
       return bad(400, "expected `texts: { [key]: string }`");
-    return ok({ docs: indexTexts(texts as Record<string, string>) });
+    return ok({ docs: indexTexts(texts as Record<string, string>, candidatesOf()) });
   }
 
   /*
@@ -239,7 +240,7 @@ export async function handle(req: DslRequest): Promise<DslResponse> {
     const texts = body.texts;
     if (!texts || typeof texts !== "object" || Array.isArray(texts) || !Object.values(texts).every((t) => typeof t === "string"))
       return bad(400, "expected `texts: { [key]: string }`");
-    return ok({ docs: corpusTexts(texts as Record<string, string>) });
+    return ok({ docs: corpusTexts(texts as Record<string, string>, notesOf()) });
   }
 
   /*

@@ -58,7 +58,7 @@ export const JOURNEYS = {
   "J-VAULT": {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
     specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts", "failure-states.spec.ts"],
-    qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
+    qa: ["qa/props/core-listing.test.ts", "qa/props/markdown-core.test.ts", "qa/server/opening.test.ts"],
     bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: 1112 },
   },
   "J-SHELL": {
@@ -123,6 +123,7 @@ export const JOURNEYS = {
       "src/styles/{blocks,markdown}.css",
       "server/routes/templates.ts",
       "server/frontmatter.ts",
+      "server/markdown.ts",
     ],
     specs: [
       "notes.spec.ts",
@@ -135,7 +136,7 @@ export const JOURNEYS = {
       "wikilinks.spec.ts",
       "failure-states.spec.ts",
     ],
-    qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
+    qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts", "qa/props/markdown-core.test.ts"],
     bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-DIAGRAM": {
@@ -324,10 +325,10 @@ export const JOURNEYS = {
       "src/search/**",
       "src/ui/{SearchPage,FindRun,Palette}.tsx",
       "src/ui/findMatch.ts",
-      "server/{searching,upkeep,words}.ts",
+      "server/{searching,upkeep,words,markdown}.ts",
     ],
     specs: ["search.spec.ts", "find-run.spec.ts", "shared-keys.spec.ts"],
-    qa: [],
+    qa: ["qa/props/markdown-core.test.ts"],
     bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1113 },
   },
   "J-SETTINGS": {

@@ -13,7 +13,7 @@
  *
  * Browser-free and alias-free — the local server imports it, as it imports `src/board/`.
  */
-import type { Nodes, Root } from "mdast";
+import type { Image, Link, Nodes, Root, Text } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -91,8 +91,8 @@ function refAt(url: string, type: Ref["type"], text: string): Ref | null {
   return task === null ? null : { id: "", task, type, text };
 }
 
-/** Every reference in a piece of Markdown, in document order. Code is code, and holds none. */
-export function refsInMarkdown(md: string): Ref[] {
+/** Every reference in a tree, its wikilinks and `#31`s made links first, in document order. */
+function refsInTree(tree: Root): Ref[] {
   const out: Ref[] = [];
   const walk = (n: Nodes) => {
     if (n.type === "code" || n.type === "inlineCode") return;
@@ -102,11 +102,33 @@ export function refsInMarkdown(md: string): Ref[] {
     }
     if ("children" in n) for (const c of n.children as Nodes[]) walk(c);
   };
-  const tree = parser.parse(md) as Root;
   wikilinkTree(tree);
   walk(tree);
   return out;
 }
+
+/** Every reference in a piece of Markdown, in document order. Code is code, and holds none. */
+export function refsInMarkdown(md: string): Ref[] {
+  return refsInTree(parser.parse(md) as Root);
+}
+
+/**
+ * What a reference in a piece of Markdown can be made of, read by another parser than remark
+ * (#1183, `server/markdown.ts`): every inline link — its words one text node — and image, and every
+ * run of text outside a link that holds a `[[` or a `#`, in document order. Code holds none.
+ */
+export type RefCandidate = Link | Image | Text;
+
+/** The references `refsInMarkdown` finds in the Markdown the candidates were read from. */
+function refsOfCandidates(candidates: RefCandidate[]): Ref[] {
+  return refsInTree({ type: "root", children: [{ type: "paragraph", children: candidates }] });
+}
+
+/**
+ * The candidates of many Markdown texts at once, in order — or, for a text the reader leaves to
+ * remark, `null`. Whoever passes one to `indexTexts` holds it to `refsInMarkdown`.
+ */
+export type CandidatesOf = (mds: string[]) => (RefCandidate[] | null)[];
 
 /**
  * Every wikilink's id, from the vault's list: what `[[Plan]]` names now — and every `#31`'s, the task
@@ -196,19 +218,32 @@ function joinsOf(note: boolean, front: FrontRead): { joins?: Joined } {
  * explanation is one. A table is too: its tabs are GFM tables, and a link cell holding
  * `[Title](dag:<id>)` is a reference, which is what puts a table in the backlinks of what it names.
  */
-export function indexTexts(texts: Record<string, string>): Record<string, Indexed> {
+export function indexTexts(texts: Record<string, string>, candidatesOf?: CandidatesOf): Record<string, Indexed> {
+  const keys = Object.keys(texts);
+  /* The frontmatter found and parsed once, for every reader below (#655). */
+  const fronts = keys.map((key) => readFront(texts[key]!));
+  const markdown = keys.map((key) => key.endsWith(".note.md") || key.endsWith(".quiz.md") || key.endsWith(".table.md"));
+  const bodies = keys.map((key, i) => (markdown[i] ? texts[key]!.slice(fronts[i]!.block?.[0].length ?? 0) : ""));
+  /* Every Markdown body read in one call, when there is a faster reader than remark (#1183). */
+  const read = new Array<RefCandidate[] | null>(keys.length).fill(null);
+  if (candidatesOf) {
+    const sent = keys.flatMap((_, i) => (markdown[i] ? [i] : []));
+    candidatesOf(sent.map((i) => bodies[i]!)).forEach((c, j) => {
+      read[sent[j]!] = c;
+    });
+  }
   const out: Record<string, Indexed> = {};
-  for (const [key, text] of Object.entries(texts)) {
+  keys.forEach((key, i) => {
+    const text = texts[key]!;
     const note = key.endsWith(".note.md");
     const quiz = key.endsWith(".quiz.md");
-    const table = key.endsWith(".table.md");
-    /* The frontmatter found and parsed once, for every reader below (#655). */
-    const front = readFront(text);
+    const front = fronts[i]!;
     const task = note ? taskOfFront(front) : undefined;
     const project = note ? projectOfFront(front) : undefined;
     const event = note ? eventOfFront(front) : undefined;
     const tags = tagsOfFront(front);
-    const refs = note || quiz || table ? refsInMarkdown(text.slice(front.block?.[0].length ?? 0)) : refsInBoard(text);
+    const candidates = read[i];
+    const refs = candidates ? refsOfCandidates(candidates) : markdown[i] ? refsInMarkdown(bodies[i]!) : refsInBoard(text);
     out[key] = {
       title: titleOfFront(front),
       ...(task ? { task } : {}),
@@ -219,6 +254,6 @@ export function indexTexts(texts: Record<string, string>): Record<string, Indexe
       ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),
       refs,
     };
-  }
+  });
   return out;
 }

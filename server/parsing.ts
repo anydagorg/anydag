@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { indexTexts } from "../src/refs/extract";
 import { corpusTexts } from "../src/search/corpus";
+import { candidatesOf, notesOf } from "./markdown";
 import { COMPONENT_PREFIX, refusal, type TextKind, textFile } from "./names";
 import { type Indexed, Shelf, type Stamp } from "./parse-store";
 
@@ -37,9 +38,10 @@ export type Entry = [key: string, name: string, kind: TextKind, listed?: string]
 /** The texts parsed, by key, into what the question asks of each. */
 export type Parse = (texts: Record<string, string>) => Record<string, Doc>;
 
+/* A note's Markdown read by the Rust core when it is there, and by remark where it is not (#1183). */
 export const PARSE: Record<Question, Parse> = {
-  index: (texts) => indexTexts(texts) as unknown as Record<string, Doc>,
-  corpus: (texts) => corpusTexts(texts) as unknown as Record<string, Doc>,
+  index: (texts) => indexTexts(texts, candidatesOf()) as unknown as Record<string, Doc>,
+  corpus: (texts) => corpusTexts(texts, notesOf()) as unknown as Record<string, Doc>,
 };
 
 /**
