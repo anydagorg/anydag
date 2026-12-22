@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 // @ts-expect-error — a plain `.mjs` with no types, as every script beside it
-import { cardOf, DEV, DONE, newestStable, target } from "../scripts/board-released.mjs";
+import { boardOwner, cardOf, DEV, DONE, newestStable, target } from "../scripts/board-released.mjs";
 
 /**
  * **Dev or Done** (#1007): which column a finished card belongs in. The GitHub and git calls around
@@ -16,6 +16,14 @@ describe("newestStable", () => {
 
   it("says null when there is no stable tag", () => {
     expect(newestStable(["v1.0.0-beta.1", ""])).toBeNull();
+  });
+});
+
+describe("boardOwner", () => {
+  it("is the repository's owner, whatever the organization is called, unless one is given", () => {
+    expect(boardOwner("anydagorg/anydag", undefined)).toBe("anydagorg");
+    expect(boardOwner("renamed/anydag", "")).toBe("renamed");
+    expect(boardOwner("someone/anydag", "anydagorg")).toBe("anydagorg");
   });
 });
 
