@@ -10,6 +10,9 @@ publish.workspace = true
 [dependencies]
 # `statx(2)` exactly as libuv calls it, so a stat here is the stat Node's `fs` returns (`stat.rs`).
 libc = "0.2"
+# A note's Markdown read as mdast reads it (`markdown.rs`): comrak, patched to agree with micromark
+# where AnyDag depends on it (`../vendor/comrak/PATCHES.md`, #1183).
+comrak = { path = "../vendor/comrak", default-features = false }
 
 [dev-dependencies]
 # The spec's conformance cases are JSON (`tests/spec.rs`). A test's alone: the library reads none.

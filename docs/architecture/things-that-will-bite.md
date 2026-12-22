@@ -1228,3 +1228,11 @@
   while designing tags (#327): a key's lines are now the line itself, the indented lines under it,
   and the `- ` lines at column 0 that follow it, for every key. `test/fixtures/tags.json` and the
   task and project fixtures hold it.
+- **The Rust core reads a note's Markdown for `/index` and `/corpus`, and is held to remark's
+  reading, not derived from it** (#1183, *The Markdown slice* in `core.md`). A change to how remark
+  reads a note there — a plugin added to `extract.ts`' or `corpus.ts`' parser, `math.ts`'
+  dollar rule, `wikilinks.ts` — is a change the core does not see: the index and the search then
+  answer differently with the binding and without it, and nothing in the fast tier fails, since it
+  has no binding. Run `npm run core:build`, then `test/server/core-markdown.test.ts` and
+  `qa/props/markdown-core.test.ts` with `ANYDAG_CORE=on` (CI's `core` job does), and add a guard in
+  `server/markdown.ts` or a patch in `core/vendor/comrak/` for what they find.

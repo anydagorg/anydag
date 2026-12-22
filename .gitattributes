@@ -1,3 +1,6 @@
 # The file-format spec's conformance fixtures are bytes: CRLF, mixed line endings and byte-order
 # marks are cases of their own, so git must never convert a line ending in them on checkout.
 spec/conformance/** -text
+
+# The patched comrak (#1183) is upstream's code: kept out of the language stats and folded in diffs.
+core/vendor/** linguist-vendored

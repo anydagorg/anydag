@@ -56,12 +56,51 @@ export interface NativeLister {
   read(files: string[], kinds: Uint8Array): RawRead;
 }
 
+/** Each text's reference candidates, one text after another (`markdown_refs`, `server/markdown.ts`). */
+interface RawCandidates {
+  /** Per text, how many; `FAILED` for one the core declined or whose read panicked. */
+  counts: Uint32Array;
+  /** Per candidate: 0 a link, 1 an image, 2 a run of text. */
+  kinds: Uint8Array;
+  /** A link's or an image's URL, or the run. */
+  a: string[];
+  /** A link's words or an image's alt; empty for a run. */
+  b: string[];
+  /** Per text, how many ranges of code or math; three per range: UTF-16 start and end, and kind. */
+  codeCounts: Uint32Array;
+  code: Uint32Array;
+}
+
+/** Each note body's blocks and carriers, one after another (`markdown_blocks`, `server/markdown.ts`). */
+interface RawBlocks {
+  /** Per text, how many blocks; `FAILED` for one the core declined or whose read panicked. */
+  blockCounts: Uint32Array;
+  carrierCounts: Uint32Array;
+  /** Per block: its kind code, 1-based line, UTF-16 start and end, and words. */
+  kinds: Uint8Array;
+  lines: Uint32Array;
+  starts: Uint32Array;
+  ends: Uint32Array;
+  plains: string[];
+  /** Three per carrier: start, end and line. */
+  carriers: Uint32Array;
+  /** Per text, how many ranges of code or math; three per range: UTF-16 start and end, and kind. */
+  codeCounts: Uint32Array;
+  code: Uint32Array;
+}
+
 export interface Native {
   scan(root: string, rel: string, types: string[]): RawScan;
   walk(root: string, types: string[], from: string): RawWalk;
   Lister: new (root: string) => NativeLister;
+  /** Absent in a binding built before #1183. */
+  markdownRefs?(texts: string[]): RawCandidates;
+  markdownBlocks?(texts: string[]): RawBlocks;
   version(): string;
 }
+
+/** A text's count when the binding could not read it (`FAILED` in the binding). */
+export const FAILED = 0xffffffff;
 
 /** A document's kind by its code (`kind_code` in the binding); `FOLDER` is a folder. */
 export const KIND_CODES = ["board", "note", "quiz", "table", "file"] as const;
