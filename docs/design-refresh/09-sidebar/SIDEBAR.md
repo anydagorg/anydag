@@ -1,6 +1,6 @@
 # The sidebar, sectioned
 
-Issue [#995](https://github.com/mouhcineToumi/anydag/issues/995). It amends decisions 2.0, 3.0, 5.2
+Issue [#995](https://github.com/timscave/anydag/issues/995). It amends decisions 2.0, 3.0, 5.2
 and T4.1 of [`DECISIONS.md`](../DECISIONS.md), so it goes the refresh's way: directions in grey, one
 decision, then the build.
 
