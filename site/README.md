@@ -103,10 +103,10 @@ release does not make. When they ship again (*Linux only, for now* in `docs/RELE
 in both groups, after Linux:
 
 ```html
-<a class="button button--primary" data-system="windows" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-Setup.exe">
+<a class="button button--primary" data-system="windows" href="https://github.com/timscave/anydag/releases/latest/download/AnyDag-Setup.exe">
   <span><span class="downloads__verb">Download for </span>Windows</span>
 </a>
-<a class="button button--primary" data-system="mac" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-arm64.dmg">
+<a class="button button--primary" data-system="mac" href="https://github.com/timscave/anydag/releases/latest/download/AnyDag-arm64.dmg">
   <span><span class="downloads__verb">Download for </span>macOS</span>
 </a>
 ```

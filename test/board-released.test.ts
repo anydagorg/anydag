@@ -21,9 +21,9 @@ describe("newestStable", () => {
 
 describe("boardOwner", () => {
   it("is the repository's owner, whatever the organization is called, unless one is given", () => {
-    expect(boardOwner("anydagorg/anydag", undefined)).toBe("anydagorg");
+    expect(boardOwner("timscave/anydag", undefined)).toBe("timscave");
     expect(boardOwner("renamed/anydag", "")).toBe("renamed");
-    expect(boardOwner("someone/anydag", "anydagorg")).toBe("anydagorg");
+    expect(boardOwner("someone/anydag", "timscave")).toBe("timscave");
   });
 });
 
@@ -53,7 +53,7 @@ describe("target", () => {
 
 describe("cardOf", () => {
   const node = (content: Record<string, unknown> | null, status = DONE) => ({ id: "PVTI_1", status: { name: status }, content });
-  const issue = (closer: Record<string, unknown> | null, nameWithOwner = "anydagorg/anydag") => ({
+  const issue = (closer: Record<string, unknown> | null, nameWithOwner = "timscave/anydag") => ({
     number: 925,
     state: "CLOSED",
     stateReason: "COMPLETED",
@@ -63,22 +63,22 @@ describe("cardOf", () => {
   });
 
   it("reads the closing pull request's merge commit, or the closing commit", () => {
-    expect(cardOf(node(issue({ mergeCommit: { oid: "abc" } })), "anydagorg/anydag")).toMatchObject({
+    expect(cardOf(node(issue({ mergeCommit: { oid: "abc" } })), "timscave/anydag")).toMatchObject({
       item: "PVTI_1",
       number: 925,
       status: DONE,
       commit: "abc",
     });
-    expect(cardOf(node(issue({ oid: "def" })), "AnydagOrg/AnyDag")?.commit).toBe("def");
+    expect(cardOf(node(issue({ oid: "def" })), "TimsCave/AnyDag")?.commit).toBe("def");
   });
 
   it("has no commit for an issue closed by hand", () => {
-    expect(cardOf(node(issue(null)), "anydagorg/anydag")?.commit).toBeNull();
+    expect(cardOf(node(issue(null)), "timscave/anydag")?.commit).toBeNull();
   });
 
   it("skips a pull request, a draft and another repository's issue", () => {
-    expect(cardOf(node({}), "anydagorg/anydag")).toBeNull();
-    expect(cardOf(node(null), "anydagorg/anydag")).toBeNull();
-    expect(cardOf(node(issue(null, "anydagorg/gymquery")), "anydagorg/anydag")).toBeNull();
+    expect(cardOf(node({}), "timscave/anydag")).toBeNull();
+    expect(cardOf(node(null), "timscave/anydag")).toBeNull();
+    expect(cardOf(node(issue(null, "timscave/gymquery")), "timscave/anydag")).toBeNull();
   });
 });
