@@ -1,0 +1,816 @@
+{
+  "version": "0.13.0",
+  "tag": "v0.13.0",
+  "date": "2026-12-23T16:16:36.000Z",
+  "previous": "0.12.0",
+  "previous_date": "2026-12-22T17:43:18.000Z",
+  "window": {
+    "from": "2026-12-22T17:43:18.000Z",
+    "to": "2026-12-23T16:16:36.000Z"
+  },
+  "rolling": {
+    "from": "2026-12-16T16:16:36.000Z",
+    "to": "2026-12-23T16:16:36.000Z"
+  },
+  "metrics": {
+    "release-frequency": {
+      "value": {
+        "stable": 1,
+        "nightly": 1,
+        "weeks": 0.1342559523809524,
+        "stable_per_week": 7.448459321658168,
+        "nightly_per_week": 7.448459321658168
+      },
+      "rolling": {
+        "stable": 2,
+        "nightly": 1,
+        "weeks": 1,
+        "stable_per_week": 2,
+        "nightly_per_week": 1
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "lead-time-for-changes": {
+      "value": {
+        "median_hours": 11.8,
+        "p90_hours": 128.3,
+        "n": 4,
+        "nightly_median_hours": 165.9,
+        "nightly_p90_hours": 165.9,
+        "nightly_n": 1,
+        "unreleased": 0
+      },
+      "rolling": {
+        "median_hours": 22.8,
+        "p90_hours": 205.9,
+        "n": 6,
+        "nightly_median_hours": 165.9,
+        "nightly_p90_hours": 235.5,
+        "nightly_n": 3,
+        "unreleased": 0
+      },
+      "reason": "no pull request merged in the window reached a stable tag at or before this release",
+      "rollingReason": null
+    },
+    "pr-cycle-time": {
+      "value": {
+        "median_hours": 0.2,
+        "p90_hours": 0.2,
+        "n": 4,
+        "median_lines": 639
+      },
+      "rolling": {
+        "median_hours": 0.2,
+        "p90_hours": 75.6,
+        "n": 6,
+        "median_lines": 639
+      },
+      "reason": "no pull request merged in the window",
+      "rollingReason": null
+    },
+    "merge-queue-wait": {
+      "value": {
+        "median_minutes": 3.7,
+        "p90_minutes": 3.7,
+        "n": 1,
+        "ejected": 1,
+        "reasons": {
+          "removed from GitHub's merge queue": 1
+        }
+      },
+      "rolling": {
+        "median_minutes": 3.8,
+        "p90_minutes": 3.9,
+        "n": 2,
+        "ejected": 1,
+        "reasons": {
+          "removed from GitHub's merge queue": 1
+        }
+      },
+      "reason": "no pull request joined the merge queue in the window",
+      "rollingReason": null
+    },
+    "change-failure-rate": {
+      "value": {
+        "rate": 0,
+        "failed": [],
+        "decided": 12,
+        "pending": "0.13.0"
+      },
+      "rolling": {
+        "rate": 0,
+        "failed": [],
+        "decided": 2,
+        "pending": "0.13.0"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "time-to-restore": {
+      "value": null,
+      "rolling": null,
+      "reason": "no `escaped` bug closed in the window has a fix in a stable release",
+      "rollingReason": "no `escaped` bug closed in the window has a fix in a stable release"
+    },
+    "escaped-defect-rate": {
+      "value": null,
+      "rolling": null,
+      "reason": "no bug was closed in the window",
+      "rollingReason": "no bug was closed in the window"
+    },
+    "regression-rate": {
+      "value": null,
+      "rolling": null,
+      "reason": "no bug was closed in the window",
+      "rollingReason": "no bug was closed in the window"
+    },
+    "ci-first-pass-rate": {
+      "value": {
+        "rate": 1,
+        "green": 4,
+        "measured": 4,
+        "skipped": 0
+      },
+      "rolling": {
+        "rate": 1,
+        "green": 6,
+        "measured": 6,
+        "skipped": 0
+      },
+      "reason": "no pull request merged in the window has a first `CI passed` and `e2e` run",
+      "rollingReason": null
+    },
+    "flaky-tests": {
+      "value": {
+        "open": 11,
+        "new": 4
+      },
+      "rolling": {
+        "open": 11,
+        "new": 4
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "ci-duration": {
+      "value": {
+        "pr_median_minutes": 5.1,
+        "pr_p90_minutes": 7,
+        "pr_n": 4,
+        "develop_median_minutes": 3.1,
+        "develop_p90_minutes": 3.3,
+        "develop_n": 2
+      },
+      "rolling": {
+        "pr_median_minutes": 5,
+        "pr_p90_minutes": 6.9,
+        "pr_n": 6,
+        "develop_median_minutes": 3.4,
+        "develop_p90_minutes": 4.1,
+        "develop_n": 3
+      },
+      "reason": "no successful `ci.yml` run in the window",
+      "rollingReason": null
+    },
+    "diff-coverage": {
+      "value": null,
+      "rolling": null,
+      "reason": "vitest coverage is not collected on pull requests",
+      "rollingReason": "vitest coverage is not collected on pull requests"
+    },
+    "dependency-health": {
+      "value": null,
+      "rolling": null,
+      "reason": "the token cannot read Dependabot alerts",
+      "rollingReason": "the token cannot read Dependabot alerts"
+    },
+    "duplication-and-complexity": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #526",
+      "rollingReason": "depends on #526"
+    },
+    "security-backlog": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #112",
+      "rollingReason": "depends on #112"
+    },
+    "visual-review": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #528",
+      "rollingReason": "depends on #528"
+    },
+    "journeys-baselined": {
+      "value": {
+        "baselined": 26,
+        "total": 26,
+        "journeys": {
+          "J-VAULT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-SHELL": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-NOTES": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-DIAGRAM": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106
+            }
+          },
+          "J-CANVAS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-FILES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-AGENT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-TASKS": {
+            "missing": [],
+            "exceptions": {
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LINK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-CONVERT": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PLAN": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-PROJECTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-EVENTS": {
+            "missing": [],
+            "exceptions": {
+              "B3": 1109,
+              "B5": 1106
+            }
+          },
+          "J-TABLES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B5": 1106
+            }
+          },
+          "J-SEARCH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-SETTINGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-LOCK": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-HOME": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-VIEWS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-CALENDARS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1112
+            }
+          },
+          "J-TAGS": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-QUIZZES": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106
+            }
+          },
+          "J-ASSIST": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1107,
+              "B3": 1107,
+              "B4": 1107,
+              "B5": 1106,
+              "B6": 1107
+            }
+          },
+          "J-GRAPH": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-EXPORT": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1111,
+              "B5": 1106,
+              "B6": 1113
+            }
+          },
+          "J-DESKTOP": {
+            "missing": [],
+            "exceptions": {
+              "B2": 1108,
+              "B3": 1109,
+              "B4": 1110,
+              "B5": 1106,
+              "B6": 1112
+            }
+          }
+        }
+      },
+      "rolling": {
+        "baselined": 26,
+        "total": 26
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.desktop.startup.1000.cold.ready": {
+      "value": {
+        "value": 1172,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 1158.5,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.page.1000.search.first": {
+      "value": {
+        "value": 330,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 322,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.server.rss.rest": {
+      "value": {
+        "value": 193,
+        "unit": "MB"
+      },
+      "rolling": {
+        "value": 192.5,
+        "unit": "MB"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.list.cold": {
+      "value": {
+        "value": 171,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 169,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.list.warm": {
+      "value": {
+        "value": 2.8,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 2.5999999999999996,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.index.cold": {
+      "value": {
+        "value": 412,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 427.5,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.index.warm": {
+      "value": {
+        "value": 5,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 4.45,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.search.cold": {
+      "value": {
+        "value": 761,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 730,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.vault.1000.search.warm": {
+      "value": {
+        "value": 8.9,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 8.75,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "bench.board.500.ready": {
+      "value": {
+        "value": 1153,
+        "unit": "ms"
+      },
+      "rolling": {
+        "value": 1125.5,
+        "unit": "ms"
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "interaction-latency": {
+      "value": null,
+      "rolling": null,
+      "reason": "depends on #527",
+      "rollingReason": "depends on #527"
+    },
+    "throughput": {
+      "value": {
+        "closed": 0,
+        "weeks": 0.1342559523809524,
+        "per_week": 0
+      },
+      "rolling": {
+        "closed": 0,
+        "weeks": 1,
+        "per_week": 0
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "work-in-progress": {
+      "value": {
+        "average": 2,
+        "at_tag": 2
+      },
+      "rolling": {
+        "average": 2.0013962040484095,
+        "at_tag": 2
+      },
+      "reason": null,
+      "rollingReason": null
+    },
+    "issue-size": {
+      "value": null,
+      "rolling": null,
+      "reason": "no issue closed in the window carried `status: ready`",
+      "rollingReason": "no issue closed in the window carried `status: ready`"
+    },
+    "bug-to-feature-ratio": {
+      "value": null,
+      "rolling": null,
+      "reason": "no `type: feature` issue was closed in the window",
+      "rollingReason": "no `type: feature` issue was closed in the window"
+    },
+    "reopen-rate": {
+      "value": null,
+      "rolling": null,
+      "reason": "no issue was closed in the window",
+      "rollingReason": "no issue was closed in the window"
+    },
+    "agent-acceptance": {
+      "value": {
+        "merged": 4,
+        "closed": 5,
+        "rate": 0.8,
+        "tiers": {
+          "light": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "standard": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "deep": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "untiered": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "merged": 4,
+            "closed": 5,
+            "rate": 0.8
+          }
+        }
+      },
+      "rolling": {
+        "merged": 6,
+        "closed": 8,
+        "rate": 0.75,
+        "tiers": {
+          "light": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "standard": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "deep": {
+            "merged": 1,
+            "closed": 1,
+            "rate": 1
+          },
+          "untiered": {
+            "merged": 0,
+            "closed": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "merged": 5,
+            "closed": 7,
+            "rate": 0.7142857142857143
+          }
+        }
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-rework": {
+      "value": {
+        "rate": 0.2,
+        "reworked": 1,
+        "n": 5,
+        "by_tier": {
+          "light": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "deep": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "untiered": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "reworked": 1,
+            "n": 5,
+            "rate": 0.2
+          }
+        },
+        "queue_conflicts": 0
+      },
+      "rolling": {
+        "rate": 0.125,
+        "reworked": 1,
+        "n": 8,
+        "by_tier": {
+          "light": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "deep": {
+            "reworked": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "untiered": {
+            "reworked": 0,
+            "n": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "reworked": 1,
+            "n": 7,
+            "rate": 0.14285714285714285
+          }
+        },
+        "queue_conflicts": 0
+      },
+      "reason": "no pull request was closed in the window",
+      "rollingReason": null
+    },
+    "agent-revert": {
+      "value": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 4,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 4,
+            "rate": 0
+          }
+        }
+      },
+      "rolling": {
+        "rate": 0,
+        "reverted": 0,
+        "merged": 6,
+        "by_tier": {
+          "light": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "standard": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "deep": {
+            "reverted": 0,
+            "n": 1,
+            "rate": 0
+          },
+          "untiered": {
+            "reverted": 0,
+            "n": 0,
+            "rate": null
+          },
+          "unlinked": {
+            "reverted": 0,
+            "n": 5,
+            "rate": 0
+          }
+        }
+      },
+      "reason": "no pull request was merged in the window",
+      "rollingReason": null
+    }
+  }
+}
