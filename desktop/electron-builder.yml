@@ -133,5 +133,5 @@ nsis:
 # checks that a release holds them.
 publish:
   provider: github
-  owner: anydagorg
+  owner: timscave
   repo: anydag

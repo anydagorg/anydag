@@ -1,4 +1,4 @@
-# Keeps the Status column of the project board ("AnyDag", the anydagorg organization's project #1)
+# Keeps the Status column of the project board ("AnyDag", project #1 of the organization that owns it)
 # in step with the repository. It exists because GitHub's built-in project workflows cannot do this: none of the
 # eleven fires on a label, and the one that fires on "item closed" cannot tell a merge from an issue
 # closed as not planned.
@@ -56,7 +56,7 @@ jobs:
       - name: Move the card
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-          PROJECT_OWNER: anydagorg
+          PROJECT_OWNER: ${{ github.repository_owner }}
           PROJECT_NUMBER: "1"
           REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}

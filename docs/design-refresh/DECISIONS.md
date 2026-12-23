@@ -1,6 +1,6 @@
 # Design refresh: the decisions log
 
-Issue [#652](https://github.com/anydagorg/anydag/issues/652). One entry per depth, written when
+Issue [#652](https://github.com/timscave/anydag/issues/652). One entry per depth, written when
 the maintainer has agreed and committed before the next depth starts. Each entry says what was
 decided, why, and what was rejected. Nothing below a line marked **Open** is decided.
 
@@ -750,7 +750,7 @@ ink on a grey here and passes.
 ## Depth 9: the sidebar's sections
 
 **Agreed 9 December 2026**, after the seven depths and the monochrome theme, in issue
-[#995](https://github.com/anydagorg/anydag/issues/995). Presented as
+[#995](https://github.com/timscave/anydag/issues/995). Presented as
 [`09-sidebar/SIDEBAR.md`](09-sidebar/SIDEBAR.md) and [`09-sidebar/sidebar.html`](09-sidebar/sidebar.html):
 the sidebar as it ships at 272 by 800 px, and three greyscale directions. The maintainer picked A,
 with three specifics of their own, written in the issue's last comment. It amends 2.0, 2.1, 3.0,
@@ -818,7 +818,7 @@ is unchanged: the places, then the files.
 ## The landing page
 
 Added on 4 December 2026, at the maintainer's request, as a second surface with a shorter ladder of
-its own. Its earlier start is [#259](https://github.com/anydagorg/anydag/issues/259), which
+its own. Its earlier start is [#259](https://github.com/timscave/anydag/issues/259), which
 stays in triage until these depths are agreed and is then rewritten to the agreed design. The
 standing rules above hold, with two changes: the page is a place that persuades, not one that is
 operated; and nothing in `site/` changes until the depths are agreed.

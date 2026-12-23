@@ -45,7 +45,8 @@ to date: two pull requests each green on an old `develop` merged and broke it to
 in eight went red in the week before), and agents caught up by merging `develop` in by hand,
 restarting CI each time. Until 2026-12-07 GitHub offered its merge queue only to a repository an
 organization owns, so the queue was `scripts/merge-queue.mjs` on the maintainer's machine, one pull
-request at a time; the repository moved to `anydagorg` for GitHub's (#1009). How it works now:
+request at a time; the repository moved to an organization, `anydagorg`, for GitHub's (#1009), and that
+organization has been called `timscave` since 2026-12-23. How it works now:
 
 - **A pull request joins with `gh pr merge <n> --auto`** once it is ready (or *Merge when ready* on
   the page). It enters the queue when its own checks are green and its threads resolved, and leaves

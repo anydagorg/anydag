@@ -5,7 +5,7 @@
  *
  *   node scripts/board-released.mjs [--tag vX.Y.Z] [--dry-run]
  *
- * The board ("AnyDag", the anydagorg organization's project #1) has a *Dev* column between *In Review* and *Done*:
+ * The board ("AnyDag", project #1 of the organization that owns the repository) has a *Dev* column between *In Review* and *Done*:
  * `project-status.yml` puts an issue there when it closes as completed, and this script, which
  * `release.yml` runs after a stable release, moves it on to *Done* once its fix is in that release.
  * It looks at every card whose issue is closed as completed and whose status is *Dev* or *Done*, and
@@ -17,9 +17,10 @@
  *
  * `--tag` names the release; without it, the newest stable tag (`vX.Y.Z`, no pre-release word).
  * It needs the tag's history (`fetch-depth: 0` in a workflow), and a token that can write to the
- * project: `PROJECT_TOKEN` in CI, the maintainer's `gh` login by hand. `PROJECT_OWNER` and
- * `PROJECT_NUMBER` name the board (`anydagorg`, 1); `GITHUB_REPOSITORY` the repository whose
- * cards it moves, else the one `gh` sees here.
+ * project: `PROJECT_TOKEN` in CI, the maintainer's `gh` login by hand. `GITHUB_REPOSITORY`
+ * is the repository whose cards it moves, else the one `gh` sees here. `PROJECT_OWNER` and
+ * `PROJECT_NUMBER` name the board; without them it is project 1 of that repository's owner, so
+ * renaming the organization needs no change here.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -88,6 +89,9 @@ const PROJECT = `query ($owner: String!, $number: Int!, $endCursor: String) {
   }
 }`;
 
+/** Who owns the board: `PROJECT_OWNER`, else the owner of `repository` (`owner/name`). */
+export const boardOwner = (repository, given) => given || repository.split("/")[0];
+
 const SET_STATUS = `mutation ($project: ID!, $item: ID!, $field: ID!, $option: String!) {
   updateProjectV2ItemFieldValue(input: { projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option } }) {
     projectV2Item { id }
@@ -102,9 +106,9 @@ function main(argv) {
   const at = argv.indexOf("--tag");
   const tag = at >= 0 ? argv[at + 1] : newestStable(git(["tag", "--list", "v*"]).split("\n"));
   if (!tag) throw new Error("no stable tag (vX.Y.Z) to measure against; pass --tag");
-  const owner = process.env.PROJECT_OWNER || "anydagorg";
   const number = process.env.PROJECT_NUMBER || "1";
   const repository = process.env.GITHUB_REPOSITORY || JSON.parse(gh(["repo", "view", "--json", "nameWithOwner"])).nameWithOwner;
+  const owner = boardOwner(repository, process.env.PROJECT_OWNER);
   const tagged = Date.parse(git(["log", "-1", "--format=%cI", `${tag}^{commit}`]));
 
   const pages = JSON.parse(
