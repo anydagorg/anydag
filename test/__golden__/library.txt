@@ -1268,7 +1268,7 @@ type: sketch  icon: none, the tray draws it
 name: Box
 desc: sketch · a plain rectangle.
 --- alone
-box box1 "Box"
+box box1 "Box" align=center
 --- appended twice to its template
 group phone "Sign in" x=0 y=0 w=320 h=440 {
   text welcome "Welcome back" x=24 y=56 w=272
@@ -1277,9 +1277,9 @@ group phone "Sign in" x=0 y=0 w=320 h=440 {
   button go "Continue" x=24 y=240 w=272
 }
 
-box box1 "Box"
+box box1 "Box" align=center
 
-box box2 "Box"
+box box2 "Box" align=center
 
 ## part-sketch-button
 type: sketch  icon: none, the tray draws it

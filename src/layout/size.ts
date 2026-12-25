@@ -78,6 +78,9 @@ function measureNode(node: Node, theme: Theme, type?: DiagramType): SizedNode {
    */
   const fits = (text: number, lead: number, border = 0): { clipped: true } | null =>
     node.w !== undefined && lead + text > node.w - border + 0.5 ? { clipped: true } : null;
+  /** `lead`, for words `align=` may centre: those spill out of both sides at once, so no padding stands
+      before them. On the right they run on into the left padding, which is the same sum as on the left. */
+  const leadOf = (pad: number, border = 0): number => (node.align === "center" ? border : pad + border);
 
   /* A C4 box is the one card whose description wraps, and only `c4` draws one. `db` was missing
      from this branch, so a C4 database *with* a description was sized as a plain card and drawn as
@@ -170,7 +173,7 @@ function measureNode(node: Node, theme: Theme, type?: DiagramType): SizedNode {
         w: node.w ?? Math.max(m.sketch.boxMinW, Math.ceil(text + m.sketch.padX * 2)),
         h: node.h ?? m.sketch.boxMinH,
         rowY,
-        ...fits(text, m.sketch.padX + m.line.hair, m.line.hair),
+        ...fits(text, leadOf(m.sketch.padX, m.line.hair), m.line.hair),
       };
     }
 
@@ -179,7 +182,7 @@ function measureNode(node: Node, theme: Theme, type?: DiagramType): SizedNode {
         w: node.w ?? Math.ceil(w(node.title, titleFont) + m.sketch.textPad * 2),
         h: node.h ?? m.sketch.textH,
         rowY,
-        ...fits(w(node.title, titleFont), m.sketch.textPad),
+        ...fits(w(node.title, titleFont), leadOf(m.sketch.textPad)),
       };
 
     case "button":

@@ -98,7 +98,7 @@ browser --> api`;
     const body = `box a "One" x=0 y=0 w=120 h=48
 box b "Two" x=200 y=0 w=120 h=48`;
     const made = grow("sketch", body, undefined, "a", { side: "e", edge: false, at: { x: 152, y: 0 } })!;
-    expect(made.body).toContain('box box2 "New box" x=152 y=0');
+    expect(made.body).toContain('box box2 "New box" align=center x=152 y=0');
     expect(made.body).not.toContain("-->");
     clean("sketch", made.body);
   });

@@ -76,6 +76,7 @@ const node = (n: Node): Json =>
     external: n.external || undefined,
     bold: n.bold || undefined,
     italic: n.italic || undefined,
+    align: n.align,
     col: n.col,
     x: n.x,
     y: n.y,

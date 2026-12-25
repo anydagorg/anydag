@@ -177,6 +177,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | What the panel opens on, and what it opens with | [`editing.md`](editing.md) |
 | Where a cold listing's time goes | [`core.md`](core.md) |
 | The Rust core's listing, measured | [`limits.md`](limits.md) |
+| Where the words stand | [`free-canvas.md`](free-canvas.md) |
 | Where the tabs are kept, and their files | [`sidebar.md`](sidebar.md) |
 | Why it stopped being a column | [`sidebar.md`](sidebar.md) |
 | Wikilinks follow a rename | [`references.md`](references.md) |

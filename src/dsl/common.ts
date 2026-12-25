@@ -4,9 +4,12 @@ import { parsePoints, type InkPoint } from "./ink";
 import { detectMermaid } from "./mermaid";
 import { isKindAlias, nearest, suggestHue, suggestIcon, suggestKind, suggestPicture } from "./suggest";
 import {
+  ALIGNS,
   emptyGraph,
   holdsEnd,
   HUE_ORDER,
+  ownAlign,
+  type Align,
   type Diagnostic,
   type DiagramType,
   type Graph,
@@ -92,8 +95,8 @@ export const err = (ctx: Ctx, t: Token, code: Code, message: string): void => {
   ctx.diag.push({ line: t.line, col: t.col, code, message, severity: "error" });
 };
 
-const warn = (ctx: Ctx, line: number, code: Code, message: string): void => {
-  ctx.diag.push({ line, code, message, severity: "warn" });
+const warn = (ctx: Ctx, line: number, code: Code, message: string, col?: number): void => {
+  ctx.diag.push({ line, ...(col === undefined ? {} : { col }), code, message, severity: "warn" });
 };
 
 /** Every consecutive string, in order: title, meta, desc. */
@@ -113,6 +116,8 @@ export interface Modifiers {
   external?: boolean;
   bold?: boolean;
   italic?: boolean;
+  /** `align=` as written, in a sketch: what it is on decides whether it says anything (`alignOf`). */
+  align?: { value: string; key: Token; at: Token };
   icon?: string;
   hue?: Hue;
   w?: number;
@@ -159,6 +164,45 @@ const fixed = (ctx: Ctx): boolean => ctx.dialect.type === "sketch" || ctx.graph.
  * working undocumented overrides.
  */
 const layered = (ctx: Ctx): boolean => !fixed(ctx) && ctx.dialect.lanes !== true;
+
+/**
+ * What `align=` says on a sketch statement of this kind, or on a line or a container (`null`).
+ *
+ * Checked where the statement is made rather than where the word is read, because `kind=` may come after
+ * it. Each mistake is a warning at its own column, and the words stand where they would have without it.
+ */
+function alignOf(ctx: Ctx, mods: Modifiers, kind: NodeKind | null): Align | undefined {
+  if (!mods.align) return undefined;
+  const { value, key, at } = mods.align;
+  if (kind === null || ownAlign(kind) === null) {
+    const message = "`align=` places the words of a `box`, a `text`, a `sticky` or a geometric shape, and this is none of them";
+    warn(ctx, key.line, CODES.W_UNKNOWN_ATTR, message, key.col);
+    return undefined;
+  }
+  const said = ALIGNS.find((a) => a === value);
+  if (said) return said;
+  const guess = nearest(value, ALIGNS);
+  const message = `\`align=\` is one of ${ALIGNS.join(", ")}, not \`${value}\`${guess ? `. Did you mean \`${guess}\`?` : ""}`;
+  warn(ctx, at.line, CODES.W_UNKNOWN_ATTR, message, at.col);
+  return undefined;
+}
+
+/**
+ * A key `modifiers` does not read itself. A sketch's `align=` waits for its statement (`alignOf`), and
+ * `kind=` and `dir=` are read by theirs, out of `extra`. Any other means nothing here, and says so.
+ */
+function otherAttr(ctx: Ctx, out: Modifiers, said: NonNullable<Modifiers["align"]>): void {
+  const { type } = ctx.dialect;
+  const { value: key, line } = said.key;
+  if (key === "align" && type === "sketch") {
+    out.align = said;
+    return;
+  }
+  out.extra[key] = said.value;
+  if (key === "kind" || key === "dir") return;
+  const known = type === "sketch" ? [...KNOWN_ATTRS, "align"] : KNOWN_ATTRS;
+  warn(ctx, line, CODES.W_UNKNOWN_ATTR, `\`${key}=\` means nothing in a ${type} diagram (${known.join(" · ")})`);
+}
 
 /** Trailing `done`, `hue=teal`, `icon=server`, `w=320` — in any order, until the statement ends. */
 export function modifiers(cur: Cursor, ctx: Ctx): Modifiers {
@@ -274,17 +318,7 @@ export function modifiers(cur: Cursor, ctx: Ctx): Modifiers {
               "open the fence with `layout=fixed`, or draw it as a `sketch`",
           );
         }
-      } else {
-        out.extra[key] = value;
-        if (key !== "kind" && key !== "dir") {
-          warn(
-            ctx,
-            t.line,
-            CODES.W_UNKNOWN_ATTR,
-            `\`${key}=\` means nothing in a ${ctx.dialect.type} diagram (${KNOWN_ATTRS.join(" · ")})`,
-          );
-        }
-      }
+      } else otherAttr(ctx, out, { value, key: t, at: v });
       continue;
     }
     break;
@@ -435,6 +469,7 @@ function parseEdge(cur: Cursor, ctx: Ctx, first?: Token): boolean {
     cur.eat("punct", ":");
     const labels = strings(cur, 2);
     const mods = modifiers(cur, ctx);
+    alignOf(ctx, mods, null);
 
     /* One trunk when several sources converge, one fan when one source diverges. The id is shared
        so the router can recognise the family. */
@@ -510,6 +545,7 @@ function parseNode(cur: Cursor, ctx: Ctx, kindWord: Token): void {
     line: kindWord.line,
   };
   if (mods.extra.kind) node.kind = (ctx.dialect.kinds[mods.extra.kind] ?? node.kind) as NodeKind;
+  node.align = alignOf(ctx, mods, node.kind);
 
   if (cur.eat("punct", "{")) {
     if (!ctx.dialect.row) {
@@ -563,6 +599,7 @@ function parseGroup(cur: Cursor, ctx: Ctx, word: Token): void {
   cur.next();
   const texts = strings(cur, 2);
   const mods = modifiers(cur, ctx);
+  alignOf(ctx, mods, null);
 
   /* A group whose id is taken is not drawn, and what it holds is kept, in the group around it — where
      it was written, rather than in a box of the same name somewhere else. */

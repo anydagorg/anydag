@@ -275,6 +275,11 @@ with its own `x=`/`y=` clear of what is there; rewriting the coordinates somebod
 destroying their drawing. Outside a fixed fence an `x=` is a `W_UNKNOWN_ATTR`, so this never happens
 by accident. See `references/dsl/sketch.md`.
 
+`align=left`, `align=center` or `align=right` on a `box`, a `text`, a `sticky` or a geometric shape
+puts its words there. Without it a box, a text and a sticky read from the left and a geometric shape is
+centred. A box the user adds on the board is written with `align=center`, so give yours the same when it
+joins theirs. Anywhere else in a sketch, and for any other value, it is a `W_UNKNOWN_ATTR`.
+
 **A `figure` is a picture with a caption under it, for illustrating rather than diagramming.** A
 person, a house, a book, a truck: `figure <id> "<caption>" icon=<picture>`, where the picture is any
 emoji by its Unicode short name — `emoji:house`, `emoji:office-building`, `emoji:delivery-truck`,

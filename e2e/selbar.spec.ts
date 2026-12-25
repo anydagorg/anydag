@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
+import { exportAs } from "./export";
 import { expect, test, type Page } from "./fixture";
 
 /**
@@ -279,4 +280,113 @@ test("with a card picked, the toolbar's Delete takes the card, as the key does",
   await expect.poll(() => fs.readFileSync(file, "utf8")).not.toContain('service a "A"');
   expect(fs.readFileSync(file, "utf8")).toContain("```arch {#pair");
   expect(fs.readFileSync(file, "utf8")).toContain('service b "B"');
+});
+
+/* Where a lone shape's words stand (#1212): one choice, three buttons, one attribute on its line. */
+const SHAPES = `\`\`\`sketch {#b x=400 y=400}
+box plan "Plan" x=0 y=0 w=240 h=80 %% kept
+\`\`\`
+
+\`\`\`sketch {#c x=800 y=400}
+circle round "Round"
+\`\`\`
+
+\`\`\`sketch {#go x=400 y=700}
+button press "Press"
+\`\`\`
+
+\`\`\`sketch {#two x=800 y=700}
+box a "A" x=0 y=0
+box b "B" x=200 y=0
+\`\`\`
+`;
+
+/** Which third of its shape a title's middle is in. */
+const stands = (page: Page, node: string) =>
+  page.locator(`[data-dag-node="${node}"]`).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector("[data-dag-title]")!);
+    const words = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return ["left", "center", "right"][Math.floor(((words.left + words.width / 2 - box.left) / box.width) * 3)];
+  });
+
+test("a lone shape's words go left, centre or right from the bar, and undo puts the line back", async ({ page }) => {
+  fs.writeFileSync(file, SHAPES);
+  const read = () => fs.readFileSync(file, "utf8");
+  await open(page);
+  const to = (align: string) => page.locator(`[data-dag-selbar-align="${align}"]`);
+
+  await clickItem(page, "b");
+  /* A box that says nothing reads from the left, and the bar says so. */
+  await expect(to("left")).toHaveAttribute("aria-pressed", "true");
+  expect(await stands(page, "plan")).toBe("left");
+  for (const align of ["center", "right", "left"]) {
+    await to(align).click();
+    await expect.poll(read).toBe(SHAPES.replace("h=80 %%", `h=80 align=${align} %%`));
+    await expect(to(align)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-dag-selbar-align][aria-pressed="true"]')).toHaveCount(1);
+    await expect.poll(() => stands(page, "plan")).toBe(align);
+  }
+  /* One press, one undo; the third takes the word off again. */
+  await page.locator(".dag-viewport").focus();
+  for (const line of ["h=80 align=right %%", "h=80 align=center %%", "h=80 %%"]) {
+    await page.keyboard.press("Control+z");
+    await expect.poll(read).toBe(SHAPES.replace("h=80 %%", line));
+  }
+
+  /* A circle is centred until it is told otherwise. */
+  await clickItem(page, "c");
+  await expect(to("center")).toHaveAttribute("aria-pressed", "true");
+  await to("right").click();
+  await expect.poll(read).toContain('circle round "Round" align=right\n');
+});
+
+test("the bar offers alignment for one shape with words to place, and for nothing else", async ({ page }) => {
+  fs.writeFileSync(file, SHAPES);
+  await open(page);
+  const bar = page.locator("[data-dag-selbar]");
+  const choices = bar.locator("[data-dag-selbar-align]");
+  await clickItem(page, "b");
+  await expect(choices).toHaveCount(3);
+  for (const id of ["go", "two"]) {
+    await clickItem(page, id);
+    await expect(page.locator(`[data-dag-item="${id}"][data-dag-selected]`)).toHaveCount(1);
+    await expect(bar).toBeVisible();
+    await expect(choices).toHaveCount(0);
+  }
+  await clickItem(page, "b");
+  const c = (await page.locator('[data-dag-item="c"]').boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+  await page.keyboard.up("Shift");
+  await expect(bar.locator(".dag-selbar__count")).toHaveText("2");
+  await expect(choices).toHaveCount(0);
+});
+
+test("the panel says the same alignment as the bar, and writes the same word", async ({ page }) => {
+  fs.writeFileSync(file, SHAPES);
+  await open(page);
+  await clickItem(page, "b");
+  await page.locator('[data-dag-selbar-align="right"]').click();
+  await page.locator("[data-dag-selbar-edit]").click();
+  const inPanel = (align: string) => page.locator(`[data-dag-prop-align="${align}"]`);
+  await expect(inPanel("right")).toHaveAttribute("aria-pressed", "true");
+  await inPanel("center").click();
+  await expect.poll(() => fs.readFileSync(file, "utf8")).toBe(SHAPES.replace("h=80 %%", "h=80 align=center %%"));
+  await expect(page.locator('[data-dag-selbar-align="center"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an exported shape has its words where the board has them", async ({ page }) => {
+  fs.writeFileSync(file, SHAPES.replace("h=80 %%", "h=80 align=right %%").replace('"Round"', '"Round" align=left'));
+  await open(page);
+  const on = { plan: await stands(page, "plan"), round: await stands(page, "round") };
+  expect(on.plan).toBe("right");
+  const download = page.waitForEvent("download");
+  await exportAs(page, "svg");
+  const svg = fs.readFileSync(await (await download).path(), "utf8");
+  const blank = await page.context().newPage();
+  await blank.setContent(`<body style="margin:0">${svg}</body>`);
+  await blank.evaluate(() => document.fonts.ready);
+  expect({ plan: await stands(blank, "plan"), round: await stands(blank, "round") }).toEqual(on);
 });

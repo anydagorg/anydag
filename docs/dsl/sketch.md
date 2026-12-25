@@ -46,6 +46,22 @@ that fell out of which container a thing is in.
 
 `img`'s caption is its `meta`, falling back to its title.
 
+## Where the words stand
+
+    box  api  "Orders API" "fastapi" align=center
+    text note "Total" align=right
+    circle go "Start" align=left
+
+`align=` puts a shape's words — its title and its meta together — at the `left`, the `center` or the
+`right` of it, on a `box`, a `text`, a `sticky` and any geometric shape. **Leave it off and nothing
+changes**: a box, a text and a sticky start on the left, a geometric shape is centred. Up and down they
+stay where they are. A new box from the library or the `+` is written with `align=center`, so write it
+on yours when it stands beside those.
+
+A `button`, an `input`, an `img`, a `figure` and an `ink` have one place for their words or no words, so
+`align=` on one is a `W_UNKNOWN_ATTR`, and so is a value that is not one of the three. On the board it is
+three buttons on the selection bar when one shape is selected, and in its panel under the words.
+
 ## The pen
 
     ink <id> pts="0,0 14,9 31,5 48,22 60,40" x=240 y=120
@@ -93,7 +109,8 @@ item by its fence id lands on the stroke.
     callout       <id> "<text>"               a speech bubble
     arrow         <id> "<text>"               a block arrow, pointing right
 
-The words are the title (and the meta, under it), **centred and wrapped inside the shape** — in the
+The words are the title (and the meta, under it), **centred and wrapped inside the shape** unless
+`align=` says a side — in the
 part of it that can hold them, so a triangle's text sits in its base and a speech bubble's is clear
 of its tail. They never size the shape: `w=` and `h=` are the box, and a sentence too long for it is
 clipped, exactly as on a sticky. With neither given a circle, a triangle, a star, a pentagon and an
@@ -237,7 +254,7 @@ so switching a fence over is a one-word edit rather than retyping every coordina
 | `E_EXPECTED_BRACE` | a `group` that never opened `{` |
 | `E_DUPLICATE_ID` | two shapes with one id |
 | `E_UNKNOWN_ID` | a line into something nothing declares |
-| `W_UNKNOWN_ATTR` | a `key=` this dialect has no meaning for |
+| `W_UNKNOWN_ATTR` | a `key=` this dialect has no meaning for, or an `align=` that is not `left`, `center` or `right` or is on a statement whose words it does not place |
 | `EB_BAD_LAYOUT` | `layout=` was not `fixed`, the only value there is |
 
 ## Drawing it

@@ -33,6 +33,7 @@ import {
   reverseEdge,
   setFlag,
   setGroupDir,
+  setAlign,
   setKind,
   setMeta,
   setModifier,
@@ -267,7 +268,36 @@ describe("setTitle / setMeta / setDesc", () => {
   });
 });
 
+describe("setAlign", () => {
+  it("adds align= to a line without one, before a comment, and touches nothing else", () => {
+    expect(setAlign('box a "A"  x=8 y=0', "center")).toBe('box a "A"  x=8 y=0 align=center');
+    expect(setAlign('  circle c "C" hue=teal %% the entry', "left")).toBe('  circle c "C" hue=teal align=left %% the entry');
+  });
+
+  it("changes the value where it is written", () => {
+    expect(setAlign('box a "A" align=left x=8 y=0', "right")).toBe('box a "A" align=right x=8 y=0');
+    expect(setAlign('box a "A" align="left" x=8', "center")).toBe('box a "A" align=center x=8');
+    expect(setAlign('box a "A" align=center', "center")).toBe('box a "A" align=center');
+  });
+
+  it("reads tokens, so a title that says align= is a title", () => {
+    expect(setAlign('box a "align=left"', "right")).toBe('box a "align=left" align=right');
+  });
+
+  it("hands back a line that is not a declaration", () => {
+    expect(setAlign('a --> b "calls"', "left")).toBe('a --> b "calls"');
+    expect(setAlign("}", "left")).toBe("}");
+  });
+});
+
 describe("setKind", () => {
+  it("takes align= off a shape made one that has a single place for its words, and keeps it otherwise", () => {
+    expect(setKind('box a "A" align=center x=8', "button")).toBe('button a "A" x=8');
+    expect(setKind('box a "A" align=center x=8', "circle")).toBe('circle a "A" align=center x=8');
+    expect(setKind('button a "A" kind=box align=center', "input")).toBe('input a "A"');
+    expect(setKind('service a "A" align=center', "store")).toBe('store a "A" align=center');
+  });
+
   it("retypes a node and touches nothing else", () => {
     expect(setKind('service api "The API" icon=server', "store")).toBe('store api "The API" icon=server');
     expect(setKind('  entity workspace "Workspace" {', "entity")).toBe('  entity workspace "Workspace" {');

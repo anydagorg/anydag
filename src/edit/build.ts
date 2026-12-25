@@ -1,9 +1,9 @@
 import { framed, resizeOf, type BoardItem, type ItemType } from "@/board/types";
 import { declaredAt } from "@/dsl/declared";
 import { parseItem } from "@/dsl/diagnose";
-import type { Graph, Node, ShapeKind } from "@/dsl/ir";
+import { ownAlign, type Align, type Graph, type Node, type ShapeKind } from "@/dsl/ir";
 import { containersOf, hasGraph, kindsOf, parseDiagram } from "@/dsl/parse";
-import { addTopic, setGeometry, statementSpan, type Geometry } from "@/dsl/restate";
+import { addTopic, replaceLine, setAlign, setGeometry, statementSpan, type Geometry } from "@/dsl/restate";
 import { tokenize } from "@/dsl/tokenizer";
 import { SQUARE_SHAPES } from "@/layout/shapes";
 
@@ -193,6 +193,8 @@ export function grow(type: string, body: string, dir: "LR" | "TB" | undefined, f
   const id = freshNodeId(body, word);
   /* A pseudostate draws no text, so it is declared with none — `start start2`, the way `fork f2` is. */
   let text = `${indentOf(stmt)}${word} ${id}${isPseudo(word) ? "" : ` ${JSON.stringify(`New ${word}`)}`}`;
+  /* A new box is centred however it is made (#1212): the library's atom says it, and so does this. */
+  if (type === "sketch" && word === "box") text = setAlign(text, "center");
   if (opts.at) text = setGeometry(text, opts.at);
 
   const span = statementSpan(body, line);
@@ -471,6 +473,20 @@ function onlyNode(g: ReturnType<typeof parseItem>): Node | null {
 export function loneShape(item: Pick<BoardItem, "type" | "body" | "frame" | "title" | "subtitle">): Node | null {
   if (item.type !== "sketch" || framed(item)) return null;
   return onlyNode(parseItem(item));
+}
+
+/** Where a lone shape's words stand, as it is drawn, or `null` for an item that has none to align. */
+export function alignShown(item: Parameters<typeof loneShape>[0]): Align | null {
+  const node = loneShape(item);
+  return node ? (node.align ?? ownAlign(node.kind)) : null;
+}
+
+/** The item's body with its lone shape's words put there, or `null` where `alignShown` has no answer. */
+export function alignShape(item: Parameters<typeof loneShape>[0], align: Align): string | null {
+  const node = loneShape(item);
+  const line = item.body.split("\n")[(node?.line ?? 0) - 1];
+  if (!node || line === undefined || ownAlign(node.kind) === null) return null;
+  return replaceLine(item.body, node.line, setAlign(line, align));
 }
 
 /** A kind that is square until somebody says otherwise: a circle, a triangle, a pentagon, an octagon, a star. */

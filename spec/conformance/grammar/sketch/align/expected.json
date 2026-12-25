@@ -1,0 +1,84 @@
+{
+  "about": "Where a shape's words stand: the three values on a box, a line of text, a sticky and a geometric shape, and the same shapes with no `align=`, which carry none.",
+  "model": "graph",
+  "type": "sketch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "box",
+      "title": "Left",
+      "align": "left",
+      "line": 1
+    },
+    {
+      "id": "b",
+      "kind": "box",
+      "title": "Centre",
+      "meta": "a meta",
+      "align": "center",
+      "x": 0,
+      "y": 80,
+      "line": 2
+    },
+    {
+      "id": "c",
+      "kind": "box",
+      "title": "Right",
+      "hue": "teal",
+      "align": "right",
+      "x": 0,
+      "y": 160,
+      "line": 3
+    },
+    {
+      "id": "d",
+      "kind": "box",
+      "title": "Says nothing",
+      "line": 4
+    },
+    {
+      "id": "e",
+      "kind": "text",
+      "title": "A line",
+      "align": "center",
+      "line": 5
+    },
+    {
+      "id": "f",
+      "kind": "sticky",
+      "title": "A note",
+      "hue": "ochre",
+      "align": "right",
+      "line": 6
+    },
+    {
+      "id": "g",
+      "kind": "circle",
+      "title": "Round",
+      "align": "left",
+      "line": 7
+    },
+    {
+      "id": "h",
+      "kind": "circle",
+      "title": "Says nothing",
+      "line": 8
+    },
+    {
+      "id": "i",
+      "kind": "box",
+      "title": "align=left",
+      "line": 9
+    },
+    {
+      "id": "j",
+      "kind": "box",
+      "title": "Made a box",
+      "align": "right",
+      "line": 10
+    }
+  ],
+  "edges": [],
+  "diagnostics": []
+}
