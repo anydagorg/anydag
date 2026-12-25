@@ -152,6 +152,9 @@
   margin-bottom: var(--dag-ui-space-2);
 }
 .dag-home__lockedline { margin: 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+/* The logs question (#1221): a sentence over its answers, on the rows' inset. */
+.dag-home__ask { margin: 0; padding-inline: var(--dag-ui-space-2); font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-md); color: var(--dag-color-slate); }
+.dag-home__section > .dag-telemetry__failed { padding-inline: var(--dag-ui-space-2); }
 
 @media (max-width: 719px) {
   .dag-welcome__act--tile { width: 100%; min-height: 52px; flex-direction: row; gap: 10px; justify-content: flex-start; }

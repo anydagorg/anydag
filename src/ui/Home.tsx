@@ -16,6 +16,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import type { FileKind, BoardTree, TextKind } from "@/board/useBoard";
 import { dayOf } from "@/note/event";
 import { lockedAffordance, refuseLocked, setLocked } from "@/settings/lock";
+import { TelemetryQuestion } from "@/telemetry/Prompt";
 import { askPage } from "@/ui/chrome";
 import { Button } from "@/ui/controls";
 
@@ -74,6 +75,9 @@ const startHooks = (kind: StartKind): Record<`data-${string}`, string | undefine
  * every list here is read off what the page already has (`homeLists.ts`), and the listing it reads is the
  * one the change feed keeps current, so a file another program writes into the folder appears
  * without a reload.
+ *
+ * Last, until somebody answers it, the logs question (`telemetry/Prompt.tsx`, #1221): Home is the
+ * one page that asks it.
  *
  * Locked, Start says so and offers Unlock in place; its controls stay, visibly unavailable.
  */
@@ -167,6 +171,7 @@ export function Home({
 
         <Start empty={empty} locked={locked} templates={!!list.templates} onStart={start} />
         {empty ? <Elsewhere /> : null}
+        <TelemetryQuestion />
       </div>
     </main>
   );

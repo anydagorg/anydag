@@ -426,8 +426,7 @@ notes --> rev
        no error, and then a fifteen-second poll on an order that is never going back. One run in
        five against `npm run dev` and three in five against the compose stack, where the answer
        returns through nginx and Caddy after the container's write has already reached the disk.
-       The undo control going live is the page saying the entry exists. Same wait, same reason, as
-       the one in `tidy.spec.ts`. */
+       The undo control going live is the page saying the entry exists. */
     await expect(page.locator("[data-dag-dock] [data-dag-undo]")).toBeEnabled({ timeout: 5_000 });
 
     await page.locator(".dag-viewport").focus();

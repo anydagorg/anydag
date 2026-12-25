@@ -14,14 +14,14 @@ logs comes with it — no first-run question, no event, no destination, no route
 the test suites say on.
 
 Anonymous logs from installs whose person said yes, and from no other. Off
-until answered; asked once per install, after the first board, note or table has been the
-open page for a few seconds; changed in Settings → Privacy or with `anydag telemetry on|off|ask`.
+until answered; asked once per install, on Home and on no other page (#1221); changed in
+Settings → Privacy or with `anydag telemetry on|off|ask`.
 
 | Where | Owns |
 |---|---|
 | `api/protocol/logs.ts` | what a log may hold: `EVENTS`, each prop a count, a duration, a boolean or one word of a list; `scrub`; `cleanEvent` and `cleanBatch`, which every hop runs |
 | `src/telemetry/client.ts` | the page's half: the answer (`useTelemetry`), `track`, `fail`, the error listeners, a post every 30 s and on `pagehide`, and the choice an off build holds (`dag:telemetry-pending`) until a build that can send carries it up |
-| `src/telemetry/Prompt.tsx` · `what.ts` | the first-run toast and its *What's sent* dialog, drawn by `Shell` once a file is open · the two lists it and the Privacy tab both say |
+| `src/telemetry/Prompt.tsx` · `what.ts` | the question, the last section of Home (`src/ui/Home.tsx`), and its *What's sent* dialog · the two lists it and the Privacy tab both say |
 | `server/telemetry.ts` · `server/routes/telemetry.ts` | the answer in the home's `kv`, the install id, what is held, the route summary, where it goes, the send |
 | `api/server/routes/logs.ts` | `POST /v1/logs` on the api server: open, rate-limited, one JSONL file a day in `<data>/logs/` |
 
@@ -34,7 +34,7 @@ open page for a few seconds; changed in Settings → Privacy or with `anydag tel
 
 What a batch holds: errors and crashes (page and server — message and stack, scrubbed), `app.open`
 and `page.ready` (which *kind* of page, and in how many milliseconds), `board.open` (how many items,
-pages and of each diagram type), `feature.use` (export, generate, tidy — one word of `FEATURES`),
+pages and of each diagram type), `feature.use` (export, generate, search — one word of `FEATURES`),
 `route.timing` (each route template's count, 5xx count, mean and max, summed per minute), and an
 `env` of the version, desktop or browser, the system, the arch, the language, and a random install id.
 
@@ -67,24 +67,23 @@ Nine things are load-bearing:
   server of the first vault paired on this machine, else
   nowhere — and nowhere means nothing is kept for later. Only a server that stays up sends (`start`
   in `server/main.ts`); the CLI's in-process one never does.
-- **The question is a toast, not a gate.** It appears once a board, note or table has been the
-  open page for 3 s — never on Home, a listing page, an attachment or an empty vault — and it takes
-  no focus, so the page stays usable behind it. Once up it stays until it is answered, wherever the
-  person goes next: a question that left with the file and came back three seconds into the next
-  one would be asked twice. `useEditor`'s capture-phase key handler still skips
-  targets inside `[data-dag-telemetry-ask]` as it skips `[data-dag-settings]`, so a key aimed at one
-  of its buttons does not reach the board; Escape in the toast is *No*. It is the app's one `Toast`
-  (#208), in the stack with every other notice; *What's sent* opens the app's dialog frame with the
-  two lists and the same two answers, the toast stepping aside while it is up, and Escape there goes
-  back to the toast.
+- **The question is asked on Home, as part of the page (#1221).** It is the last section of Home's
+  column (`TelemetryQuestion`, `data-dag-home-section="logs"`), there until it is answered and never
+  again after; no board, note, listing page or dialog draws it, and a window that never goes Home is
+  never asked. It was a toast over whatever file was open, which covered the canvas and the library
+  until it was answered. The answer lands after Home has drawn, so the question is last: drawn late,
+  it moves nothing above it. Send and No are the same plain button, neither made louder than the
+  other or than Start, and Escape is not an answer. *What's sent* opens the app's dialog frame with
+  the two lists and the same two answers, and Escape there goes back to the page. A window with no
+  vault open has no Home, so it asks nothing.
 - **`/v1/logs` is open, and stands in for a token with limits**: 256 KB a batch, 30 a minute an
   address, 3000 a minute in all, and what is over is `{accepted: 0}` rather than an error a client
   would retry. Nothing about the request — no address, no header — is written. `ANYDAG_API_LOGS=off`
   makes it a 404; `ANYDAG_API_LOGS_DAYS` (30) is how long a day file stays. The address the rate
   limits count is the proxy's word only when `ANYDAG_API_TRUST_PROXY` names hops (`docs/architecture/api.md`) —
   otherwise the socket's.
-- **The suite answers no.** `e2e/global-setup.ts` answers the dev home's question once, or a toast
-  over every open file would take a click meant for the board; `telemetry.spec.ts` stands in its own
+- **The suite answers no.** `e2e/global-setup.ts` answers the dev home's question once, or Home
+  would carry one more section in every check and picture of it; `telemetry.spec.ts` stands in its own
   answer with `page.route`.
 
 Names claimed, grepped first: `dag-telemetry*`, `data-dag-telemetry*`, `data-dag-setting-telemetry*`,

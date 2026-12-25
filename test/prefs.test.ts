@@ -101,8 +101,7 @@ const EVENTS = new Set([
   "dag:practice",
   "dag:zoom",
   "dag:view",
-  "dag:tidy",
-  /* `dag:tidy`'s sibling: a script asking the page for the export the menu would save. */
+  /* A script asking the page for the export the menu would save. */
   "dag:export",
   "dag:links-preview",
   "dag:link-bend",

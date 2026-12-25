@@ -1170,15 +1170,7 @@
       "what": "A picture of a board, with what is wrong with the drawing",
       "rest": {"refused": "Drawn by the page: the layout runs in a browser against the real webfonts, and ELK reaches it through a specifier only Vite resolves, so there is no server route to call. The CLI drives the page in Playwright."},
       "cli": ["snapshot"],
-      "mcp": {"refused": "A picture, a tidy and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead."}
-    },
-    {
-      "id": "picture.tidy",
-      "area": "Pictures",
-      "what": "Tidy a board's layout",
-      "rest": {"refused": "Drawn by the page: the layout runs in a browser against the real webfonts, and ELK reaches it through a specifier only Vite resolves, so there is no server route to call. The CLI drives the page in Playwright."},
-      "cli": ["tidy"],
-      "mcp": {"refused": "A picture, a tidy and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead."}
+      "mcp": {"refused": "A picture and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead."}
     },
     {
       "id": "picture.export",
@@ -1186,7 +1178,7 @@
       "what": "A board as SVG or PNG, a note as PDF",
       "rest": {"refused": "Drawn by the page: the layout runs in a browser against the real webfonts, and ELK reaches it through a specifier only Vite resolves, so there is no server route to call. The CLI drives the page in Playwright."},
       "cli": ["board export", "note export"],
-      "mcp": {"refused": "A picture, a tidy and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead."}
+      "mcp": {"refused": "A picture and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead."}
     },
     {
       "id": "chat.list",

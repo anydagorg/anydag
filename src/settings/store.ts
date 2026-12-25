@@ -9,9 +9,9 @@
  *
  * Two rules hold the layer:
  *
- * - **Under `?snapshot=1` nothing here is read.** `scripts/snapshot.mjs`, `scripts/tidy.mjs` and
- *   every Playwright check open a board that way, and a picture of a board must be a fact about the
- *   board rather than about whoever last opened it on this machine. It held by accident until now —
+ * - **Under `?snapshot=1` nothing here is read.** `scripts/snapshot.mjs` and every
+ *   Playwright check open a board that way, and a picture of a board must be a fact about the board
+ *   rather than about whoever last opened it on this machine. It held by accident until now —
  *   a fresh browser context has empty storage — and accident is not a mechanism.
  * - **A setting is read at the moment of the gesture**, never threaded through `Item`. `Item` is
  *   memoised, and a preference reaching it as a prop would re-render every item on the board the

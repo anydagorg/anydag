@@ -145,6 +145,6 @@ a happy path in the smoke tier and nothing deeper yet. Where the test is, by jou
 | J-SETTINGS | `settings.spec.ts`, `telemetry.spec.ts` · the logs question, `feedback.spec.ts` · send | the page; the board, unchanged |
 | J-GRAPH | `graph.spec.ts` · settles, a file found by name opens | the page; the vault's files, unchanged |
 | J-LOCK | `lock.spec.ts` · a locked board is never written | the page; the board's bytes |
-| J-HOME | `home.spec.ts` · an empty vault, the first note, the first board | the page; the folder |
+| J-HOME | `home.spec.ts` · an empty vault, the first note, the first board, `telemetry.spec.ts` · the logs question | the page; the folder |
 | J-EXPORT | `export-menu.spec.ts`, `io.spec.ts` · a note and a board out, text in | the download; the file |
 | J-DESKTOP | `update.spec.ts` · the Update button and `install()` | the page, with the preload's bridge stubbed; the rest is *The desktop app, by hand* in `docs/RELEASING.md` |

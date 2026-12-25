@@ -231,7 +231,7 @@ is the arithmetic that replaced the literal.
 Six things are load-bearing:
 
 - **`?snapshot=1` reads no preference at all** — not `dag:settings`, and not
-  `dag:theme` either. `scripts/snapshot.mjs`, `scripts/tidy.mjs` and every Playwright check open a
+  `dag:theme` either. `scripts/snapshot.mjs` and every Playwright check open a
   board that way, and a picture of a board must be a fact about the board rather than about whoever
   last opened it on this machine. The guarantee held **by accident** at first, because a fresh
   browser context has empty storage; a person pointing the snapshot script at a persistent profile

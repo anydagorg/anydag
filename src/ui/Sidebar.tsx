@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type DragEvent as ReactDragEvent,
+  type HTMLAttributes,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -110,6 +112,7 @@ import {
   bareWords,
   between,
   counted,
+  dropOf,
   emptyFolders,
   foldOf,
   keyOf,
@@ -208,9 +211,6 @@ function sideways(
   return { to: next && next.depth === line.depth + 1 ? rowKey(next) : null };
 }
 
-/** The folder a file let go on a row is filed in: the folder the row is in, where it is *drawn*. */
-const dropOf = (r: FileRow): string => (r.type === "folder" ? r.path : parentOf(r.project ?? r.entry.name));
-
 /** The files a drag carries: the selection's, else the row's own — none for a folder alone. */
 const filesOf = (group: Picked | null, r: FileRow) => (group ? group.files : r.type === "file" ? [r.entry] : []);
 
@@ -304,6 +304,13 @@ function overMarks(tree: HTMLElement | null): HTMLElement[] {
   if (!tree) return [];
   const inside = [...tree.querySelectorAll<HTMLElement>("[data-dag-sidebar-over]")];
   return tree.dataset.dagSidebarOver === undefined ? inside : [tree, ...inside];
+}
+
+/** Mark where a drop on `over` lands: its own row for a folder, and for the top level the whole tree —
+    never the file's row or the *Files* heading that stands for it, which takes nothing in (#1205). */
+function markOver(tree: HTMLElement | null, over: HTMLElement) {
+  const el = over.dataset.dagSidebarDrop === "" ? tree : over;
+  if (el) el.dataset.dagSidebarOver = "";
 }
 
 /** Where the dragged chip sits from the pointer: below and to the right, clear of the row it aims at. */
@@ -1259,10 +1266,10 @@ export function Sidebar({
    * onto the board open beside the column, which places that file's card there.
    *
    * The target comes out of the DOM in one `closest()`, never out of geometry: a folder row means
-   * that folder, a file row the folder it is in, and the tree's own empty space the top level —
-   * which is why every read of `data-dag-sidebar-drop` tests `=== undefined` rather than
-   * truthiness. A shut folder held under the pointer for a moment opens, so a drop can reach
-   * somewhere the tree was not showing.
+   * that folder, a file row the folder it is in, and the tree's own empty space and the *Files*
+   * heading above it the top level — which is why every read of `data-dag-sidebar-drop` tests
+   * `=== undefined` rather than truthiness. A shut folder held under the pointer for a moment opens,
+   * so a drop can reach somewhere the tree was not showing.
    *
    * **What is dragged follows the pointer, and the list scrolls under it**: a chip with the
    * row's mark and name — or how many things, for a selection — rides beside the cursor, the rows it
@@ -1359,7 +1366,7 @@ export function Sidebar({
         /* Into none of its own folders, and somewhere at least one of them is not already. */
         if (!over || target === undefined || group.folders.some((g) => target === g || target.startsWith(`${g}/`))) return;
         if ([...group.folders, ...group.files.map((f) => f.name)].every((n) => parentOf(n) === target)) return;
-        over.dataset.dagSidebarOver = "";
+        markOver(listRef.current, over);
         to = target;
         return;
       }
@@ -1369,7 +1376,7 @@ export function Sidebar({
            already holds one of its name would be a merge, which a move is not. */
         if (target === from || target.startsWith(`${from}/`) || known.has(filedAt(from, target))) return;
       }
-      over.dataset.dagSidebarOver = "";
+      markOver(listRef.current, over);
       to = target;
     };
     startDrag(
@@ -1424,6 +1431,35 @@ export function Sidebar({
       },
       HOLD,
     );
+  };
+
+  /* Files dragged in from the computer: onto a folder, into it; onto a file, into the folder that
+     file is in; onto the tree's own space or the *Files* heading, the top level — the same one
+     `closest()` a row dragged inside the column reads, and the same marks. Native drag events, because
+     these files come from outside the page and a pointer gesture never sees them. */
+  const unmark = () => {
+    for (const el of overMarks(listRef.current)) delete el.dataset.dagSidebarOver;
+  };
+  const fromOutside = {
+    onDragOver(e: ReactDragEvent<HTMLElement>) {
+      if (!draggedFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      const over = (e.target as Element).closest<HTMLElement>("[data-dag-sidebar-drop]");
+      unmark();
+      if (over) markOver(listRef.current, over);
+    },
+    onDragLeave(e: ReactDragEvent<HTMLElement>) {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) unmark();
+    },
+    onDrop(e: ReactDragEvent<HTMLElement>) {
+      const list = draggedFiles(e.dataTransfer);
+      if (!list) return;
+      e.preventDefault();
+      unmark();
+      const over = (e.target as Element).closest<HTMLElement>("[data-dag-sidebar-drop]");
+      sendFiles(list, over?.dataset.dagSidebarDrop ?? "");
+    },
   };
 
   /* The four places, the ones still drawn, and the one in front: what the Places section is. A
@@ -1746,6 +1782,8 @@ export function Sidebar({
         count={fileCount}
         folded={folded.has("files")}
         onFold={fold}
+        /* A target for the top level that is always in view: the list scrolls, and this does not. */
+        drop={{ "data-dag-sidebar-drop": "", ...fromOutside }}
         said={
           hiddenSaid ? (
             <span className="dag-sidebar__filtered" title={hiddenSaid}>
@@ -1779,30 +1817,7 @@ export function Sidebar({
         /* The rows are from an answer before the one that failed; dimmed so they read as the list
            this browser kept rather than as a list the server just confirmed. */
         data-dag-sidebar-stale={failed && lines.length > 0 ? "" : undefined}
-        /* Files dragged in from the computer: onto a folder, into it; onto a file, into the
-           folder that file is in; onto the tree's own space, the top level — the same one
-           `closest()` a row dragged inside the column reads. Native drag events, because these files
-           come from outside the page and a pointer gesture never sees them. */
-        onDragOver={(e) => {
-          if (!draggedFiles(e.dataTransfer)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-          const over = (e.target as Element).closest<HTMLElement>("[data-dag-sidebar-drop]");
-          for (const el of overMarks(listRef.current)) if (el !== over) delete el.dataset.dagSidebarOver;
-          if (over) over.dataset.dagSidebarOver = "";
-        }}
-        onDragLeave={(e) => {
-          if (listRef.current?.contains(e.relatedTarget as Node | null)) return;
-          for (const el of overMarks(listRef.current)) delete el.dataset.dagSidebarOver;
-        }}
-        onDrop={(e) => {
-          const list = draggedFiles(e.dataTransfer);
-          if (!list) return;
-          e.preventDefault();
-          for (const el of overMarks(listRef.current)) delete el.dataset.dagSidebarOver;
-          const over = (e.target as Element).closest<HTMLElement>("[data-dag-sidebar-drop]");
-          sendFiles(list, over?.dataset.dagSidebarDrop ?? "");
-        }}
+        {...fromOutside}
         /* The browser's own menu is kept off the column, as a row's is: the tree answers right-clicks.
            A row — and whatever hangs off it, its `⋯` and its folder's *Empty* line — is that row's
            menu's; the tree's own space, below the rows, is the **top level's**: the `+` menu, at the
@@ -3268,8 +3283,8 @@ function NameBox({
  * above it that divides one section from the next (5.2), and a chevron that shows under the pointer
  * and on focus — and stays while the section is folded, beside how many it holds. The heading keeps
  * its id, so the group under it is still named by it; the button inside is what says `aria-expanded`.
- * `said` follows the word inside the heading (what the filter holds back), and `children` sit at the
- * label's end (the filter).
+ * `said` follows the word inside the heading (what the filter holds back), `drop` is what makes the
+ * label a place to let go (*Files*: the top level), and `children` sit at the label's end (the filter).
  */
 function SectionLabel({
   id,
@@ -3278,6 +3293,7 @@ function SectionLabel({
   folded,
   onFold,
   said,
+  drop,
   children,
 }: {
   id: SectionId;
@@ -3287,11 +3303,12 @@ function SectionLabel({
   folded: boolean;
   onFold(id: SectionId, fold: boolean): void;
   said?: ReactNode;
+  drop?: HTMLAttributes<HTMLElement> & { "data-dag-sidebar-drop": string };
   children?: ReactNode;
 }) {
   const Chevron = folded ? ChevronRight : ChevronDown;
   return (
-    <div className="dag-sidebar__section" data-dag-sidebar-section={id} data-folded={folded ? "" : undefined}>
+    <div className="dag-sidebar__section" data-dag-sidebar-section={id} data-folded={folded ? "" : undefined} {...drop}>
       <h2 id={`dag-sidebar-${id}`} className="dag-voice-label">
         <button
           type="button"

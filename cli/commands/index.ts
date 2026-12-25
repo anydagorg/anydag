@@ -52,6 +52,6 @@ export const GROUPS: Group[] = [
     title: "sync",
     blurb: "this vault's link to a sync server — end-to-end encrypted, the passphrase never an argument",
   },
-  { name: "picture", title: "picture", blurb: "the laid-out page, in a browser: snapshots, tidy and exports" },
+  { name: "picture", title: "picture", blurb: "the laid-out page, in a browser: snapshots and exports" },
   { name: "app", title: "app", blurb: "preferences and logs" },
 ];

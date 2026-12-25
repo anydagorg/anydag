@@ -74,7 +74,7 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `settings` · `whoami` · `llm` · `generate` | the person's preferences (change them only when asked); who this is and what is answering; which models could draw; asking one to (it spends money, and you can usually write the DSL) |
 | `feedback` | a bug or an idea sent to AnyDag's maintainers as a **public** GitHub issue — **only when the person asked you to send feedback**, never to report your own trouble; tell them first exactly what goes: their words, each file, the whole text of each board or note they named, and the app's version, system and arch |
 
-Nothing here can see the drawing or tidy it — a snapshot, a tidy and an SVG, PNG or PDF export need
+Nothing here can see the drawing — a snapshot and an SVG, PNG or PDF export need
 the page in a browser — and nothing here streams: `base` is how you learn a document moved.
 
 **`base` is the whole concurrency story.** It is a sha1 of the file, it comes back from
@@ -88,8 +88,8 @@ you mean to write over whatever is there.
 `W_` and `EB_` codes, exactly as below. The `Q_` quality half and the picture need a laid-out page
 in the real webfonts, which the MCP server has no browser for, so **every board tool hands back a
 `url`** — `anydag://open?…`, which the desktop app opens — or use `anydag snapshot` from a shell:
-finish by giving the person that link, or the picture, and saying what you would like them to check. An
-untidy board is not an error a parser can raise; it is only visible.
+finish by giving the person that link, or the picture, and saying what you would like them to check. Items
+out of line are not an error a parser can raise; that is only visible.
 
 *Connecting one, if the user asks how:* `claude mcp add anydag -- anydag mcp --vault <folder>`, or the
 same command in Claude Desktop's config — Settings → This vault → Agent access prints both. It runs over stdio
@@ -104,7 +104,7 @@ so it works whichever of the two it finds and uses the running app when there is
 
 **It is the admin CLI, not the app's other half.** It manages vaults, reads and writes whole files,
 moves them to the trash and back, runs sync, answers for logs, and — the one thing MCP cannot do —
-**sees the drawing**: `anydag snapshot`, `anydag tidy` and the exports open the page in Playwright.
+**sees the drawing**: `anydag snapshot` and the exports open the page in Playwright.
 Everything finer than a whole file — an item's attributes, a page, a link, a card, an edge, a row, a
 task's status, a table cell, a search, the library, a model asked to draw, the
 Assistant — is **not a CLI command**: it is an MCP tool (`board_patch`, `task_set`,
@@ -118,7 +118,6 @@ anydag board cat plan --json           # the text, and the `base` a write has to
 anydag board write plan --base <sha1> --file plan.board.md   # prints the diagnostics; exit 4 on an error
 anydag board diagnose --file draft.board.md   # a draft checked before it is written anywhere; `table check` takes --file too
 anydag snapshot plan -o /tmp/plan.png  # the picture, every diagnostic, every Q_ finding
-anydag tidy plan                       # straighten it, as `space T` does, and write that
 ```
 
 | Commands | For |
@@ -129,7 +128,7 @@ anydag tidy plan                       # straighten it, as `space T` does, and w
 | `anydag file` | attachments: `anydag file upload report.pdf --folder specs` prints its name and id, `anydag file ls` what there is and what this vault accepts, `get`, `mv`, and `rm`, which says what uses it first |
 | `anydag trash` | what was deleted — every `rm` above moves a thing there for thirty days: `anydag trash ls`, `anydag trash restore <id-or-name>` (back where it was, with its id), `anydag trash rm` and `anydag trash empty`, which delete for good and ask first |
 | `anydag sync` | this vault's end-to-end encrypted link to a sync server: `anydag sync status`, `anydag sync now`, `anydag sync devices`; `anydag sync pair <server> <code>` then `anydag sync link --upload`, `--download <remote>` or `--merge <remote>`, which ask for the passphrase with no echo (or `--passphrase-file`) — **the person's to run, never an agent's**, and an upload prints the recovery code once. Only in builds with the `cloud` switch on: an off build answers `anydag sync …` with one line saying so, and lists none of it in `anydag --help` |
-| `anydag snapshot` · `anydag tidy` · `anydag board export` · `anydag note export` | the laid-out page — and a note as a PDF: `anydag note export <name> --format pdf -o notes.pdf`, the page's own print of it, embedded boards and all; `--format zip` is the text with every picture and attachment it names beside it |
+| `anydag snapshot` · `anydag board export` · `anydag note export` | the laid-out page — and a note as a PDF: `anydag note export <name> --format pdf -o notes.pdf`, the page's own print of it, embedded boards and all; `--format zip` is the text with every picture and attachment it names beside it |
 | `anydag vault` | `anydag vault ls`, `open <path>`, `create <parent> <name>`, `close <id>` (`--forget` takes it off the list), and `anydag vault transfer <name> --to <id>` — every other command acts in the vault `--vault <path-or-id>` or `ANYDAG_VAULT` names, else the one opened last; nothing here ever deletes a folder |
 | `anydag tasks convert` | a vault written before `kind:` lines — tasks as `status:`, projects as a folder with a `project: active` note — made the new form: `--dry-run` prints every file and line and writes nothing; a file changed while it ran is skipped and named (exit 3, run it again). It rewrites many files with no undo: **run it only when the person asks**, and show them the dry run first |
 | `anydag settings` | the app's preferences and the vault's, as `key=value` |
@@ -768,5 +767,5 @@ the goal.
   leave alone.
 - Freehand drawing, or diagram types not in the table.
 - Rerouting anything. The quality report says an edge runs through a card; nothing moves it for you.
-- **Seeing the drawing, over MCP.** There is no `board_snapshot` and no `board_tidy`: both measure a
+- **Seeing the drawing, over MCP.** There is no `board_snapshot`: it takes a
   laid-out page in the real webfonts, and the MCP server has no browser. Hand over the `url`, or run `anydag snapshot` from a shell.

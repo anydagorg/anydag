@@ -36,9 +36,9 @@ Nine things are load-bearing:
   them, and its page and group *as written*, not `item.page`, which is derived and says `page-1` for
   a card that never named one — **and not its width**: a card's `w=` is a text box's, and on a
   diagram `w=` widens the frame and leaves the content where it was. A diagram usually comes out far
-  bigger than the card it replaces and may overlap what is beside it; `T` is the answer, and doing
-  it automatically was left out because tidying a whole board nobody asked to have tidied is a
-  bigger edit than the one requested.
+  bigger than the card it replaces and may overlap what is beside it; moving what is beside it is left to
+  the person, because rearranging a board nobody asked to have rearranged is a bigger edit than the
+  one requested.
 - **The system prompt is files, never a string in code.** `docs/generate/guide.md` (the answer's
   shape, which type answers which question, the house rules), then `docs/dsl/common.md` and every
   cheat sheet — or only the one `as=` names — then the library, rendered, as the house idiom to

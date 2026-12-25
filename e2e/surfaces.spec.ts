@@ -679,8 +679,7 @@ const DIALOGS: DialogSurface[] = [
         route.fulfill({ json: { consent: null, destination: "sync.example" } });
       await page.route("**/api/telemetry", answer);
       await page.route("**/api/telemetry?**", answer);
-      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
-      await boardReady(page);
+      await go(page, theme, "");
       const ask = page.locator("[data-dag-telemetry-ask]");
       await expect(ask).toBeVisible({ timeout: 10_000 });
       await blur(page);

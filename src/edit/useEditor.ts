@@ -15,7 +15,6 @@ import { componentFrontmatter } from "@/board/library/saved";
 import { reorderPages } from "@/board/pages";
 import { applyPatch, type MetaOp, type NewItem, type PatchOp, type SetOp } from "@/board/patch";
 import { TEMPLATES } from "@/board/templates";
-import { tidy as tidyBoxes, type TidyBox } from "@/board/tidy";
 import {
   isDiagramType,
   isLinkType,
@@ -171,8 +170,8 @@ export const typing = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName));
 
 /** The leader's commands that only go somewhere or show something — what a chord may still do while
-    the app is locked. The pen, a note, a prompt card, the library, links and tidy all make
-    or move something, and are refused. */
+    the app is locked. The pen, a note, a prompt card, the library and links all make
+    something, and are refused. */
 const READS: ReadonlySet<Command> = new Set(["select", "hand", "boards", "help"]);
 
 /**
@@ -279,7 +278,7 @@ function guided(
  *
  * An event rather than a prop, for the same reason `data-pan` is an attribute: `useEditor` does not
  * render `BoardEdges` and threading a callback down through `App` for a gesture would put a new
- * identity on every render of a memoised tree. `dag:tidy` already works this way.
+ * identity on every render of a memoised tree. `dag:zoom` already works this way.
  */
 const previewLinks = (moves: readonly (readonly [string, { x: number; y: number }])[] | null) =>
   document.dispatchEvent(new CustomEvent("dag:links-preview", { detail: { moves: moves === null ? null : new Map(moves) } }));
@@ -650,12 +649,6 @@ export interface Editor {
   /** Put the selected items in one group (ctrl+G), or take them out of theirs (ctrl+shift+G). */
   group(): void;
   ungroup(): void;
-  /**
-   * Tidy up (T): re-place the board — or, with two or more selected, the selection — so rows,
-   * columns and grids are exact and every gap is the board's. Resolves to how many items moved;
-   * a board that is already tidy is left alone, and nothing is written. `dry` only counts.
-   */
-  tidy(ids?: string[], dry?: boolean): Promise<number>;
   /**
    * Save the board — or, with `ids`, those items — as one SVG, a PNG at 2×, or the board file
    * itself. Resolves once the browser has been handed the file; rejects with a reason a person
@@ -1492,58 +1485,6 @@ export function useEditor({
     [history, writeMove],
   );
 
-  /**
-   * Tidy up.
-   *
-   * The boxes are the page's — `places` carries the measured size of every item, which is why this
-   * runs here rather than on the server: a diagram's height is known only once ELK has answered.
-   * `tidy()` reads the arrangement off them and says where each should go; what it says is
-   * written as one move, so one ctrl+Z takes the whole thing back. Items it leaves where they
-   * are cost nothing, and a board that is already tidy costs no write at all.
-   *
-   * Two or more selected means the selection, which is the draw.io and Figma convention; anything
-   * less means the page. The result is published as `data-dag-tidy` on the root, which is how
-   * `scripts/tidy.mjs` — the skill's end-of-draw check — learns that it finished and what it did.
-   * `dry` is that script's `--check`: the same answer, and no write.
-   */
-  const tidyUp = useCallback(
-    async (ids?: string[], dry = false): Promise<number> => {
-      const b = boardRef.current;
-      if (!b) return 0;
-      const sel = ids ? new Set(ids) : selectedRef.current.size > 1 ? selectedRef.current : null;
-      const boxes: TidyBox[] = [];
-      for (const it of visible().filter((v) => !lineOf(v.id))) {
-        if (sel && !sel.has(it.id)) continue;
-        const p = placesRef.current.get(it.id);
-        if (p) boxes.push({ id: it.id, x: p.x, y: p.y, w: p.w, h: p.h, group: it.group });
-      }
-      const moves = new Map<string, Point>();
-      for (const [id, at] of tidyBoxes(boxes, { gap: b.flow.gap, grid: gridRef.current })) {
-        const p = placesRef.current.get(id)!;
-        if (Math.abs(p.x - at.x) >= 0.5 || Math.abs(p.y - at.y) >= 0.5) moves.set(id, at);
-      }
-      const done = moves.size > 0 && !dry ? await move(moves, "tidy") : true;
-      const moved = done ? moves.size : 0;
-      if (!dry) track("feature.use", { what: "tidy" });
-      document.documentElement.dataset.dagTidy = JSON.stringify({ moved, of: boxes.length, ids: [...moves.keys()], dry });
-      return moved;
-    },
-    [lineOf, move, visible],
-  );
-
-  /* `dag:tidy` on the document tidies the whole page, whatever is selected and whether or not the
-     editor is on — it is how a script drives the page under `?snapshot=1`, where nothing else is.
-     `detail.dry` asks what would move without moving it. */
-  useEffect(() => {
-    const onTidy = (e: Event) =>
-      void tidyUp(
-        visible().map((it) => it.id),
-        (e as CustomEvent<{ dry?: boolean } | null>).detail?.dry === true,
-      );
-    document.addEventListener("dag:tidy", onTidy);
-    return () => document.removeEventListener("dag:tidy", onTidy);
-  }, [tidyUp, visible]);
-
   /** Insert items and select them. Positions are the caller's; ids are made unique here. */
   const insert = useCallback(
     /*
@@ -1805,8 +1746,7 @@ export function useEditor({
     if (!b) return;
     const had = b.items.find((it) => isLinkType(it.type) && it.page === pageRef.current);
     if (had) return open(had.id);
-    /* No `x`/`y`: it draws nothing, and a position on an item nobody can see is a lie the tidy
-       would then have to keep. */
+    /* No `x`/`y`: it draws nothing, and a position on an item nobody can see is a lie. */
     void insert([{ type: "edges", attrs: {}, body: TEMPLATES.edges }]).then((ids) => {
       if (ids?.[0]) open(ids[0]);
     });
@@ -3992,10 +3932,10 @@ export function useEditor({
   );
 
   /* `dag:export` on the document renders what the Export menu would save and hands it back through
-     `detail.reply` — the SVG's text, or the PNG as a data URL — rather than downloading it. It is
-     `dag:tidy`'s shape and for `dag:tidy`'s reason: a script drives the page under `?snapshot=1`,
-     where there is no menu, and `anydag board export` is that script. A callback rather than a
-     data attribute, because an SVG with its fonts embedded is megabytes. */
+     `detail.reply` — the SVG's text, or the PNG as a data URL — rather than downloading it. A
+     script drives the page under `?snapshot=1`, where there is no menu, and `anydag board export` is
+     that script. A callback rather than a data attribute, because an SVG with its fonts embedded is
+     megabytes. */
   useEffect(() => {
     const onExport = (e: Event) => {
       const d = (
@@ -4338,8 +4278,6 @@ export function useEditor({
           return onLibraryRef.current?.();
         case "links":
           return links();
-        case "tidy":
-          return void tidyUp();
         case "boards":
           return onBoardsRef.current?.();
         case "assistant":
@@ -4401,9 +4339,7 @@ export function useEditor({
          `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
       if (
         e.target instanceof Element &&
-        e.target.closest(
-          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-sidepanel-grip]",
-        )
+        e.target.closest("[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-feedback],[data-dag-sidepanel-grip]")
       )
         return;
       if (typing(e.target)) {
@@ -4756,7 +4692,6 @@ export function useEditor({
     selectAll,
     sendToBack,
     stopWriting,
-    tidyUp,
     toggleHidden,
     undo,
     ungroup,
@@ -4819,7 +4754,6 @@ export function useEditor({
     toBoard,
     group,
     ungroup,
-    tidy: tidyUp,
     exportAs,
     importFiles,
     select,

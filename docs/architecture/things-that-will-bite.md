@@ -269,9 +269,9 @@
   returned immediately and the assertion under it raced the write. What it meant was "the date
   changed". Worth grepping for whenever a check reads bytes it seeded itself.
 - **Waiting for a *file* is not waiting for the page.** The board is one round trip stale after a
-  write, and the boxes a tidy runs over are measured a render after that — so pressing `T` twice,
-  with only a poll on the file between, tidies stale boxes the second time, moves things again, and
-  `moved` is never 0. Wait for something the page renders.
+  write, and its boxes are measured a render after that — so a click on an item's box, or ctrl+Z,
+  with only a poll on the file before it, meets the old layout or an empty undo stack. Wait for
+  something the page renders.
 - **`typing()` counts a focused `BUTTON` and `SELECT`, so a dialog full of controls cannot use the
   window's Escape.** The chain in `useEditor` is skipped the moment focus lands on anything a person
   could be typing into, which is right and which means the settings card had to take focus and
@@ -651,7 +651,7 @@
   settles there is a page the copy closes under it. **Such a page never reports `data-dag-ready`**:
   the board it asked for is in another vault, the fetch answers 404, `board` stays `null` and no item
   reports a size — so a check that waits on ready times out at its own line, with no 404 in its own
-  output (which is how `tidy.spec.ts` failed once, #40). The trace is what says which vault the page
+  output (which is how a spec failed once, #40). The trace is what says which vault the page
   pinned.
 - **Parking the canvas by writing its transform is not moving the view.** `export.spec.ts` set
   `.dag-layer`'s style and `data-zoom` by hand to get the item at 1:1. That paints the glass and not

@@ -91,7 +91,6 @@ import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
 import { UnsavedNotices } from "./UnsavedNotices";
 import { carried, carriedFile } from "./carry";
 import { ToastHost } from "./Toast";
-import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
 import { SyncWorkNotice } from "@/sync/WorkNotice";
 import { SettingsUnread } from "./SettingsUnread";
@@ -247,10 +246,6 @@ const BLANK: Readonly<Record<TextKind, (title: string) => string>> = {
   note: blankNoteText,
   table: blankTableText,
 };
-
-/* The pages the logs toast waits for — a file somebody is working on. Home, the listing pages, an
-   attachment and an empty vault are not one. */
-const LOGS_PAGES = ["board", "note", "table"] as const satisfies readonly FileKind[];
 
 function readFavourites(): string[] {
   try {
@@ -552,9 +547,8 @@ export function Shell({
   const notDoneN = useRef(0);
   const dropNotUploaded = useCallback((n: number) => setNotUploaded((had) => had.filter((x) => x.n !== n)), []);
 
-  /* What the server says this build may show of itself — sync, the logs question, Send feedback.
-     One answer at boot (`src/features.ts`); a build without it draws nothing of those, and here is
-     where the question's absence is decided once, not in the prompt's own component. */
+  /* What the server says this build may show of itself — sync, Send feedback. One answer at boot
+     (`src/features.ts`); a build without it draws nothing of those. */
   const features = useFeatures();
   const cloud = features?.cloud === true;
 
@@ -609,10 +603,6 @@ export function Shell({
   /* What is open is always visible: its folders are opened whenever it changes. Opened, never shut
      — the rest of the tree stays as the person left it. */
   const current = board ?? note ?? table ?? file;
-  /* The logs question asks once a file somebody is working on has been open for a moment — never on
-     Home, a listing page, an attachment or an empty vault. `kind:name` so moving between two files
-     of one name, or between kinds, starts the wait again. */
-  const asking = LOGS_PAGES.map((kind) => (opened[kind] ? `${kind}:${opened[kind]}` : null)).find((key) => key !== null) ?? null;
   /* A task is drawn under its project, so it is the project that is opened for one (#1171). Read as
      one string: the listing changes for every write in the vault, and a project somebody folded over
      the open task stays folded until the way to it is another. */
@@ -1404,7 +1394,6 @@ export function Shell({
           {cloud ? <SyncWorkNotice /> : null}
           {/* The saved settings that could not be read before the app mounted (#851). */}
           <SettingsUnread />
-          {cloud ? <TelemetryPrompt page={asking} /> : null}
         </ToastHost>
       </SidebarContext.Provider>
     </div>
