@@ -47,7 +47,7 @@ import { aboveGrid, countByTab, problemsOf, repair, tabOfProblem, type Fix, type
  * **Every change is a writer over the text**, applied to what the page holds after `stampTable` has
  * given everything without an id one: so the grid can address a row by its place on screen and the
  * write names it by id, and the other writer's edit to any other row survives the merge. The file
- * is kept by `useDocFile` — the quiz's controller: a `put` against the sha1 last seen, a 409 merged
+ * is kept by `useDocFile`: a `put` against the sha1 last seen, a 409 merged
  * line by line, and *Keep mine* or *Use theirs* when the two touched one line. The address's page
  * (`TableApp`) holds it and keys this page by it, so a rename or move from the sidebar, which the
  * controller carries (#1065), keeps the page — its undo, its selection — and a new table remounts it.

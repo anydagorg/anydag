@@ -195,7 +195,7 @@ const TAG_NAMES = [
  * `v` (a `graphVault` or `denseVault`) written as a vault of files under `dir`, for the Graph page's
  * bench and for looking at the page: a folder per folder, a map note heading each, the links as
  * `[[wikilinks]]` in the note that makes them, tags in the frontmatter, and about a quarter of the
- * files a task, an event, a project, a board, a quiz or a table by the prototype's shares. A link
+ * files a task, an event, a project, a board or a table by the prototype's shares. A link
  * between two files that are not notes is written in neither, so a vault has a few fewer links than
  * `v`. Seeded: the same `v` writes the same bytes. Returns the files written.
  */
@@ -223,8 +223,8 @@ export function writeGraphVault(fs, path, dir, v, seed = 1) {
     /* A hub is a note, whatever the shares said: a map is what a folder hangs off. */
     if (first.get(c) === i) kind[i] = c % 3 === 1 ? 3 : 0;
   }
-  const ext = ["md", "board.md", "md", "md", "md", "quiz.md", "table.md"];
-  const isNote = (i) => kind[i] === 0 || kind[i] === 2 || kind[i] === 3 || kind[i] === 4;
+  const ext = ["md", "board.md", "md", "md", "md", "md", "table.md"];
+  const isNote = (i) => kind[i] === 0 || kind[i] === 2 || kind[i] === 3 || kind[i] === 4 || kind[i] === 5;
   const stem = (i) => {
     const f = folderName(v.folder[i]);
     return `${f ? `${f}/` : ""}f${String(i).padStart(5, "0")}`;

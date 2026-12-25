@@ -75,12 +75,12 @@ describe("the read that opens a page", () => {
   });
 
   it("is a request of its own when nothing was asked for, or what was is stale", async () => {
-    expect(await textOf(await openDoc("quiz", "pg"))).toBe("version 1");
+    expect(await textOf(await openDoc("table", "pg"))).toBe("version 1");
     prefetchDoc("table", "deals");
     vi.advanceTimersByTime(11_000);
     expect(await textOf(await openDoc("table", "deals"))).toBe("version 3");
     expect(calls).toEqual([
-      "/__board/get?name=pg&kind=quiz",
+      "/__board/get?name=pg&kind=table",
       "/__board/get?name=deals&kind=table",
       "/__board/get?name=deals&kind=table",
     ]);

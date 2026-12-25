@@ -18,7 +18,7 @@ in place.
 
 | In | From |
 |---|---|
-| a note, a quiz, a table | the text after the frontmatter (the note rule, [`note.md`](note.md), *Frontmatter*), read as CommonMark with GFM and the note's equations |
+| a note, a table | the text after the frontmatter (the note rule, [`note.md`](note.md), *Frontmatter*), read as CommonMark with GFM and the note's equations |
 | a board | the body of each `md` and `note` item, loose prose included, read the same way; and an `image` item whose `src=` is a `dag:` URL, which is an **embed** whose text is the item's trimmed body |
 
 **Nothing inside code is a reference**: not in a code block, an inline code span or an equation. A
@@ -74,8 +74,9 @@ path without its suffix, or an attachment's whole path), and an optional `title`
 is **folded**: NFC-normalised, lower-cased, `\` read as `/`, and a leading `./` or `/` dropped.
 
 The target is trimmed and folded. An empty target resolves to nothing. The reader looks for the
-folded target and for the same with a trailing `.md` removed and then a trailing `.note`, `.board`,
-`.quiz` or `.table` removed, in three tiers:
+folded target and for the same with a trailing `.md` removed and then a trailing `.note`, `.board`
+or `.table` removed, in three tiers. A note whose name ends in `.quiz` is found by the name without it
+too, the name it had as a quiz ([`vault.md`](vault.md)); a document with that name of its own wins:
 
 1. a document whose folded **name** is one of those;
 2. otherwise a document with a **tail** of its folded name, the part after any `/`, that is one of

@@ -143,10 +143,10 @@
     {
       "id": "files.list",
       "area": "Files",
-      "what": "Every board, note, quiz, table, attachment and folder, with titles, ids, tasks and projects",
+      "what": "Every board, note, table, attachment and folder, with titles, ids, tasks and projects",
       "rest": ["GET /__board/list"],
       "cli": ["ls"],
-      "mcp": ["board_list", "note_list", "quiz_list", "table_list"]
+      "mcp": ["board_list", "note_list", "table_list"]
     },
     {
       "id": "files.watch",
@@ -615,7 +615,7 @@
     {
       "id": "tag.apply",
       "area": "Tags",
-      "what": "Add or remove tags on a note, task, event, board, quiz or table",
+      "what": "Add or remove tags on a note, task, event, board or table",
       "rest": ["POST /__board/tags/apply"],
       "cli": {"admin": false},
       "mcp": ["tag_apply"]
@@ -683,118 +683,6 @@
       "rest": ["POST /__board/views/remove"],
       "cli": {"admin": false},
       "mcp": ["view_remove"]
-    },
-    {
-      "id": "quiz.list",
-      "area": "Quizzes",
-      "what": "Every quiz, with how many questions each asks",
-      "rest": ["GET /__board/list"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_list"]
-    },
-    {
-      "id": "quiz.read",
-      "area": "Quizzes",
-      "what": "A quiz's text and its base",
-      "rest": ["GET /__board/get"],
-      "cli": ["quiz cat"],
-      "mcp": ["quiz_read"]
-    },
-    {
-      "id": "quiz.create",
-      "area": "Quizzes",
-      "what": "Make a quiz",
-      "rest": ["POST /__board/create"],
-      "cli": ["quiz new"],
-      "mcp": ["quiz_create"]
-    },
-    {
-      "id": "quiz.write",
-      "area": "Quizzes",
-      "what": "Replace a quiz's whole text",
-      "rest": ["POST /__board/put"],
-      "cli": ["quiz write"],
-      "mcp": ["quiz_write"]
-    },
-    {
-      "id": "quiz.question",
-      "area": "Quizzes",
-      "what": "Write, remove or move one question by its id, and no other byte of the quiz",
-      "rest": ["POST /__board/quiz"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_question_set", "quiz_question_remove", "quiz_question_move"]
-    },
-    {
-      "id": "quiz.generate",
-      "area": "Quizzes",
-      "what": "Ask a model for flashcards from a topic or a note, and add the ones kept",
-      "rest": ["POST /__board/generate", "POST /__board/quiz"],
-      "cli": {"admin": false},
-      "mcp": {"via": ["generate", "quiz_question_set"], "why": "`generate` with `kind: \"flashcards\"` answers the cards, each read by the quiz parser, and `quiz_question_set` adds each kept one by its `markdown`."}
-    },
-    {
-      "id": "quiz.rename",
-      "area": "Quizzes",
-      "what": "Rename or move a quiz",
-      "rest": ["POST /__board/rename"],
-      "cli": ["quiz mv"],
-      "mcp": ["quiz_rename"]
-    },
-    {
-      "id": "quiz.duplicate",
-      "area": "Quizzes",
-      "what": "Copy a quiz",
-      "rest": ["POST /__board/duplicate"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_duplicate"]
-    },
-    {
-      "id": "quiz.delete",
-      "area": "Quizzes",
-      "what": "Move a quiz to the trash",
-      "rest": ["POST /__board/delete"],
-      "cli": ["quiz rm"],
-      "mcp": ["quiz_delete"]
-    },
-    {
-      "id": "quiz.title",
-      "area": "Quizzes",
-      "what": "Call a quiz something, and let its name follow",
-      "rest": ["POST /__board/retitle"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_title"]
-    },
-    {
-      "id": "quiz.check",
-      "area": "Quizzes",
-      "what": "What is wrong with a quiz — or a draft — as codes",
-      "rest": ["GET /__board/diagnostics", "POST /__board/diagnostics"],
-      "cli": ["quiz check"],
-      "mcp": ["quiz_check"]
-    },
-    {
-      "id": "quiz.run",
-      "area": "Quizzes",
-      "what": "Run a quiz a question at a time, and record the answers",
-      "rest": ["GET /__board/get", "POST /api/practice"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_questions", "quiz_answer"]
-    },
-    {
-      "id": "quiz.mistakes",
-      "area": "Quizzes",
-      "what": "Every question still in Mistakes",
-      "rest": ["GET /api/practice"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_mistakes"]
-    },
-    {
-      "id": "quiz.threshold",
-      "area": "Quizzes",
-      "what": "How many right in a row take a question out of Mistakes",
-      "rest": ["GET /api/practice", "PUT /api/practice"],
-      "cli": {"admin": false},
-      "mcp": ["quiz_threshold"]
     },
     {
       "id": "table.list",
@@ -1095,7 +983,7 @@
     {
       "id": "image.add",
       "area": "Images",
-      "what": "Keep a picture beside a board, a note or a quiz — its bytes, or over MCP an https URL the server fetches",
+      "what": "Keep a picture beside a board or a note — its bytes, or over MCP an https URL the server fetches",
       "rest": ["POST /__board/asset", "POST /__board/upload"],
       "cli": {"admin": false},
       "mcp": ["image_add"]

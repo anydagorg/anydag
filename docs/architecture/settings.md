@@ -27,10 +27,9 @@ request that names one still land.
 
 | Group | Tab | Holds |
 |---|---|---|
-| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's five places are shown (#674) |
-| | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, Generate flashcards, and what a new Assistant chat starts on — the person's, in every vault (#191) |
+| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
+| | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
-| | Quizzes | the quiz practice threshold, kept with the practice records in the app's home and written through `/api/practice` |
 | | Keyboard shortcuts | every shortcut (`ShortcutList` in `src/edit/Shortcuts.tsx`), whose one home this is: there is no sheet of them over a board |
 | This computer | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | | Other calendars | the person's other calendars (#738): each by its name and how its last read went, with *Read again* and *Remove…*; under them a name and an address to add one, or *Choose a file…* to read a calendar file once. The address is a password field, sent once and never shown again: it is kept in the app's home on this machine (`<home>/calendars.json`), never in a vault, never synced, never in the settings bundle. See *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
@@ -98,7 +97,7 @@ snapshot, the two fixed-width surfaces above, and that the sidebar, a menu and e
 opens hold at *Large*.
 
 **Which places the sidebar shows is the person's, in every vault (#674).** `dag:sidebar-places` is a
-comma list of the five places that are away — Home, Tasks, Calendar, Quizzes, Graph — stored as what
+comma list of the four places that are away — Home, Tasks, Calendar, Graph — stored as what
 is away so a place added later is drawn by default. The column's own `⋯` writes it, and Appearance's
 *Places in the sidebar* draws one switch per place (`data-dag-setting-place`) to bring one back; both
 read it through `usePref`, so the two cannot disagree. A place put away still opens from find and
@@ -131,7 +130,7 @@ the trash's "30 days", a path, a server's upload limit — is a quiet label and 
 control and no card around it (`Facts`/`Fact` in `panes/common.tsx`). An action about a fact, such as
 *Show in folder*, stays a button.
 
-**A model is chosen with one picker, and effort with one scale.** The *Diagrams and flashcards* row
+**A model is chosen with one picker, and effort with one scale.** The *Diagrams* row
 and the Assistant's *Model* row both use `src/ui/ModelPicker.tsx`: a button opening a listbox with a
 search field, models grouped under the provider's own name (`src/settings/providerNames.ts`) and
 each group's readiness from the route its provider list already reads, the readable name over the
@@ -163,9 +162,8 @@ Four things about the modal are load-bearing:
   tab's Reset names its scope in its own text ("Reset Export to defaults") and resets what that tab
   shows and nothing else. A tab that now holds part of an old section splits the reset with it:
   General's covers the settings object's `problems`, Appearance's the person's `THEME` and
-  `TEXT_SIZE`, Files and
-  images' covers `paste`, `ATTACHMENTS`, `TEMPLATES` and `UPDATE_LINKS`, and Quizzes' writes the practice
-  threshold back to its default through `setGraduate`. Before it resets it snapshots the values it
+  `TEXT_SIZE`, and Files and
+  images' covers `paste`, `ATTACHMENTS`, `TEMPLATES` and `UPDATE_LINKS`. Before it resets it snapshots the values it
   will change, then raises the modal's toast, `✓ <scope> reset · Undo`, for six seconds; Undo writes
   the snapshot back through the same setters. The attachments folder, the one text field that saves
   on Enter rather than as it is typed, keeps doing that; Escape with a change in it takes the change
@@ -187,7 +185,7 @@ area borrowed from a pseudo-element. `e2e/settings-phone.spec.ts` measures every
 the AI tab's feature pages included — and holds every tab to no horizontal scroll, the providers'
 key rows and Agent access's command among them.
 
-**The AI tab is two rows on a phone.** *Diagrams and flashcards* and *Assistant* each read as one
+**The AI tab is two rows on a phone.** *Diagrams* and *Assistant* each read as one
 summary row — the provider's mark, the feature's name, and `Claude Code · sonnet · Low` from
 `modelChoiceText` plus the chosen effort — and a tap opens that feature's controls in the same pane,
 with *All AI settings* as the way back. The modal's own back still leaves the tab for the list. Above
@@ -362,11 +360,11 @@ diagram — the canvas has its own zoom, and a diagram's type is the theme's.
 ### *Turning AI off*
 
 The AI tab opens with **AI features**: a master switch, *Use AI features*, and one switch per
-feature under it — *Prompt cards*, *Change with AI*, *Generate flashcards* and *Assistant* (#296).
-They are the settings object's `features` section, `{ai, prompts, rewrite, flashcards, assistant}`,
+feature under it — *Prompt cards*, *Change with AI* and *Assistant* (#296).
+They are the settings object's `features` section, `{ai, prompts, rewrite, assistant}`,
 kept in `dag:ai` beside `llm` and `assistant`: the person's, the same in every vault, synced with
 them. **The master is off by default** (#1066) and each feature's own switch is on: a fresh install
-draws no AI entry point, and turning the master on brings all four. A missing or junk value reads as
+draws no AI entry point, and turning the master on brings all three. A missing or junk value reads as
 that default, and a stored boolean wins over it.
 
 **What an install updated from an earlier version sees** depends on what it had stored. Every write of
@@ -381,8 +379,7 @@ stored, and finds the AI features gone until they turn the master on.
 - **Off is gone, not greyed.** A feature that is off draws no button, no shortcut, no model chip and
   no page, and the layout closes up: the dock's prompt card button and *Describe a diagram* on an
   empty board; the library's *Generate* entry; the selection bar's sparkle and its model chip, and a
-  rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
-  panel; the window row's *Assistant* and the Assistant's tenancy of the side panel, which is shut, not
+  rewrite in flight is cancelled and its dialog shut; the window row's *Assistant* and the Assistant's tenancy of the side panel, which is shut, not
   only hidden (it has had no sidebar row since #669). `?chat=` with the Assistant off names no page, and home is drawn.
   Handing a task to the Assistant goes with it (#1075, *A task handed to an agent* in
   `tasks-projects-calendar.md`).
@@ -392,10 +389,10 @@ stored, and finds the AI features gone until they turn the master on.
 - **Nothing in a vault is written.** A prompt card already in a board is drawn read-only, as a
   snapshot draws it — what was asked, with no model chip and no Generate — and asks the server for
   nothing. Turning a feature off or on changes the person's preference and no file.
-- **A fresh start is this state** (#1066): the master drawn off, the four switches on and disabled
+- **A fresh start is this state** (#1066): the master drawn off, the three switches on and disabled
   under it, no model group, and no Providers tab.
-- **The model groups follow the features that use them.** *Diagrams and flashcards* is drawn while
-  prompt cards, Change with AI or Generate flashcards is on; *Assistant* while the Assistant is. With
+- **The model groups follow the features that use them.** *Diagrams* is drawn while
+  prompt cards or Change with AI is on; *Assistant* while the Assistant is. With
   every feature off the tab is the switches alone, and **Providers** is not drawn
   (`drawnGroups`' `ai`), the way the cloud switch hides Sync. The AI tab itself always stays, since
   it is where the switches are. Reset AI puts the switches back to their defaults, the master off,

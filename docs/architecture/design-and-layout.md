@@ -127,7 +127,7 @@ number (#682), `LOADING_BEAT_MS`, read by every page's loading line.
 theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
 two began as one value, so the split changed nothing on screen. The mixes of `ink` the frame
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,
-whose ink is near white. The frame (`.dag-dialog`) and the flashcards dialog paint it;
+whose ink is near white. The frame (`.dag-dialog`) paints it;
 `check-theme.mjs` refuses an opaque one, and `e2e/layers.spec.ts` holds that both read the role and
 not the shadow. **Paper's accent is #235EDF** for the same issue: `accent` is text, and it reads at
 4.5:1 on every ground in every theme (`test/accent-contrast.test.ts`; the ratios are in

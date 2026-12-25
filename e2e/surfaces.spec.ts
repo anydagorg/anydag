@@ -94,33 +94,11 @@ Deals this quarter.
 | Umbrella {#rumbr} | 2400 | Lead | [ ] |
 `;
 
-const QUIZ = `---
-title: Postgres basics
----
-
-A short drill.
-
-## What does VACUUM reclaim? {#qvac}
-
-* [ ] Index bloat only
-* [x] The space of dead tuples
-* [ ] Old WAL segments
-
-> Dead tuples stay until VACUUM marks their space reusable.
-
-## Which fields decide visibility? {#qvis}
-
-- [x] \`xmin\`
-- [x] \`xmax\`
-- [ ] \`ctid\`
-`;
-
 /** The vault's files, by path inside it. A project is a note that says so, and its tasks name it (#719). */
 const FILES: Record<string, string> = {
   "Launch plan.board.md": BOARD,
   "Field notes.md": NOTE,
   "Pipeline.table.md": TABLE,
-  "Postgres basics.quiz.md": QUIZ,
   "launch/Launch.md": "---\nkind: project\nstate: active\n---\n# Launch\n\nThe spring release.\n",
   "launch/Write the copy.md":
     "---\nkind: task\nstate: todo\ndue: 2031-03-12\npriority: high\nproject: Launch\n---\n# Write the copy\n",
@@ -369,24 +347,6 @@ const PAGES: PageSurface[] = [
     },
   },
   {
-    name: "quiz",
-    open: async (page, theme) => {
-      await go(page, theme, `quiz=${encodeURIComponent("Postgres basics")}`);
-      await expect(page.locator('[data-dag-quiz-question="qvac"]')).toBeVisible();
-      await withSidebar(page);
-      await blur(page);
-    },
-  },
-  {
-    name: "quizzes",
-    open: async (page, theme) => {
-      await go(page, theme, "quizzes=1");
-      await expect(page.locator('[data-dag-quizzes-card="Postgres basics"]')).toBeVisible({ timeout: 15_000 });
-      await withSidebar(page);
-      await blur(page);
-    },
-  },
-  {
     name: "tasks",
     open: async (page, theme) => {
       await go(page, theme, "tasks=1");
@@ -590,7 +550,6 @@ for (const theme of THEMES) {
 const PANES: SettingsTab[] = [
   "appearance",
   "calendar",
-  "quizzes",
   "vault-general",
   "vault-files",
   "tags",

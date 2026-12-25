@@ -142,16 +142,6 @@ const PICTURES = [
     ready: board,
   },
   {
-    name: "quiz",
-    vault: "study",
-    window: true,
-    url: () => q({ quiz: "Learning/Memory basics", run: "1" }),
-    size: { desktop: [720, 520], phone: [358, 640] },
-    region: ".dag-run",
-    ready: (page) => page.getByText("Question 1 of 8").waitFor(),
-    prepare: answerQuestionTwo,
-  },
-  {
     name: "tasks",
     vault: "engineering",
     window: true,
@@ -227,17 +217,6 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
 async function alone(page) {
   const hide = page.getByRole("button", { name: "Hide the sidebar" });
   if (await hide.isVisible().catch(() => false)) await hide.click();
-  await blur(page);
-}
-
-/** Question 2 of *Memory basics*, answered right, with its explanation (`SECTIONS.md`, Remember). */
-async function answerQuestionTwo(page) {
-  await alone(page);
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByText("Question 2 of 8").waitFor();
-  await page.getByText("Spaced repetition", { exact: true }).click();
-  await page.getByRole("button", { name: "Check" }).click();
-  await page.getByText("Each review flattens the forgetting curve").waitFor();
   await blur(page);
 }
 

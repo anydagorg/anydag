@@ -7,7 +7,7 @@ be enough to start from, and each links to the other. **Read both before your fi
 the architecture file for the area you touch.
 
 AnyDag is a local-first desktop app: an infinite canvas that draws technical diagrams from a DSL,
-plus notes, tables, quizzes, tasks and attachments, all plain files in a folder (a *vault*). It is
+plus notes, tables, tasks and attachments, all plain files in a folder (a *vault*). It is
 TypeScript, React, Hono and Electron, in one repository.
 
 ## Before you write any code
@@ -49,7 +49,7 @@ the maintainer sets the label. An issue with no `agent:` label is not ready.
   `refactor/<slug>`, `test/<slug>`, `ci/<slug>` — for example `fix/142-note-title-focus`.
 - Commits and the **PR title** are [Conventional Commits](https://www.conventionalcommits.org/):
   `feat(notes): …`, `fix(canvas): …`, `docs: …`. CI checks the title. Scopes follow the `area:` labels
-  (`canvas`, `dsl`, `notes`, `tables`, `quizzes`, `tasks-calendar`, `sync`, `api`, `desktop`, `cli-mcp`,
+  (`canvas`, `dsl`, `notes`, `tables`, `tasks-calendar`, `sync`, `api`, `desktop`, `cli-mcp`,
   `assistant`, `ci`, `core`).
 - The PR description says `Closes #<issue>` for the `status: ready` issue it implements. CI fails a PR
   into `develop` that does not close one.
@@ -107,7 +107,7 @@ It is also the pre-commit hook; do not skip it with `--no-verify`, and do not pu
 - Never add a colour literal, or a length or SVG style value on the diagram surface, in `src/`. A colour
   is `var(--dag-color-…)` or `theme.color.…`; a size is `theme.metric.…`. `check:literals` and
   `check:theme` enforce it; the app chrome in `src/styles/chrome.css` (one file per area under `src/styles/chrome/`) is the one exemption.
-- Never import browser APIs or `@/` aliases into `src/board/`, `src/dsl/`, `src/note/`, `src/quiz/` or
+- Never import browser APIs or `@/` aliases into `src/board/`, `src/dsl/`, `src/note/` or
   `src/table/`; the server and the CLI bundle them as plain Node.
 - Never write a vault's files with `fs` from the CLI or the MCP server; every read and write goes
   through a route, so the sha1 base, the 409 and the watcher apply.

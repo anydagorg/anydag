@@ -1,6 +1,6 @@
 /**
  * PR16, SM-SAVE (#834): one model test for the load, edit, write, retry and conflict loop of the
- * note, the quiz and the table, in Node, with no browser.
+ * note and of the table, in Node, with no browser.
  *
  * The model is three things: **what the file on the server holds** (`FakeServer`), **what the editor
  * shows** (`Store.shown()`, and the conflict view — or, once the page was left, what it left in the
@@ -42,7 +42,7 @@ import type { Made } from "../../src/board/useBoard";
 import { makeEvent } from "../../src/ui/eventMake";
 import { EventRowLoop, FORMS, type Store, storeOf } from "./save/stores";
 
-const KINDS = ["quiz", "table", "note"] as const;
+const KINDS = ["table", "note"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** Three lines a writer can change, a blank line apart, so two changes to different lines merge. */
@@ -330,7 +330,7 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
   },
   {
     /* F-16 (#888): *Use theirs* takes the other writer's text as it was when the conflict was raised, not as the
-       file holds it now, and the page then says nothing (the quiz and the table; the note's is fixed by #588). */
+       file holds it now, and the page then says nothing (the table; the note's is fixed by #588). */
     finding: "F-16",
     holds: (e) => e.kind !== "note" && e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
   },
@@ -495,7 +495,7 @@ describe("SM-SAVE, the event row, the range changed while its create was out", (
 
 /**
  * The lines `NoteLoop` and `EventRowLoop` copy (`qa/props/save/stores.ts`), and the lines of each
- * form the quiz and table adapters model. The note's loop and the event row live in components with
+ * form the table adapter models. The note's loop and the event row live in components with
  * no seam that runs without a DOM (F-17, #889), so the model runs copies of them; a copy is only worth what
  * it still copies. A change to one of these lines fails here: bring the copy into step, and then see
  * which finding the change fixed.
@@ -608,9 +608,6 @@ const PINS: Record<string, string[]> = {
     'const n = say({ kind: "event", title: event.title, error: why, retry: remake });',
     "return () => drop(n);",
   ],
-  /* The quiz editor is drawn while the conflict bar is up, and builds each edit from the hook's \`text\`. */
-  "src/App.tsx": ["<QuizEditor name={name} scheme={scheme} text={file.text} onChange={file.change}"],
-  "src/ui/quiz/Editor.tsx": ["onCommit={(md) => onChange(setDescription(text, md))}"],
   "src/ui/table/TablePage.tsx": [
     "latest.current = file.text;",
     "const before = latest.current;",
@@ -657,7 +654,7 @@ async function replay(property: string, kind: Kind, s: fc.Scheduler, list: Step[
 }
 
 describe("findings", () => {
-  for (const kind of ["quiz", "table"] as const) {
+  for (const kind of ["table"] as const) {
     it(`#583 a ${kind} whose file is deleted while its save is out stops saying it is saving`, () =>
       /* The put used to be answered 404 and the page stayed "ready, saving" for good. Now the page says the
          file was deleted, what was typed on screen with *Restore* (fixed by #583). */

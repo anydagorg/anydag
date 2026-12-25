@@ -42,7 +42,7 @@ export type MarkdownImg = ComponentType<ComponentProps<"img"> & ExtraProps>;
  * expression was over a third of the time `tsc` spent checking the whole project. The object is the
  * same at runtime — every key of `base`, then every key of `over` on top.
  */
-export function withComponents(base: Components | undefined, over: Components): Components {
+function withComponents(base: Components | undefined, over: Components): Components {
   return Object.assign({}, base, over);
 }
 

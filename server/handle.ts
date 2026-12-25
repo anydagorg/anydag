@@ -14,9 +14,6 @@ import { snippet, type SearchDoc } from "../src/search/engine";
 import type { Found } from "../src/search/wire";
 import { candidatesOf, notesOf } from "./markdown";
 import { searchDocs } from "./words";
-import { parseQuiz, pinned } from "../src/quiz/parse";
-import { applyQuizOps } from "../src/quiz/ops";
-import { stampIds } from "../src/quiz/write";
 import { tableData } from "../src/table/data";
 import { applyTableOps, type Minted } from "../src/table/ops";
 import { parseTable } from "../src/table/parse";
@@ -27,7 +24,7 @@ import { CODES, type Code } from "../src/dsl/codes";
 import { diagnoseBoard } from "../src/dsl/diagnose";
 import type { Diagnostic } from "../src/dsl/ir";
 import { check, extract, feedback, type Draft } from "../plugins/generate/generate";
-import { cardsSystemPrompt, systemPrompt } from "../plugins/generate/system";
+import { systemPrompt } from "../plugins/generate/system";
 
 /**
  * The grammar layer: every route under `/__dsl`, implemented as function calls.
@@ -265,14 +262,7 @@ export async function handle(req: DslRequest): Promise<DslResponse> {
   if (method === "POST" && route === "/diagnose") {
     const text = asString(body.text);
     if (text === undefined) return bad(400, "expected `text: string`");
-    /* A quiz is Markdown with a grammar of its own, and its answer has its own shape: how
-       many questions a run could ask, and the `EQ_`/`WQ_` codes — the same answer
-       `anydag quiz check` prints. */
-    if (body.kind === "quiz") {
-      const quiz = parseQuiz(text);
-      return ok({ questions: quiz.questions.length, diagnostics: quiz.diagnostics });
-    }
-    /* And a table: how many tabs and rows it holds, and the `ET_`/`WT_` codes — the cells'
+    /* A table: how many tabs and rows it holds, and the `ET_`/`WT_` codes — the cells'
        too, which only a checker asks for. */
     if (body.kind === "table") {
       const table = parseTable(text);
@@ -284,53 +274,6 @@ export async function handle(req: DslRequest): Promise<DslResponse> {
     }
     const name = asString(body.name) ?? "board";
     return ok(diagnoseBoard(parseBoard(name, text)));
-  }
-
-  /*
-   * A quiz's questions as data, for somebody running it without the page.
-   *
-   * The page parses a quiz itself and, before a run starts, gives every question the id its answers
-   * are recorded under (`stampIds`). An agent over MCP has neither parser nor writer, so this does
-   * both: with `stamp`, the text comes back with every id written in, and `api` writes it under the
-   * base it read — exactly the write the page makes on Practice.
-   */
-  if (method === "POST" && route === "/quiz") {
-    let text = asString(body.text);
-    if (text === undefined) return bad(400, "expected `text: string`");
-    const before = text;
-    /* With `ops`, one question at a time by id (`src/quiz/ops.ts`): what the route writes
-       under the version it read, every other byte of the quiz kept. */
-    let ids: string[] | undefined;
-    if (body.ops !== undefined) {
-      if (!Array.isArray(body.ops)) return bad(400, "expected `ops: [{op, …}]`");
-      const applied = applyQuizOps(text, body.ops);
-      if (!applied.ok) return bad(applied.status, applied.error);
-      text = applied.text;
-      ids = applied.ids;
-    } else if (body.stamp === true) text = stampIds(text).text;
-    const quiz = parseQuiz(text);
-    return ok({
-      text,
-      changed: text !== before,
-      ...(ids ? { ids } : {}),
-      description: quiz.description,
-      /* Shown in an order of the asker's own each run, `pinned` options where they are. */
-      shuffle: quiz.shuffle,
-      questions: quiz.questions.map((q) => ({
-        id: q.id ?? null,
-        prompt: q.prompt,
-        body: q.body,
-        options: q.options.map((o) => ({ text: o.text, correct: o.correct, pinned: pinned(o) })),
-        why: q.why,
-        /* No options: answered in words, `why` its model answer. */
-        open: q.open,
-        /* `card` on its heading: a flashcard — show the prompt, then `why` as the back, with nothing typed. */
-        card: q.card,
-        multi: q.multi,
-        line: q.line,
-      })),
-      diagnostics: quiz.diagnostics,
-    });
   }
 
   /*
@@ -461,8 +404,6 @@ export async function handle(req: DslRequest): Promise<DslResponse> {
     const wanted = query.get("as") ?? undefined;
     if (wanted !== undefined && !isDiagramType(wanted)) return bad(400, `not a diagram type \`${wanted}\``);
     const mode = query.get("mode") === "rewrite" ? "rewrite" : "draw";
-    /* Flashcards (#140) are told how to write a card, and nothing about any diagram. */
-    if (query.get("mode") === "flashcards") return ok({ system: cardsSystemPrompt({ docsRoot: DOCS_ROOT }) });
     return ok({
       system: systemPrompt({ docsRoot: DOCS_ROOT, as: wanted as DiagramType | undefined, mode }),
     });

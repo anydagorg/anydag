@@ -111,7 +111,6 @@ describe("the page's words", () => {
       "Write",
       "Connect",
       "Map",
-      "Remember",
       "Plan",
       "Yours",
       "Your agent",
@@ -131,8 +130,8 @@ describe("the page's words", () => {
     for (const aside of prose.querySelectorAll("pre, dl, .downloads, .links")) aside.remove();
     /* `textContent` leaves out comments, and nothing else on the page is hidden text. */
     const words = text(prose).split(" ").filter(Boolean);
-    /* The 281 of SECTIONS.md, the line under Yours, and that Windows and macOS are coming (#1021). */
-    expect(words.length).toBe(297);
+    /* The 281 of SECTIONS.md less the 29 of *Remember* (#1211), the line under Yours, and that Windows and macOS are coming (#1021). */
+    expect(words.length).toBe(268);
     expect(words.length).toBeLessThanOrEqual(300);
   });
 

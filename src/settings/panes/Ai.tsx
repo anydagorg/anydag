@@ -28,11 +28,11 @@ import { useSettings } from "../useSettings";
 import { Field, Group, Hint, ICON, Reset } from "./common";
 
 /**
- * Which AI features are drawn at all (#296), which model draws diagrams and flashcards, and what a
+ * Which AI features are drawn at all (#296), which model draws diagrams, and what a
  * new Assistant chat starts on.
  *
  * The model half is the old card's *Prompt cards* section, now named after everything it drives —
- * prompt cards, Rewrite and Generate flashcards share it. The Assistant half is the chat's own
+ * prompt cards and Rewrite share it. The Assistant half is the chat's own
  * default, and each message can pick another. Both are **the person's, the same in every vault**
  * (#191): `store.ts` keeps them under `dag:ai`, beside the keys and sign-ins that were always this
  * computer's, which is why the tab is under *You*.
@@ -50,10 +50,10 @@ export function AiPane() {
   const diagrams = modelChoice(s.llm, llm);
   const assistant = assistantChoice(models, s.assistant);
   /* The model groups are drawn for the features that use them (#296): the diagrams' model for
-     prompt cards, Change with AI and Generate flashcards, the Assistant's for the Assistant. With
+     prompt cards and Change with AI, the Assistant's for the Assistant. With
      every feature off the tab is the switches alone. */
   const drawn: Readonly<Record<AiFeature, boolean>> = {
-    diagrams: aiOn(s, "prompts") || aiOn(s, "rewrite") || aiOn(s, "flashcards"),
+    diagrams: aiOn(s, "prompts") || aiOn(s, "rewrite"),
     assistant: aiOn(s, "assistant"),
   };
   const reset = () => resetSettingsWithUndo(["features", "llm", "assistant"]);
@@ -220,7 +220,7 @@ function FeatureRow({
   );
 }
 
-/** The diagrams' and flashcards' half: the provider, the model and how hard to think. */
+/** The diagrams' half: the provider, the model and how hard to think. */
 function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): void }) {
   const s = useSettings();
   const chosen = llm?.providers.find((p) => p.id === (s.llm.provider ?? llm.default));
@@ -266,10 +266,10 @@ function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): voi
   return (
     <Group
       prompt
-      title="Diagrams and flashcards"
+      title="Diagrams"
       footer={
         <>
-          <Hint data-dag-setting-llm-scope="">Prompt cards, Rewrite in the panel, and Generate flashcards use this model.</Hint>
+          <Hint data-dag-setting-llm-scope="">Prompt cards and Rewrite in the panel use this model.</Hint>
           {note ? (
             <>
               <Hint data-dag-setting-llm-hint="">

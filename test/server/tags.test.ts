@@ -74,7 +74,7 @@ describe("the listing", () => {
       plan: ["Meeting", "pricing"],
       chore: ["meeting"],
       arch: ["design"],
-      drill: ["meeting"],
+      "drill.quiz": ["meeting"],
       deals: ["pricing"],
     });
     expect(list.tags["Templates/Weekly"]).toBeUndefined();
@@ -95,7 +95,7 @@ describe("GET /__board/tags", () => {
     const { tags } = await get("/__board/tags");
     expect(tags).toEqual([
       { name: "design", hue: defaultHue("design"), registered: false, count: 1, kinds: ["board"] },
-      { name: "meeting", hue: "coral", registered: true, count: 3, kinds: ["note", "quiz"] },
+      { name: "meeting", hue: "coral", registered: true, count: 3, kinds: ["note"] },
       { name: "pricing", hue: defaultHue("pricing"), registered: false, count: 2, kinds: ["note", "table"] },
       { name: "Roadmap", hue: "spruce", registered: true, count: 0, kinds: [] },
     ]);
@@ -115,7 +115,7 @@ describe("GET /__board/tags", () => {
     expect(got.tag).toBe("MEETING");
     expect(got.docs).toEqual([
       { name: "chore", kind: "note", title: "chore" },
-      { name: "drill", kind: "quiz", title: "Drill" },
+      { name: "drill.quiz", kind: "note", title: "Drill" },
       { name: "plan", kind: "note", title: "Plan" },
     ]);
   });

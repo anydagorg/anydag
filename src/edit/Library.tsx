@@ -433,11 +433,9 @@ export function Library({
   const prompts = useAi().prompts;
   const all = useMemo(
     () =>
-      [
-        ...saved,
-        ...docs.filter((d) => d.kind === "note" || d.kind === "quiz" || d.kind === "table").map(noteCard),
-        ...BROWSABLE,
-      ].filter((c) => prompts || c.type !== "prompt"),
+      [...saved, ...docs.filter((d) => d.kind === "note" || d.kind === "table").map(noteCard), ...BROWSABLE].filter(
+        (c) => prompts || c.type !== "prompt",
+      ),
     [saved, docs, prompts],
   );
 

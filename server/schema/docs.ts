@@ -1,7 +1,7 @@
 /**
  * The document routes' schemas and rows (`server/routes/docs.ts`): listing, reading and writing a
  * text, making, renaming, copying and deleting any kind, a title, a task, a project, an event, a
- * table's cells, a quiz's questions, and what reads the whole vault — the index, the graph, the
+ * table's cells, and what reads the whole vault — the index, the graph, the
  * corpus, the search.
  *
  * **The sha1 `base` and the 409 are the whole of a write's safety, and nothing here moves them.**
@@ -289,25 +289,6 @@ export const TableBody = body(
   ["name", "ops"],
 );
 
-export const QuizBody = body(
-  "QuizBody",
-  "Edits to a quiz, one question at a time by its `{#id}` (`src/quiz/ops.ts`); every other byte is left alone. With no `base`, a write that meets a moved text is made again on the text that beat it.",
-  {
-    name: name("The quiz's name."),
-    ops: field(
-      z.array(z.looseObject({ op: z.string() })).min(1),
-      "The edits, each `{op, …}`: at least one.",
-      (raw) => {
-        if (!Array.isArray(raw) || raw.length === 0) throw err(400, "expected `ops: [{op, …}]`");
-        return raw as unknown[];
-      },
-      "read",
-    ),
-    base: Base(),
-  },
-  ["name", "ops"],
-);
-
 export const DraftBody = body(
   "DraftBody",
   "A text that is not a file yet, checked as a file of its kind would be; nothing is read or written.",
@@ -323,7 +304,7 @@ export const DraftBody = body(
       "read",
     ),
     kind: field(
-      z.enum(["board", "quiz", "table"]),
+      z.enum(["board", "table"]),
       "Which kind; left out, a board. A note has no diagnostics.",
       (raw) => {
         const kind = textKind(typeof raw === "string" ? raw : undefined);
@@ -357,8 +338,6 @@ const Listing = named(
     templates: about("The templates folder, `null` when there is none.", z.string().nullable()),
     taskFolder: about("The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`.", z.string()),
     created: z.record(z.string(), z.string()),
-    quizzes: z.array(z.string()),
-    questions: about("Each quiz's number of questions.", z.record(z.string(), z.int())),
     tables: z.array(z.string()),
     files: z.array(z.string()),
     sizes: about("Each attachment's size in bytes.", z.record(z.string(), z.int())),
@@ -394,7 +373,6 @@ const IndexText = z.object({
   joins: Joined.nullable(),
   event: NoteEvent.nullable(),
   tags: z.array(z.string()).nullable(),
-  questions: about("How many questions a quiz asks; `null` for any other kind.", z.int().nullable()),
   refs: z.array(Ref),
 });
 
@@ -544,12 +522,6 @@ const TableEdited = named(
   }),
 );
 
-const QuizEdited = named(
-  "QuizEdited",
-  "The quiz after the edits: whether it moved, the ids of the questions each op made or touched, its diagnostics, and its text.",
-  Edited("quiz", { ids: z.array(z.string()) }),
-);
-
 const Table = named(
   "Table",
   "A table as the grammar reads it (`src/table/data.ts`): its tabs with their columns and rows, and its diagnostics.",
@@ -566,7 +538,7 @@ const Table = named(
 
 const Diagnosis = named(
   "Diagnosis",
-  "What the grammar says about one text, by kind: a board's per item, a table's and a quiz's with their counts.",
+  "What the grammar says about one text, by kind: a board's per item, a table's with its counts.",
   z.union([
     z.object({
       board: z.array(Diagnostic),
@@ -575,7 +547,6 @@ const Diagnosis = named(
       warnings: z.int(),
     }),
     z.object({ tabs: z.int(), rows: z.int(), diagnostics: z.array(Diagnostic) }),
-    z.object({ questions: z.int(), diagnostics: z.array(Diagnostic) }),
   ]),
 );
 
@@ -922,17 +893,6 @@ export const DOC_ROUTES = [
     conflict: true,
   }),
   route({
-    method: "post",
-    path: "/__board/quiz",
-    operationId: "editQuiz",
-    summary: "Edit a quiz's questions",
-    tag: TAG,
-    body: { schema: QuizBody },
-    answers: { 200: json("The quiz after the edits.", QuizEdited) },
-    refuses: { 400: "No ops, an op the quiz refuses, or a `base` that is not a string.", 404: "No such quiz." },
-    conflict: true,
-  }),
-  route({
     method: "get",
     path: "/__board/diagnostics",
     operationId: "diagnostics",
@@ -940,7 +900,7 @@ export const DOC_ROUTES = [
     tag: TAG,
     query: z.object({
       name: Name,
-      kind: param("Which kind; left out, a board. A note has none.", z.enum(["board", "quiz", "table"]).optional()),
+      kind: param("Which kind; left out, a board. A note has none.", z.enum(["board", "table"]).optional()),
     }),
     answers: { 200: json("Its diagnostics.", Diagnosis) },
     refuses: { 400: `${NOT_A_KIND} A note, which has none.`, 404: "No such document." },

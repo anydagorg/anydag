@@ -61,7 +61,7 @@ describe("the tab list", () => {
 
   it("is three groups, by where a setting is kept (#678)", () => {
     expect(GROUPS.map((g) => [SCOPE_LABEL[g.group], g.tabs.map((t) => TAB_LABEL[t])])).toEqual([
-      ["You", ["Appearance", "AI", "Calendar", "Quizzes", "Keyboard shortcuts"]],
+      ["You", ["Appearance", "AI", "Calendar", "Keyboard shortcuts"]],
       ["This computer", ["Providers", "Other calendars", "Privacy", "About"]],
       ["This vault", ["General", "Files", "Tags", "Export", "Sync", "Agent access"]],
     ]);

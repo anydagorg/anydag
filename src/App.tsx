@@ -1,4 +1,4 @@
-import { FilePlus2, SlidersHorizontal, Play, ChevronUp, ChevronDown, Trash2, X } from "lucide-react";
+import { FilePlus2, SlidersHorizontal, ChevronUp, ChevronDown, Trash2, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -21,7 +21,6 @@ import {
   blankNoteText,
   createBoard,
   createNote,
-  createQuiz,
   retitleFile,
   useBoard,
   everyFile,
@@ -83,7 +82,6 @@ import {
 import { useTabKeys } from "@/ui/tabs/keys";
 import { flushTabs, noteFiles, reconcile, restoredTabs, saveTabs, tabFiles } from "@/ui/tabs/saved";
 import { TaskFileDrop } from "@/ui/TaskFileDrop";
-import { DocSaveToasts } from "@/ui/DocSaveToasts";
 import { Toast, ToastWords } from "@/ui/Toast";
 import { focusEvent, useReminderFocus, useReminders } from "@/ui/useReminders";
 import { readTrash } from "@/ui/trashApi";
@@ -126,7 +124,7 @@ import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEdito
 import { Item } from "@/render/Item";
 import type { Theme } from "@/theme/contract";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
-import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
+import { ExportButton, NOTE_EXPORTS, boardExports, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
 import { ServerLostPage, useServerLost } from "@/ui/ServerLost";
 import { ListProblemProvider } from "@/ui/ListProblem";
@@ -141,8 +139,6 @@ import {
   CalendarView,
   FeedbackCard,
   GraphPage,
-  QuizEditor,
-  QuizzesView,
   SearchPage,
   Settings,
   TablePage,
@@ -185,9 +181,8 @@ import { Problems } from "@/ui/Problems";
 import { Toolbar, type PageHeader, type PageHeaderParts, type PagePlace } from "@/ui/Toolbar";
 import type { MoreItem } from "@/ui/PageMore";
 import { allMeasured, useGroups, useLinkTexts, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
-import { usePublishDrawn } from "@/view/drawn";
 import { Backlinks } from "@/refs/Backlinks";
-import { fileStem, saveFile } from "@/export/save";
+import { fileStem } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
 import {
@@ -200,17 +195,9 @@ import {
   type Project,
   type ProjectChange,
 } from "@/note/project";
-import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { compareTasks, finished, taskOf, type Task, type TaskState } from "@/note/task";
 import { tagsOf } from "@/note/tags";
-import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
-import { askable, parseQuiz, type Question } from "@/quiz/parse";
-import { stampIds } from "@/quiz/write";
-import { sealId } from "@/board/envelope";
-import type { QuizzesRun } from "@/ui/quiz/Gallery";
 import { closeAssistant, toggleAssistant, usePanel } from "@/assistant/panelState";
-import { answer, flush as flushAnswers, readPractice, usePractice } from "@/ui/quiz/practice";
-import { Runner, Sheet, type RunQuestion } from "@/ui/quiz/Runner";
-import { useQuizFile } from "@/ui/quiz/useQuizFile";
 import { useDocFile } from "@/ui/docFile";
 import { carrying, holdFile } from "@/ui/carry";
 import { NotePrint } from "@/view/NotePrint";
@@ -521,8 +508,8 @@ type OpenFile = (kind: FileKind, name: string | null, options?: { replace?: bool
  * The query that opens one file of any kind: its own key set, and every other page's cleared.
  *
  * One function where there were five copies of `kind === "note" ? {note} : {board}` — and a third
- * kind sent through any of them would have opened a quiz as a board. The keys it clears
- * are every page this app has: a board, a note, a quiz, and the two pages that list them.
+ * kind sent through any of them would have opened as a board. The keys it clears are every page
+ * this app has: the files' and the listing pages'.
  */
 function pageQuery(kind: FileKind, target: string | null): Record<string, string | null> {
   return { ...Object.fromEntries(PAGE_KEYS.map((k) => [k, null])), [kind]: target };
@@ -530,34 +517,31 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=` is the Tasks module — Inbox, This week or All tasks (`tasksPlaceOf`) — the third page, and
-     `?quizzes=1` and `?quiz=` the fourth and fifth: each exclusive with the others, as the first two
-     are with each other. */
+  /* `?tasks=` is the Tasks module — Inbox, This week or All tasks (`tasksPlaceOf`) — the third page,
+     exclusive with the others, as they are with each other. */
   const tasks = tasksPlaceOf(query) !== null;
   /* `?calendar=` is the Calendar page — `day`, `week`, `month`, or `1` for the range this
      browser used last — exclusive with the rest as they are with each other. */
   const calendar = !tasks && !!query.get("calendar");
   /* `?graph=1` is the Graph page: the vault drawn as dots and lines (#459), exclusive with the rest. */
   const graph = !tasks && !calendar && query.get("graph") === "1";
-  const quizzes = !tasks && !calendar && !graph && query.get("quizzes") === "1";
   /* `?trash=1` is the Trash page, exclusive with the rest. */
-  const trash = !tasks && !calendar && !graph && !quizzes && query.get("trash") === "1";
+  const trash = !tasks && !calendar && !graph && query.get("trash") === "1";
   /* `?chat=` is the Assistant page: a chat's id, `new`, or `1` for the newest — a page with no
      canvas, exclusive with the rest as they are with each other. With the Assistant turned off
      (#296) the address names no page, and home is drawn. */
-  const assistant = assistantOn && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
+  const assistant = assistantOn && !tasks && !calendar && !graph && !trash && !!query.get("chat");
   /* `?search=` is the Search page (#677): its value is the query, empty for a page waiting for one.
      A listing page, exclusive with the rest, and one tab whatever the words are. */
-  const search = !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
-  const listing = tasks || calendar || graph || quizzes || trash || assistant || search;
-  const quiz = listing ? null : query.get("quiz");
+  const search = !tasks && !calendar && !graph && !trash && !assistant && query.has("search");
+  const listing = tasks || calendar || graph || trash || assistant || search;
   /* `?table=` is a table's page, `&tab=` the tab it shows. */
-  const table = listing || quiz ? null : query.get("table");
+  const table = listing ? null : query.get("table");
   /* `?file=` is an attachment's own page, exclusive with the rest. */
-  const file = listing || quiz || table ? null : query.get("file");
-  const note = listing || quiz || table || file ? null : query.get("note");
-  const board = listing || quiz || table || file || note ? null : query.get("board");
-  return { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
+  const file = listing || table ? null : query.get("file");
+  const note = listing || table || file ? null : query.get("note");
+  const board = listing || table || file || note ? null : query.get("board");
+  return { tasks, calendar, graph, trash, assistant, search, table, file, note, board };
 }
 
 /**
@@ -581,7 +565,7 @@ export function App() {
   const snapshot = query.get("snapshot") === "1";
   const ai = useAi();
   const shown = pagesOf(query, ai.assistant);
-  const { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board } = shown;
+  const { tasks, calendar, graph, trash, assistant, search, table, file, note, board } = shown;
 
   /* The document tabs. The first set is the address this page loaded on; the tab in front is the
      one the history entry names while the window still has it. */
@@ -706,12 +690,6 @@ export function App() {
     (chat?: string | null) => visit({ ...pageQuery("board", null), chat: chat ?? "1" }),
     [visit],
   );
-  /* The Quizzes page, or — with `run: "mistakes"` — the Mistakes run it starts, or with `folder:<path>`
-     every quiz in a folder as one run. */
-  const openQuizzes = useCallback(
-    (run?: QuizzesRun) => visit({ ...pageQuery("board", null), quizzes: "1", run: run ?? null }),
-    [visit],
-  );
   /* Home: no page open, so `Welcome` renders. Every page's key cleared — the vault, the theme and
      the rest of the address kept — as a new history entry, so Back returns to the page that was
      left. What the AnyDag logo does, wherever it is drawn. */
@@ -790,8 +768,8 @@ export function App() {
      name is written to this browser's storage for this vault and nowhere else; `recents.ts` owns the
      key and the shape. Opening a page is read-only as far as the folder is concerned. */
   const opened = useMemo<Readonly<Record<FileKind, string | null>>>(
-    () => ({ board, note, quiz, table, file }),
-    [board, note, quiz, table, file],
+    () => ({ board, note, table, file }),
+    [board, note, table, file],
   );
   useEffect(() => {
     const kind = FILE_KINDS.find((k) => opened[k] !== null);
@@ -845,7 +823,7 @@ export function App() {
   /* While a reference is being resolved the page draws nothing — but the sidebar stays, where the
      whole window used to go blank for the round trip. Keyed by its tab, so a tab brought to the
      front draws its own page rather than taking over the last tab's. */
-  const common = { goSet, list, open, openQuizzes, openTasks, openTrash, openSearch, goHome };
+  const common = { goSet, list, open, openTasks, openTrash, openSearch, goHome };
   const page = ref ? null : <TabPage shown={shown} query={query} setQuery={setQuery} {...common} />;
   /* The notes kept mounted behind it (`ui/tabs/keep.ts`): the most recently in front, up to
      `LIVE_NOTES`. Each is drawn from its own place, and what it sets goes to its tab, not the address. */
@@ -888,8 +866,6 @@ export function App() {
           templates={list.templates ?? null}
           events={list.events}
           tags={list.tags}
-          quizzes={list.quizzes}
-          questions={list.questions}
           tables={list.tables}
           attachments={list.files}
           sizes={list.sizes}
@@ -898,7 +874,6 @@ export function App() {
           onRetryList={retryList}
           board={board}
           note={note}
-          quiz={quiz}
           table={table}
           file={file}
           tasksOpen={tasks}
@@ -908,8 +883,6 @@ export function App() {
           openCalendar={openCalendar}
           graphOpen={graph}
           openGraph={openGraph}
-          quizzesOpen={quizzes}
-          openQuizzes={openQuizzes}
           trashOpen={trash}
           openTrash={openTrash}
           assistantOpen={assistant}
@@ -1178,7 +1151,6 @@ type TabPageProps = {
   goSet: GoPage;
   list: BoardTree;
   open: OpenFile;
-  openQuizzes(run?: QuizzesRun): void;
   openTasks(place?: TaskPlaceId | KeptPlace): void;
   openTrash(): void;
   goHome(): void;
@@ -1194,42 +1166,17 @@ function TabPage(props: TabPageProps) {
 
 /**
  * Which page the address draws, as a sequence of early returns: a listing page first — Tasks, the
- * Calendar, the Graph, Quizzes, the Trash, the Assistant, Search — then a file, by the order `App`
+ * Calendar, the Graph, the Trash, the Assistant, Search — then a file, by the order `App`
  * has always read it. One `if` a page keeps the branch shallow enough to read, where the nested
  * ternary it replaced grew one level per page.
  */
-function PageInFront({
-  shown,
-  query,
-  setQuery,
-  goSet,
-  list,
-  open,
-  openQuizzes,
-  openTasks,
-  openTrash,
-  goHome,
-}: TabPageProps): ReactNode {
+function PageInFront({ shown, query, setQuery, goSet, list, open, openTasks, openTrash, goHome }: TabPageProps): ReactNode {
   if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
-  if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
   if (shown.trash) return <TrashApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.assistant) return <AssistantApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.search) return <SearchApp query={query} setQuery={setQuery} list={list} open={open} />;
-  if (shown.quiz)
-    return (
-      <QuizApp
-        name={shown.quiz}
-        query={query}
-        setQuery={setQuery}
-        list={list}
-        open={open}
-        openQuizzes={openQuizzes}
-        openTrash={openTrash}
-        goHome={goHome}
-      />
-    );
   if (shown.table)
     return (
       <TableApp
@@ -1345,8 +1292,8 @@ function useFeedbackOpen(): { open: boolean; show(): void; close(): void } {
  * hear. It was the note page's own until the Tasks page needed the same two.
  */
 /**
- * A key typed into a field, or one something else took, is not the page's: a quiz field opening
- * keeps the letters typed before its editor is there (`RichField`), and a space among them is a
+ * A key typed into a field, or one something else took, is not the page's: a card's text opening
+ * keeps the letters typed before its editor is there (`CardText`), and a space among them is a
  * space, not `space A`.
  */
 function notThePages(e: KeyboardEvent): boolean {
@@ -1407,14 +1354,12 @@ const SearchDoor = createContext<(query: string) => void>(() => undefined);
 /**
  * What every page without a canvas carries: the cards the chrome asks a page for — find and run,
  * Settings and Send feedback — and the two keys such a page answers. The Tasks page's first, then
- * the two quiz pages'; one copy, where a third page would otherwise have made three.
  */
 function usePageChrome({
   query,
   setQuery,
   list,
   open,
-  quiz = null,
   table = null,
   file = null,
 }: {
@@ -1422,8 +1367,7 @@ function usePageChrome({
   setQuery: SetQuery;
   list: BoardTree;
   open: OpenFile;
-  /** The quiz or the table that is open, which the search marks as where you are. */
-  quiz?: string | null;
+  /** The table that is open, which the search marks as where you are. */
   table?: string | null;
   /** And the attachment. */
   file?: string | null;
@@ -1446,7 +1390,6 @@ function usePageChrome({
         <FindRun
           boards={list.boards}
           notes={list.notes}
-          quizzes={list.quizzes}
           tables={list.tables}
           files={list.files}
           titles={list.titles}
@@ -1454,7 +1397,6 @@ function usePageChrome({
           events={list.events}
           board={null}
           note={null}
-          quiz={quiz}
           table={table}
           file={file}
           onOpen={open}
@@ -1519,10 +1461,10 @@ function SearchApp({ query, setQuery, list, open }: ListingProps) {
 }
 
 /**
- * The controls of a page that hands them over (#668): Tasks, the Calendar, the Graph, Quizzes and
- * the Trash. The page calls it with its parts; `place` says where they are drawn (#1150, decision
+ * The controls of a page that hands them over (#668): Tasks, the Calendar, the Graph and the
+ * Trash. The page calls it with its parts; `place` says where they are drawn (#1150, decision
  * 3.5) — the page header on Tasks and the Calendar, the Graph's one floating button, the head of
- * Quizzes' and the Trash's column. A snapshot draws none.
+ * the Trash's column. A snapshot draws none.
  */
 function usePageHeader(snapshot: boolean, title: string, onBoards: () => void, place: PagePlace): PageHeader {
   return useCallback(
@@ -1719,20 +1661,18 @@ function BoardOrHome(props: {
 
 /**
  * Home: the page an address that names no page draws (#675) — one reading column headed by the date,
- * with Today, Continue, Practise and Start, each only when it has something (`src/ui/Home.tsx`). A
+ * with Today, Continue and Start, each only when it has something (`src/ui/Home.tsx`). A
  * page without a canvas, for the Tasks page's reason. It is never a snapshot's: a picture of a board
  * that is not there is no picture, so `?snapshot=1` with no board stays the board page's empty paper.
  */
 function HomeApp({
   query,
   setQuery,
-  goSet,
   list,
   open,
 }: {
   query: URLSearchParams;
   setQuery: SetQuery;
-  goSet: GoPage;
   list: BoardTree;
   open: OpenFile;
 }) {
@@ -1762,9 +1702,8 @@ function HomeApp({
           return;
         case "task":
         case "event":
-        case "quiz":
         case "table":
-          /* A task, an event, a quiz and a table are the sidebar's to make; without one there is no
+          /* A task, an event and a table are the sidebar's to make; without one there is no
              page to make them on, and no path here in the app. */
           return;
       }
@@ -1775,13 +1714,7 @@ function HomeApp({
     <div className="dag-app dag-app--home">
       {/* No controls of its own (#1150, decision 3.5): its header said *Home*, which the tab says,
           and held only *Lock: read only*, which find and run and the lock's chord have. */}
-      <Home
-        list={list}
-        locked={locked}
-        onStart={start}
-        onOpenFile={open}
-        onPractise={(name) => goSet({ ...pageQuery("quiz", name), run: "1" })}
-      />
+      <Home list={list} locked={locked} onStart={start} onOpenFile={open} />
       {cards}
     </div>
   );
@@ -1955,479 +1888,6 @@ function CalendarApp({
         locked={locked}
       />
       {cards}
-    </div>
-  );
-}
-
-/** A quiz's text when it is typed into the Quizzes page: its title and nothing else yet. */
-const quizText = (title: string): string => `---\ntitle: ${JSON.stringify(title)}\n---\n`;
-
-/**
- * The Quizzes page: every quiz as a list row with Mistakes first — `?quizzes=1` — and the
- * runs it starts, `?quizzes=1&run=mistakes` and `run=folder:<path>`.
- */
-function QuizzesApp({
-  query,
-  setQuery,
-  list,
-  open,
-  openQuizzes,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-  openQuizzes(run?: QuizzesRun): void;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const running = query.get("run") === "mistakes";
-  const folder = folderOfRun(query.get("run"));
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(
-    snapshot,
-    running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes",
-    openBrowser,
-    "head",
-  );
-  const practice = usePractice(!snapshot);
-  const locked = useLocked() && !snapshot;
-  const create = useCallback(
-    async (title: string) => {
-      const made = await createQuiz(titleStem(title), quizText(title));
-      if ("name" in made) open("quiz", made.name);
-    },
-    [open],
-  );
-  return (
-    <div className="dag-app dag-app--quizzes" data-snapshot={snapshot ? "1" : undefined}>
-      {running ? (
-        <MistakesRun header={header} list={list} onExit={() => openQuizzes()} />
-      ) : folder !== null ? (
-        <FolderRun
-          key={folder}
-          header={header}
-          folder={folder}
-          list={list}
-          locked={locked}
-          onExit={() => openQuizzes()}
-          onMistakes={() => openQuizzes("mistakes")}
-        />
-      ) : (
-        <QuizzesView
-          header={header}
-          list={list}
-          practice={practice}
-          onOpen={(name) => open("quiz", name)}
-          onPractice={(name) => setQuery({ ...pageQuery("quiz", name), run: "1" })}
-          onMistakes={() => openQuizzes("mistakes")}
-          onPracticeFolder={(f) => openQuizzes(`folder:${f}`)}
-          onCreate={locked ? undefined : (title) => void create(title)}
-        />
-      )}
-      {cards}
-    </div>
-  );
-}
-
-/** A run whose questions are being read: its header bare, and the quiet line (#665). */
-function RunLoading({ header }: { header: PageHeader }) {
-  return (
-    <>
-      {header({})}
-      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-    </>
-  );
-}
-
-/**
- * The Mistakes run: every question in Mistakes, from every quiz, in the order the server asks them
- * (streak, then longest since last seen).
- *
- * **Read once when the run starts, and again only on Again.** The pool moves under every answer —
- * that is what practising does to it — and a run that followed it would restart itself after each
- * one. What the run asks is fetched here: the pool names quizzes by id, the list turns ids into
- * names, and only the quizzes the pool names are read.
- */
-function MistakesRun({ header, list, onExit }: { header: PageHeader; list: BoardTree; onExit(): void }) {
-  const [questions, setQuestions] = useState<RunQuestion[] | null>(null);
-  const [graduate, setGraduateState] = useState(2);
-  const ids = useRef(list.ids);
-  ids.current = list.ids;
-  const titles = useRef(list.titles);
-  titles.current = list.titles;
-  const loading = useRef(false);
-
-  const load = useCallback(async () => {
-    if (loading.current) return;
-    loading.current = true;
-    try {
-      await flushAnswers();
-      const p = await readPractice();
-      if (!p) return setQuestions([]);
-      setGraduateState(p.graduate);
-      if (p.pool.length === 0) return setQuestions([]);
-      const byId = Object.fromEntries(Object.entries(ids.current).map(([name, id]) => [id, name]));
-      /* The list not in yet: wait for it, rather than decide every question's quiz has gone. */
-      if (Object.keys(byId).length === 0) return;
-      const wanted = [...new Set(p.pool.map((e) => e.quiz))].filter((id) => byId[id]);
-      const quizzes = new Map<
-        string,
-        { name: string; description: string; shuffle: boolean; questions: Map<string, Question> }
-      >();
-      await Promise.all(
-        wanted.map(async (id) => {
-          const name = byId[id]!;
-          const r = await fetch(`/__board/get?name=${encodeURIComponent(name)}&kind=quiz`).catch(() => null);
-          if (!r?.ok) return;
-          const { text } = (await r.json()) as { text: string };
-          const parsed = parseQuiz(text);
-          quizzes.set(id, {
-            name,
-            description: parsed.description,
-            shuffle: parsed.shuffle,
-            questions: new Map(parsed.questions.flatMap((q) => (q.id ? [[q.id, q] as const] : []))),
-          });
-        }),
-      );
-      setQuestions(
-        p.pool.flatMap((e) => {
-          const quiz = quizzes.get(e.quiz);
-          const question = quiz?.questions.get(e.question);
-          if (!quiz || !question || !askable(question)) return [];
-          return [
-            {
-              quiz: {
-                name: quiz.name,
-                title: titles.current[quiz.name],
-                id: e.quiz,
-                description: quiz.description,
-                shuffle: quiz.shuffle,
-              },
-              question,
-            },
-          ];
-        }),
-      );
-    } finally {
-      loading.current = false;
-    }
-  }, []);
-
-  /* Until the first answer, every time the list changes: the list arrives after the page does. */
-  useEffect(() => {
-    if (questions === null) void load();
-  }, [list.ids, questions, load]);
-
-  if (questions === null) return <RunLoading header={header} />;
-  return (
-    <Runner
-      header={header}
-      questions={questions}
-      title="Mistakes"
-      showSource
-      record={(q, correct) =>
-        q.quiz.id && q.question.id ? answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "mistakes" }) : undefined
-      }
-      /* Back to loading first, so the last run's score is not what shows while the pool is asked again. */
-      onAgain={() => setQuestions(null)}
-      onExit={onExit}
-      exitLabel="Back to the quizzes"
-      empty={`Nothing in Mistakes. A question you get wrong comes here, and leaves once you get it right ${graduate} ${
-        graduate === 1 ? "time" : "times in a row"
-      } here.`}
-      after={(wrong, right) =>
-        wrong
-          ? `${right} right and ${wrong} still to practice.`
-          : `All ${right} right. Each one leaves Mistakes once it has been right ${graduate} ${graduate === 1 ? "time" : "times in a row"}.`
-      }
-    />
-  );
-}
-
-/**
- * Every quiz in a folder as one run: `?quizzes=1&run=folder:<path>`, the quizzes under it in
- * the sidebar's order (`folderQuizzes`) and each one's questions in its own order, every answer
- * recorded against its own quiz as an ordinary run — so Mistakes and each quiz's count stay right.
- *
- * **Read once when the run starts**, as the Mistakes run is; Again asks the same questions with the
- * options drawn afresh. A quiz whose questions have no id yet is stamped first, a write per quiz, as
- * Practice does before a quiz's own run — and not while the app is locked, when the
- * questions that have none are still asked and not recorded.
- */
-function FolderRun({
-  header,
-  folder,
-  list,
-  locked,
-  onExit,
-  onMistakes,
-}: {
-  header: PageHeader;
-  folder: string;
-  list: BoardTree;
-  locked: boolean;
-  onExit(): void;
-  onMistakes(): void;
-}) {
-  const [questions, setQuestions] = useState<RunQuestion[] | null>(null);
-  const names = folderQuizzes(list.quizzes, list.titles, folder);
-  const key = names.join("\n");
-  const latest = useRef(list);
-  latest.current = list;
-
-  useEffect(() => {
-    /* The server's list not in yet: wait for it rather than read a kept one, whose names may have
-       moved, or decide the folder is empty. Read once: `key` is what the folder held then. */
-    if (questions !== null || !latest.current.fresh) return;
-    let live = true;
-    void (async () => {
-      const { titles, ids } = latest.current;
-      const read = await Promise.all(
-        names.map(async (name) => {
-          const r = await fetch(`/__board/get?name=${encodeURIComponent(name)}&kind=quiz`).catch(() => null);
-          if (!r?.ok) return null;
-          let { text, base } = (await r.json()) as { text: string; base: string };
-          if (!locked && parseQuiz(text).questions.some((q) => askable(q) && q.id === undefined)) {
-            const stamped = stampIds(text).text;
-            const put = await fetch(`/__board/put?name=${encodeURIComponent(name)}&kind=quiz`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ text: stamped, base }),
-            }).catch(() => null);
-            if (put?.ok) text = stamped;
-          }
-          const quiz = parseQuiz(text);
-          return quiz.questions.filter(askable).map((question) => ({
-            quiz: { name, title: titles[name], id: ids[name], description: quiz.description, shuffle: quiz.shuffle },
-            question,
-          }));
-        }),
-      );
-      if (live) setQuestions(read.flatMap((q) => q ?? []));
-    })();
-    return () => {
-      live = false;
-    };
-  }, [key, list.fresh, questions, locked]);
-
-  if (questions === null) return <RunLoading header={header} />;
-  return (
-    <Runner
-      header={header}
-      questions={questions}
-      title={folderLabel(folder)}
-      showSource
-      record={(q, correct) =>
-        q.quiz.id && q.question.id ? answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "quiz" }) : undefined
-      }
-      onMistakes={() => void flushAnswers().then(onMistakes)}
-      onExit={onExit}
-      exitLabel="Back to the quizzes"
-      empty={
-        names.length
-          ? "No quiz in this folder has a question that can be asked yet. Each needs a prompt and options, one of them ticked, or a model answer."
-          : "There is no quiz in this folder."
-      }
-      after={(wrong) =>
-        wrong ? `${wrong} ${wrong === 1 ? "question" : "questions"} went into Mistakes.` : "Nothing went into Mistakes."
-      }
-    />
-  );
-}
-
-/**
- * A quiz's own page: the form that edits it, and the run that practises it — `?quiz=`,
- * and `&run=1` for the run. A snapshot is the sheet, every question with its answers.
- */
-function QuizApp({
-  name,
-  query,
-  setQuery,
-  list,
-  open,
-  openQuizzes,
-  openTrash,
-  goHome,
-}: {
-  name: string;
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-  openQuizzes(run?: QuizzesRun): void;
-  openTrash(): void;
-  goHome(): void;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const running = !snapshot && query.get("run") === "1";
-  const locked = useLocked() && !snapshot;
-  const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open, quiz: name });
-  const file = useQuizFile(name);
-  const quiz = useMemo(() => parseQuiz(file.text), [file.text]);
-  /* A snapshot is ready once the sheet is drawn, boards embedded in it included. */
-  const sheet = useRef<HTMLDivElement>(null);
-  usePublishDrawn(sheet, file.text, { enabled: snapshot && file.state.status === "ready" });
-  const target = useTarget();
-  const title = list.titles[name] ?? splitNote(file.text).title ?? leaf(name);
-  const id = list.ids[name];
-  const askableCount = quiz.questions.filter(askable).length;
-
-  /* What a run asks is what the quiz said when it started: another writer's edit mid-run must not
-     move the question somebody is answering. Started again, it reads the file again. So the
-     questions depend on that text and nothing else: a new array is a new round to `Runner`, and a
-     `title:` or an id that changed elsewhere would restart the run and lose its answers (#934). The
-     header reads the title as it is now, and `record` the id; the quiz's own run draws no source. */
-  const [runFrom, setRunFrom] = useState<string | null>(null);
-  useEffect(() => {
-    if (!running) setRunFrom(null);
-    else if (runFrom === null && file.state.status === "ready") setRunFrom(file.text);
-  }, [running, runFrom, file.state.status, file.text]);
-  const runQuestions = useMemo<RunQuestion[]>(() => {
-    if (runFrom === null) return [];
-    const { description, questions, shuffle } = parseQuiz(runFrom);
-    return questions.filter(askable).map((question) => ({ quiz: { name, description, shuffle }, question }));
-  }, [runFrom, name]);
-
-  /* A run records against every question's id, so a question with none gets one first — in one
-     write, before the first answer. */
-  const practise = useCallback(async () => {
-    /* Locked, the stamp is a write and is skipped: the run still asks every question, and
-       records the ones that already have an id — practising changes no file. */
-    if (!locked && quiz.questions.some((q) => askable(q) && q.id === undefined)) {
-      file.change(stampIds(file.text).text);
-      await file.flush();
-    }
-    setQuery("run", "1");
-  }, [quiz, file, setQuery, locked]);
-
-  const exportQuiz = useCallback(
-    async (_kind: "md") => {
-      await file.flush();
-      saveFile(`${fileStem(name)}.quiz.md`, id ? sealId(file.text, id) : file.text, "text/markdown");
-    },
-    [file, name, id],
-  );
-
-  const problem = file.state.status === "problem" ? file.state.problem : null;
-  /* A run that has its questions draws the header itself, with the count and its way out. */
-  const asking = running && !problem && file.state.status !== "loading" && runFrom !== null;
-  /* What the header says the page is. A file with a problem is no file to rename, copy a link to or tag, so
-     it has no name in the vault's sense; it says what was asked for (#860). */
-  const where = problem ? { boardName: null, title: name } : { boardName: name, title, kind: "quiz" as const };
-  /* A run's header is the count and a way out; the exports stay in More. */
-  const exportMenu = id && !asking ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null;
-  /* The header, and under it the question of two writers: the form's, and a run's own parts (#680). */
-  const pageHeader: PageHeader = (parts) => (
-    <>
-      {snapshot ? null : (
-        <Toolbar
-          /* The quiz's controls float at its corner; a run's count, About and way out head its column (#1150). */
-          place={asking ? "head" : "corner"}
-          {...where}
-          onBoards={openBrowser}
-          more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
-          views={parts.views}
-          action={parts.action}
-        >
-          {parts.children}
-          <Backlinks id={id} />
-          {exportMenu}
-        </Toolbar>
-      )}
-    </>
-  );
-  /* *Practice* is the page's main action while the quiz is not being run. */
-  const practiceAction: PageHeaderParts["action"] =
-    file.state.status === "ready" && !running
-      ? {
-          label: "Practice",
-          verb: "Practice",
-          render: (words) => (
-            <Button
-              variant="primary"
-              size="sm"
-              data-dag-quiz-practice=""
-              disabled={askableCount === 0}
-              title={
-                askableCount === 0
-                  ? "Add a question with a prompt and a correct option first"
-                  : "Answer the questions, one at a time"
-              }
-              onClick={() => void practise()}
-            >
-              <Play size={14} strokeWidth={2} aria-hidden="true" />
-              {words}
-            </Button>
-          ),
-        }
-      : undefined;
-  let body: ReactNode;
-  if (file.state.status === "loading")
-    body = <PageLoading label={`Reading “${title}”…`} className="dag-quiz dag-quiz--loading" />;
-  else if (problem)
-    body = (
-      <FileProblem
-        kind="quiz"
-        name={name}
-        problem={problem}
-        onSearch={snapshot ? undefined : openBrowser}
-        onTrash={snapshot ? undefined : openTrash}
-        onHome={snapshot ? undefined : goHome}
-        onRetry={snapshot || problem.reason !== "unreachable" ? undefined : file.retry}
-      />
-    );
-  else if (snapshot)
-    body = (
-      <div className="dag-quiz-page" ref={sheet}>
-        <Sheet name={name} title={title} description={quiz.description} questions={quiz.questions} />
-      </div>
-    );
-  else if (locked && !running)
-    /* Locked: the sheet a snapshot draws — every question with its answer marked — rather
-       than a form of fields that would each refuse. Practice is still there. */
-    body = (
-      <div className="dag-quiz-page" data-dag-quiz-locked="">
-        <Sheet name={name} title={title} description={quiz.description} questions={quiz.questions} />
-      </div>
-    );
-  else if (running)
-    body =
-      runFrom === null ? (
-        <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-      ) : (
-        <Runner
-          header={pageHeader}
-          questions={runQuestions}
-          title={title}
-          record={(q, correct) =>
-            id && q.question.id ? answer({ quiz: id, question: q.question.id, correct, run: "quiz" }) : undefined
-          }
-          onMistakes={() => void flushAnswers().then(() => openQuizzes("mistakes"))}
-          onExit={() => setQuery("run", null)}
-          empty="This quiz has no question that can be asked yet. Each needs a prompt and at least two options, one of them ticked."
-          after={(wrong) =>
-            wrong ? `${wrong} ${wrong === 1 ? "question" : "questions"} went into Mistakes.` : "Nothing went into Mistakes."
-          }
-        />
-      );
-  else
-    body = (
-      <QuizEditor
-        name={name}
-        scheme={scheme}
-        text={file.text}
-        onChange={file.change}
-        target={target}
-        onTargetShown={clearTarget}
-      />
-    );
-
-  return (
-    <div className="dag-app dag-app--quiz" data-snapshot={snapshot ? "1" : undefined}>
-      {asking ? null : pageHeader({ action: practiceAction })}
-      {body}
-      {cards}
-      <DocSaveToasts kind="quiz" name={name} file={file} />
     </div>
   );
 }
@@ -3101,7 +2561,6 @@ function NoteApp({
           events={list.events}
           board={null}
           note={name}
-          quizzes={list.quizzes}
           files={list.files}
           onOpen={open}
           onOpenAt={(kind, target, part) => {
@@ -3314,7 +2773,7 @@ function BoardApp({
   const { places, selected, editing, ctl } = editor;
 
   /*
-   * **The sidebar moving this board** (#1068, the note's #607 and the quiz's and table's #1065): a
+   * **The sidebar moving this board** (#1068, the note's #607 and the table's #1065): a
    * rename from its row, a move into another folder, its folder renamed or moved (`src/ui/carry.ts`).
    * The page is asked first: what a draft holds is sent — the panel's and a card's debounce — and
    * every write queued is answered under the old name; the writes after it are held while the file
@@ -4137,7 +3596,7 @@ function BoardApp({
           ) : null}
         </Viewport>
 
-        {/* The board's own failure, over a canvas with nothing on it. The same card a note, quiz or
+        {/* The board's own failure, over a canvas with nothing on it. The same card a note or
             table draws, so a file that cannot be opened reads the same wherever it is opened. */}
         {problem ? (
           <div className="dag-file-problem__layer" data-dag-file-problem-layer="">
@@ -4256,7 +3715,6 @@ function BoardApp({
             tasks={list.tasks}
             events={list.events}
             board={boardName}
-            quizzes={list.quizzes}
             files={list.files}
             onOpen={open}
             onOpenAt={(kind, target, part) => {

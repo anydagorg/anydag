@@ -6,7 +6,7 @@
    (0,1,1); every cell rule here is two classes deep to outrank them wherever it is drawn. */
 
 .dag-app--table { background: var(--dag-color-paper); color: var(--dag-color-ink); }
-/* Import is the quiz's Practice in shape, and quieter: it adds a tab, it is not what the page is for. */
+/* Import is a page's main button in shape, and quieter: it adds a tab, it is not what the page is for. */
 
 /* What the table says of itself, as words above the grid: no rule under it and no fill, since it is
    not a bar (#680). */

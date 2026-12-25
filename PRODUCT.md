@@ -37,21 +37,20 @@ uses must cost the other nothing to ignore.
 | Write | Take notes: headings, checklists, equations, pictures, PDFs | A note |
 | Connect | Link notes and see what links back | `[[wikilinks]]`, backlinks, the Graph |
 | Think visually | Map a subject out; diagrams that lay themselves out | A board |
-| Remember | Turn notes into quizzes and practise what was missed | A quiz, Quizzes, Mistakes |
 | Organise | Reading lists and trackers; what to do next and when | A table, Tasks, projects, the Calendar |
 | Find | Get back to any word in any file | Search |
-| Ask | Question the vault, or have a model draft a quiz or a diagram | The Assistant, prompt cards |
+| Ask | Question the vault, or have a model draft a diagram | The Assistant, prompt cards |
 
 ## Product Purpose
 
 One private workspace for everything a person learns and makes, instead of a notes app, a
-whiteboard, a flashcard app, a spreadsheet and a to-do list. Every piece is a plain file in a folder
+whiteboard, a spreadsheet and a to-do list. Every piece is a plain file in a folder
 the person chose, and every piece links to every other. Success is that a person can do the whole
-loop (write, map, test, plan) without moving their work between apps, and can leave with all of it.
+loop (write, map, plan) without moving their work between apps, and can leave with all of it.
 
 ## Positioning
 
-- **The files are the product.** A vault is a folder of Markdown: notes, boards, quizzes and tables
+- **The files are the product.** A vault is a folder of Markdown: notes, boards and tables
   alike. The app keeps only rebuildable indexes outside it. Any other editor can open the same folder.
 - **No account, no cloud, no paid tier.** Nothing leaves the computer unless the person asks.
 - **Diagrams are written, not drawn.** A board renders diagrams from a text grammar and lays them
@@ -72,10 +71,10 @@ loop (write, map, test, plan) without moving their work between apps, and can le
 ## Capabilities and Constraints
 
 **Objects** (each a file): a note; a task, a project and an event (each a note with `status:`,
-`project:` or `start:`); a board, with pages; a quiz; a table, with tabs; an attachment; a folder.
+`project:` or `start:`); a board, with pages; a table, with tabs; an attachment; a folder.
 
 **Places** (each a view over the vault, none a file): Home, Search, Tasks, the Calendar, the Graph,
-Quizzes, the Assistant, the Trash, Settings.
+the Assistant, the Trash, Settings.
 
 **Constraints the design must keep:**
 

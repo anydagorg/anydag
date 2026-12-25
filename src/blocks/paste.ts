@@ -1,5 +1,5 @@
 /**
- * How the block editors read a paste — the note's and a quiz field's alike.
+ * How the block editors read a paste — the note's and a board card's alike.
  *
  * **Pasted Markdown goes through remark, never through BlockNote's parser.** Its parser is the one the
  * notes feature was built around avoiding — it reads every wrapped line as a hard break. So

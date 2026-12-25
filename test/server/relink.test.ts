@@ -53,7 +53,7 @@ describe("a rename keeps the links to it", () => {
     expect(readText(env.root, "Drill.quiz.md")).toContain("## Where is [[Budget plan]]? {#q1}");
     expect(readText(env.root, "Map.board.md")).toContain("```md {#a}\n[[Projects/Budget plan]]\n```");
     expect(got.body.relinked.links).toBe(5);
-    expect(got.body.relinked.files.map((f: { name: string }) => f.name).sort()).toEqual(["Drill", "Map", "Meeting notes"]);
+    expect(got.body.relinked.files.map((f: { name: string }) => f.name).sort()).toEqual(["Drill.quiz", "Map", "Meeting notes"]);
   });
 
   it("a move into another folder rewrites only what stopped resolving", async () => {

@@ -99,7 +99,7 @@ describe("the server bundle", () => {
   it("carries the sheets and the prompts beside it, where the server looks for them", () => {
     expect(docsRoot(out)).toBe(path.join(out, "docs"));
     /* What `handle.ts` reads: every `dsl/*.md` `/dsl` lists, and the two files `/system` assembles. */
-    for (const file of ["dsl/common.md", "dsl/arch.md", "dsl/sketch.md", "generate/guide.md", "generate/flashcards.md"])
+    for (const file of ["dsl/common.md", "dsl/arch.md", "dsl/sketch.md", "generate/guide.md"])
       expect(fs.existsSync(path.join(out, "docs", file)), file).toBe(true);
   });
 

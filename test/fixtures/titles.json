@@ -33,7 +33,7 @@
     { "why": "a folded title goes whole", "text": "---\ntitle: >-\n  folded\n  title\ntheme: x\n---\n", "title": "One", "kind": "board", "out": "---\ntitle: One\ntheme: x\n---\n" },
     { "why": "CRLF stays CRLF", "text": "---\r\ntitle: A\r\ntheme: x\r\n---\r\nbody", "title": "B", "kind": "board", "out": "---\r\ntitle: B\r\ntheme: x\r\n---\r\nbody" },
     { "why": "the same title is no change", "text": "---\ntitle: Plan\n---\n", "title": "Plan", "kind": "board", "out": "---\ntitle: Plan\n---\n" },
-    { "why": "the same title written another way is no change either: its quoting is the author's", "text": "---\ntitle: 7 · Recursive queries\n---\n\n## Q {#a}\n", "title": "7 · Recursive queries", "kind": "quiz", "out": "---\ntitle: 7 · Recursive queries\n---\n\n## Q {#a}\n" },
+    { "why": "the same title written another way is no change either: its quoting is the author's", "text": "---\ntitle: 7 · Recursive queries\n---\n\n## Q {#a}\n", "title": "7 · Recursive queries", "kind": "table", "out": "---\ntitle: 7 · Recursive queries\n---\n\n## Q {#a}\n" },
     { "why": "and a quoted one", "text": "---\ntitle: 'Q3: the plan'\n---\n", "title": "Q3: the plan", "kind": "board", "out": "---\ntitle: 'Q3: the plan'\n---\n" },
     { "why": "punctuation YAML does not read stays bare", "text": "---\ntitle: A\n---\n", "title": "Q3 plan (draft)", "kind": "board", "out": "---\ntitle: Q3 plan (draft)\n---\n" },
     { "why": "a colon is quoted", "text": "---\ntitle: A\n---\n", "title": "Q3: the plan", "kind": "board", "out": "---\ntitle: \"Q3: the plan\"\n---\n" },

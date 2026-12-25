@@ -20,7 +20,7 @@ const ASK_AFTER = 3000;
  * Privacy is where it changes. Drawn by `Shell`, so never on a snapshot, a read-only view or the
  * vault picker.
  *
- * A toast rather than a modal: arriving is not the moment to be asked, and a board, note, quiz or
+ * A toast rather than a modal: arriving is not the moment to be asked, and a board, note or
  * table being open is the moment it is about. It does not take the focus, so the page stays usable
  * behind it; a key aimed at one of its buttons stops there, and Escape in it is *No*. *What's sent*
  * opens the app's dialog frame with the two lists and the same two answers; Escape there goes back

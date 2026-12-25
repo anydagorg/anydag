@@ -1,4 +1,4 @@
-import { File as FileGlyph, FileText, GraduationCap, LayoutDashboard, Table2, X, type LucideIcon } from "lucide-react";
+import { File as FileGlyph, FileText, LayoutDashboard, Table2, X, type LucideIcon } from "lucide-react";
 import type { HTMLAttributes } from "react";
 
 import { IconButton } from "@/ui/controls";
@@ -8,11 +8,10 @@ import type { DocKind } from "./types";
 /* 14px on the button that removes a chip. */
 const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/* Each kind's mark, keyed on the kind so a quiz is never drawn as a board — the references' set. */
+/* Each kind's mark, keyed on the kind so a table is never drawn as a board — the references' set. */
 const KIND_ICON = {
   board: LayoutDashboard,
   note: FileText,
-  quiz: GraduationCap,
   table: Table2,
   file: FileGlyph,
 } satisfies Record<DocKind, LucideIcon>;

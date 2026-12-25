@@ -80,13 +80,13 @@ export function baseFrom(base: unknown): string | null {
 
 export function textKind(raw: unknown): TextKind {
   const kind = kindOf(raw);
-  if (!kind) throw err(400, `\`${String(raw)}\` is not a kind of file: board, note, quiz, table`);
+  if (!kind) throw err(400, `\`${String(raw)}\` is not a kind of file: board, note, table`);
   return kind;
 }
 
 export function anyKind(raw: unknown): Kind {
   const kind = anyKindOf(raw);
-  if (!kind) throw err(400, `\`${String(raw)}\` is not a kind of file: board, note, quiz, table, file`);
+  if (!kind) throw err(400, `\`${String(raw)}\` is not a kind of file: board, note, table, file`);
   return kind;
 }
 

@@ -35,7 +35,6 @@ import { FILE_KINDS } from "@/board/useBoard";
 
 const B = (...names: string[]): Entry[] => names.map((name) => ({ kind: "board", name }));
 const N = (...names: string[]): Entry[] => names.map((name) => ({ kind: "note", name }));
-const Q = (...names: string[]): Entry[] => names.map((name) => ({ kind: "quiz", name }));
 /** What a row is of, whichever it is. */
 const nameOf = (r: Row): string => (r.type === "folder" ? r.path : r.type === "file" ? r.entry.name : r.project);
 const T = (...names: string[]): Entry[] => names.map((name) => ({ kind: "table", name }));
@@ -316,47 +315,46 @@ describe("follow", () => {
 });
 
 describe("a third kind", () => {
-  it("files a quiz in its folder beside the boards and notes, and draws it as itself", () => {
-    const t = tree([...B("work/plan"), ...N("work/idea"), ...Q("work/postgres", "trivia")], []);
-    expect(flatten(t).map(keyOf)).toEqual(["note:work/idea", "board:work/plan", "quiz:work/postgres", "quiz:trivia"]);
+  it("files a table in its folder beside the boards and notes, and draws it as itself", () => {
+    const t = tree([...B("work/plan"), ...N("work/idea"), ...T("work/postgres", "trivia")], []);
+    expect(flatten(t).map(keyOf)).toEqual(["note:work/idea", "board:work/plan", "table:work/postgres", "table:trivia"]);
     expect(rows(t, new Set(["work"])).map((r) => (r.type === "file" ? keyOf(r.entry) : `${nameOf(r)}/`))).toEqual([
       "work/",
       "note:work/idea",
       "board:work/plan",
-      "quiz:work/postgres",
-      "quiz:trivia",
+      "table:work/postgres",
+      "table:trivia",
     ]);
   });
 
-  it("follows a favourite quiz through a rename, and never mistakes it for a board of the same name", () => {
-    const favs = ["quiz:work/postgres", "board:work/postgres-notes"];
-    expect(follow(favs, { kind: "file", file: "quiz", from: "work/postgres", to: "work/pg" })).toEqual([
-      "quiz:work/pg",
+  it("follows a favourite table through a rename, and never mistakes it for a board of the same name", () => {
+    const favs = ["table:work/postgres", "board:work/postgres-notes"];
+    expect(follow(favs, { kind: "file", file: "table", from: "work/postgres", to: "work/pg" })).toEqual([
+      "table:work/pg",
       "board:work/postgres-notes",
     ]);
     expect(follow(favs, { kind: "file", file: "board", from: "work/postgres", to: "x" })).toEqual(favs);
     expect(follow(favs, { kind: "folder", from: "work", to: "archive" })).toEqual([
-      "quiz:archive/postgres",
+      "table:archive/postgres",
       "board:archive/postgres-notes",
     ]);
   });
 });
 
 describe("what a folder holds", () => {
-  it("counts every kind on its own, and calls a quiz a quiz", () => {
-    expect(tally([...B("a", "b"), ...N("c"), ...Q("d", "e", "f"), ...T("g")])).toEqual({
+  it("counts every kind on its own, and calls a table a table", () => {
+    expect(tally([...B("a", "b"), ...N("c"), ...T("g")])).toEqual({
       board: 2,
       note: 1,
-      quiz: 3,
       table: 1,
       file: 0,
     });
-    expect(tally([])).toEqual({ board: 0, note: 0, quiz: 0, table: 0, file: 0 });
+    expect(tally([])).toEqual({ board: 0, note: 0, table: 0, file: 0 });
     /* And an attachment, counted apart from the kinds that have a text. */
     expect(tally([...B("a"), { kind: "file" as const, name: "q3.pdf" }])).toEqual({
       board: 1,
       note: 0,
-      quiz: 0,
+
       table: 0,
       file: 1,
     });
@@ -377,16 +375,16 @@ describe("what a folder holds", () => {
   });
 
   it("says each kind it holds, boards first, then the folders, and nothing it holds none of", () => {
-    const t = tree([...B("x/a", "x/b"), ...N("x/c"), ...Q("x/sub/d"), ...T("x/e", "x/f")], ["x/empty"]);
-    expect(holds(contents(t, "x")!)).toEqual(["2 boards", "1 note", "1 quiz", "2 tables", "2 folders"]);
-    expect(holds(contents(tree(Q("y/a", "y/b"), []), "y")!)).toEqual(["2 quizzes"]);
+    const t = tree([...B("x/a", "x/b"), ...N("x/c"), ...N("x/sub/d"), ...T("x/e", "x/f")], ["x/empty"]);
+    expect(holds(contents(t, "x")!)).toEqual(["2 boards", "2 notes", "2 tables", "2 folders"]);
+    expect(holds(contents(tree(T("y/a", "y/b"), []), "y")!)).toEqual(["2 tables"]);
     expect(holds({ files: [], folders: [] })).toEqual([]);
   });
 
   it("has a word for every kind there is", () => {
     expect(Object.keys(KIND_WORDS).sort()).toEqual([...FILE_KINDS].sort());
-    expect(counted(1, KIND_WORDS.quiz)).toBe("1 quiz");
-    expect(counted(0, KIND_WORDS.quiz)).toBe("0 quizzes");
+    expect(counted(1, KIND_WORDS.table)).toBe("1 table");
+    expect(counted(0, KIND_WORDS.table)).toBe("0 tables");
   });
 });
 
@@ -395,17 +393,17 @@ describe("a selection", () => {
     { kind: "board", name: "plan" },
     { kind: "note", name: "work/brief" },
     { kind: "board", name: "work/deep/map" },
-    { kind: "quiz", name: "work-2/check" },
+    { kind: "table", name: "work-2/check" },
   ];
   const root = tree(entries, ["work", "work/deep", "work-2", "empty"]);
 
   it("drops what is inside a folder that is picked too, and keys that name nothing", () => {
     const p = picked(
-      ["board:plan", "note:work/brief", "folder:work", "folder:work/deep", "quiz:work-2/check", "board:gone"],
+      ["board:plan", "note:work/brief", "folder:work", "folder:work/deep", "table:work-2/check", "board:gone"],
       entries,
     );
     expect(p.folders).toEqual(["work"]);
-    expect(p.files.map(keyOf)).toEqual(["board:plan", "quiz:work-2/check"]);
+    expect(p.files.map(keyOf)).toEqual(["board:plan", "table:work-2/check"]);
     expect(pickedCount(p)).toBe(3);
   });
 

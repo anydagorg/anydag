@@ -53,7 +53,6 @@ const TABS: SettingsTab[] = [
   "appearance",
   "ai",
   "calendar",
-  "quizzes",
   "providers",
   "calendars",
   "vault-general",

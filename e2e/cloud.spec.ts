@@ -113,7 +113,6 @@ test("hides every server-backed feature but the logs toggle, and asks for none o
     "appearance",
     "ai",
     "calendar",
-    "quizzes",
     "providers",
     "vault-general",
     "vault-files",

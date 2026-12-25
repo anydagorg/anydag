@@ -16,16 +16,15 @@ import { DEFAULT_TYPES } from "./uploads";
 
 export { nameMap } from "../src/board/nameMap";
 
-export type TextKind = "board" | "note" | "quiz" | "table";
+export type TextKind = "board" | "note" | "table";
 export type Kind = TextKind | "file";
 
-export const TEXT_KINDS: readonly TextKind[] = ["board", "note", "quiz", "table"];
+export const TEXT_KINDS: readonly TextKind[] = ["board", "note", "table"];
 export const KINDS: readonly Kind[] = [...TEXT_KINDS, "file"];
 
 /** Every text kind and the suffix it is stored under. A note has two: `.md` first. */
 export const SUFFIX: Readonly<Record<TextKind, string>> = {
   board: ".board.md",
-  quiz: ".quiz.md",
   table: ".table.md",
   note: ".note.md",
 };
@@ -55,7 +54,6 @@ export function textFile(name: string, kind: TextKind, exists: (rel: string) => 
 export const PLURAL: Readonly<Record<Kind, string>> = {
   board: "boards",
   note: "notes",
-  quiz: "quizzes",
   table: "tables",
   file: "files",
 };
@@ -84,7 +82,7 @@ export function extOf(name: string): string {
  */
 export function classify(path: string, types: ReadonlySet<string> = DEFAULT_SET): { kind: Kind; name: string } | null {
   const lower = path.toLowerCase();
-  for (const kind of ["board", "quiz", "table", "note"] as const) {
+  for (const kind of ["board", "table", "note"] as const) {
     const ext = SUFFIX[kind];
     if (lower.endsWith(ext) && path.length > ext.length) return { kind, name: path.slice(0, -ext.length) };
   }
@@ -162,7 +160,7 @@ export function cleanSegment(raw: string): string {
   return s === "node_modules" ? "node modules" : s;
 }
 
-const KIND_SUFFIX = /\.board\.md$|\.note\.md$|\.quiz\.md$|\.table\.md$|\.md$/i;
+const KIND_SUFFIX = /\.board\.md$|\.note\.md$|\.table\.md$|\.md$/i;
 
 /**
  * A document's name off the wire: its kind's suffix taken off, every segment made portable, and

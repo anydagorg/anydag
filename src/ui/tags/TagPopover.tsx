@@ -17,7 +17,7 @@ const WIDTH = 280;
 
 /**
  * *Tags…* — a document's tags in a card under the control it was asked from: the top bar's `⋯` on a
- * board, a quiz or a table, and every sidebar row's menu. The same editor as a note's Tags row, a new
+ * board or a table, and every sidebar row's menu. The same editor as a note's Tags row, a new
  * tag made the same way, written through `POST /__board/tags/apply`, which registers a tag it creates
  * with the colour chosen.
  *

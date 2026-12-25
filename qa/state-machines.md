@@ -39,7 +39,7 @@ tables*, at the end.
 | [SM-KIND](#sm-kind--what-a-note-is) | what a note is: note, task, event, project | J-CONVERT, J-PROJECTS | 1 | F-01, F-01b |
 | [SM-TASK](#sm-task--a-tasks-state-relations-and-number) | a task's state, number and relations | J-TASKS, J-PLAN | 1 | none |
 | [SM-EVENT](#sm-event--an-event-and-its-series) | an event and its series | J-EVENTS | 1 | none |
-| [SM-SAVE](#sm-save--a-document-open-edited-saved-in-conflict) | a document open, edited, saved, in conflict | J-NOTES, J-TABLES, J-QUIZZES | 1 | #450, #583, #584, #588, #606, #848, #849, #853, F-05, F-12–F-16, F-60 |
+| [SM-SAVE](#sm-save--a-document-open-edited-saved-in-conflict) | a document open, edited, saved, in conflict | J-NOTES, J-TABLES | 1 | #450, #583, #584, #588, #606, #848, #849, #853, F-05, F-12–F-16, F-60 |
 | [SM-GRAMMAR](#sm-grammar--a-diagram-source-read-line-by-line) | a diagram source read line by line | J-DIAGRAM | 1 | none |
 | [A](#a--a-rewrite-or-prompt-card) | a rewrite or prompt card | J-CANVAS, J-ASSIST | 1 | F-18, F-19, #593, F-70 |
 | [B](#b--a-pointer-gesture) | a pointer gesture | J-CANVAS | 1 | #598 |
@@ -50,12 +50,11 @@ tables*, at the end.
 | [SM-PANEL](#sm-panel--the-side-panel) | the side panel | J-CANVAS, J-SHELL | 1 | #430, #846, #848, F-21, F-22, F-64 |
 | [SM-LOCK](#sm-lock--the-lock) | the lock | J-LOCK | 1 | #456, #593, #624, #848 |
 | [SM-TRASH](#sm-trash--the-trash) | the trash | J-FILES | 1 | #633, #634, F-61, F-62 |
-| [SM-PRACTICE](#sm-practice--quiz-practice) | quiz practice | J-QUIZZES | 1 | #594, #602, F-65–F-68 |
 | [SM-UPDATER](#sm-updater--the-desktop-updater-and-the-server-child) | the desktop updater and the server child | J-DESKTOP | 1 | #618, #629 |
 
 **Letters.** A, B, D and F keep the letters of the 26 November audit
 (`State machine audit 2026-11-26.md`). Its machine C, the sync loop, is part of SM-SYNC. Its machine E,
-the quiz and table page, is part of SM-SAVE (below).
+the table page, is part of SM-SAVE (below).
 
 ## SM-KIND — what a note is
 
@@ -120,16 +119,16 @@ States: `single`, `series` (`repeat:`), `series with skips`, `ended` (`until:`);
 
 ## SM-SAVE — a document open, edited, saved, in conflict
 
-Journeys: J-NOTES, J-TABLES, J-QUIZZES. `docs/architecture/notes.md`; *Every write carries a sha1
+Journeys: J-NOTES, J-TABLES. `docs/architecture/notes.md`; *Every write carries a sha1
 `base`*.
 
-**One machine, one model test.** SM-DOC (notes and tables), machine E (the quiz and table page) and the
+**One machine, one model test.** SM-DOC (notes and tables), machine E (the table page) and the
 note editor's save were the same loop: load, edit, write with a base, retry, conflict. Three copies
 drifted, and #583, #584 and #588 are each a copy that drifted (Q7 of #814). They are SM-SAVE now: one
-machine and one model test (PR16, #834), run against each editor — the note's BlockNote, the table
-page and the quiz page.
+machine and one model test (PR16, #834), run against each editor — the note's BlockNote and the table
+page. Quizzes had a page on this machine until #1211 removed them.
 
-**Where the state is held.** The quiz and the table share one controller, `DocFileController`
+**Where the state is held.** The table has a controller, `DocFileController`
 (`src/ui/docFile.ts`): its fields `mine`, `saved`, `base`, `pending`, `conflicted`, `timer` and
 `writing`, and the React state `useDocFile` draws from (`loading`, `problem`, `ready` with `saving`
 and `failed`, `conflict`). The note keeps its own copy of the loop inside `NoteView`
@@ -139,55 +138,55 @@ That the note's loop lives only in a component is itself F-17 (#889).
 
 States: `loading`, `clean`, `dirty` (typed, the 250 ms timer set), `writing`, `failed` (said;
 `retrying` when a timer will send it again), `conflict`, `problem` (the file could not be read),
-`deleted` (the note's; the quiz and the table read a delete as `problem`, *missing*). The audit's
-`limbo` is not a state the code means to have: it is where #583 left a quiz or a table, `ready` and
+`deleted` (the note's; the table reads a delete as `problem`, *missing*). The audit's
+`limbo` is not a state the code means to have: it is where #583 left a table, `ready` and
 `saving` for ever, until it was fixed.
 
-**Where the three differ, it is a finding.** The last three columns are the result for each editor.
+**Where the two differ, it is a finding.** The last two columns are the result for each editor.
 "model" is #834's model test (`qa/props/save-model.test.ts`, PR #890); "matrix" is #833's
 failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 
-| From | Event | To | Expected | Note | Quiz | Table |
-|---|---|---|---|---|---|---|
-| `loading` | 200 | `clean` | — | held (model) | held (model) | held (model) |
-| `loading` | 404, 5xx, no answer | `problem` | the one form, with *Try again* | held (matrix *first read*) | held (matrix) | held (matrix) |
-| `loading` | type, Keep mine, Use theirs | — | cannot happen: no editor is drawn until the read answers | — | — | — |
-| `loading` | an outside write or delete | `loading` | ignored: the read in flight answers with the file as it is | not run | not run | not run |
-| `loading`, `problem`, `clean` | leave (another file, close the tab) | gone | nothing typed, nothing to write | not run | not run | not run |
-| `problem` | *Try again* | `loading` | — | held (matrix) | held (matrix) | held (matrix) |
-| `problem` | type, a write's answer | — | cannot happen: no editor is drawn | — | — | — |
-| `problem` | an outside write | `problem` | ignored: *Try again* reads the file as it is then | not run | not run | not run |
-| `clean` | type | `dirty` | — | held | held | held |
-| `clean` | an outside write, the re-read answers | `clean` | adopted; the caret stays | held (model) | held (model) | held (model) |
-| `clean` | an outside write, the re-read fails | `clean` | the old text stays, and the page says it is not the file | **broken F-13** #885 (silent) | **broken** #606 (the loaded page is replaced by the problem card) | **broken** #606 |
-| `clean` | an outside delete | `deleted` / `problem` | the one form, with a next step | **broken** #853 (a plain toast, no next step) | held (model: *missing*) | held (model) |
-| `dirty` | type | `dirty` | the timer starts again | held | held | held |
-| `dirty` | 250 ms | `writing` | the write carries the base | held | held | held |
-| `dirty` | an outside write | `dirty` | ignored while the timer is set: the save meets it as a 409 and merges | held (model) | held (model) | held (model) |
-| `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
-| `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | held (matrix *locked*, fixed #848: letters still waiting for the field's editor are written before the sheet replaces the form) | held (matrix *locked*, fixed #848: the cell being typed is written before the grid turns read only) |
-| `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`), and kept until that write answers; said when it did not land (#923) | held (model) | held (model) | held (model) |
-| `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) | held (model) |
-| `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held | held |
-| `writing` | 200, but the answer is lost | `failed` → `writing` | the retry meets its own text as a 409 and merges to it | held (model) | held (model) | held (model) |
-| `writing` | 409, the merge succeeds | `clean` | both kept, what was typed meanwhile too | held (model; F-12 fixed by #884: what was typed meanwhile is folded onto the merge and saved next); **F-14** #886 (the failed notice stays up) | held (model: folded with `merge3`) | held (model) |
-| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable; *mine* is what the editor holds when the 409 answers | held (the editor is not `editable`; *mine* since #884) | held (model, fixed #584: the form stays editable and draws what is typed, and *Keep mine* writes it) | held (model, fixed #584: the form stays editable and draws what is typed, and *Keep mine* writes it) |
-| `writing` | 400, 413 | `failed` | the one form, what was typed kept | held (matrix *refused*) | held (model, fixed #583: *could not be saved*, not saving; the next change tries again) | held (model, fixed #583: *could not be saved*, not saving; the next change tries again) |
-| `writing` | 404 | `deleted` | the one form | **broken** #450 | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
-| `writing` | 5xx, no answer | `failed` (retrying) | the one form; sent again with backoff; what was typed kept | held (matrix *server gone*) | **broken** #849 (a line of its own, not the one form) | **broken** #849 |
-| `writing` | an outside write | `writing` | ignored: the write's own answer (a 409) carries it | held (model) | held (model) | held (model) |
-| `writing` | leave | gone | the write in flight finishes; anything typed after it goes too, and is kept until it lands (#923) | held (model) | held (model) | held (model) |
-| `failed` (retrying) | backoff | `writing` | — | held (model) | held (model) | held (model) |
-| `failed` | type | `dirty` | the next save carries both | held (model) | held (model) | held (model) |
-| `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | held (fixed F-15, #887: the editor holds text no save wrote, so the page saves instead of adopting, and the 409 merges or asks) | held (model: `pending` holds the feed off) | held (model) |
-| `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) | held (model) |
-| `conflict` | type | — | cannot happen: the form is not editable; or, where it is, what is typed is drawn and written by *Keep mine* | held | held (model, fixed #584: what is typed is drawn, and *Keep mine* writes it) | held (model, fixed #584: what is typed is drawn, and *Keep mine* writes it) |
-| `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
-| `conflict` | Use theirs | `clean` | the file as it is now | held (fixed F-16 for the note by #588: the question's theirs follows the file; fixed F-101 #1103 by #1105's PR: the question drops the typing's debounce, so an outside write after the answer is read) | **broken F-16** #888 | **broken F-16** #888 |
-| `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | held (fixed #588: the write moves the question's theirs, never the editor; *Keep mine* writes over the newest file) | held (model: `pending` holds the feed off) | held (model) |
-| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | held (model, F-72 fixed by #961: the deleted notice, mine on screen) | held (model, #583: deleted, mine on screen with *Restore*) | held (model, #583: deleted, mine on screen with *Restore*) |
-| `conflict` | 250 ms, a write's answer | — | cannot happen: no write goes while the question is open | held (fixed F-102 #1105: the question drops the debounce typing set while the save was out, and `flush` writes nothing while it asks; P5 holds it) | — | — |
-| `deleted` | type | `deleted` | what is typed stays on screen; the page offers to save it as a new file | **broken** #853 (says "not saved anywhere", no next step) | — (no such state) | — |
+| From | Event | To | Expected | Note | Table |
+|---|---|---|---|---|---|
+| `loading` | 200 | `clean` | — | held (model) | held (model) |
+| `loading` | 404, 5xx, no answer | `problem` | the one form, with *Try again* | held (matrix *first read*) | held (matrix) |
+| `loading` | type, Keep mine, Use theirs | — | cannot happen: no editor is drawn until the read answers | — | — |
+| `loading` | an outside write or delete | `loading` | ignored: the read in flight answers with the file as it is | not run | not run |
+| `loading`, `problem`, `clean` | leave (another file, close the tab) | gone | nothing typed, nothing to write | not run | not run |
+| `problem` | *Try again* | `loading` | — | held (matrix) | held (matrix) |
+| `problem` | type, a write's answer | — | cannot happen: no editor is drawn | — | — |
+| `problem` | an outside write | `problem` | ignored: *Try again* reads the file as it is then | not run | not run |
+| `clean` | type | `dirty` | — | held | held |
+| `clean` | an outside write, the re-read answers | `clean` | adopted; the caret stays | held (model) | held (model) |
+| `clean` | an outside write, the re-read fails | `clean` | the old text stays, and the page says it is not the file | **broken F-13** #885 (silent) | **broken** #606 |
+| `clean` | an outside delete | `deleted` / `problem` | the one form, with a next step | **broken** #853 (a plain toast, no next step) | held (model) |
+| `dirty` | type | `dirty` | the timer starts again | held | held |
+| `dirty` | 250 ms | `writing` | the write carries the base | held | held |
+| `dirty` | an outside write | `dirty` | ignored while the timer is set: the save meets it as a 409 and merges | held (model) | held (model) |
+| `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
+| `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | held (matrix *locked*, fixed #848: the cell being typed is written before the grid turns read only) |
+| `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`), and kept until that write answers; said when it did not land (#923) | held (model) | held (model) |
+| `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) |
+| `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held |
+| `writing` | 200, but the answer is lost | `failed` → `writing` | the retry meets its own text as a 409 and merges to it | held (model) | held (model) |
+| `writing` | 409, the merge succeeds | `clean` | both kept, what was typed meanwhile too | held (model; F-12 fixed by #884: what was typed meanwhile is folded onto the merge and saved next); **F-14** #886 (the failed notice stays up) | held (model) |
+| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable; *mine* is what the editor holds when the 409 answers | held (the editor is not `editable`; *mine* since #884) | held (model, fixed #584: the form stays editable and draws what is typed, and *Keep mine* writes it) |
+| `writing` | 400, 413 | `failed` | the one form, what was typed kept | held (matrix *refused*) | held (model, fixed #583: *could not be saved*, not saving; the next change tries again) |
+| `writing` | 404 | `deleted` | the one form | **broken** #450 | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
+| `writing` | 5xx, no answer | `failed` (retrying) | the one form; sent again with backoff; what was typed kept | held (matrix *server gone*) | **broken** #849 |
+| `writing` | an outside write | `writing` | ignored: the write's own answer (a 409) carries it | held (model) | held (model) |
+| `writing` | leave | gone | the write in flight finishes; anything typed after it goes too, and is kept until it lands (#923) | held (model) | held (model) |
+| `failed` (retrying) | backoff | `writing` | — | held (model) | held (model) |
+| `failed` | type | `dirty` | the next save carries both | held (model) | held (model) |
+| `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | held (fixed F-15, #887: the editor holds text no save wrote, so the page saves instead of adopting, and the 409 merges or asks) | held (model) |
+| `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) |
+| `conflict` | type | — | cannot happen: the form is not editable; or, where it is, what is typed is drawn and written by *Keep mine* | held | held (model, fixed #584: what is typed is drawn, and *Keep mine* writes it) |
+| `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) |
+| `conflict` | Use theirs | `clean` | the file as it is now | held (fixed F-16 for the note by #588: the question's theirs follows the file; fixed F-101 #1103 by #1105's PR: the question drops the typing's debounce, so an outside write after the answer is read) | **broken F-16** #888 |
+| `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | held (fixed #588: the write moves the question's theirs, never the editor; *Keep mine* writes over the newest file) | held (model) |
+| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | held (model, F-72 fixed by #961: the deleted notice, mine on screen) | held (model, #583: deleted, mine on screen with *Restore*) |
+| `conflict` | 250 ms, a write's answer | — | cannot happen: no write goes while the question is open | held (fixed F-102 #1105: the question drops the debounce typing set while the save was out, and `flush` writes nothing while it asks; P5 holds it) | — |
+| `deleted` | type | `deleted` | what is typed stays on screen; the page offers to save it as a new file | **broken** #853 (says "not saved anywhere", no next step) | — |
 
 Cells of the documents themselves, which the same loop writes:
 
@@ -554,7 +553,7 @@ floor's cell; the drawing is checked by the same tests.
 | `unlocked` | reload | `unlocked` | — | held |
 | `unlocked` | a write | `unlocked` | it goes | held |
 | `unlocked`, a note being typed (timer set) | lock, here or in another tab | `locked` | what was typed is written (`flush` asks no lock); the editor turns read-only | held (matrix *J-NOTES · note · locked*) |
-| `unlocked`, a card, a panel field, a table cell, a quiz field or a sidebar name being typed | lock, here or in another tab | `locked` | what was typed is written, or stays on screen | held (fixed #848: written by each editor's `beforeLock`, before the page draws read only; matrix *locked* for the card, the panel, the table, the quiz and the rename; `test/lock.test.ts` for here and another tab) |
+| `unlocked`, a card, a panel field, a table cell or a sidebar name being typed | lock, here or in another tab | `locked` | what was typed is written, or stays on screen | held (fixed #848: written by each editor's `beforeLock`, before the page draws read only; matrix *locked* for the card, the panel, the table and the rename; `test/lock.test.ts` for here and another tab) |
 | `unlocked`, a save out | lock | `locked` | the save lands; its answer is handled as it would be unlocked | not run |
 | `unlocked`, a rewrite proposal up | lock | `locked` | Accept refused, the pill says why | **broken** #593 (Accept stays live and blames the board) |
 | `unlocked`, the New task dialog or a task menu open | lock | `locked` | what it would write is refused | **broken** #624 (it writes) |
@@ -564,13 +563,11 @@ floor's cell; the drawing is checked by the same tests.
 | `locked` | a board write: move, delete, paste, type, a make chord, a drop | `locked` | refused: the pill shakes and the live region says "Read only: unlock to change this."; a drop is still cancelled | held (`e2e/lock.spec.ts` *a locked board is selected and panned…*, `@smoke`) |
 | `locked` | typing in a note, its title, its bars | `locked` | refused, said | held (*a locked note is read where it is written…*) |
 | `locked` | a table keystroke that would edit | `locked` | refused, said | held (*a locked table is read…*) |
-| `locked` | a quiz field | — | cannot happen: a locked quiz is drawn as its sheet, with no field | not run |
 | `locked` | the sidebar's New, rename, move, delete, upload, drag | `locked` | refused, said | held (*the sidebar opens and selects while locked…*) |
 | `locked` | Restore, Delete forever, Empty trash, the notice's Undo | `locked` | refused: "Read only: unlock to change the trash." | held for the page (`e2e/trash.spec.ts` *…read only dims it and says so*); the Undo not run |
 | `locked` | tasks, calendar, projects, tags, kept views: a drag, a status, a bar | `locked` | refused, said | not run, except #624 above |
 | `locked` | a control that writes, before it is pressed | `locked` | it looks unavailable (`lockedAffordance`) | **broken** #456 (some still look enabled) |
 | `locked` | a read: open, search, select, pan, export, Settings | `locked` | allowed | held (`e2e/lock.spec.ts`) |
-| `locked` | practise a quiz | `locked` | allowed; a question without an id is asked and not recorded (no id is stamped) | not run |
 | `locked` | an outside write (an agent, MCP, the CLI) | `locked` | drawn: the lock is this browser's, not the vault's | not run |
 | `locked` | a write through MCP or the CLI | — | not refused, by design: an agent is a deliberate writer (`lock.md`, *Out*) | by design |
 | `?snapshot=1`, `?view=1` | lock, unlock | — | ignored: a snapshot reads no preference, and a view draws no control that writes | held (`test/lock.test.ts` *is never read under ?snapshot=1…*) |
@@ -622,80 +619,6 @@ States of the page: `reading`, `listed`, `failed`, `asking`.
 | `listed` | Empty trash, or a row's Delete | `asking` | the question in place | held |
 | `asking` | Cancel, Keep | `listed` | — | held |
 | `asking` | lock | `listed` | the question is not drawn while locked | not run |
-
-## SM-PRACTICE — quiz practice
-
-Journey: J-QUIZZES. `docs/architecture/quizzes.md` (*a run*, *An answer is an event*, *A question in
-a run is answered once*); `src/ui/quiz/Runner.tsx`, `round.ts`, `practice.ts`; the runs in `src/App.tsx`
-(`QuizApp`, `MistakesRun`, `FolderRun`); `server/practice.ts` and `/api/practice` in
-`server/routes/meta.ts`.
-
-**Where the state is held.** The round is `useState` in `Runner` (`asked`, `state` — a `Round` of
-`at`, `picks`, `verdicts`, `typed`, `shown`, `finished` — and `orders`), with a ref guarding an answer
-given twice. What a run asks is `QuizApp`'s `runFrom` (the text when it started) or `MistakesRun`'s
-`questions`. The answers waiting to be recorded are **module memory** in `practice.ts` (`queue`,
-`timer`, `flushing`, `backoff`). The record is the server's: the `practice` table of the app home's
-SQLite, and the threshold in its `kv`. A run records nothing itself; it is handed `record`.
-
-States of a run: `loading`, `empty` (nothing to ask), `asking` (a question showing, nothing judged),
-`revealed` (an open question's answer or a card's back shown, not judged), `answered` (a verdict; the
-question read-only), `done` (the score, the skipped, *Again*), `left`. The stub's `question` and `next`
-are an index and a move inside `asking`; *mistakes kept* is not a state of the run but of the queue and
-the record, which have their own tables.
-
-| From | Event | To | Expected | Result |
-|---|---|---|---|---|
-| — | start (a quiz, Mistakes, a folder) | `loading` | a quiz's questions get ids first (one write), then the run reads | held (`e2e/quizzes.spec.ts` *a run records a miss into Mistakes, and two right in a row…*; `e2e/quiz-runs.spec.ts` *a folder of quizzes is one run…*) |
-| `loading` | the questions read | `asking` | question 1 | held (same tests) |
-| `loading` | the read fails | the one form | "could not be read", with *Try again* | **broken** #594 for Mistakes and a folder (drawn as "Nothing in Mistakes"); a quiz's own file is SM-SAVE |
-| `loading` | one quiz of a Mistakes run fails to read | `asking` | the run says some questions could not be read | **broken F-67** #933 (they are left out without a word) |
-| `loading`, `empty` | pick, check, reveal, judge, next, finish, again | — | cannot happen: no question or control is drawn | — |
-| `loading`, `empty`, `asking`, `revealed`, `answered`, `done` | leave (another file, close the tab) | `left` | the round goes; answers already given are queued | held from `asking` (`e2e/quizzes.spec.ts` *a run keeps the quiz's description behind About…*); the others not run |
-| `loading`, `empty`, `asking`, `revealed`, `answered`, `done` | reload | `loading` | a new round from question 1; recorded answers stay | not run |
-| `asking` | pick, or type an open answer | `asking` | kept with the question, also across a move | held (`test/quiz-round.test.ts` *keeps what was picked on a question left unanswered*) |
-| `asking` | check a choice | `answered` | the verdict, and one answer recorded | held (`test/quiz-round.test.ts` *answers a question once…*) |
-| `asking` | check, a question with no id (the quiz locked, or the stamp failed) | `answered` | graded, not recorded, and not said to be | **broken** #602 (the end says it went into Mistakes) |
-| `asking` | reveal (an open question, a card) | `revealed` | — | held (`test/quiz-round.test.ts` *answers an open question by the person's verdict…*) |
-| `asking` | judge | `asking` | ignored: there is nothing shown to judge | held (same test) |
-| `asking`, `revealed`, `answered` | next, previous | the question moved to, or `done` past the last | an unanswered question is a skip; nothing recorded | held (`test/quiz-round.test.ts` *moves forward and back without answering…*; `e2e/quizzes.spec.ts` *Previous and Next move through a run…*) |
-| `asking`, `revealed`, `answered` | finish | `done` | the score; the skipped counted | held (`e2e/quizzes.spec.ts` *Previous and Next…*; `test/quiz-round.test.ts` *answers an open question by the person's verdict…*, which leaves one shown and unjudged) |
-| `revealed` | judge | `answered` | the person's verdict, one record | held (`test/quiz-round.test.ts` *answers an open question…*) |
-| `revealed` | reveal | `revealed` | ignored: already shown | not run |
-| `revealed` | pick, type, check | — | cannot happen: the box is read-only, and an open question has no options | — |
-| `answered` | pick, check, judge, reveal | `answered` | ignored: answered once; the controls are disabled | held (`test/quiz-round.test.ts` *an answered question takes no more picks*, *a second answer does not replace the first*) |
-| `asking`, `revealed`, `answered`, `done` | the quiz file edited: a question changed or removed | as it is | ignored: the run asks what the quiz said when it started | not run |
-| `asking`, `revealed`, `answered`, `done` | the quiz's `title:` changed elsewhere | as it is | the run goes on | held (`e2e/quiz-runs.spec.ts` *a quiz's title changed elsewhere mid-run…*): the run's questions depend only on the text it started from, and the header reads the new title; F-68 #934, fixed |
-| `done` | *Again* | `asking` | the whole run again, orders drawn afresh | held (`e2e/quiz-runs.spec.ts` *shuffled options keep their order… and Again draws afresh*) |
-| `done` | answer the skipped | `asking` | only the skipped, in the order seen | held (`e2e/quizzes.spec.ts` *Previous and Next…*) |
-| `done` | pick, check, reveal, judge, next, finish | — | cannot happen: the score has no question | — |
-| `left` | anything but the queue | — | cannot happen: the runner is unmounted | — |
-
-The queue of answers:
-
-| From | Event | To | Expected | Result |
-|---|---|---|---|---|
-| `queued` | an answer | `queued` | appended in order; sent 400 ms after the last | not run (`e2e` observes the record, not the queue) |
-| `queued` | 400 ms | `sending` | one batch of up to 100 | not run |
-| `sending` | 2xx | `landed` | every Mistakes reader asks again | not run |
-| `sending` | 5xx, no answer | `retrying` | put back; 1 s, doubling to 15 s | not run |
-| `sending` | one quiz of the batch deleted | `landed` | only that quiz's answers dropped (the route names it in `gone`), and the run's end says so and counts only what was recorded | held (`test/server/practice.test.ts` *records the answers to the quizzes still there…*; `e2e/quiz-runs.spec.ts` *a quiz deleted while a folder's answers wait…*); F-65 #931, fixed |
-| `sending` | another answer, 400 ms | `sending` | ignored: one batch at a time; the next follows | not run |
-| `retrying` | the backoff, a new answer | `sending` | — | not run |
-| `queued`, `retrying` | `pagehide` | `sending` | sent with `keepalive` | not run |
-| `sending` | `pagehide`, a restart into an update | `sending` | the batch out is waited for, and what is behind it sent | held (`test/practice-queue.test.ts`): the restart waits for the batch out, sends it again if it failed, and sends what is behind it; `pagehide` sends what is behind it at once with `keepalive`, and every batch goes with `keepalive`; F-66 #932, fixed |
-| `queued`, `sending`, `retrying` | reload with nothing sent | `lost` | — | by design for a reload that `pagehide` covers; see F-66 for the batch in flight |
-
-The record, on the server (`test/server/practice.test.ts`, all held):
-
-| From | Event | To | Expected | Result |
-|---|---|---|---|---|
-| not in Mistakes | a wrong answer, anywhere | in Mistakes | `wrong` +1, `streak` 0 | held (*a miss goes into mistakes and two right there take it out*) |
-| not in Mistakes, in Mistakes | a right answer in a quiz | as it was | `right` +1; the streak does not move | held (*right in a quiz run counts but moves no streak*) |
-| in Mistakes | a right answer in Mistakes | in Mistakes, or out at the threshold | `streak` +1 | held (*a miss goes into mistakes and two right there take it out*) |
-| out (graduated) | a wrong answer | in Mistakes | — | held (*a miss counts and resets the streak wherever it happens*) |
-| any | the threshold changed | in or out, by the new number | read, never stored in the record | held (*raising the threshold puts a question back*) |
-| any | the question or its quiz deleted | not asked | the record kept; asked again if it comes back | held (*a question deleted from its quiz leaves mistakes and is kept…*) |
-| any | the write fails | as it was | the transaction rolls back; a 5xx reaches the queue's retry | not run |
 
 ## SM-UPDATER — the desktop updater and the server child
 
@@ -779,15 +702,15 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925, fixed: the page, the CLI and `trash_empty` send the ids they counted, and only those go |
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
 | F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930, fixed: written on `pagehide` and before an update; a draft whose item is gone is said, with its words |
-| F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded |
-| F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932, fixed: the batch out is a promise every way out waits for; `pagehide` sends the rest beside it, and every batch is `keepalive` |
-| F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |
-| F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934, fixed: the quiz's run builds its questions from the text it started from and its name, not the listing's title or id |
+| F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded; the machine went with quizzes (#1211) |
+| F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932, fixed: the batch out is a promise every way out waits for; `pagehide` sends the rest beside it, and every batch is `keepalive`; the machine went with quizzes (#1211) |
+| F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933; the machine went with quizzes (#1211) |
+| F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934, fixed: the quiz's run builds its questions from the text it started from and its name, not the listing's title or id; the machine went with quizzes (#1211) |
 | F-69 | SM-UPDATER | P7 | a server restart that never reports its port leaves the app open with no server and no word | minor | #935, fixed |
 | F-70 | A | P5 | the Change with AI dialog stays open across a board switch and sends the new board's item | minor | #936 |
 | F-71 | F | P7 | a failed read of the chat list is drawn as no chats yet | minor | #937 |
 
-**Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
-share `DocFileController` and break together (#583 and #584, both fixed, #606, #848, #849); the note's own copy of the
-loop breaks in other cells (#450, #588 (fixed), #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 (the note's fixed by #588) and F-60 (fixed, #923) broke all three. Every
+**Where the editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The table's
+`DocFileController` breaks in its own cells (#583 and #584, both fixed, #606, #848, #849); the note's own copy of the
+loop breaks in other cells (#450, #588 (fixed), #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 (the note's fixed by #588) and F-60 (fixed, #923) broke both. Every
 difference is filed.

@@ -442,7 +442,7 @@ export async function link(
     }
     /* The server keeps the vault's id when it is free; when it is not, the vault takes the server's
        — unless that id is one this machine already has. Taken, it wiped the other vault's link,
-       practice and recent row, and left two folders with one id; and the server chose it (#9). */
+       index and recent rows, and left two folders with one id; and the server chose it (#9). */
     if (remote !== vault.id && (s.knows(remote) || links.claimed(remote)))
       throw err(
         409,

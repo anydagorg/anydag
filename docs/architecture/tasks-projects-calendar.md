@@ -1279,7 +1279,7 @@ with its `note/write/upgrade-*` cases. The rules that take a vault are `cli/conv
 
 ## Tags
 
-A **tag** is a word in a document's frontmatter `tags:` — a note, a task, an event, a board, a quiz
+A **tag** is a word in a document's frontmatter `tags:` — a note, a task, an event, a board
 or a table — with a colour, one of the ten hues. Tags group documents across folders, beside
 projects and independent of them (#327). Four design points: the frontmatter of every kind rather
 than a sidecar, one vault-wide tag list that holds the colours and syncs, a rename that rewrites
@@ -1293,7 +1293,7 @@ every file through the ordinary write path, and creation where the tag is used.
 | Where | What it does with one |
 |---|---|
 | a note's, a task's or an event's own page | each tag a word on the property line under the title (#679), and *Add tag* while there is none: any of them opens a card under it with the editor that suggests tags and creates one inline (`TagWords`, `data-dag-fileline-tag`, `data-dag-fileline-card="tags"`). In Details the tags are the *Tags* line of the file's section, under the kind's own (#670): chips and the same editor |
-| a board, a quiz, a table | *Tags…* in the top bar's `⋯`, which opens the editor in a popover |
+| a board, a table | *Tags…* in the top bar's `⋯`, which opens the editor in a popover |
 | the sidebar | *Tags…* in every document row's menu, the same popover |
 | Settings → This vault → Tags | the tag manager: every tag with its colour and count, *Unused* last; recolour, rename (a rename onto an existing tag merges), delete |
 | the Tasks page | a *Tag* filter beside **Filter**, `tag=<name>` or `tag=none`; a row shows up to two chips and an accessible *+n* |
@@ -1304,9 +1304,9 @@ every file through the ordinary write path, and creation where the tag is used.
 Ten things are load-bearing:
 
 - **A tag is in the file, and only there.** Every kind already starts with a frontmatter block (a
-  board's `flow:` and `pages:`, a quiz's `shuffle:`), `parseBoard` ignores a key it does not know, and
-  the quiz and table parsers keep `front` byte for byte and never write it, so one key covers all
-  six. No SQLite table holds tags: a second copy would have to be reconciled with the files. A
+  board's `flow:` and `pages:`), `parseBoard` ignores a key it does not know, and
+  the table parser keeps `front` byte for byte and never writes it, so one key covers them
+  all. No SQLite table holds tags: a second copy would have to be reconciled with the files. A
   sidecar per document (`.anydag/meta/<id>.json`) was turned down — tagging would mint an id first,
   which is a write into the file anyway; a rename made outside the app would lose the link; sync
   would carry two files; and `cat` would not show the tags. Attachments carry none.
@@ -1416,9 +1416,8 @@ Names claimed, grepped first: `dag-tag*`, `dag-tags*`, `dag-tagedit*`, `dag-pale
 `tags`, the query key `tag`, and the event `dag:tags`. The icon is the existing `tags`.
 
 **Out, and why:** any change to projects (a tag never enrols a document in one, and #82 decides
-whether tags replace them); nested tags; an inline `#tag`; tags on attachments, on a quiz question or
-on a table row; choosing several tags in one filter (one, every or none, as the project filter);
-saved views and a tag filter on the Quizzes page; a colour per document; and tag dots on calendar
+whether tags replace them); nested tags; an inline `#tag`; tags on attachments, on a table row; choosing several tags in one filter (one, every or none, as the project filter);
+saved views; a colour per document; and tag dots on calendar
 items, which are too small for them.
 
 ## The calendar
@@ -2264,5 +2263,5 @@ an event's reminder (C2.2), and any while the app is closed; the calendar standa
 they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
 above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
 (T2.0); attendees (the description holds them; C2.0 left guests out);
-a colour per event (and a project has none, T7.2); and quizzes and boards on the calendar
+a colour per event (and a project has none, T7.2); and boards on the calendar
 (a board's created date is already in the listing).

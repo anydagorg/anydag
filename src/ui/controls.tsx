@@ -25,7 +25,7 @@ export function Switch({ className, ...rest }: Omit<InputHTMLAttributes<HTMLInpu
   return <input type="checkbox" role="switch" className={className ? `dag-switch ${className}` : "dag-switch"} {...rest} />;
 }
 
-/** A box ticked in a list — the calendar's kinds, a quiz's right answers — where a switch would be loud. */
+/** A box ticked in a list — the calendar's kinds — where a switch would be loud. */
 export function Check({ className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & Data) {
   return <input type="checkbox" className={className ? `dag-check ${className}` : "dag-check"} {...rest} />;
 }

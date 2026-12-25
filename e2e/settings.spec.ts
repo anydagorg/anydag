@@ -290,9 +290,6 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "calendar");
   await expect(page.locator('[data-dag-settings-pane="calendar"] [data-dag-setting-week-start]')).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "quizzes");
-  await expect(page.locator('[data-dag-settings-pane="quizzes"] [data-dag-setting-graduate]')).toBeVisible();
-  await page.keyboard.press("ArrowDown");
   /* The keyboard shortcuts are the person's, and the last of theirs (#678). */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "shortcuts");
   await expect(page.locator('[data-dag-settings-pane="shortcuts"] .dag-shortcuts__grid')).toBeVisible();
@@ -344,7 +341,6 @@ test("every tab says which scope it belongs to, under a heading that says what i
     ["appearance", "You"],
     ["ai", "You"],
     ["calendar", "You"],
-    ["quizzes", "You"],
     ["shortcuts", "You"],
     ["providers", "This computer"],
     ["calendars", "This computer"],

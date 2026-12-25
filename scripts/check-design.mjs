@@ -172,7 +172,7 @@ const LIST_ROW_STATES = [
   { name: "refused", selector: /\.dag-listrow\[data-refused\]/ },
 ];
 /** The rows that are list rows: `ListRow` itself and the lists that draw one. */
-const LIST_ROWS = /\.dag-(?:listrow|tasks__row|tasks__card|trash__row|quizzes__row)\b/;
+const LIST_ROWS = /\.dag-(?:listrow|tasks__row|tasks__card|trash__row)\b/;
 
 /** Every rule in the chrome's stylesheets, as a selector and its declarations, `@media` blocks opened. */
 function chromeRules() {
@@ -498,12 +498,7 @@ for (const file of ["useCalendarDrag.ts", "calendarMoves.ts", "useCalendarKeys.t
 const COLUMN_READERS = [
   ".dag-home__column",
   ".dag-state",
-  /* The pages of #680: the Quizzes list, a quiz's form and its sheet, a practice run, */
-  ".dag-quizzes__column",
-  ".dag-quiz > *",
-  ".dag-quiz-sheet",
-  ".dag-run--page > *",
-  /* an attachment and the Assistant's turns. */
+  /* The pages of #680: an attachment and the Assistant's turns. */
   ".dag-file__head, .dag-file__body",
   ".dag-assistant .dag-chat-turns",
   /* A day as a list (#742). */
@@ -611,28 +606,22 @@ for (const r of rules)
 /*
  * DESIGN.md's *Every place on the page header*: no page draws a bar of its own under the header, and
  * view options are called Display everywhere. Three parts of that are closed enough to hold: each
- * page listed with `given` is handed a `PageHeader` and calls it; none of them draws the bar it had
- * (a quiz's form, whose header the app draws, is held by that alone); and no control in `src/` is
- * worded with the names the view options had before. A practice run is also asked of the app: every
- * `<Runner>` in `App.tsx` is handed the header, since a read-only page, with none, keeps the run's own
- * head.
+ * page listed is handed a `PageHeader` and calls it; none of them draws the bar it had; and no control
+ * in `src/` is worded with the names the view options had before.
  */
 const HEADER_PAGES = [
-  { page: "Tasks", file: "src/ui/Tasks.tsx", given: true, bar: "dag-tasks__bar" },
-  { page: "This week", file: "src/ui/ThisWeek.tsx", given: true, bar: null },
-  { page: "the Calendar", file: "src/ui/Calendar.tsx", given: true, bar: "dag-calendar__bar" },
-  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", given: true, bar: "dag-graph__hint" },
-  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", given: true, bar: "dag-quizzes__bar" },
-  { page: "a quiz", file: "src/ui/quiz/Editor.tsx", given: false, bar: "dag-quiz__bar" },
-  { page: "a practice run", file: "src/ui/quiz/Runner.tsx", given: true, bar: null },
-  { page: "the Trash", file: "src/ui/Trash.tsx", given: true, bar: "dag-trash__bar" },
+  { page: "Tasks", file: "src/ui/Tasks.tsx", bar: "dag-tasks__bar" },
+  { page: "This week", file: "src/ui/ThisWeek.tsx", bar: null },
+  { page: "the Calendar", file: "src/ui/Calendar.tsx", bar: "dag-calendar__bar" },
+  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", bar: "dag-graph__hint" },
+  { page: "the Trash", file: "src/ui/Trash.tsx", bar: "dag-trash__bar" },
 ];
 /** The words a view option was called before Display, as a control's whole label. */
 const OLD_NAMES = /(?:>\s*|aria-label="|label: ")(Show|Colour|Colour by|Colour and filter)\s*(?:<|")/;
 const headerProblems = [];
-for (const { page, file, given, bar } of HEADER_PAGES) {
+for (const { page, file, bar } of HEADER_PAGES) {
   const text = fs.readFileSync(at(file), "utf8");
-  if (given && (!/header\??: PageHeader/.test(text) || !/header\(\{/.test(text)))
+  if (!/header\??: PageHeader/.test(text) || !/header\(\{/.test(text))
     headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
   if (bar && text.includes(`className="${bar}"`))
     headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
@@ -647,9 +636,6 @@ for (const { page, file, bar } of [
   if (text.includes(`className="${bar}"`))
     headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
 }
-for (const [element] of fs.readFileSync(at("src", "App.tsx"), "utf8").matchAll(/<Runner\b[^]*?\/>/g))
-  if (!/\bheader=\{/.test(element))
-    headerProblems.push("src/App.tsx draws a <Runner> without the page header, so the run draws a head of its own");
 /** Every file under `dir` whose name passes `wanted`, handed to `visit` with its path. */
 function eachSource(dir, wanted, visit) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -1387,7 +1373,7 @@ for (const { what, file } of DETAILS_PARTS) {
  * pane belonging to the work outside it, so closing the dialog does not stop it.
  */
 const SETTINGS_GROUPS = [
-  ["you", "appearance ai calendar quizzes shortcuts"],
+  ["you", "appearance ai calendar shortcuts"],
   ["computer", "providers calendars privacy about"],
   ["vault", "vault-general vault-files tags export sync agent-access"],
 ];

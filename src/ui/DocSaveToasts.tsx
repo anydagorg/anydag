@@ -7,7 +7,7 @@ import { Toast } from "./Toast";
 import { readTrash, restoreFromTrash } from "./trashApi";
 
 /**
- * What a table or a quiz says of a save that did not land (#849): the note's two toasts, in the
+ * What a table says of a save that did not land (#849): the note's two toasts, in the
  * alert role and the app's one stack (#208), where each used to have a line or a box of its own.
  *
  * - **The server did not answer**: *Not saved yet*, which says the page tries again by itself, as
@@ -23,7 +23,7 @@ import { readTrash, restoreFromTrash } from "./trashApi";
  * and the hooks here are the same, with the kind of file in the sentence.
  */
 
-const NOUN: Record<DocFileKind, string> = { quiz: "quiz", table: "table" };
+const NOUN: Record<DocFileKind, string> = { table: "table" };
 
 /** `saving` is a retry on its way; without one the save was refused, and waits for the next change. */
 const docFailedLine = (saving: boolean): string =>

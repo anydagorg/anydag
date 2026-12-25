@@ -15,7 +15,7 @@ blocks font files loaded from a `file://` page.
 
 | Path | What it is |
 |---|---|
-| `index.html` | The page: the first screen, then *Write*, *Connect*, *Map*, *Remember*, *Plan*, *Yours*, *Your agent* and *Download*, and the footer. |
+| `index.html` | The page: the first screen, then *Write*, *Connect*, *Map*, *Plan*, *Yours*, *Your agent* and *Download*, and the footer. |
 | `styles.css` | The layout, Inter and Fira Code, and the colours, which only the block `npm run site:colours` writes may hold (see *Colours*). |
 | `main.js` | The theme switch, the download buttons for the visitor's system, and the Graph's one play. |
 | `detect.js` | Which system the visitor is on, from what the browser says. `test/site-downloads.test.ts` runs it. |
@@ -145,7 +145,7 @@ this machine's browser instead, for a quick look; those pictures are not the one
 It is run by hand, its output is committed in a commit of its own, and nothing in CI runs it. Run it
 again when the app's look or a showcase vault changes, and look at what it drew before committing.
 
-**What it draws.** Nine pictures (L5.0), each in Paper and Paper Dark and in two crops: a desktop
+**What it draws.** Eight pictures (L5.0), each in Paper and Paper Dark and in two crops: a desktop
 crop, and a phone crop that is the same page in a narrower viewport, never a smaller copy, so the
 text in a picture is the app's own size (L4.0). Every picture is at a device scale of 2.
 
@@ -156,7 +156,6 @@ text in a picture is the app's own size (L4.0). Every picture is at a device sca
 | `note` | the note *How memory works* | 1200 × 440 | 358 × 330 |
 | `graph` | the Graph of the study vault, on the accent field | 1920 × 620 | 390 × 420 |
 | `erd` | the `erd` *Data model* of *Documents and sign-in* (engineering) | the item at 1:1 | 358 wide |
-| `quiz` | *Memory basics*, question 2, answered, with its explanation | 720 × 520 | 358 × 640 |
 | `tasks` | the engineering vault's tasks as a board, all seven columns | 1200 × 640 | 358 × 600 |
 | `week` | the week of 9 to 15 November 2026; on a phone, Days at three (11 to 13 November), since seven columns at 358 px run their headings together | 900 × 640 | 358 × 560 |
 | `sequence` | the `sequence` *Sign-in* of *Documents and sign-in* | the item at 1:1 | 358 wide |

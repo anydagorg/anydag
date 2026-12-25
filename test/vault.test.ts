@@ -66,7 +66,7 @@ describe("scopes", () => {
 describe("withVault", () => {
   it("carries the tab's vault on an in-app link, before any hash", () => {
     expect(withVault("?board=plan", "v1")).toBe("?board=plan&vault=v1");
-    expect(withVault("/?quiz=q&run=1", "v1")).toBe("/?quiz=q&run=1&vault=v1");
+    expect(withVault("/?table=q&tab=2", "v1")).toBe("/?table=q&tab=2&vault=v1");
     expect(withVault("?ref=abc#%5Epara", "v1")).toBe("?ref=abc&vault=v1#%5Epara");
   });
 
@@ -176,6 +176,15 @@ describe("settleVault", () => {
     url = "/?board=plan&vault=gone#part";
     expect(settleVault(["a"], "a")).toBe("a");
     expect(url).toBe("/?board=plan&vault=a#part");
+  });
+
+  it("makes a link to a quiz one to its note, and the Quizzes page Home", () => {
+    url = "/?quiz=Learning%2Fdeck&run=1&vault=a";
+    settleVault(["a"], "a");
+    expect(url).toBe("/?vault=a&note=Learning%2Fdeck.quiz");
+    url = "/?quizzes=1&vault=a";
+    settleVault(["a"], "a");
+    expect(url).toBe("/?vault=a");
   });
 
   it("is the empty id, with the key taken out, when no vault is open at all", () => {

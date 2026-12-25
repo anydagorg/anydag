@@ -180,9 +180,9 @@ export function makeKit(backend: Backend, readOnly: boolean, home?: string, noFe
 
 export const NOTE_VAULT = "`vault` is an open vault's id from `vault_list`; left out, the default one (the vault opened last).";
 const vault = z.string().optional().describe("An open vault's id from `vault_list`; the default vault when left out.");
-const KINDS = ["board", "note", "quiz", "table", "file"] as const;
+const KINDS = ["board", "note", "table", "file"] as const;
 const kindOf = z.enum(KINDS);
-const PLURAL = { board: "boards", note: "notes", quiz: "quizzes", table: "tables" } as const;
+const PLURAL = { board: "boards", note: "notes", table: "tables" } as const;
 const TEXT_CAP = 200_000;
 
 const tool = <S extends z.ZodRawShape>(def: {
@@ -484,13 +484,13 @@ function pictureOf(data: Uint8Array, mime: string, path: string): Picture {
 /*
  * A listing a model can read: one folder of it, a page at a time.
  *
- * `quiz_list` answered every quiz with every folder beside it, and at 224 quizzes that was 102 KB —
- * over a client's limit for a tool's answer, so an agent could not read it at all. Every list tool
+ * A list tool once answered every document of its kind with every folder beside it, and 224 of them were
+ * 102 KB — over a client's limit for a tool's answer, so an agent could not read it at all. Every list tool
  * takes `folder` (everything under it, subfolders included — the project rule) and pages its names,
  * `limit` at a time from an opaque `cursor`, saying how many there are in all and where the next page
  * starts. The maps beside the names — titles, ids, tasks — are cut to the page.
  */
-/** Enough to see a folder whole, little enough to read: about 45 KB of quizzes at the most. */
+/** Enough to see a folder whole, little enough to read: about 45 KB at the most. */
 const LIMIT = 100;
 const MAX_LIMIT = 500;
 
@@ -539,7 +539,7 @@ function page(
 
 async function docList(
   kit: Kit,
-  kind: "board" | "note" | "quiz" | "table",
+  kind: "board" | "note" | "table",
   v?: string,
   paging: { folder?: string; limit?: number; cursor?: string } = {},
 ) {
@@ -563,7 +563,6 @@ async function docList(
     out.events = only(got.events);
     out.created = only(got.created);
   }
-  if (kind === "quiz") out.questions = only(got.questions);
   return out;
 }
 
@@ -648,7 +647,7 @@ const taskLandingState = (project: string | undefined, asked: TaskState | undefi
 
 /** The tools every text kind has, named `<kind>_…` and described for that kind. */
 function kindTools(
-  kind: "note" | "quiz" | "table",
+  kind: "note" | "table",
   lines: {
     read: string;
     create: string;
@@ -854,7 +853,7 @@ const boardTools: Tool[] = [
   tool({
     name: "board_transfer",
     description:
-      "Move a board, a note, a quiz, a table or an attachment — or with `folder`, a whole folder and everything in it — from one vault to another, with its id, so a reference to it keeps working.\n\n" +
+      "Move a board, a note, a table or an attachment — or with `folder`, a whole folder and everything in it — from one vault to another, with its id, so a reference to it keeps working.\n\n" +
       "`vault` is where it is now (left out, the default) and `to` the id of the open vault it goes to, both from `vault_list`. A name already taken there is numbered, so open the `name` that comes back; a folder already there is refused. The original is removed once the copy is made.",
     write: true,
     input: { name: z.string().default(""), to: z.string(), vault, kind: kindOf.default("board"), folder: z.string().optional() },
@@ -881,7 +880,7 @@ const boardTools: Tool[] = [
     name: "board_rmdir",
     description: withNote(
       "Remove a folder. An empty one goes on its own; one with anything in it is refused.\n\n" +
-        "With `recursive`, everything in it goes too — every board, note, quiz, table, image and folder — into the trash as one entry, which `trash_restore` puts back whole. **Ask the person** first all the same, and pass `confirm` as the folder's path exactly: that is their answer. What went comes back, counted, with the trash entry.",
+        "With `recursive`, everything in it goes too — every board, note, table, image and folder — into the trash as one entry, which `trash_restore` puts back whole. **Ask the person** first all the same, and pass `confirm` as the folder's path exactly: that is their answer. What went comes back, counted, with the trash entry.",
     ),
     write: true,
     input: { name: z.string(), recursive: z.boolean().default(false), confirm: z.string().optional(), vault },
@@ -934,189 +933,10 @@ const noteTools = kindTools("note", {
     "Call a note something: its frontmatter's `title:`, and no other byte. With `follow` the file's name follows the title, as the title field at the top of the note's page does.",
 });
 
-const quizTools = kindTools("quiz", {
-  list: "Every quiz in a vault, with its title, id and how many questions it asks.",
-  read: "One quiz's whole text, and the `base` a write of it must carry.\n\nA quiz is strict Markdown: a `##` heading per question, its options one checklist (`- [x]` right, `- [ ]` wrong), and one `>` quote explaining the answer. With no checklist, the closing quote is the answer: an open question, or a flashcard when the heading says `card` (`## What is MVCC? {#q1a2b3 card}`). An option may run over several lines — every line indented two spaces under it is its own, a fenced code block included — so a snippet goes in its option, not in the prompt. `quiz_questions` answers the same as data.",
-  create:
-    "Make a quiz. The name is settled by the server and may be numbered; with a `title` the file is named after it. Write the questions as `## Question?` then `- [x] right` / `- [ ] wrong` then `> why`, and check it with `quiz_check`. An option may hold a code block, indented two spaces under its `- [ ]` line. A question with no checklist and a `>` quote at its end is answered in words: the quote is its model answer, and the person says whether they had it.",
-  write:
-    "Replace a quiz's whole text, under the `base` from `quiz_read`. Keep every question's `{#id}`: what somebody answered is recorded against it. To change one question, add one, remove one or reorder them, `quiz_question_set`, `quiz_question_remove` and `quiz_question_move` send that question alone and leave every other byte as it is.\n\n" +
-    KEEPS_ID,
-  rename: "Rename or move a quiz. Its id, and so what was answered in it, go with it.",
-  duplicate: "Copy a quiz. The copy is a new document: nothing answered in the original is in it.",
-  del:
-    "Delete a quiz." +
-    " It goes to the vault's trash, where `trash_restore` puts it back as it was — with its id, so every reference to it works again — for thirty days.",
-  title: "Call a quiz something: its frontmatter's `title:`. With `follow` the file's name follows.",
-});
-
 /** A draft checked with nothing read or written. */
 function draftCheck(kit: Kit, kind: string, name: string, text: string) {
   return kit.api("POST", "/__board/diagnostics", { body: { text, kind, name } });
 }
-
-/** `POST /__board/quiz`: the ops, and what an agent needs back — not the whole text again. */
-async function questionOps(kit: Kit, name: string, ops: Record<string, unknown>[], base: string | undefined, v?: string) {
-  kit.needWrite("edit a quiz");
-  const got = await kit.api("POST", "/__board/quiz", { vault: v, body: { name, ops, ...(base !== undefined ? { base } : {}) } });
-  const ids: string[] = got.ids ?? [];
-  const mine = new Set(ids);
-  const problems = ((got.diagnostics ?? []) as any[]).filter((d) => mine.has(d.question) || d.severity === "error");
-  return {
-    name,
-    id: ids[0] ?? null,
-    changed: Boolean(got.changed),
-    base: got.base,
-    problems,
-    url: await kit.url(name, "quiz", v),
-  };
-}
-
-function at(op: Record<string, unknown>, before?: string, after?: string): Record<string, unknown> {
-  if (before && after) throw new ToolError("`before` or `after`, not both");
-  if (before) op.before = before;
-  if (after) op.after = after;
-  return op;
-}
-
-const quizMore: Tool[] = [
-  tool({
-    name: "quiz_question_set",
-    description: withNote(
-      "Write **one** question of a quiz and no other byte of it: add it, or replace the question with its `{#id}` — rather than sending the whole quiz to `quiz_write`.\n\n" +
-        "`markdown` is the question as the file holds it, from its `##` heading: the prompt, the options as one checklist (an option may hold a code block, indented two spaces), and the `>` explanation — or, for a question answered in words, no checklist and a `>` model answer. It is written exactly as given. Its id is the heading's `{#id}`, or `id`; with neither it is a new question and one is minted. A new one goes at the end, or `before` or `after` the question named. Refused, with why, if it is not exactly one question a run could ask.\n\n" +
-        "Pass `base` to refuse the write if the quiz moved since you read it; without one an edit that meets another writer's is redone on the text that beat it. Answers the question's `id`, the quiz's new `base`, and the `problems` the parser has with it.",
-    ),
-    write: true,
-    input: {
-      name: z.string(),
-      markdown: z.string(),
-      id: z.string().optional(),
-      before: z.string().optional(),
-      after: z.string().optional(),
-      base: z.string().optional(),
-      vault,
-    },
-    run: ({ name, markdown, id, before, after, base, vault: v }, kit) =>
-      questionOps(kit, name, [at({ op: "set", markdown, ...(id ? { id } : {}) }, before, after)], base, v),
-  }),
-  tool({
-    name: "quiz_question_remove",
-    description: withNote(
-      "Remove one question from a quiz by its `{#id}`, and the blank lines it leaves — no other byte changes. What was answered in it stays in the person's record, unasked.",
-    ),
-    write: true,
-    input: { name: z.string(), id: z.string(), base: z.string().optional(), vault },
-    run: ({ name, id, base, vault: v }, kit) => questionOps(kit, name, [{ op: "remove", id }], base, v),
-  }),
-  tool({
-    name: "quiz_question_move",
-    description: withNote(
-      "Move one question of a quiz `before` or `after` another, by their `{#id}`s — or to the end with neither. Every question keeps its bytes; only the order changes.",
-    ),
-    write: true,
-    input: {
-      name: z.string(),
-      id: z.string(),
-      before: z.string().optional(),
-      after: z.string().optional(),
-      base: z.string().optional(),
-      vault,
-    },
-    run: ({ name, id, before, after, base, vault: v }, kit) =>
-      questionOps(kit, name, [at({ op: "move", id }, before, after)], base, v),
-  }),
-  tool({
-    name: "quiz_check",
-    description: withNote(
-      "What the parser says about a quiz: how many questions, and every problem as a stable code with its line — `EQ_` for a question a run cannot ask, `WQ_` for one that still works. Give `text` to check a draft before `quiz_create`, with nothing read or written.",
-    ),
-    write: false,
-    input: { name: z.string().default(""), text: z.string().optional(), vault },
-    run: ({ name, text, vault: v }, kit) => {
-      if (text !== undefined) return draftCheck(kit, "quiz", name, text);
-      if (!name) throw new ToolError("say which quiz: `name`, or `text` for a draft");
-      return kit.api("GET", "/__board/diagnostics", { vault: v, query: { name, kind: "quiz" } });
-    },
-  }),
-  tool({
-    name: "quiz_questions",
-    description: withNote(
-      "A quiz's questions as data — each one's `id`, prompt, options with `correct` marked, and the explanation — for running it in a conversation: ask, let the person answer, say whether they were right and why, and record it with `quiz_answer`. A question with `card: true` is a flashcard: give the prompt, let them think, then show `why` as the back and ask whether they had it.\n\n" +
-        "A question's answers are recorded under its `id`. One without an id is given one here, as the page does before a run starts — which writes the quiz; under `--read-only` the ids stay `null` and those questions cannot be recorded.",
-    ),
-    // Writes only to mint ids, and not at all under --read-only, so it is a read as far as the flag goes.
-    write: false,
-    input: { name: z.string(), vault },
-    run: async ({ name, vault: v }, kit) => {
-      const got = await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "quiz" } });
-      const parsed = await grammar.quiz(got.text, !kit.readOnly);
-      if (parsed.changed) {
-        await kit.api("POST", "/__board/put", {
-          vault: v,
-          query: { name, kind: "quiz" },
-          body: { text: parsed.text, base: got.base },
-        });
-      }
-      return {
-        name,
-        id: got.id,
-        description: (parsed as any).description ?? "",
-        questions: (parsed as any).questions,
-        diagnostics: (parsed as any).diagnostics ?? [],
-        url: await kit.url(name, "quiz", v),
-      };
-    },
-  }),
-  tool({
-    name: "quiz_answer",
-    description: withNote(
-      'Record what the person answered: `answers` is `[{question: "<id>", correct: true|false}]`, in the order they were given.\n\n' +
-        "**Only answers the person gave**, never ones you worked out: a wrong one puts the question into Mistakes, and in the `mistakes` run enough right in a row (`quiz_threshold`) take it out. A question is named by the `id` `quiz_questions` gave it.",
-    ),
-    write: true,
-    input: {
-      name: z.string(),
-      answers: z.array(z.object({ question: z.string(), correct: z.boolean() })),
-      run: z.enum(["quiz", "mistakes"]).default("quiz"),
-      vault,
-    },
-    run: async ({ name, answers, run, vault: v }, kit) => {
-      kit.needWrite("record answers");
-      const got = await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "quiz" } });
-      const events = answers.map((a) => ({ quiz: got.id, question: a.question, correct: a.correct, run }));
-      return kit.api("POST", "/api/practice", { vault: v, body: { events } });
-    },
-  }),
-  tool({
-    name: "quiz_mistakes",
-    description: withNote(
-      "Every question still in Mistakes, in the order the Mistakes run asks them, each with the quiz it is from, its streak and how often it was got wrong — and `graduate`, how many right in a row take one out.",
-    ),
-    write: false,
-    input: { vault },
-    run: async ({ vault: v }, kit) => {
-      const got = await kit.api("GET", "/api/practice", { vault: v });
-      const listed = await kit.api("GET", "/__board/list", { vault: v });
-      const byId = new Map(Object.entries(listed.ids as Record<string, string>).map(([n, i]) => [i, n]));
-      return { ...got, pool: (got.pool ?? []).map((e: any) => ({ ...e, name: byId.get(e.quiz) ?? null })) };
-    },
-  }),
-  tool({
-    name: "quiz_threshold",
-    description: withNote(
-      "How many right answers in a row, in the Mistakes run, take a question out of Mistakes — or, with `graduate` (1 to 10), set it. The vault's, for every quiz in it.",
-    ),
-    // Only setting it writes; reading is allowed under --read-only.
-    write: false,
-    input: { graduate: z.number().int().optional(), vault },
-    run: async ({ graduate, vault: v }, kit) => {
-      if (graduate === undefined) return { graduate: (await kit.api("GET", "/api/practice", { vault: v })).graduate };
-      kit.needWrite("change the quiz threshold");
-      return kit.api("PUT", "/api/practice", { vault: v, body: { graduate } });
-    },
-  }),
-];
 
 const tableTools: Tool[] = [
   ...kindTools("table", {
@@ -2025,13 +1845,13 @@ const tagTools: Tool[] = [
   tool({
     name: "tag_apply",
     description: withNote(
-      "Add tags to one document and take tags off it — a note, a task, an event, a board, a quiz or a table, its frontmatter `tags:` and no other byte. A tag is letters, digits, `_`, `-` and `/`, with a letter among them; a leading `#` is dropped, and case is ignored when comparing.\n\n" +
+      "Add tags to one document and take tags off it — a note, a task, an event, a board or a table, its frontmatter `tags:` and no other byte. A tag is letters, digits, `_`, `-` and `/`, with a letter among them; a leading `#` is dropped, and case is ignored when comparing.\n\n" +
         "A tag the vault has never seen is **created**: registered in the vault's tag list with `hue` (one of the ten) or the default its name hashes to, as typing a new name in the app creates one. `created` says which were. To recolour a tag that exists, use `tag_color`.",
     ),
     write: true,
     input: {
       name: z.string(),
-      kind: z.enum(["board", "note", "quiz", "table"]).default("note"),
+      kind: z.enum(["board", "note", "table"]).default("note"),
       add: z.array(z.string()).optional(),
       remove: z.array(z.string()).optional(),
       hue: z.enum(HUE_ORDER as [Hue, ...Hue[]]).optional(),
@@ -2179,7 +1999,7 @@ const findTools: Tool[] = [
   tool({
     name: "search",
     description: withNote(
-      "Every place the words appear in the vault's boards, notes and quizzes, ranked — the page's own search. Every word must appear, every word is a prefix, a long word forgives a typo. A hit names its document and the `part` — an item id, a `^anchor` or `L<line>` — and its snippet marks the matched words with `**`.\n\n" +
+      "Every place the words appear in the vault's boards, notes and tables, ranked — the page's own search. Every word must appear, every word is a prefix, a long word forgives a typo. A hit names its document and the `part` — an item id, a `^anchor` or `L<line>` — and its snippet marks the matched words with `**`.\n\n" +
         "`tag` keeps only the hits in documents carrying that tag, ignoring case; with a `tag` and an empty `q`, the answer's `docs` is every document carrying it, by title.",
     ),
     write: false,
@@ -2244,14 +2064,14 @@ const imageTools: Tool[] = [
     name: "image_add",
     description: withNote(
       `Keep a picture in the vault. \`data\` is a \`data:image/…;base64,…\` URL, or plain base64 with \`mime\` saying what it is (\`image/png\`), for a picture of up to about ${megabytes(MAX_DATA_BYTES)}${IMAGE_BY_URL}.\n\n` +
-        "It is stored as an attachment in the vault's attachments folder and referred to as `dag:<id>`. On a **board** it is placed too — an `image` item appended at `x`/`y` and `w` wide, on `page` — and the answer names the item. On a **note** or a **quiz** nothing is written: put `![what it shows](<src>)` where it belongs with `note_write`, using the `src` that comes back.",
+        "It is stored as an attachment in the vault's attachments folder and referred to as `dag:<id>`. On a **board** it is placed too — an `image` item appended at `x`/`y` and `w` wide, on `page` — and the answer names the item. On a **note** nothing is written: put `![what it shows](<src>)` where it belongs with `note_write`, using the `src` that comes back.",
     ),
     write: true,
     input: {
       name: z.string(),
       data: z.string().optional(),
       url: z.string().optional(),
-      kind: z.enum(["board", "note", "quiz", "table"]).default("board"),
+      kind: z.enum(["board", "note", "table"]).default("board"),
       mime: z.string().optional(),
       x: z.number().optional(),
       y: z.number().optional(),
@@ -2561,15 +2381,12 @@ const grammarTools: Tool[] = [
     name: "generate",
     description: withNote(
       "Ask the model the person configured to draw a diagram — a prompt card's Generate. **It writes nothing**: the answer's `draft` is one checked fence, which you place with `board_patch` (`{insert: …}`) or use to replace an item's body.\n\n" +
-        "`as_type` asks for a diagram type. With `source` — an item's body — it is a rewrite of that diagram rather than a new one, and `from_type` says its type. Provider, model and how hard it thinks are the person's settings unless given; `llm` lists what there is. It spends the person's own key, so only when asked — you can usually write the DSL yourself.\n\n" +
-        "`kind: \"flashcards\"` asks for flashcards instead (`count` of them, 10 unless given, 30 at most): `prompt` is the topic — or, with `source` holding a note's text, what to focus on, and may then be empty. The answer's `cards` have each been read by the quiz parser as a flashcard; each one's `markdown` goes into a quiz with `quiz_question_set`, one at a time. Show the person the cards and add only the ones they keep.",
+        "`as_type` asks for a diagram type. With `source` — an item's body — it is a rewrite of that diagram rather than a new one, and `from_type` says its type. Provider, model and how hard it thinks are the person's settings unless given; `llm` lists what there is. It spends the person's own key, so only when asked — you can usually write the DSL yourself.",
     ),
     // It writes no file, but it spends the person's money; --read-only is about files, so it is allowed.
     write: false,
     input: {
       prompt: z.string(),
-      kind: z.enum(["diagram", "flashcards"]).optional(),
-      count: z.number().int().optional(),
       as_type: z.string().optional(),
       source: z.string().optional(),
       from_type: z.string().optional(),
@@ -2578,12 +2395,10 @@ const grammarTools: Tool[] = [
       reasoning: z.string().optional(),
       vault,
     },
-    run: async ({ prompt, kind, count, as_type, source, from_type, provider, model, reasoning, vault: v }, kit) => {
+    run: async ({ prompt, as_type, source, from_type, provider, model, reasoning, vault: v }, kit) => {
       const chosen = await llmChoice(kit, v);
       const body: Record<string, unknown> = { prompt };
       for (const [k, val] of Object.entries({
-        kind,
-        count,
         as: as_type,
         source,
         from: from_type,
@@ -2629,7 +2444,7 @@ const appTools: Tool[] = [
     name: "settings",
     description:
       "The person's preferences — or, with `set`, a change to them. **Only when they asked.**\n\n" +
-      "`vault` level: the vault's own `settings.json` — `settings` (the settings card: `problems`, `paste`, `export`) and `dag:favourites`; travels with the vault's folder. `app` level: the person's, the same in every vault — `dag:theme`, `dag:ai` (a JSON string: `{llm: {provider, model, reasoning}, assistant: {provider, model}, features: {ai, prompts, rewrite, flashcards, assistant}}` — which model a prompt card and a new Assistant chat use, and which AI features the page draws, `ai` being the master switch), how the window is laid out (`dag:library`, `dag:sidebar`, `dag:inspector-w` and the like) and `dag:time-zone`, the IANA zone times are read and written in. `set` merges keys into what is stored (`settings` a group at a time); a key set to null is removed. " +
+      "`vault` level: the vault's own `settings.json` — `settings` (the settings card: `problems`, `paste`, `export`) and `dag:favourites`; travels with the vault's folder. `app` level: the person's, the same in every vault — `dag:theme`, `dag:ai` (a JSON string: `{llm: {provider, model, reasoning}, assistant: {provider, model}, features: {ai, prompts, rewrite, assistant}}` — which model a prompt card and a new Assistant chat use, and which AI features the page draws, `ai` being the master switch), how the window is laid out (`dag:library`, `dag:sidebar`, `dag:inspector-w` and the like) and `dag:time-zone`, the IANA zone times are read and written in. `set` merges keys into what is stored (`settings` a group at a time); a key set to null is removed. " +
       NOTE_VAULT,
     // Only a `set` writes; reading is allowed under --read-only.
     write: false,
@@ -2794,8 +2609,6 @@ export const TOOLS: Tool[] = [
   ...boardTools,
   ...noteTools,
   ...templateTools,
-  ...quizTools,
-  ...quizMore,
   ...tableTools,
   ...taskTools,
   ...relationTools,

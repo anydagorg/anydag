@@ -14,7 +14,7 @@ logs comes with it — no first-run question, no event, no destination, no route
 the test suites say on.
 
 Anonymous logs from installs whose person said yes, and from no other. Off
-until answered; asked once per install, after the first board, note, quiz or table has been the
+until answered; asked once per install, after the first board, note or table has been the
 open page for a few seconds; changed in Settings → Privacy or with `anydag telemetry on|off|ask`.
 
 | Where | Owns |
@@ -67,7 +67,7 @@ Nine things are load-bearing:
   server of the first vault paired on this machine, else
   nowhere — and nowhere means nothing is kept for later. Only a server that stays up sends (`start`
   in `server/main.ts`); the CLI's in-process one never does.
-- **The question is a toast, not a gate.** It appears once a board, note, quiz or table has been the
+- **The question is a toast, not a gate.** It appears once a board, note or table has been the
   open page for 3 s — never on Home, a listing page, an attachment or an empty vault — and it takes
   no focus, so the page stays usable behind it. Once up it stays until it is answered, wherever the
   person goes next: a question that left with the file and came back three seconds into the next

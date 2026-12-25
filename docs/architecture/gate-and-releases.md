@@ -91,8 +91,8 @@ reads now:
   it:
   - **One map from paths to journeys**, `scripts/journeys.mjs`: each journey of `qa/workflows.md`
     names the code that reaches it, its e2e specs and its `qa/` tests (properties and model tests). A
-    change to `src/quiz/` reaches J-QUIZZES — the five quiz specs and the failure-state matrix, and
-    the SM-SAVE model test once it lands. **A path the map does not know reaches every journey** —
+    change to `src/table/` reaches J-TABLES — `tables.spec.ts` and the failure-state matrix, and
+    the table and SM-SAVE model tests. **A path the map does not know reaches every journey** —
     the whole browser suite and every `qa/` test — and so does what everything stands on
     (`package.json`, the lockfile, `vite.config.ts`, `src/App.tsx`); prose, unit tests, CI config
     and the tooling under `scripts/` reach none.
@@ -468,7 +468,7 @@ checks, one line saying so; only prose changed (a `.md` outside `boards/`, or `d
 **The browser selection** is `scripts/e2e-plan.mjs`'s answer for the diff against `origin/develop` (else
 `origin/main`, else the whole suite), one `--grep`: docs, CI config and unit tests run nothing;
 application code the `@smoke` tier, and the specs of the journeys it reaches (`scripts/journeys.mjs`,
-#828: `src/quiz/` runs J-QUIZZES' specs; a path the map does not know is the whole suite); what can move
+#828: `src/table/` runs J-TABLES' specs; a path the map does not know is the whole suite); what can move
 pixels (`boards/`, `icons/`, `themes/`, the drawing layers of `src/`) also `reference.spec.ts` and
 `surfaces.spec.ts`; the chrome (`src/ui/`, `src/settings/`) also `surfaces.spec.ts`, every top-level
 surface in light and dark (#528); `api/` and `server/sync/` also `sync.spec.ts`; and a change under
@@ -498,8 +498,8 @@ named; the *Which type* table, `docs/dsl/` and `DiagramType` + `OWN_MODEL_TYPES`
 fourteen; the *Library* section names every layer and `GET /__board/library`; `docs/dsl/chart.md`'s
 vocabulary is `chart`'s statement and form words; *Writing a note* names every block in
 `NOTE_BLOCKS`; *Through MCP* names every tool in `TOOLS` and no other; every `anydag …` in *Through
-the CLI* is a command `anydag help --json` lists, and every command group is named; and the quiz and
-table code tables match `QUIZ_CODES` and `TABLE_CODES`. A missing skill is a failure, not a skip. The
+the CLI* is a command `anydag help --json` lists, and every command group is named; and the
+table code table matches `TABLE_CODES`. A missing skill is a failure, not a skip. The
 cheat sheets under `skills/anydag/references/dsl` are a symlink to `docs/dsl/`, so they cannot drift.
 
 `check:site-colours` holds the landing page's colours to the two Paper themes: the block
@@ -536,7 +536,7 @@ A component that says its problem its own way and keeps what was typed goes on t
 `ALLOWED` list with the reason; an entry that is no longer flagged fails too, so the list stays the
 size of what is true. What the check cannot see — a hook's failure handled in another file, words it
 does not know — is the browser's: **`e2e/failure-states.spec.ts` is the matrix** of the editors (note,
-board in place and in the panel, table, quiz, task, event, project, Settings, rename, move) against the
+board in place and in the panel, table, task, event, project, Settings, rename, move) against the
 failures (a first read that fails, a refused write, a stale `base`, the file deleted elsewhere, the
 server gone, the app locked from another tab). Each cell checks that the one form (#665) says it, that
 what was typed is kept, and that there is a next step. A cell is named `<journey> · <editor> · <failure>`

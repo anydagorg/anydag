@@ -34,7 +34,6 @@ import type { SequenceModel, SeqEvent } from "../dsl/sequence";
 import type { ChartModel } from "../dsl/chart";
 import { anchorsIn, anchorsOf, type CarrierSpan } from "../note/anchors";
 import { splitNote } from "../note/format";
-import { parseQuiz } from "../quiz/parse";
 import { parseTable } from "../table/parse";
 import { remarkMath } from "../note/math";
 
@@ -231,28 +230,6 @@ function noteUnits({ front, body, title }: ReturnType<typeof splitNote>, read?: 
 }
 
 /**
- * A quiz: its title, its description, and **one unit per question** — the prompt, the
- * rest of it, every option and the explanation, as the words a person reads. The part is the
- * question's `{#id}`, which the quiz page opens its editor onto; a question with no id yet is
- * named by its heading's line, a note's rule for a block nothing has anchored, because a search
- * is a read and minting an id would be a write.
- */
-function quizCorpus(text: string): CorpusDoc {
-  const quiz = parseQuiz(text);
-  const { title } = splitNote(text);
-  const units: Unit[] = [];
-  if (title) units.push({ what: "title", text: title });
-  const words = (md: string): string => (md.trim() ? squash(plain(parser.parse(md) as Root)) : "");
-  const description = words(quiz.description);
-  if (description) units.push({ what: "paragraph", text: description });
-  for (const q of quiz.questions) {
-    const text = [q.prompt, words(q.body), ...q.options.map((o) => words(o.text)), words(q.why)].filter(Boolean).join(" ");
-    if (text) units.push({ part: q.id ?? `L${q.line}`, what: "question", text: squash(text) });
-  }
-  return title ? { title, units } : { units };
-}
-
-/**
  * A table: its title, its description, **one unit per tab** — its name and its columns',
  * so a search for a column finds the tab it is in — and **one unit per row**, every cell's words.
  * A row's part is `<tab>/<row>`, which the table page opens on and marks; a row with no id yet is
@@ -287,8 +264,8 @@ function tableCorpus(text: string): CorpusDoc {
 
 /**
  * What the local server's `/corpus` answers, over every text the vault has — keyed the way
- * `Store.texts` keys them: a key ending `.note.md` is a note, `.quiz.md` a quiz, `.table.md` a
- * table, and anything else a board.
+ * `Store.texts` keys them: a key ending `.note.md` is a note, `.table.md` a table,
+ * and anything else a board.
  */
 export function corpusTexts(texts: Record<string, string>, notesOf?: NotesOf): Record<string, CorpusDoc> {
   const keys = Object.keys(texts);
@@ -305,11 +282,9 @@ export function corpusTexts(texts: Record<string, string>, notesOf?: NotesOf): R
     const note = notes.get(key);
     out[key] = note
       ? noteUnits(note, read.get(key) ?? undefined)
-      : key.endsWith(".quiz.md")
-        ? quizCorpus(text)
-        : key.endsWith(".table.md")
-          ? tableCorpus(text)
-          : boardCorpus(text);
+      : key.endsWith(".table.md")
+        ? tableCorpus(text)
+        : boardCorpus(text);
   }
   return out;
 }

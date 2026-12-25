@@ -32,20 +32,7 @@ export const MESSAGE_MAX = 300;
 export const STACK_MAX = 1500;
 
 /** Which page of the app something happened on — a kind of page, never which document. */
-export const PAGES = [
-  "board",
-  "note",
-  "quiz",
-  "table",
-  "file",
-  "tasks",
-  "calendar",
-  "quizzes",
-  "trash",
-  "chat",
-  "home",
-  "other",
-] as const;
+export const PAGES = ["board", "note", "table", "file", "tasks", "calendar", "trash", "chat", "home", "other"] as const;
 
 /** What is running the page. */
 export const SHELLS = ["desktop", "browser"] as const;
@@ -88,7 +75,6 @@ const FEATURES = [
   "convert",
   "lock",
   "sync.now",
-  "quiz.run",
   "upload",
 ] as const;
 

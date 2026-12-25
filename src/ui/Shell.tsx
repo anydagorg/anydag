@@ -19,7 +19,6 @@ import {
   blankBoardText,
   blankEventText,
   blankNoteText,
-  blankQuizText,
   blankTableText,
   blankTaskText,
   createFile,
@@ -40,6 +39,7 @@ import {
   type TrashEntry,
   UNTITLED,
 } from "@/board/useBoard";
+import { quizKeyAsNote } from "@/board/oldQuiz";
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
@@ -56,8 +56,6 @@ import {
   writeLocal,
   writePref,
 } from "@/settings/prefs";
-import type { QuizzesRun } from "@/ui/quiz/Gallery";
-import { usePractice } from "@/ui/quiz/practice";
 import { openVault, transferFile, transferFolder, vaultsNow } from "@/vault/api";
 import { GONE } from "@/vault/current";
 
@@ -111,10 +109,9 @@ export interface SidebarControl {
   /** Show this folder: open it and everything above it, and bring the column up if it is away. */
   reveal(folder: string): void;
   /**
-   * Make a board, a note, a task or a quiz, open it, and name it where it is drawn — what New board
+   * Make a board, a note, a task or a table, open it, and name it where it is drawn — what New board
    * does, and what the welcome card's two buttons do, so there is one way a file begins.
-   * A task is a note that starts with a status, an event one that starts with a start
-   *; a quiz is a kind of its own.
+   * A task is a note that starts with a status, an event one that starts with a start.
    *
    * **A `title` makes it under those words instead**: what the search does from a miss, so the file
    * opens already called what somebody typed and no second question is asked.
@@ -159,14 +156,14 @@ export interface SidebarControl {
    */
   home(): void;
   /**
-   * Open one of the five places by id — what find and run does when a place is picked, the same
+   * Open one of the four places by id — what find and run does when a place is picked, the same
    * page its sidebar row opens. A place put away has no row, and this is still the way to it.
    */
   openPlace(id: PlaceId): void;
   /** Open a kept view of the tasks by its id (#731): find and run's row, pinned under Tasks or not. */
   openView(id: string): void;
   /**
-   * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board, a quiz or a
+   * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board or a
    * table, and a sidebar row's menu on any text (#327). One card for the window, drawn here.
    */
   editTags(kind: TextKind, name: string, anchor: HTMLElement | null): void;
@@ -240,26 +237,31 @@ function useClosePanel(tenant: Tenant | null, details: DetailsPanel | null): () 
 const clampWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
 
 /* `kind:name`, for a kind there is. Read off `FILE_KINDS` rather than spelled out: spelled
-   `(board|note)`, a favourite quiz was dropped the next time the page loaded. */
+   out, a favourite of a kind it leaves out is dropped the next time the page loads. */
 const FAVOURITE_KEY = new RegExp(`^(${FILE_KINDS.join("|")}):.`);
 
 /** What a new file of each kind starts as, under the title it is given. Keyed on the kind, so a
-    sixth kind is a type error here. An attachment is uploaded rather than made, so it has no blank. */
+    fifth kind is a type error here. An attachment is uploaded rather than made, so it has no blank. */
 const BLANK: Readonly<Record<TextKind, (title: string) => string>> = {
   board: blankBoardText,
   note: blankNoteText,
-  quiz: blankQuizText,
   table: blankTableText,
 };
 
 /* The pages the logs toast waits for — a file somebody is working on. Home, the listing pages, an
    attachment and an empty vault are not one. */
-const LOGS_PAGES = ["board", "note", "quiz", "table"] as const satisfies readonly FileKind[];
+const LOGS_PAGES = ["board", "note", "table"] as const satisfies readonly FileKind[];
 
 function readFavourites(): string[] {
   try {
     const raw = JSON.parse(readPref(FAVOURITES) ?? "[]") as unknown;
-    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && FAVOURITE_KEY.test(x)) : [];
+    return Array.isArray(raw)
+      ? raw
+          .filter((x): x is string => typeof x === "string")
+          /* A quiz an older version kept is a note now (#1211). */
+          .map(quizKeyAsNote)
+          .filter((x) => FAVOURITE_KEY.test(x))
+      : [];
   } catch {
     return [];
   }
@@ -351,8 +353,6 @@ export function Shell({
   templates,
   events,
   tags,
-  quizzes,
-  questions,
   tables,
   attachments,
   sizes,
@@ -361,7 +361,6 @@ export function Shell({
   onRetryList,
   board,
   note,
-  quiz,
   table,
   file,
   tasksOpen,
@@ -371,8 +370,6 @@ export function Shell({
   openCalendar,
   graphOpen,
   openGraph,
-  quizzesOpen,
-  openQuizzes,
   trashOpen,
   openTrash,
   assistantOpen,
@@ -405,10 +402,7 @@ export function Shell({
   events: Readonly<Record<string, NoteEvent>>;
   /** Each text's tags, by name — what *Tags…* draws. */
   tags: Readonly<Record<string, readonly string[]>>;
-  /** Every quiz, the third kind of file, and how many questions each asks. */
-  quizzes: string[];
-  questions: Readonly<Record<string, number>>;
-  /** Every table, a fourth kind with a text. */
+  /** Every table, a third kind with a text. */
   tables: string[];
   /** Every attachment, and how big each is. */
   attachments: string[];
@@ -422,7 +416,6 @@ export function Shell({
   /** What is open, which the sidebar marks and reveals. At most one of the four is set. */
   board: string | null;
   note: string | null;
-  quiz: string | null;
   table: string | null;
   file: string | null;
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
@@ -436,10 +429,6 @@ export function Shell({
   /** The same for the Graph page. */
   graphOpen: boolean;
   openGraph(): void;
-  /** The same for the Quizzes page; with `"mistakes"`, the Mistakes run it starts, and with
-      `folder:<path>` every quiz in a folder as one run. */
-  quizzesOpen: boolean;
-  openQuizzes(run?: QuizzesRun): void;
   /** The same for the Trash page. */
   trashOpen: boolean;
   openTrash(): void;
@@ -587,11 +576,11 @@ export function Shell({
   const rememberDock = useCallback((on: boolean) => writeFlag(SIDEBAR, on), []);
   usePersisted(docked, rememberDock);
 
-  /* What is open, by kind — a `Record`, so every question below asks all five and a sixth kind is
+  /* What is open, by kind — a `Record`, so every question below asks all four and a fifth kind is
      a type error rather than a table taken for a board. */
   const opened = useMemo<Readonly<Record<FileKind, string | null>>>(
-    () => ({ board, note, quiz, table, file }),
-    [board, note, quiz, table, file],
+    () => ({ board, note, table, file }),
+    [board, note, table, file],
   );
 
   /* What the Assistant's panel calls the document it is beside (#321). A chat belongs to one:
@@ -602,7 +591,6 @@ export function Shell({
     ["tasks", tasksOpen],
     ["calendar", calendarOpen],
     ["graph", graphOpen],
-    ["quizzes", quizzesOpen],
     ["trash", trashOpen],
   ]);
   useEffect(() => {
@@ -618,13 +606,9 @@ export function Shell({
     [panelKind, panelName, panelTitle],
   );
 
-  /* How many questions are in Mistakes, for the count beside Quizzes. Asked here rather
-     than in the column, which mounts again on every peek: this is up for as long as the window is. */
-  const mistakes = usePractice()?.pool.length ?? 0;
-
   /* What is open is always visible: its folders are opened whenever it changes. Opened, never shut
      — the rest of the tree stays as the person left it. */
-  const current = board ?? note ?? quiz ?? table ?? file;
+  const current = board ?? note ?? table ?? file;
   /* The logs question asks once a file somebody is working on has been open for a moment — never on
      Home, a listing page, an attachment or an empty vault. `kind:name` so moving between two files
      of one name, or between kinds, starts the wait again. */
@@ -755,7 +739,7 @@ export function Shell({
    * Everything the sidebar does to a file, and the two things only this layer knows how to do
    * about it: **what is open follows** — a rename or a move of the open file opens it under its new
    * name, a folder move carries it along, a delete leaves nothing open rather than the first
-   * survivor — and **what was just made is named next**, where it is drawn: a board or a quiz in
+   * survivor — and **what was just made is named next**, where it is drawn: a board or a table in
    * its row, a note in the title at the top of its page. Every call opens or names what
    * the server settled on, never what was asked for: it keeps names unique by numbering.
    */
@@ -785,7 +769,7 @@ export function Shell({
         const ask = freeName(
           homeOf(kind, folder, taskFolder),
           named ?? UNTITLED,
-          everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+          everyFile({ boards, notes, tables, files: attachments }).map((f) => f.name),
         );
         /* A task is a note that starts with a status, and an event one that starts at the next whole
            hour; every other kind starts as its own blank. */
@@ -848,7 +832,7 @@ export function Shell({
         /* `/mkdir` is idempotent — `Untitled` asked for twice is one folder — so the number is found
            here, against every folder there is, Obsidian's way: `Untitled`, `Untitled 2`. */
         const known = new Set(folders);
-        for (const { name } of everyFile({ boards, notes, quizzes, tables, files: attachments }))
+        for (const { name } of everyFile({ boards, notes, tables, files: attachments }))
           for (const a of ancestors(name)) known.add(a);
         const base = parent ? `${parent}/Untitled` : "Untitled";
         const lower = new Set([...known].map((k) => k.toLowerCase()));
@@ -870,7 +854,7 @@ export function Shell({
         /* The title is written, and the name follows it where the store settles it — so what is
            open follows too, and a favourite, exactly as a rename always has. */
         const done = guess({ op: "title", kind, name, title });
-        /* A note, quiz or table open on a page is carried across it (`carry.ts`, #607, #1065): what
+        /* A note or table open on a page is carried across it (`carry.ts`, #607, #1065): what
            it holds is written first. */
         void carriedFile(kind, name, () => retitleFileSaying(name, title, kind)).then((made) => {
           done("name" in made);
@@ -919,7 +903,6 @@ export function Shell({
             const byKind: Record<FileKind, readonly string[]> = {
               board: went.boards,
               note: went.notes,
-              quiz: went.quizzes ?? [],
               table: went.tables ?? [],
               file: went.files ?? [],
             };
@@ -1013,7 +996,6 @@ export function Shell({
             const went: Record<FileKind, readonly string[]> = {
               board: gone.boards,
               note: gone.notes,
-              quiz: gone.quizzes,
               table: gone.tables ?? [],
               file: gone.files ?? [],
             };
@@ -1036,7 +1018,7 @@ export function Shell({
         const key = keyOf({ kind, name });
         /* A write is also where a favourite naming nothing is let go: by now the list is loaded, so
            "not there" means gone rather than not fetched yet. */
-        const present = new Set(everyFile({ boards, notes, quizzes, tables, files: attachments }).map(keyOf));
+        const present = new Set(everyFile({ boards, notes, tables, files: attachments }).map(keyOf));
         saveFavourites((had) => {
           const kept = had.filter((k) => k !== key && present.has(k));
           return on ? [...kept, key] : kept;
@@ -1075,7 +1057,6 @@ export function Shell({
     opened,
     boards,
     notes,
-    quizzes,
     tables,
     attachments,
     folders,
@@ -1099,7 +1080,7 @@ export function Shell({
   /* A task caught from find and run (#730), or an event (#746): made, and left unopened. */
   const caught = useCapture({
     folder: taskFolder,
-    taken: () => everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+    taken: () => everyFile({ boards, notes, tables, files: attachments }).map((f) => f.name),
     open: (name) => onOpen("note", name),
   });
 
@@ -1158,8 +1139,6 @@ export function Shell({
             return openTasks();
           case "calendar":
             return openCalendar();
-          case "quizzes":
-            return openQuizzes();
           case "graph":
             return openGraph();
           default:
@@ -1182,7 +1161,6 @@ export function Shell({
       openHome,
       openTasks,
       openCalendar,
-      openQuizzes,
       openGraph,
       editTags,
     ],
@@ -1272,8 +1250,6 @@ export function Shell({
               joins={joins}
               templates={templates}
               events={events}
-              quizzes={quizzes}
-              questions={questions}
               tables={tables}
               attachments={attachments}
               sizes={sizes}
@@ -1282,7 +1258,6 @@ export function Shell({
               onRetry={onRetryList}
               board={board}
               note={note}
-              quiz={quiz}
               table={table}
               file={file}
               tasksOpen={tasksOpen}
@@ -1303,16 +1278,6 @@ export function Shell({
               graphOpen={graphOpen}
               onGraph={() => {
                 openGraph();
-                dismiss();
-              }}
-              quizzesOpen={quizzesOpen}
-              mistakes={mistakes}
-              onQuizzes={() => {
-                openQuizzes();
-                dismiss();
-              }}
-              onPracticeFolder={(folder) => {
-                openQuizzes(`folder:${folder}`);
                 dismiss();
               }}
               assistantOpen={assistantOpen}
@@ -1368,7 +1333,7 @@ export function Shell({
           </div>
           {picker.open ? (
             <TemplatePicker
-              folder={picker.folder ?? parentOf(board ?? note ?? quiz ?? table ?? file ?? "")}
+              folder={picker.folder ?? parentOf(board ?? note ?? table ?? file ?? "")}
               title={picker.title}
               onMake={makeFromTemplate}
               onClose={closeTemplates}
@@ -1427,7 +1392,7 @@ export function Shell({
               onDismiss={() => setNotTrashed(null)}
             />
           ) : null}
-          {/* What a note, a quiz or a table was left holding that no file has, and *Open* (#923). */}
+          {/* What a note or a table was left holding that no file has, and *Open* (#923). */}
           <UnsavedNotices titles={titles} onOpen={onOpen} />
           <KeptViewLayers
             onRemoved={(id) => {

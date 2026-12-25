@@ -85,6 +85,7 @@ describe("the listing's worker", () => {
     const threaded = await env.vault.tree();
     expect(threaded).toEqual(inline);
     expect(inline.notes).toEqual([
+      "drill.quiz",
       "untitled",
       "work/Onboarding",
       "work/deep/event",

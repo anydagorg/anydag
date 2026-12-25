@@ -93,7 +93,7 @@ for (const width of [1440, 1024, 390]) {
     const places = await page
       .locator("[data-dag-sidebar-place]")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-sidebar-place")));
-    expect(places).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
+    expect(places).toEqual(["home", "tasks", "calendar", "graph"]);
     for (const id of places) {
       const sel = `[data-dag-sidebar-place="${id}"]`;
       const line = await edges(page, `.dag-sidebar__line:has(> ${sel})`);

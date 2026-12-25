@@ -10,7 +10,7 @@
  *     `qa/**\/*.test.ts` — the coverage check, which `npm run checks` runs.
  *
  *     node scripts/journeys.mjs --check                   the coverage check, alone
- *     node scripts/journeys.mjs --files src/quiz/parse.ts  the journeys a list of paths reaches
+ *     node scripts/journeys.mjs --files src/table/parse.ts  the journeys a list of paths reaches
  *
  * The journeys themselves, what a person does in each and which promises and machines it leans on,
  * are `qa/workflows.md`; the properties are `qa/properties.md`. This file says only what tests them
@@ -134,6 +134,7 @@ export const JOURNEYS = {
       "templates.spec.ts",
       "property-line.spec.ts",
       "wikilinks.spec.ts",
+      "old-quiz.spec.ts",
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts", "qa/props/markdown-core.test.ts"],
@@ -392,19 +393,6 @@ export const JOURNEYS = {
     paths: ["src/note/tags.ts", "src/ui/tags/**", "src/ui/tagFilter.ts", "server/routes/tags.ts", "server/tags.ts"],
     specs: ["tags.spec.ts", "tag-filter.spec.ts", "tag-manager.spec.ts", "tag-search.spec.ts"],
     qa: [],
-    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: true },
-  },
-  "J-QUIZZES": {
-    paths: ["src/quiz/**", "src/ui/quiz/**", "server/practice.ts"],
-    specs: [
-      "quizzes.spec.ts",
-      "quiz-builder.spec.ts",
-      "quiz-flashcards.spec.ts",
-      "quiz-generate.spec.ts",
-      "quiz-runs.spec.ts",
-      "failure-states.spec.ts",
-    ],
-    qa: ["qa/props/save-model.test.ts"],
     bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: true },
   },
   "J-ASSIST": {

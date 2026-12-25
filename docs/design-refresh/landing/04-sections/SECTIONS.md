@@ -22,13 +22,15 @@ section, reusing the first screen from `../03-first-screen/build.py`.
 
 ## The words
 
+The *Remember* section left the page with quizzes (#1211), so the table is one row shorter than the page
+this folder draws.
+
 | Section | Heading | Under it |
 |---|---|---|
-| First screen | Everything you learn and make, in one folder. | AnyDag is a free desktop app for notes, diagrams, quizzes, tables and tasks. They are plain files on your computer, with no account. |
+| First screen | Everything you learn and make, in one folder. | AnyDag is a free desktop app for notes, diagrams, tables and tasks. They are plain files on your computer, with no account. |
 | Write | Write notes that stay Markdown. | Headings, checklists, equations, pictures and PDFs, in a block editor. Every note is a .md file that any other editor can open. |
 | Connect | Connect them, and see every link. | Link notes with [[double brackets]]. A link survives a rename, every file shows what links back to it, and the Graph draws the whole vault. |
 | Map | Map it out in diagrams that lay themselves out. | Write what is in a diagram and AnyDag decides where everything goes. Fourteen types, from mind maps and timelines to ERDs, sequence diagrams and C4. |
-| Remember | Remember it with quizzes made from your notes. | Turn a note into a quiz and practise it. Mistakes brings back the questions you got wrong until they stay. |
 | Plan | Plan the week from the same files. | A task is a note with a status, so it holds the material it needs. Group tasks into projects, and see what is due on the calendar. |
 | Yours | It is a folder, and it is yours. | Open it in another editor, back it up, put it in git. Nothing leaves your computer unless you ask. With the table of promises, and: If AnyDag ever stops being free, the code you already have still is. |
 | Your agent | Your agent can write it too. | Everything the app can do, an agent can do through the MCP server. AnyDag runs on the Claude Code, OpenCode or Codex you already use, or an API key. Every AI feature can be turned off. |
@@ -42,7 +44,6 @@ section, reusing the first screen from `../03-first-screen/build.py`.
 | Write | The note *How memory works* in its reading column, with Details open on what links to it | Study |
 | Connect | The Graph of the whole vault | Study |
 | Map | An `erd` fence's text, and the diagram it draws | Engineering |
-| Remember | A question of *Memory basics*, answered, with its explanation | Study |
 | Plan | Tasks as a board, and the week | Engineering |
 | Yours | The folder's listing and the table of promises, as text | Study |
 | Your agent | The MCP command and a request, and the sequence diagram that came back | Engineering |

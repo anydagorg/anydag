@@ -15,7 +15,7 @@
  * second note, whose lazy had already resolved, took 40 ms. So the module is kept here once it
  * has loaded, and `useBlockEditor` hands it over in the very render that asks for it.
  */
-import { createElement, lazy, useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 
 import type { FieldEditorProps } from "./FieldEditor";
 
@@ -62,13 +62,11 @@ export function useBlockEditor(wanted = true): Editor | null {
 }
 
 /**
- * A form's rich field — a quiz's prompt, option or explanation — asked for when a quiz's form opens,
- * and the card editor a board's `md` card puts over itself.
+ * The card editor a board's `md` card puts over itself.
  *
  * **The card hands the module over the moment it has come (`CardFieldEditor`), not through
  * `React.lazy`.** A card has no read-only drawing to stand in, so a lazy's 300 ms reveal throttle
- * was the editor missing from a click that had already opened it (#120, #557). A quiz's field keeps
- * `FieldEditor`, whose `Suspense` fallback is the field's read-only view (#257).
+ * was the editor missing from a click that had already opened it (#120, #557).
  */
 type FieldEditorModule = typeof import("./FieldEditor");
 
@@ -76,7 +74,8 @@ let fieldLoaded: FieldEditorModule | null = null;
 let fieldLoading: Promise<FieldEditorModule> | null = null;
 
 /** The field editor's chunk, asked for once; every later call is the one already on its way. A
-    failed load is asked for again next time. */
+    failed load is asked for again next time.
+    @public `e2e/failure-states.spec.ts` asks for it in the browser, by URL, which knip cannot read. */
 export function preloadFieldEditor(): Promise<FieldEditorModule> {
   fieldLoading ??= import("./FieldEditor").then(
     (m) => (fieldLoaded = m),
@@ -110,5 +109,3 @@ export function CardFieldEditor(props: FieldEditorProps) {
   const Editor = got?.module.default;
   return Editor ? createElement(Editor, props) : null;
 }
-
-export const FieldEditor = lazy(preloadFieldEditor);

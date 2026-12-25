@@ -5,7 +5,7 @@ import { assertNever, type LoadProblem } from "@/board/useBoard";
 import { StateForm, type StateAction } from "./StateForm";
 
 /** The document kinds this card stands in for. A file attachment has a page of its own. */
-export type FileProblemKind = "board" | "note" | "quiz" | "table";
+export type FileProblemKind = "board" | "note" | "table";
 
 /** The five ways forward a load problem can offer. */
 type FileProblemAction = "search" | "trash" | "home" | "retry" | "text";
@@ -20,7 +20,6 @@ export interface FileProblemCopy {
 const NOUN: Record<FileProblemKind, string> = {
   board: "board",
   note: "note",
-  quiz: "quiz",
   table: "table",
 };
 
@@ -64,7 +63,7 @@ export function fileProblemCopy(kind: FileProblemKind, name: string, problem: Lo
 }
 
 /**
- * The page a page draws when the file it asked for could not be loaded — a board, note, quiz or
+ * The page a page draws when the file it asked for could not be loaded — a board, a note or
  * table. It takes the place of the DSL error card a board used to be drawn with and the one-line
  * notice a note used to say: both named the failure and neither named a next step. **A failed file
  * is a page that keeps its tab**, and the words are the one state form every state uses (#665).

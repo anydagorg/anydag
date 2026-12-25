@@ -1,3 +1,4 @@
+import { quizAddressAsNote } from "@/board/oldQuiz";
 import { everyFile, namesOf, type KindLists } from "@/board/useBoard";
 import { syncs } from "@/settings/prefs";
 import { scopedKey } from "@/vault/current";
@@ -50,6 +51,20 @@ export interface SavedTabs {
 export type TabFiles = Map<string, { name: string; doc: string }>;
 
 /**
+ * Where a saved tab was, or `null` for one to leave out: a second tab on a document `kept` has. One
+ * an older version saved on a quiz is on its file, which is a note now (#1211); one on the Quizzes
+ * page is on a page there is no more, and is left out.
+ */
+function savedPlace(place: string, kept: readonly Tab[]): string | null {
+  const address = new URLSearchParams(place);
+  const was = quizAddressAsNote(address);
+  const clean = placeOf(address);
+  if (was && !clean) return null;
+  const same = identity(clean);
+  return same !== null && kept.some((t) => identity(t.place) === same) ? null : clean;
+}
+
+/**
  * A saved set, read back — whatever a past version of the app or a hand wrote. A tab that does not
  * parse is dropped; a second tab on one document is folded into the first, as opening it again
  * would. `null` is "nothing to restore".
@@ -65,9 +80,8 @@ export function parseTabs(raw: unknown): { tabs: Tabs; files: TabFiles } | null 
     if (!item || typeof item !== "object") continue;
     const { id, place, doc } = item as { id?: unknown; place?: unknown; doc?: unknown };
     if (typeof id !== "string" || !/^t[0-9a-f]{6,32}$/.test(id) || seen.has(id) || typeof place !== "string") continue;
-    const clean = placeOf(place);
-    const same = identity(clean);
-    if (same !== null && kept.some((t) => identity(t.place) === same)) continue;
+    const clean = savedPlace(place, kept);
+    if (clean === null) continue;
     seen.add(id);
     kept.push({ id, place: clean });
     const file = fileOf(clean);

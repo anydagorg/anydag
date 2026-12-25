@@ -41,7 +41,6 @@ const PASSAGES = 4;
 export interface FindRunProps {
   boards: string[];
   notes?: string[];
-  quizzes?: string[];
   tables?: string[];
   files?: string[];
   /** What each file is called, by name: a row says this, and the field matches it. */
@@ -51,7 +50,6 @@ export interface FindRunProps {
   events?: Readonly<Record<string, unknown>>;
   board: string | null;
   note?: string | null;
-  quiz?: string | null;
   table?: string | null;
   file?: string | null;
   /** Open a file of any kind. */
@@ -124,7 +122,6 @@ function behind(query: string, deferred: string, settled: boolean): boolean {
 export function FindRun({
   boards,
   notes = [],
-  quizzes = [],
   tables = [],
   files = [],
   titles = {},
@@ -132,7 +129,6 @@ export function FindRun({
   events = {},
   board,
   note = null,
-  quiz = null,
   table = null,
   file = null,
   onOpen,
@@ -148,10 +144,7 @@ export function FindRun({
   const { field: input, rows: list, onField, onRow } = useFieldList("[data-dag-find-row]");
   const sidebar = useSidebar();
 
-  const entries = useMemo(
-    () => entriesOf({ boards, notes, quizzes, tables, files }, titles),
-    [boards, notes, quizzes, tables, files, titles],
-  );
+  const entries = useMemo(() => entriesOf({ boards, notes, tables, files }, titles), [boards, notes, tables, files, titles]);
   /* Folded once per listing, not once per key. */
   const fileHays = useMemo(() => entries.map(fileHay), [entries]);
   const placeHays = useMemo(() => PLACES.map((p) => labelHay<Place>(p, p.label)), []);
@@ -201,7 +194,7 @@ export function FindRun({
     [typed, found, passages, recent],
   );
 
-  const current = board ?? note ?? quiz ?? table ?? file;
+  const current = board ?? note ?? table ?? file;
   const words = query.trim();
   const locked = useLocked();
 

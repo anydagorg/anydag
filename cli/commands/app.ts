@@ -9,6 +9,7 @@ import {
   WEEK_START,
   VAULT_PREF_KEYS,
 } from "../../src/settings/prefs";
+import { quizKeyAsNote } from "../../src/board/oldQuiz";
 import { DEFAULTS, normalise, type Settings } from "../../src/settings/store";
 
 import { UsageError, pairs } from "../args";
@@ -179,7 +180,6 @@ export const APP: Command[] = [
               const listed = await ctx.api.get<{
                 boards: string[];
                 notes: string[];
-                quizzes?: string[];
                 tables?: string[];
                 files?: string[];
               }>("/__board/list");
@@ -187,10 +187,9 @@ export const APP: Command[] = [
                 names.map((n) => {
                   if (listed.boards.includes(n)) return `board:${n}`;
                   if (listed.notes.includes(n)) return `note:${n}`;
-                  if (listed.quizzes?.includes(n)) return `quiz:${n}`;
                   if (listed.tables?.includes(n)) return `table:${n}`;
                   if (listed.files?.includes(n)) return `file:${n}`;
-                  throw new UsageError(`no board, note, quiz, table or file \`${n}\``);
+                  throw new UsageError(`no board, note, table or file \`${n}\``);
                 }),
               );
             }
@@ -232,7 +231,8 @@ export const APP: Command[] = [
       if (typeof prefs.favourites === "string") {
         try {
           prefs.favourites = (JSON.parse(prefs.favourites) as string[])
-            .map((f) => f.replace(/^(board|note|quiz|table|file):/, ""))
+            .map(quizKeyAsNote)
+            .map((f) => f.replace(/^(board|note|table|file):/, ""))
             .join(", ");
         } catch {
           /* Left as stored. */

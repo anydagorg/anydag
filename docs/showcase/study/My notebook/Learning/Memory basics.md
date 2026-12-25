@@ -3,9 +3,9 @@ title: Memory basics
 tags: [memory, course]
 ---
 
-Questions on [[How memory works]]. Practise until the misses are gone.
+Questions on [[How memory works]], with the answers ticked. Cover them and try each one first.
 
-## What does encoding do? {#q4k8e1m}
+## What does encoding do?
 
 - [ ] Brings a stored memory back to mind
 - [x] Turns what you perceive into a trace that can be kept
@@ -14,7 +14,7 @@ Questions on [[How memory works]]. Practise until the misses are gone.
 
 > Encoding is the first step. What is never encoded cannot be consolidated or retrieved.
 
-## Which practice makes a memory last longest? {#q7r2x9d}
+## Which practice makes a memory last longest?
 
 - [ ] Re-reading the chapter
 - [x] Spaced repetition
@@ -23,7 +23,7 @@ Questions on [[How memory works]]. Practise until the misses are gone.
 
 > Each review flattens the forgetting curve, so the next one can wait longer.
 
-## In $R = e^{-t/S}$, what does a larger $S$ mean? {#q3m6h2v}
+## In $R = e^{-t/S}$, what does a larger $S$ mean?
 
 - [x] Less is lost in the same time
 - [ ] More is lost in the same time
@@ -32,7 +32,7 @@ Questions on [[How memory works]]. Practise until the misses are gone.
 
 > $S$ is the strength of the memory. For a given $t$, a larger $S$ keeps $R$ closer to 1.
 
-## Which of these are kinds of declarative memory? {#q9t5c4n multi}
+## Which of these are kinds of declarative memory?
 
 - [x] Episodic memory
 - [x] Semantic memory
@@ -41,7 +41,7 @@ Questions on [[How memory works]]. Practise until the misses are gone.
 
 > Declarative memory can be put into words: events you lived through and facts you know. Skills and priming show only in behaviour.
 
-## About how many unrelated chunks can working memory hold when rehearsal is blocked? {#q2w8j6p}
+## About how many unrelated chunks can working memory hold when rehearsal is blocked?
 
 - [ ] One
 - [x] Four
@@ -50,15 +50,15 @@ Questions on [[How memory works]]. Practise until the misses are gone.
 
 > Miller's seven is the famous figure. Studies that prevent rehearsal and grouping find nearer four.
 
-## Why can a witness's memory of an event change afterwards? {#q6d1s7k}
+## Why can a witness's memory of an event change afterwards?
 
 > Remembering rebuilds the event. Information met later, such as a leading question or another witness's account, can be folded into it without the person noticing.
 
-## Serial position effect {#q8n4f3b card}
+## Serial position effect
 
 > In free recall, the first and last items of a list come back best and the middle ones worst.
 
-## You have read a chapter three times and it all looks familiar. Why is that weak evidence? {#q5h9z2r}
+## You have read a chapter three times and it all looks familiar. Why is that weak evidence?
 
 - [x] Recognising something is far easier than recalling it
 - [ ] Familiar material is forgotten more quickly

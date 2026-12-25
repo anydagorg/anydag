@@ -29,8 +29,6 @@ const EMPTY: BoardTree = {
   tags: {},
   created: {},
   ids: {},
-  quizzes: [],
-  questions: {},
   tables: [],
   files: [],
   sizes: {},

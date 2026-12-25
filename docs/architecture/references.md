@@ -25,7 +25,7 @@ Fifteen things are load-bearing:
 - **A whole-text write never drops an id** (#401). `Vault.write` puts the file's own `id:` back
   into a replacement that has no `id:` line — an agent's fresh body, `<kind> write --file draft.md`,
   a `/put` of a text from before the id was minted — and answers that text, so the writer takes its
-  base from the answer. Every write path (`/put`, `/patch`, the table and quiz routes, the CLI and
+  base from the answer. Every write path (`/put`, `/patch`, the table route, the CLI and
   MCP) goes through it. Without it the file lost its id while the index went on resolving it, and
   every `dag:` reference named nothing once the index was rebuilt, the file synced or copied. A file
   with no id of its own is still written as given, and so is a text that says `id:` itself.
@@ -55,7 +55,7 @@ Fifteen things are load-bearing:
   nothing else, and every `ReactMarkdown` that can hold a reference has to be handed it.
 - **A reference URL is the caller's, not the document's asset path.** `NoteMarkdown` gives every
   image it draws a folder — a note read-only, a snapshot, the editor's first-paint stand-in, an
-  embedded note — and `QuizMarkdown` does the same for a quiz. Both hand a `src` to the caller's
+  embedded note. It hands a `src` to the caller's
   `img`, which draws `dag:` and a wikilink's `wiki:` alike, when `isRefUrl` (`src/refs/extract.ts`)
   says it names a document. The test used to be `startsWith("dag:")`, so an `![[Target]]` fell
   through as `wiki:Target` and asked `/__board/assets/wiki:Target`: a 403 and a broken image on
@@ -139,8 +139,7 @@ height for a note, a task and a board, the title on one line, what it is under i
 opens it. The title is not a link, because a press on the card is how the item is selected and moved,
 and a linked title would leave the board on every press that did not move; the button stops the
 press first. A target the index has not named yet, or has lost, is the same card (`PlacedMissing`),
-so the board does not change height when the index answers. A quiz keeps `QuizCard`, which carries
-Practice. In a note an embed still draws its target.
+so the board does not change height when the index answers. In a note an embed still draws its target.
 
 Names claimed, grepped first: `dag-ref*`, `dag-embed*`, `dag-backlinks*`, `dag-view-bar*`,
 `dag-view-missing`, `data-dag-ref*`, `data-dag-embed*`, `data-dag-backlink*`, `data-dag-view*` —
@@ -184,7 +183,7 @@ calling those routes. Seven things are load-bearing:
   new full path; a leaf or a partial path as the shortest tail of the new name that names it alone,
   never shorter than what was written; a title as the new title. A name a wikilink cannot hold (a `#`,
   a `|`) leaves the link alone rather than writing a broken one.
-- **The places are `extract.ts`'s**: a note's, a quiz's and a table's Markdown outside code, maths, an
+- **The places are `extract.ts`'s**: a note's and a table's Markdown outside code, maths, an
   ordinary link's text and the frontmatter, and a board's `md` and `note` items. A `[[x]]` in a code
   span or a diagram's DSL is text and stays as written.
 - **It runs inside the request**, so when the Assistant renames something the chat's recorder holds the

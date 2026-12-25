@@ -1,6 +1,6 @@
 /**
  * The change feed: one `EventSource` per page, `GET /__board/events`, in the shape the hosted feed
- * spoke — `dag:board`, `dag:note`, `dag:quiz`, `dag:table`, `dag:file` for a document, `dag:boards`
+ * spoke — `dag:board`, `dag:note`, `dag:table`, `dag:file` for a document, `dag:boards`
  * when the folders changed, `dag:trash` when the trash did, `dag:vault-sync` with a `SyncStatus` when a
  * linked vault's sync moved, `dag:resume` when the watcher may have missed changes (#1067) — any file
  * may have moved — and `dag:vault-gone` when the vault this tab is in was closed.
@@ -28,7 +28,7 @@ const noteSays = (ch: Extract<Change, { type: "doc" }>) => ({
 const BARE = { trash: "dag:trash", tags: "dag:tags", views: "dag:views", tree: "dag:boards", missed: "dag:resume" } as const;
 const isBare = (ch: Change): ch is Extract<Change, { type: keyof typeof BARE }> => ch.type in BARE;
 
-const EVENT = { board: "dag:board", note: "dag:note", quiz: "dag:quiz", table: "dag:table", file: "dag:file" } as const;
+const EVENT = { board: "dag:board", note: "dag:note", table: "dag:table", file: "dag:file" } as const;
 
 export function eventRoutes(app: Hono, s: Session): void {
   app.get("/__board/events", (c) =>
@@ -77,7 +77,6 @@ export function eventRoutes(app: Hono, s: Session): void {
           title: ch.sha1 === null ? null : (ch.title ?? leafOf(ch.name)),
         };
         if (ch.kind === "note") Object.assign(said, noteSays(ch));
-        if (ch.kind === "quiz") said.questions = ch.questions ?? null;
         if (ch.tags) said.tags = ch.tags;
         await stream.writeSSE({ event: EVENT[ch.kind], data: JSON.stringify(said) });
       }

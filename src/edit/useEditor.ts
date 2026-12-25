@@ -757,7 +757,7 @@ interface Options {
   onBoards?(): void;
   /* Settings — the app's own behaviour, opened with ctrl+, and closed by the same Escape chain. */
   onSettings?(): void;
-  /** Open another file — the board, note or quiz an import just made. Absent `kind` is a board. */
+  /** Open another file — the board or note an import just made. Absent `kind` is a board. */
   onOpenBoard?(name: string, kind?: FileKind): void;
   /** Show a page — the one an add just made, or the survivor after a delete. */
   onOpenPage?(id: string): void;
@@ -4143,7 +4143,7 @@ export function useEditor({
           y += step * 4;
           continue;
         }
-        /* Text becomes items, and a whole board, note, quiz or table a file of its own, as ever. Everything
+        /* Text becomes items, and a whole board, note or table a file of its own, as ever. Everything
            else — a picture, a PDF, a sheet — is an attachment, placed where it was let go. */
         const prose = /\.(md|txt|markdown)$/.test(name) || (file.type === "text/plain" && !/\.[a-z0-9]+$/.test(name));
         if (!prose) {
@@ -4155,9 +4155,8 @@ export function useEditor({
           continue;
         }
         const text = await readText(file);
-        /* A whole file becomes a file of its own, **of the kind its name says**. A note or
-           a quiz is Markdown with frontmatter too, and until the quiz this read any frontmatter as a
-           board — so an exported `.note.md` dropped back in came out a board called `x-note`. A
+        /* A whole file becomes a file of its own, **of the kind its name says**. A note
+           is Markdown with frontmatter too, and this once read any frontmatter as a board — so an exported `.note.md` dropped back in came out a board called `x-note`. A
            plain `.md` with frontmatter is still a board, as it always was. */
         const kind = importKind(name, text);
         if (kind) {
@@ -4168,7 +4167,7 @@ export function useEditor({
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              name: file.name.replace(/\.(?:board|note|quiz|table)\.md$|\.md$/i, ""),
+              name: file.name.replace(/\.(?:board|note|table)\.md$|\.md$/i, ""),
               text: opened.text,
               id: opened.id,
               ...(kind === "board" ? {} : { kind }),

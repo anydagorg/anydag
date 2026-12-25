@@ -324,13 +324,14 @@ per release and how many were fixed before the release.
 
 #### <a id="journeys-baselined"></a>Journeys baselined
 
-How many of the QA baseline's journeys of phase 1 (`qa/workflows.md`, twenty-six) are **baselined**:
+How many of the QA baseline's journeys of phase 1 (`qa/workflows.md`, twenty-five;
+twenty-six until quizzes were removed) are **baselined**:
 each of the six checks of *The bar* (`qa/README.md`, B1–B6) passes or has a written exception. A
 point-in-time count at the tag, read from the journey map as the release was tagged —
 `scripts/journeys.mjs`, whose `bar` records per journey the checks it clears and the issue that
 holds each exception (#828). The report adds a table under *Code and test quality*: each journey with
 the checks it is still missing and its exceptions. Higher is better; the baseline is done when it is
-twenty-six (*Stable means* in `qa/README.md`). The rolling value is the median count of this week's
+all of them (*Stable means* in `qa/README.md`). The rolling value is the median count of this week's
 releases. `n/a` for a release tagged before the map existed.
 
 ### Performance — the release bench

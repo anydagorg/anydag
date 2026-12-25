@@ -114,7 +114,6 @@ describe("anydag <kind> write", () => {
   const KINDS = [
     { kind: "board", suffix: ".board.md", fresh: STACK },
     { kind: "note", suffix: ".md", fresh: "# Fresh\n" },
-    { kind: "quiz", suffix: ".quiz.md", fresh: "## Three? {#q3}\n- [x] y\n- [ ] n\n" },
     { kind: "table", suffix: ".table.md", fresh: "## Deals {#deals}\n\n| Name {#name} |\n| --- |\n| Beta {#rbeta} |\n" },
   ];
   for (const { kind, suffix, fresh } of KINDS) {
@@ -132,17 +131,4 @@ describe("anydag <kind> write", () => {
       expect(fs.readFileSync(file, "utf8")).toMatch(new RegExp(`^---\\nid: ${id}\\n---\\n`));
     });
   }
-});
-
-describe("anydag quiz check", () => {
-  it("is the route's answer, through the server's grammar", async () => {
-    /* It was answered inside the CLI until it became a route, and `cli-main.test.ts` stubs the
-       route — so this is where the wire shape is proved, against the real parser. */
-    fs.writeFileSync(path.join(work, "q.md"), "## One? {#qa}\n\n- [ ] y\n- [ ] n\n");
-    const made = await anydag("quiz", "new", "wire-quiz", "--file", path.join(work, "q.md"));
-    expect(made.code, made.err).toBe(0);
-    const checked = await anydag("quiz", "check", made.out.trim(), "--json");
-    expect(checked.code).toBe(4);
-    expect(JSON.parse(checked.out)).toMatchObject({ questions: 1, diagnostics: [{ code: "EQ_NO_ANSWER" }] });
-  });
 });

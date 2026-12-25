@@ -1,6 +1,6 @@
 /**
  * Everything that is not one document: the saved components, the grammar's reference routes, the
- * prompt card's model, practice, the preferences, and the three answers that stand in for an account
+ * prompt card's model, the preferences, and the three answers that stand in for an account
  * (`/api/auth/me`, `/api/health`).
  *
  * There is no account (decision 3). The page still asks who it is, so it is told: one person, `local`,
@@ -10,7 +10,6 @@
 import type { Hono } from "hono";
 import YAML from "yaml";
 
-import { cardCount, CARDS_MAX, CARDS_MIN, generateCards } from "../../plugins/generate/cards";
 import { generate } from "../../plugins/generate/generate";
 import { completeFor, LlmError } from "../../plugins/generate/llm";
 import { describeProviders, forgetReadiness, resolveProvider } from "../../plugins/generate/providers";
@@ -20,25 +19,12 @@ import { features } from "../features";
 import { zoneIn } from "../frontmatter";
 import { grammar } from "../grammar";
 import { bodyAs, err } from "../http";
-import { validId } from "../ids";
 import { localDocument } from "../openapi";
-import { aliveOf, counts, pool, statsOf } from "../practice";
-import {
-  ComponentDeleteBody,
-  GenerateBody,
-  GraduateBody,
-  GraphViewBody,
-  LlmTestBody,
-  PracticeBody,
-  SettingsBody,
-  TabsBody,
-} from "../schema/meta";
+import { ComponentDeleteBody, GenerateBody, GraphViewBody, LlmTestBody, SettingsBody, TabsBody } from "../schema/meta";
 import { readPrefs, writePrefs, type Scope } from "./prefs";
 
 const PROMPT_MAX = 4000;
 const SOURCE_MAX = 16000;
-/** A note made into flashcards: larger than a diagram's source, since a page of revision notes is the point. */
-const NOTE_MAX = 60000;
 const RUNNING_MAX = 4;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 
@@ -197,8 +183,8 @@ export function metaRoutes(app: Hono, s: Session): void {
 
   /**
    * One call to the model, held to the route's limits: at most `RUNNING_MAX` at once, a timeout per
-   * attempt, and cancelled when the page goes away. A diagram and a deck of flashcards share all of
-   * it — the provider table, the caps, the timeout — and differ only in the loop `ask` runs.
+   * attempt, and cancelled when the page goes away.
+   * The provider table, the caps and the timeout are here; `ask` is the loop it runs.
    */
   const spend = async <T>(
     c: { req: { raw: Request } },
@@ -267,37 +253,6 @@ export function metaRoutes(app: Hono, s: Session): void {
 
   app.post("/__board/generate", async (c) => {
     const body = await bodyAs(c, GenerateBody);
-    const kind = body.kind;
-
-    if (kind === "flashcards") {
-      /* Flashcards for a quiz (#140): from a topic, from a note's text, or from a note with what to
-         focus on. Nothing is written — the page shows the cards and writes the ones kept. */
-      const topic = typeof body.prompt === "string" ? body.prompt.trim() : "";
-      const note = typeof body.source === "string" ? body.source.trim() : "";
-      if (body.source !== undefined && body.source !== null && typeof body.source !== "string")
-        throw err(400, "the source must be a string holding the note's text");
-      if (!topic && !note) throw err(400, "say what the flashcards are about, or choose a note to make them from");
-      if (topic.length > PROMPT_MAX) throw err(413, `a topic is at most ${PROMPT_MAX} characters, this one is ${topic.length}`);
-      if (note.length > NOTE_MAX)
-        throw err(413, `a note is at most ${NOTE_MAX} characters to make flashcards from, this one is ${note.length}`);
-      if (body.count !== undefined && body.count !== null && cardCount(body.count) !== body.count)
-        throw err(400, `\`count\` is a whole number from ${CARDS_MIN} to ${CARDS_MAX}`);
-      const system = await grammar.system(undefined, "flashcards");
-      return c.json(
-        await spend(c, body, (complete, attempts, signal) =>
-          generateCards({
-            ...(topic ? { topic } : {}),
-            ...(note ? { note } : {}),
-            count: cardCount(body.count),
-            system,
-            complete,
-            attempts,
-            signal,
-          }),
-        ),
-      );
-    }
-
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     if (!prompt) throw err(400, "describe the diagram first");
     if (prompt.length > PROMPT_MAX)
@@ -328,44 +283,5 @@ export function metaRoutes(app: Hono, s: Session): void {
         }),
       ),
     );
-  });
-
-  /* -- practice ---------------------------------------------------------------------------- */
-
-  app.get("/api/practice", async (c) => {
-    const graduate = s.practice.graduate();
-    const quiz = c.req.query("quiz");
-    if (quiz !== undefined) {
-      if (!validId(quiz)) throw err(400, "`quiz` is a quiz's id");
-      return c.json({ graduate, stats: statsOf(s.practice.records(quiz)[quiz] ?? {}, graduate) });
-    }
-    const entries = pool(s.practice.records(), graduate, aliveOf(await s.vault.tree()));
-    return c.json({ graduate, pool: entries, counts: counts(entries) });
-  });
-
-  app.post("/api/practice", async (c) => {
-    const { events: answers } = await bodyAs(c, PracticeBody);
-    if (!answers.length) return c.json({ stats: {} });
-    /* A batch is the page's queue, and may span quizzes (a folder's run): one quiz deleted while its
-       answers waited must not cost the others theirs (#931). The answers to a quiz the vault lists are
-       recorded; the rest are named in `gone`, so the sender can say they were not. Only a batch with
-       nothing to record is refused. */
-    const listed = new Set(Object.values((await s.vault.tree()).ids));
-    const gone = [...new Set(answers.map((a) => a.quiz))].filter((q) => !listed.has(q)).sort();
-    const kept = answers.filter((a) => listed.has(a.quiz));
-    if (!kept.length) throw err(404, `no quiz \`${gone[0]}\``);
-    const after = s.practice.fold(kept);
-    const graduate = s.practice.graduate();
-    return c.json({
-      graduate,
-      stats: Object.fromEntries(Object.entries(after).map(([q, st]) => [q, statsOf(st, graduate)])),
-      gone,
-    });
-  });
-
-  app.put("/api/practice", async (c) => {
-    const { graduate } = await bodyAs(c, GraduateBody);
-    s.practice.setGraduate(graduate);
-    return c.json({ graduate });
   });
 }

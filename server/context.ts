@@ -21,7 +21,6 @@ import { Parsed } from "./grammar";
 import { Calendars } from "./calendars";
 import type { Home } from "./home";
 import { err } from "./http";
-import { Practice } from "./practice";
 import { SyncLinks } from "./sync/link";
 import { Telemetry } from "./telemetry";
 import { keepIndexed } from "./upkeep";
@@ -39,7 +38,6 @@ export interface Open {
   vault: Vault;
   index: Parsed;
   corpus: Parsed;
-  practice: Practice;
   /** Stops keeping the search index up to date as the vault changes, while it is watched (`server/upkeep.ts`). */
   upkeep?: () => void;
 }
@@ -147,9 +145,6 @@ export class Session {
   get corpus(): Parsed {
     return this.current().corpus;
   }
-  get practice(): Practice {
-    return this.current().practice;
-  }
 
   private current(): Open {
     const at = this.here.getStore() ?? (this.defaultId ? this.open.get(this.defaultId) : undefined);
@@ -203,7 +198,6 @@ export class Session {
       vault,
       index: new Parsed("index", vault.root, { home: this.home.dir }),
       corpus: new Parsed("corpus", vault.root, { home: this.home.dir }),
-      practice: new Practice(this.home, vault.id),
     };
     this.open.set(vault.id, at);
     this.defaultId = vault.id;

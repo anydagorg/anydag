@@ -18,7 +18,7 @@ const INSTRUCTIONS =
   "AnyDag draws technical diagrams from a DSL onto an infinite canvas, kept as plain files in a vault — a folder on this machine. " +
   "A board is one Markdown file holding fenced diagrams, notes, tables and images; writing the file is how a diagram is made. " +
   "Read `dsl_reference` before writing a fence body, and `board_diagnose` after — its codes are stable and are what to branch on. " +
-  "A vault also holds notes (Markdown, `note_*`), quizzes (`quiz_*`), tables (`table_*`), tasks and projects (`task_*`, `project_*`) and attachments (`file_*`). " +
+  "A vault also holds notes (Markdown, `note_*`), tables (`table_*`), tasks and projects (`task_*`, `project_*`) and attachments (`file_*`). " +
   "There is no account: several vaults can be open, `vault_list` says which, and every tool takes an optional `vault` id — left out, it is the default vault. " +
   "Nothing here can see the drawing: every document tool returns a `url`, an `anydag://open?…` deep link the AnyDag app opens, and that is what a person opens.";
 

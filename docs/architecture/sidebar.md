@@ -19,7 +19,7 @@ column, and the Home place is the way home. The Assistant has no row (#669, deci
 tool beside the page, opened from the window row's *Assistant* into the side panel (*The side panel*,
 below), and its full page from that panel's *Open in Assistant* or find and run.
 
-The three sections, in this order: **Places** — Home, Tasks, Calendar, Quizzes, Graph — named rows;
+The three sections, in this order: **Places** — Home, Tasks, Calendar, Graph — named rows;
 **Favourites**, drawn only when something is one, in a raised well (`dag-sidebar__favs`: `card` on the
 column's `paper100`) so a pinned file is told from the tree before the label is read; then **Files**,
 the label right above the tree, with the filter beside it. Each label is the `dag-voice-label`
@@ -38,7 +38,7 @@ sidebar is "in Notion style", the place people "find their way to most of what t
 Notion is the model for the tree and the peek, and Linear's sidebar for the head and the folding
 labels.
 
-**A place is put away, not deleted.** The five places are `PLACES` in `src/ui/places.ts`, one list
+**A place is put away, not deleted.** The four places are `PLACES` in `src/ui/places.ts`, one list
 for the column and for find and run. A place's `⋯` (`data-dag-sidebar-place-more`), a right-click or
 `shift+F10` opens one menu whose entry is *Put away*; the preference is `dag:sidebar-places` in
 `PREF_KEYS` — a comma list of what is away, so a place added later is drawn by default, read with
@@ -122,8 +122,8 @@ Fifteen things are load-bearing:
   `data-dag-update="ready|manual"` is the e2e hook.
   **Pending writes.** A restart must not lose text still on its debounce, so a writer that can hold
   some registers with `src/ui/pendingWrites.ts` (`registerPendingWrites`) — the note editor
-  (`NoteView`), a quiz's and a table's file (`useDocFile`), the practice answers
-  (`practice.ts`) and a board's side panel (`Inspector`, its draft on the quarter-second debounce,
+  (`NoteView`), a table's file (`useDocFile`)
+  and a board's side panel (`Inspector`, its draft on the quarter-second debounce,
   #930) — and `installUpdate` awaits `flushPending()` before it asks the shell to quit. A
   board's own edits commit when the gesture ends, and a card being typed in commits when the click
   on the button takes its focus. A click flushes, then calls `install()`, and the button says
@@ -242,7 +242,7 @@ Fifteen things are load-bearing:
 - **Make, then name — and the name is the title**. The New menu, a folder's `+`, a
   duplicate and Home's Start all make a file under `untitled` (numbered if taken) carrying
   `title: Untitled` (`blankBoardText`, `blankNoteText`), open it, and name it **where its title is
-  drawn**: a board, a quiz or a table in a box that opens in the top bar with the title
+  drawn**: a board or a table in a box that opens in the top bar with the title
   selected (`nameInBar`, given the title the file was made with — the board page stays up across a
   board switch, and until the new file is read it holds the last one's), a note or a task in the
   title at the top of its page (`nameWhenOpened`). Escape keeps *Untitled*; leaving the box
@@ -337,7 +337,7 @@ Fifteen things are load-bearing:
 
 **The tree can be filtered by kind (#360).** *Files* carries a filter button to the left of its `+`,
 and the menu it opens — *Show in Files* — is one row per kind the tree already tells apart by its
-mark: Notes, Tasks, Projects, Events, Boards, Quizzes, Tables and Attachments, each with that mark
+mark: Notes, Tasks, Projects, Events, Boards, Tables and Attachments, each with that mark
 and the count in the vault, with *Show everything* last. **Events have a row of their own** rather
 than counting as notes, because a row already wears a calendar clock for one and a *Notes* row would
 then hide a file wearing a mark the row does not carry. The note-shaped kinds are read in
@@ -367,7 +367,7 @@ default.
 its rows, the vault menu's rows and each row's `⋯` are 44×44; the `⋯` keeps its 14px glyph inside a 44px box, because a phone has no
 right-click and that button is the only way to rename, move or delete. The page foot's words and
 *Add page*, and find and run's field and rows and the Search page's, follow the same floor. At
-every width nothing in the shell, the search, a quiz's answer ticks or a table's strip is under
+every width nothing in the shell, the search or a table's strip is under
 24×24 — `e2e/touch-targets.spec.ts` holds both floors, at 390×844 and 1440×900.
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
@@ -517,8 +517,7 @@ has a row**, so a vault of boards and nothing else is Continue and Start:
 |---|---|---|
 | **Today** | every task not finished whose `due:` is today or before, the oldest first and an overdue one said in words (*Overdue, Tue 1 Dec*), then today's events in the calendar's order — a repeating one by its occurrence | `list.tasks`, and `itemsOf` over `list.events` (the calendar's own) |
 | **Continue** | the five files this browser opened last, newest first; while there are fewer, the files made most recently, newest first, leaving out a template and a file Today already shows | `recents.ts`, then `list.created` |
-| **Practise** | the quizzes with questions in Mistakes, the most first; a row starts that quiz's run | `/api/practice`'s counts (`usePractice`), by quiz id |
-| **Start** | Note, Board, Task, Table, Quiz as buttons, and *From a template* when the vault has templates | the sidebar's `create`, and `openTemplates` |
+| **Start** | Note, Board, Task, Table as buttons, and *From a template* when the vault has templates | the sidebar's `create`, and `openTemplates` |
 
 What each section holds is worked out in `src/ui/homeLists.ts`, a module with no React in it
 (`test/home.test.ts`); `src/ui/Home.tsx` draws it with `ListRow`, whose name is a button covering
@@ -693,20 +692,20 @@ as it was. Before #667 a page had one, two or three rows above it depending on t
   (`action`, with its verb) and More. **Where they are drawn is the page's `place`** (`PagePlace`):
   - `corner`, the default: a floating card at the top right of the page (`dag-corner`,
     `src/styles/chrome/26-page-corner.css`), over a board's canvas, which takes the whole height, and
-    over the reading column of a note, task, project, event, quiz, file and chat, which keep
+    over the reading column of a note, task, project, event, file and chat, which keep
     `--corner-room` free at their top so the card covers nothing. Its title is the tab's; the corner
     holds the rename box only while renaming. A page that is not a file has no title in the vault's
     listing, so a chat names its tab itself (`useNameTab`, `src/ui/tabs/named.ts`), or its tab would
     say only *Assistant*.
   - `head`: the first line of the page's own column (`dag-pagehead`), where the page is a list or a
-    form whose controls are its first line — Quizzes, a quiz's run, the Trash and Search — and a
+    form whose controls are its first line — the Trash and Search — and a
     table, whose head is the end of the facts line over its grid (`dag-tablepage__top`).
   - `menu`: one floating button that opens a card holding the rest (`dag-corner--menu`), the Graph's
     *Display*, with *Find a file* at its head and the `⋯` rows at its foot (`PageHeaderParts.menu`).
   - `bar`: the old header (`dag-toolbar`), only on Tasks and the Calendar. Its fold is below.
   Home has none: its cards are its page. Every place is a landmark (`role="region"`, *Page controls*),
   as the bar was a `banner`, and carries `data-dag-pageheader`, which is how F6
-  finds it (*F6, the regions*, `getting-around.md`). Tasks, the Calendar, the Graph, Quizzes and the
+  finds it (*F6, the regions*, `getting-around.md`). Tasks, the Calendar, the Graph and the
   Trash, whose controls live in their own state, are handed a `PageHeader` (`usePageHeader` in
   `App.tsx`, with the place) and call it with their parts; while a page's chunk is still coming,
   `part` in `src/ui/chunks.tsx` draws the bare controls in its place. A project's properties stay a
@@ -834,8 +833,8 @@ the diagram owns none of them.
 ## The document tabs
 
 `src/ui/tabs/`, across the top of the page: the window's documents, as a browser's tabs are (#264).
-Every kind of document has one — board, note, quiz, table, attachment — and so do Tasks, the
-Calendar, the Graph, Quizzes, the Trash, the Assistant, Search (#677) and Home, which is what a new
+Every kind of document has one — board, note, table, attachment — and so do Tasks, the
+Calendar, the Graph, the Trash, the Assistant, Search (#677) and Home, which is what a new
 tab shows. Which page a tab is, its
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
 `model.ts`). The Tasks module has four places, so four tabs: *This week* (`?tasks=week`), which the
@@ -1005,5 +1004,5 @@ one, guesses on top (`guess.ts`), so it shows a sidebar move before the move is 
 is carried across that move (`src/ui/carry.ts`) — still writing what it holds under the old name — the
 second starts only once `carrying()` settles (#1065). Moved earlier, the page remounted on a name that
 did not exist yet, read it as a 404, and lost what it was writing. The pages that hold their file this
-way are a note's, a quiz's, a table's and a board's (#1068: its patches, queued one at a time, and the
+way are a note's, a table's and a board's (#1068: its patches, queued one at a time, and the
 panel's and a card's draft; *editing.md*, the `Doc`).

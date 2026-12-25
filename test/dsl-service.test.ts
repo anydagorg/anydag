@@ -13,7 +13,6 @@ import { corpusTexts } from "../src/search/corpus";
 import { diagnoseBoard } from "../src/dsl/diagnose";
 import { snippet } from "../src/search/engine";
 import { searchDocs } from "../server/words";
-import { parseQuiz } from "../src/quiz/parse";
 import { tableData } from "../src/table/data";
 import { applyTableOps } from "../src/table/ops";
 import { parseTable } from "../src/table/parse";
@@ -68,23 +67,6 @@ describe("index", () => {
     expect(docs["notes/n.note.md"]!.refs.map((x) => x.type)).toEqual(["embed"]);
   });
 
-  it("reads a quiz as Markdown, and says how many questions it asks", async () => {
-    // A quiz is a kind of its own, not a board with another suffix: a board's references live only
-    // in its `md` items, and a quiz's are read straight out of its Markdown.
-    const texts = {
-      "study/drill.quiz.md":
-        "---\ntitle: Drill\n---\n\n## Why? {#a}\n- [x] [See the plan](dag:0123456789)\n- [ ] no\n\n## And? {#b}\n- [x] y\n- [ ] n\n",
-    };
-    const r = await post("/index", { texts });
-    expect(r.body).toEqual({ docs: indexTexts(texts) });
-    const doc = (r.body as { docs: Record<string, { title?: string; questions?: number; refs: { id: string }[] }> }).docs[
-      "study/drill.quiz.md"
-    ]!;
-    expect(doc.title).toBe("Drill");
-    expect(doc.questions).toBe(2);
-    expect(doc.refs.map((x) => x.id)).toEqual(["0123456789"]);
-  });
-
   it("refuses anything that is not a map of texts", async () => {
     expect((await post("/index", { texts: ["x"] })).status).toBe(400);
     expect((await post("/index", { texts: { a: 1 } })).status).toBe(400);
@@ -107,24 +89,6 @@ describe("corpus", () => {
       { part: "a", what: "md", text: "Ship it on Friday." },
     ]);
     expect(docs["notes/n.note.md"]!.units[1]).toEqual({ part: "^list", what: "paragraph", text: "The launch checklist." });
-  });
-
-  it("cuts a quiz into one unit per question, named by its id", async () => {
-    const texts = {
-      "drill.quiz.md":
-        "---\ntitle: Drill\n---\n\nAbout **MVCC**.\n\n## What does VACUUM reclaim? {#qvac}\n- [ ] Index bloat\n- [x] Dead tuples\n\n> They stay until it runs.\n\n## No id yet\n- [x] a\n- [ ] b\n",
-    };
-    const r = await post("/corpus", { texts });
-    expect(r.body).toEqual({ docs: corpusTexts(texts) });
-    const doc = (r.body as { docs: Record<string, { units: { part?: string; what: string; text: string }[] }> }).docs[
-      "drill.quiz.md"
-    ]!;
-    expect(doc.units).toEqual([
-      { what: "title", text: "Drill" },
-      { what: "paragraph", text: "About MVCC." },
-      { part: "qvac", what: "question", text: "What does VACUUM reclaim? Index bloat Dead tuples They stay until it runs." },
-      { part: "L13", what: "question", text: "No id yet a b" },
-    ]);
   });
 
   it("refuses anything that is not a map of texts", async () => {
@@ -326,72 +290,12 @@ describe("diagnose", () => {
   });
 });
 
-describe("diagnose, for a quiz", () => {
-  const QUIZ = "---\ntitle: Q\n---\n\n## One? {#q1}\n\n- [x] yes\n- [ ] no\n\n## Two?\n\n- [ ] a\n- [ ] b\n";
-
-  it("is parseQuiz's count and codes — what `anydag quiz check` printed from its own parse", async () => {
-    const r = await post("/diagnose", { text: QUIZ, kind: "quiz" });
-    expect(r.status).toBe(200);
-    const quiz = parseQuiz(QUIZ);
-    expect(r.body).toEqual({ questions: quiz.questions.length, diagnostics: quiz.diagnostics });
-    const codes = (r.body as { diagnostics: { code: string }[] }).diagnostics.map((d) => d.code);
-    /* Two's options have nothing ticked, and it has no id yet: one error, one warning. */
-    expect(codes).toContain("EQ_NO_ANSWER");
-    expect(codes).toContain("WQ_NO_ID");
-  });
-
-  it("reads a board as a board when no kind is said", async () => {
+describe("diagnose, with no kind", () => {
+  it("reads a board as a board", async () => {
     expect(await post("/diagnose", { name: "b", text: BOARD })).toEqual({
       status: 200,
       body: diagnoseBoard(parseBoard("b", BOARD)),
     });
-  });
-});
-
-describe("quiz", () => {
-  const QUIZ =
-    "---\ntitle: Q\n---\n\nWhat it is about.\n\n## One? {#q1}\n\n- [x] yes\n- [ ] no\n\n> Because.\n\n## Two?\n\n- [ ] a\n- [x] b\n";
-
-  it("answers the questions as data, the correct options marked, without writing ids unless asked", async () => {
-    const r = await post("/quiz", { text: QUIZ });
-    expect(r.status).toBe(200);
-    const body = r.body as {
-      text: string;
-      changed: boolean;
-      description: string;
-      questions: { id: string | null; prompt: string; options: { text: string; correct: boolean }[]; why: string }[];
-    };
-    expect(body.changed).toBe(false);
-    expect(body.text).toBe(QUIZ);
-    expect(body.description).toBe("What it is about.");
-    expect(body.questions.map((q) => [q.id, q.prompt])).toEqual([
-      ["q1", "One?"],
-      [null, "Two?"],
-    ]);
-    expect(body.questions[0]!.options).toEqual([
-      { text: "yes", correct: true, pinned: false },
-      { text: "no", correct: false, pinned: false },
-    ]);
-    expect(body.questions[0]!.why).toBe("Because.");
-  });
-
-  it("with `stamp`, writes an id on every question that lacks one and on nothing else", async () => {
-    const body = (await post("/quiz", { text: QUIZ, stamp: true })).body as {
-      text: string;
-      changed: boolean;
-      questions: { id: string | null }[];
-    };
-    expect(body.changed).toBe(true);
-    expect(body.questions[0]!.id).toBe("q1");
-    expect(body.questions[1]!.id).toMatch(/^q[0-9a-z]+$/);
-    expect(body.text).toContain(`## Two? {#${body.questions[1]!.id}}`);
-    expect(body.text.replace(/ \{#q[0-9a-z]+\}(?=\n\n- \[ \] a)/, "")).toBe(QUIZ);
-    /* A stamped quiz stamps to itself. */
-    expect(((await post("/quiz", { text: body.text, stamp: true })).body as { changed: boolean }).changed).toBe(false);
-  });
-
-  it("refuses a missing text", async () => {
-    expect((await post("/quiz", {})).status).toBe(400);
   });
 });
 
@@ -710,11 +614,6 @@ describe("the grammar's recorded answers", () => {
     { body: Record<string, unknown>; answer: unknown; status?: number }
   >;
   const routes: Record<string, string> = {
-    quiz: "/quiz",
-    quizStamp: "/quiz",
-    quizOps: "/quiz",
-    quizOpsRefused: "/quiz",
-    quizDiagnose: "/diagnose",
     corpus: "/corpus",
     search: "/search",
     table: "/table",
@@ -731,14 +630,7 @@ describe("the grammar's recorded answers", () => {
       const { body, answer, status = 200 } = recorded[key]!;
       const r = await post(route, body);
       expect(r.status).toBe(status);
-      const got = r.body as { questions?: { id: string | null }[] };
-      if (key === "quizStamp") {
-        /* The one id minted is random; the recording spells it `qstub01`. */
-        const minted = got.questions!.find((q) => q.id && !String(body.text).includes(`{#${q.id}}`))!.id!;
-        expect(JSON.parse(JSON.stringify(got).split(minted).join("qstub01"))).toEqual(answer);
-      } else {
-        expect(got).toEqual(answer);
-      }
+      expect(r.body).toEqual(answer);
     });
   }
 });
