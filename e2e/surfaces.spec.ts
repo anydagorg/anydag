@@ -259,6 +259,9 @@ async function boardReady(page: Page): Promise<void> {
  */
 async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
+  /* The column docks under the pointer that pressed its toggle, which is on Home then (#1206): no row
+     is hovered in the picture. */
+  await page.mouse.move(0, 0);
   await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
   /* The window row arrives with the app's answer; a surface caught before it is a surface missing
      its tabs. And no Assistant on it: AI is off by default (#1066). */
