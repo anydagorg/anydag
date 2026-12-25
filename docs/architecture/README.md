@@ -146,6 +146,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The Markdown slice | [`core.md`](core.md) |
 | The merge queue | [`gate-and-releases.md`](gate-and-releases.md) |
 | The Rust core | [`core.md`](core.md) |
+| The right-click menu | [`editing.md`](editing.md) |
 | The switch and the fallback | [`core.md`](core.md) |
 | The tabs' keys, their order and their menu | [`sidebar.md`](sidebar.md) |
 | The free canvas | [`free-canvas.md`](free-canvas.md) |

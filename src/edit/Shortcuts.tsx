@@ -30,6 +30,7 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ["Add to or remove from the selection", ["shift", "click"]],
       ["Select what a rectangle crosses", ["drag the paper"]],
       ["Select everything", ["⌃A"]],
+      ["The menu of an item, or of the canvas", ["right-click", "⇧F10"]],
       ["Clear the selection", ["Esc"]],
     ],
   },

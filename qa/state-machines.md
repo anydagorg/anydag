@@ -317,6 +317,7 @@ release).
 | `dragging` | `pointercancel`, an item or card move, a resize, a connect | `cancelled` | put back, nothing written | held (`e2e/pointercancel.spec.ts`), fixed #598 |
 | `dragging` | a pinch, a card move | `cancelled` | nothing written | held for the browser's cancel (`test/gesture.test.ts`), fixed #598 |
 | `dragging` | `pointercancel`, a tray or list drag | `cancelled` | nothing dropped | not run (`pointerDrag.ts` drops only on `pointerup`) |
+| `pressed`, `dragging` | a right click, or the menu key | as it is | no menu, the app's or the browser's; the gesture goes on | held from `dragging` (`e2e/canvas-menu.spec.ts` *a right click, or the menu key, in the middle of a gesture does nothing…*; `test/canvas-menu.test.ts`) |
 | `pressed`, `dragging` | a second press | — | cannot happen: one gesture at a time | — |
 | `tap`, `dropped`, `cancelled`, `pinched` | press | `pressed` | a new gesture | not run |
 | `tap`, `dropped`, `cancelled`, `pinched` | anything else | as it is | ignored: the gesture is over and its listeners are off | not run |

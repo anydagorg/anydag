@@ -201,6 +201,7 @@ export const JOURNEYS = {
       "rewrite.spec.ts",
       "select.spec.ts",
       "selbar.spec.ts",
+      "canvas-menu.spec.ts",
       "sequence.spec.ts",
       "shapes.spec.ts",
       "components.spec.ts",

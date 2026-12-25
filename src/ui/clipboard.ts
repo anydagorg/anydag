@@ -24,3 +24,19 @@ export async function copyText(text: string): Promise<boolean> {
     box.remove();
   }
 }
+
+/**
+ * What the clipboard holds, for a control that pastes: a picture, and its text. Throws where the
+ * browser will not say — no secure context, or a person who refused — which is the caller's to tell.
+ * A key press needs none of this: the browser hands its paste event the clipboard.
+ */
+export async function readClipboard(): Promise<{ image: Blob | null; text: string }> {
+  let image: Blob | null = null;
+  let text = "";
+  for (const item of await navigator.clipboard.read()) {
+    const picture = item.types.find((t) => t.startsWith("image/"));
+    if (picture) image ??= await item.getType(picture);
+    if (item.types.includes("text/plain")) text ||= await (await item.getType("text/plain")).text();
+  }
+  return { image, text };
+}

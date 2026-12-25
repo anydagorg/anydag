@@ -74,7 +74,8 @@ The things that are load-bearing:
   not do on a switch.
 - **A locked board keeps what reads.** A click selects and returns before a drag is armed; a finger
   always pans; the arrows pan rather than nudge; select all, copy, Escape, the search, help, Settings,
-  the select and hand tools and the corner's Export, of the board or of what is selected, all stay. The chords that make something are
+  the select and hand tools and the corner's Export, of the board or of what is selected, all stay. So
+  does the right-click menu (#1222), with the rows that write drawn refused (`refused` on a `MenuRow`). The chords that make something are
   refused (`READS` in `useEditor` is the four that may run), and a drop is still cancelled — or the
   browser would open the file in place of the app.
 - **The key is ctrl+shift+L, in the capture phase and stopped**, so it works with the caret in a note
