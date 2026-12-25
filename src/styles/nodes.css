@@ -908,6 +908,20 @@
 .dag-group--sketch > .dag-group__label { color: var(--dag-color-slate); }
 .dag-group--sketch > .dag-group__label > .dag-group__dot { display: none; }
 
+/*
+ * A shape's picture: the board's own drawing at a tile's size (`src/render/ShapePicture.tsx`). The
+ * fill, the border and its weight are the rules above, read as they are; what is here is only
+ * what being small changes. A corner and a letter shrink with the shape, the words' padding goes,
+ * and the pointer passes through to the button, so a shape on a tile never lights on its own.
+ */
+.dag-shapepic { position: relative; flex: none; pointer-events: none; }
+.dag-shapepic > .dag-sketch,
+.dag-shapepic > .dag-group { inset: 0; padding: 0; border-radius: calc(var(--dag-metric-radius-card) * var(--pic-scale)); }
+.dag-shapepic > .dag-group { border-radius: calc(var(--dag-metric-radius-group) * var(--pic-scale)); }
+.dag-shapepic > .dag-sketch--button { border-radius: var(--dag-metric-radius-pill); }
+.dag-shapepic > .dag-sketch--text { justify-content: center; }
+.dag-shapepic .dag-sketch__title { font-size: calc(var(--dag-type-nodeTitle) * var(--pic-scale)); }
+
 /* ---- charts ----
  *
  * Every mark is a class rather than a presentation attribute, which is what keeps the colour out of

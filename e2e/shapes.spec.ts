@@ -69,6 +69,39 @@ test("a shape comes from the library as one bare shape, drawn", async ({ page })
   await expect(page.locator("[data-dag-error]")).toHaveCount(0);
 });
 
+/* What a person sees on the tray is what lands (#1213): the tile's paint is read against the same
+   shape standing on the board, in every theme, and an ellipse is an oval lying down, not an egg. */
+for (const theme of ["paper", "paper-dark", "neutral", "neutral-dark"]) {
+  test(`a shape's tile is painted as the shape on the board is, in ${theme}`, async ({ page }) => {
+    await page.goto(`/?board=${name}&theme=${theme}`);
+    await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await lead(page, "l");
+    const outline = (id: string) => page.locator(`[data-dag-component="part-sketch-${id}"] .dag-sketch__fill`);
+    const paint = (el: SVGElement) => {
+      const s = getComputedStyle(el);
+      return { fill: s.fill, stroke: s.stroke, width: s.strokeWidth };
+    };
+    await expect(outline("circle")).toBeVisible();
+    expect(await outline("circle").evaluate(paint)).toEqual(
+      await page.locator('[data-dag-shape="circle"] .dag-sketch__fill').evaluate(paint),
+    );
+    const size = (id: string) =>
+      outline(id).evaluate((el) => {
+        const { width, height } = (el as SVGPathElement).getBBox();
+        return { width, height };
+      });
+    const circle = await size("circle");
+    expect(circle.width).toBeCloseTo(circle.height, 0);
+    const ellipse = await size("ellipse");
+    expect(ellipse.width).toBeGreaterThan(ellipse.height * 1.5);
+    const stadium = await size("stadium");
+    expect(stadium.width).toBeGreaterThan(stadium.height * 1.5);
+    /* The tray lies over the board, so a tile must not answer to a node's own hook. */
+    await expect(page.locator("[data-dag-library] [data-dag-node]")).toHaveCount(0);
+  });
+}
+
 test("the handles of a lone shape size the shape, not a frame around it", async ({ page }) => {
   await open(page);
   const before = (await page.locator('[data-dag-node="round"]').boundingBox())!;
