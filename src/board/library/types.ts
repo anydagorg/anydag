@@ -54,8 +54,14 @@ export interface Blueprint {
   id: string;
   name: string;
   description: string;
-  /** A key of the explicit `ICONS` map in `src/edit/Library.tsx`; `check:library` proves it. */
-  icon: string;
+  /**
+   * A key of the explicit `ICONS` map in `src/edit/Library.tsx`; `test/library.test.ts` proves it.
+   *
+   * Absent on a `sketch` shape and on the frame, and only there: the tray draws those from the
+   * statement they write (`src/render/ShapePicture.tsx`), so there is no glyph to pick and none to
+   * pick wrongly.
+   */
+  icon?: string;
   layer: Layer;
   /** The dialect it speaks — for a fragment, the diagram type it can join. */
   type: ItemType;

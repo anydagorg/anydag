@@ -69,6 +69,44 @@ test("a shape comes from the library as one bare shape, drawn", async ({ page })
   await expect(page.locator("[data-dag-error]")).toHaveCount(0);
 });
 
+/* What a person sees on the tray is the shape that lands (#1213): an ellipse is an oval lying down,
+   not an egg, filled as it is on the board. Its line is the chrome's, in the colour of the tile's own
+   label, because the diagram's border is too faint on the tray to be read at a glance. */
+for (const theme of ["paper", "paper-dark", "neutral", "neutral-dark"]) {
+  test(`a shape's tile is the shape, in a line that can be read, in ${theme}`, async ({ page }) => {
+    await page.goto(`/?board=${name}&theme=${theme}`);
+    await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await lead(page, "l");
+    const tile = (id: string) => page.locator(`[data-dag-component="part-sketch-${id}"]`);
+    const outline = (id: string) => tile(id).locator(".dag-sketch__fill");
+    await expect(outline("circle")).toBeVisible();
+    const fill = (el: SVGElement) => getComputedStyle(el).fill;
+    expect(await outline("circle").evaluate(fill)).toBe(
+      await page.locator('[data-dag-shape="circle"] .dag-sketch__fill').evaluate(fill),
+    );
+    const label = await tile("circle")
+      .locator(".dag-object__name")
+      .evaluate((el) => getComputedStyle(el).color);
+    for (const id of ["circle", "ellipse", "cylinder", "cloud"]) await expect(outline(id)).toHaveCSS("stroke", label);
+    for (const id of ["box", "input", "img"])
+      await expect(tile(id).locator(`.dag-sketch--${id}`)).toHaveCSS("border-top-color", label);
+    const size = (id: string) =>
+      outline(id).evaluate((el) => {
+        const { width, height } = (el as SVGPathElement).getBBox();
+        return { width, height };
+      });
+    const circle = await size("circle");
+    expect(circle.width).toBeCloseTo(circle.height, 0);
+    const ellipse = await size("ellipse");
+    expect(ellipse.width).toBeGreaterThan(ellipse.height * 1.5);
+    const stadium = await size("stadium");
+    expect(stadium.width).toBeGreaterThan(stadium.height * 1.5);
+    /* The tray lies over the board, so a tile must not answer to a node's own hook. */
+    await expect(page.locator("[data-dag-library] [data-dag-node]")).toHaveCount(0);
+  });
+}
+
 test("the handles of a lone shape size the shape, not a frame around it", async ({ page }) => {
   await open(page);
   const before = (await page.locator('[data-dag-node="round"]').boundingBox())!;

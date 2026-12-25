@@ -1246,7 +1246,7 @@ participant p1 "Participant" icon=server
 participant p2 "Participant" icon=server
 
 ## part-sketch-arrow
-type: sketch  icon: ArrowBigRight
+type: sketch  icon: none, the tray draws it
 name: Block arrow
 desc: sketch · a fat arrow pointing right.
 --- alone
@@ -1264,7 +1264,7 @@ arrow arrow1 "Next"
 arrow arrow2 "Next"
 
 ## part-sketch-box
-type: sketch  icon: Square
+type: sketch  icon: none, the tray draws it
 name: Box
 desc: sketch · a plain rectangle.
 --- alone
@@ -1282,7 +1282,7 @@ box box1 "Box"
 box box2 "Box"
 
 ## part-sketch-button
-type: sketch  icon: RectangleHorizontal
+type: sketch  icon: none, the tray draws it
 name: Button
 desc: sketch · a filled pill.
 --- alone
@@ -1300,7 +1300,7 @@ button btn1 "Continue"
 button btn2 "Continue"
 
 ## part-sketch-callout
-type: sketch  icon: MessageCircle
+type: sketch  icon: none, the tray draws it
 name: Speech bubble
 desc: sketch · something somebody says.
 --- alone
@@ -1318,7 +1318,7 @@ callout callout1 "Something to say"
 callout callout2 "Something to say"
 
 ## part-sketch-circle
-type: sketch  icon: Circle
+type: sketch  icon: none, the tray draws it
 name: Circle
 desc: sketch · a circle. Given one side, it stays round.
 --- alone
@@ -1336,7 +1336,7 @@ circle circle1 "Circle"
 circle circle2 "Circle"
 
 ## part-sketch-cloud
-type: sketch  icon: Cloud
+type: sketch  icon: none, the tray draws it
 name: Cloud
 desc: sketch · the internet, or anything somebody else runs.
 --- alone
@@ -1354,7 +1354,7 @@ cloud cloud1 "Internet"
 cloud cloud2 "Internet"
 
 ## part-sketch-cylinder
-type: sketch  icon: Cylinder
+type: sketch  icon: none, the tray draws it
 name: Cylinder
 desc: sketch · a store, a database drawn as a drum.
 --- alone
@@ -1372,7 +1372,7 @@ cylinder cylinder1 "Database"
 cylinder cylinder2 "Database"
 
 ## part-sketch-diamond
-type: sketch  icon: Diamond
+type: sketch  icon: none, the tray draws it
 name: Diamond
 desc: sketch · a decision, in a flowchart's own shape.
 --- alone
@@ -1390,7 +1390,7 @@ diamond diamond1 "Decide?"
 diamond diamond2 "Decide?"
 
 ## part-sketch-document
-type: sketch  icon: FileText
+type: sketch  icon: none, the tray draws it
 name: Document
 desc: sketch · a page with a wavy foot.
 --- alone
@@ -1408,7 +1408,7 @@ document document1 "Report"
 document document2 "Report"
 
 ## part-sketch-ellipse
-type: sketch  icon: Egg
+type: sketch  icon: none, the tray draws it
 name: Ellipse
 desc: sketch · an oval, wider than it is tall.
 --- alone
@@ -1426,7 +1426,7 @@ ellipse ellipse1 "Ellipse"
 ellipse ellipse2 "Ellipse"
 
 ## part-sketch-frame
-type: sketch  icon: Smartphone
+type: sketch  icon: none, the tray draws it
 name: Frame
 desc: sketch · a phone or a window, with its own box.
 --- alone
@@ -1450,7 +1450,7 @@ group screen2 "Screen" w=320 h=480 {
 }
 
 ## part-sketch-hexagon
-type: sketch  icon: Hexagon
+type: sketch  icon: none, the tray draws it
 name: Hexagon
 desc: sketch · pointed left and right, a preparation step.
 --- alone
@@ -1468,7 +1468,7 @@ hexagon hexagon1 "Prepare"
 hexagon hexagon2 "Prepare"
 
 ## part-sketch-img
-type: sketch  icon: Image
+type: sketch  icon: none, the tray draws it
 name: Image
 desc: sketch · a picture that is not there yet.
 --- alone
@@ -1486,7 +1486,7 @@ img img1 "Image" "a picture goes here"
 img img2 "Image" "a picture goes here"
 
 ## part-sketch-input
-type: sketch  icon: TextCursorInput
+type: sketch  icon: none, the tray draws it
 name: Input
 desc: sketch · a field, its title the placeholder.
 --- alone
@@ -1504,7 +1504,7 @@ input field1 "you@example.com"
 input field2 "you@example.com"
 
 ## part-sketch-octagon
-type: sketch  icon: Octagon
+type: sketch  icon: none, the tray draws it
 name: Octagon
 desc: sketch · an octagon, usually a stop sign.
 --- alone
@@ -1522,7 +1522,7 @@ octagon octagon1 "Stop"
 octagon octagon2 "Stop"
 
 ## part-sketch-parallelogram
-type: sketch  icon: Parallelogram
+type: sketch  icon: none, the tray draws it
 name: Parallelogram
 desc: sketch · input or output, in a flowchart.
 --- alone
@@ -1540,7 +1540,7 @@ parallelogram parallelogram1 "Input"
 parallelogram parallelogram2 "Input"
 
 ## part-sketch-pentagon
-type: sketch  icon: Pentagon
+type: sketch  icon: none, the tray draws it
 name: Pentagon
 desc: sketch · a pentagon, point up.
 --- alone
@@ -1558,7 +1558,7 @@ pentagon pentagon1 "Pentagon"
 pentagon pentagon2 "Pentagon"
 
 ## part-sketch-stadium
-type: sketch  icon: Pill
+type: sketch  icon: none, the tray draws it
 name: Stadium
 desc: sketch · an outlined pill, a start or an end.
 --- alone
@@ -1576,7 +1576,7 @@ stadium stadium1 "Start"
 stadium stadium2 "Start"
 
 ## part-sketch-star
-type: sketch  icon: Star
+type: sketch  icon: none, the tray draws it
 name: Star
 desc: sketch · a five-pointed star.
 --- alone
@@ -1594,7 +1594,7 @@ star star1 "Star"
 star star2 "Star"
 
 ## part-sketch-sticky
-type: sketch  icon: StickyNote
+type: sketch  icon: none, the tray draws it
 name: Sticky
 desc: sketch · a square of paper. Ochre unless you say otherwise.
 --- alone
@@ -1612,7 +1612,7 @@ sticky note1 "Something to remember"
 sticky note2 "Something to remember"
 
 ## part-sketch-text
-type: sketch  icon: Type
+type: sketch  icon: none, the tray draws it
 name: Text
 desc: sketch · a line of text, no chrome.
 --- alone
@@ -1630,7 +1630,7 @@ text txt1 "A line of text"
 text txt2 "A line of text"
 
 ## part-sketch-trapezoid
-type: sketch  icon: Trapezoid
+type: sketch  icon: none, the tray draws it
 name: Trapezoid
 desc: sketch · a manual operation, in a flowchart.
 --- alone
@@ -1648,7 +1648,7 @@ trapezoid trapezoid1 "Manual step"
 trapezoid trapezoid2 "Manual step"
 
 ## part-sketch-triangle
-type: sketch  icon: Triangle
+type: sketch  icon: none, the tray draws it
 name: Triangle
 desc: sketch · a triangle, point up; its words sit in the wide part.
 --- alone

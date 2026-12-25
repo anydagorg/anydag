@@ -1,3 +1,4 @@
+import type { ShapeKind } from "../../dsl/ir";
 import type { Blueprint } from "./types";
 
 /**
@@ -19,41 +20,40 @@ import type { Blueprint } from "./types";
  * the rest of the library uses: nothing when empty, a leading space when not.
  */
 
+/** No `icon`: the tray draws a shape's tile from the statement it writes (`src/render/ShapePicture.tsx`). */
 const shape = (
   id: string,
   name: string,
   description: string,
-  icon: string,
   source: string,
   props: Record<string, string>,
   slot: string,
-): Blueprint => ({ id, layer: 0, type: "sketch", name, description, icon, source, props, slot });
+): Blueprint => ({ id, layer: 0, type: "sketch", name, description, source, props, slot });
 
 /**
  * The geometric shapes, right after Box — a person opening Shapes to draw a circle should
  * not scroll past a text input to find it. Each is one bare shape with a word in it, dropped where
  * nothing else is, and its handles resize the shape itself (`loneShape` in `src/edit/build.ts`).
  *
- * `[kind, name, what it is, Lucide glyph, the words it arrives with]`. Lucide has no parallelogram
- * or trapezoid, so those two are drawn in `src/edit/glyphs.tsx` on its grid.
+ * `[kind, name, what it is, the words it arrives with]`.
  */
-const GEOMETRY: [string, string, string, string, string][] = [
-  ["circle", "Circle", "a circle. Given one side, it stays round.", "Circle", "Circle"],
-  ["ellipse", "Ellipse", "an oval, wider than it is tall.", "Egg", "Ellipse"],
-  ["triangle", "Triangle", "a triangle, point up; its words sit in the wide part.", "Triangle", "Triangle"],
-  ["diamond", "Diamond", "a decision, in a flowchart's own shape.", "Diamond", "Decide?"],
-  ["hexagon", "Hexagon", "pointed left and right, a preparation step.", "Hexagon", "Prepare"],
-  ["pentagon", "Pentagon", "a pentagon, point up.", "Pentagon", "Pentagon"],
-  ["octagon", "Octagon", "an octagon, usually a stop sign.", "Octagon", "Stop"],
-  ["star", "Star", "a five-pointed star.", "Star", "Star"],
-  ["parallelogram", "Parallelogram", "input or output, in a flowchart.", "Parallelogram", "Input"],
-  ["trapezoid", "Trapezoid", "a manual operation, in a flowchart.", "Trapezoid", "Manual step"],
-  ["cylinder", "Cylinder", "a store, a database drawn as a drum.", "Cylinder", "Database"],
-  ["document", "Document", "a page with a wavy foot.", "FileText", "Report"],
-  ["stadium", "Stadium", "an outlined pill, a start or an end.", "Pill", "Start"],
-  ["cloud", "Cloud", "the internet, or anything somebody else runs.", "Cloud", "Internet"],
-  ["callout", "Speech bubble", "something somebody says.", "MessageCircle", "Something to say"],
-  ["arrow", "Block arrow", "a fat arrow pointing right.", "ArrowBigRight", "Next"],
+const GEOMETRY: [ShapeKind, string, string, string][] = [
+  ["circle", "Circle", "a circle. Given one side, it stays round.", "Circle"],
+  ["ellipse", "Ellipse", "an oval, wider than it is tall.", "Ellipse"],
+  ["triangle", "Triangle", "a triangle, point up; its words sit in the wide part.", "Triangle"],
+  ["diamond", "Diamond", "a decision, in a flowchart's own shape.", "Decide?"],
+  ["hexagon", "Hexagon", "pointed left and right, a preparation step.", "Prepare"],
+  ["pentagon", "Pentagon", "a pentagon, point up.", "Pentagon"],
+  ["octagon", "Octagon", "an octagon, usually a stop sign.", "Stop"],
+  ["star", "Star", "a five-pointed star.", "Star"],
+  ["parallelogram", "Parallelogram", "input or output, in a flowchart.", "Input"],
+  ["trapezoid", "Trapezoid", "a manual operation, in a flowchart.", "Manual step"],
+  ["cylinder", "Cylinder", "a store, a database drawn as a drum.", "Database"],
+  ["document", "Document", "a page with a wavy foot.", "Report"],
+  ["stadium", "Stadium", "an outlined pill, a start or an end.", "Start"],
+  ["cloud", "Cloud", "the internet, or anything somebody else runs.", "Internet"],
+  ["callout", "Speech bubble", "something somebody says.", "Something to say"],
+  ["arrow", "Block arrow", "a fat arrow pointing right.", "Next"],
 ];
 
 export const SKETCH_ATOMS: Blueprint[] = [
@@ -61,7 +61,6 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-box",
     "Box",
     "sketch · a plain rectangle.",
-    "Square",
     'box ${self} "${title}"${?meta}${?at}',
     {
       title: "Box",
@@ -70,22 +69,13 @@ export const SKETCH_ATOMS: Blueprint[] = [
     },
     "box",
   ),
-  ...GEOMETRY.map(([kind, name, description, icon, title]) =>
-    shape(
-      `part-sketch-${kind}`,
-      name,
-      `sketch · ${description}`,
-      icon,
-      `${kind} \${self} "\${title}"\${?at}`,
-      { title, at: "" },
-      kind,
-    ),
+  ...GEOMETRY.map(([kind, name, description, title]) =>
+    shape(`part-sketch-${kind}`, name, `sketch · ${description}`, `${kind} \${self} "\${title}"\${?at}`, { title, at: "" }, kind),
   ),
   shape(
     "part-sketch-text",
     "Text",
     "sketch · a line of text, no chrome.",
-    "Type",
     'text ${self} "${title}"${?at}',
     {
       title: "A line of text",
@@ -97,7 +87,6 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-button",
     "Button",
     "sketch · a filled pill.",
-    "RectangleHorizontal",
     'button ${self} "${title}"${?at}',
     {
       title: "Continue",
@@ -109,7 +98,6 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-input",
     "Input",
     "sketch · a field, its title the placeholder.",
-    "TextCursorInput",
     'input ${self} "${title}"${?at}',
     {
       title: "you@example.com",
@@ -121,7 +109,6 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-img",
     "Image",
     "sketch · a picture that is not there yet.",
-    "Image",
     'img ${self} "${title}" "${caption}"${?at}',
     {
       title: "Image",
@@ -134,7 +121,6 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-sticky",
     "Sticky",
     "sketch · a square of paper. Ochre unless you say otherwise.",
-    "StickyNote",
     'sticky ${self} "${title}"${?at}',
     {
       title: "Something to remember",
@@ -151,7 +137,6 @@ export const SKETCH_MOLECULES: Blueprint[] = [
     type: "sketch",
     name: "Frame",
     description: "sketch · a phone or a window, with its own box.",
-    icon: "Smartphone",
     slot: "screen",
     source: 'group ${self} "${title}"${?at} {\n  ${children}\n}',
     props: { title: "Screen", at: "w=320 h=480" },
