@@ -32,7 +32,7 @@ section, reusing the first screen from `../03-first-screen/build.py`.
 | Plan | Plan the week from the same files. | A task is a note with a status, so it holds the material it needs. Group tasks into projects, and see what is due on the calendar. |
 | Yours | It is a folder, and it is yours. | Open it in another editor, back it up, put it in git. Nothing leaves your computer unless you ask. With the table of promises, and: If AnyDag ever stops being free, the code you already have still is. |
 | Your agent | Your agent can write it too. | Everything the app can do, an agent can do through the MCP server. AnyDag runs on the Claude Code, OpenCode or Codex you already use, or an API key. Every AI feature can be turned off. |
-| Download | Download AnyDag. | Version 0.9.0, MIT licensed. Prefer the terminal? anydag serve ~/Notes opens the same workspace in your browser. |
+| Download | Download AnyDag. | Version 0.9.0, AGPL-3.0 licensed. Prefer the terminal? anydag serve ~/Notes opens the same workspace in your browser. |
 
 ## The pictures
 

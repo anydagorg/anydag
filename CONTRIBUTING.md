@@ -295,4 +295,4 @@ including how the version is bumped, is in [`docs/RELEASING.md`](docs/RELEASING.
 
 ## Licence
 
-By contributing you agree that your contribution is licensed under the project's [MIT licence](LICENSE).
+By contributing you agree that your contribution is licensed under the project's [AGPL-3.0-only licence](LICENSE).

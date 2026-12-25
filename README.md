@@ -22,7 +22,7 @@
 <p align="center">
   <a href="https://github.com/timscave/anydag/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/timscave/anydag"></a>
   <a href="https://github.com/timscave/anydag/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/timscave/anydag/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/timscave/anydag"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/timscave/anydag"></a>
 </p>
 
 <p align="center">
@@ -113,7 +113,7 @@ Open it in another editor, back it up, put it in git. Nothing leaves your comput
 
 If AnyDag ever stops being free, the code you already have still is.
 
-- **Licence:** MIT
+- **Licence:** AGPL-3.0
 - **Account:** None
 - **Cloud:** None
 - **Paywall:** None planned
@@ -139,7 +139,7 @@ claude mcp add anydag -- anydag mcp --vault ~/Notes
 
 ## Download AnyDag.
 
-Version 0.9.0, MIT licensed. Prefer the terminal? `anydag serve ~/Notes` opens the same workspace in
+Version 0.9.0, AGPL-3.0 licensed. Prefer the terminal? `anydag serve ~/Notes` opens the same workspace in
 your browser.
 
 Download the file for your system from the [latest release](https://github.com/timscave/anydag/releases/latest):
@@ -186,4 +186,6 @@ Issues and pull requests are welcome. Open an issue first and wait for it to be 
 
 ## Licence
 
-[MIT](LICENSE). The bundled icon sets keep their own licences; see [icons/NOTICE](icons/NOTICE).
+[AGPL-3.0-only](LICENSE). Copyright (c) 2026 Mouhcine Toumi.
+
+The bundled icon sets keep their own licences; see [icons/NOTICE](icons/NOTICE).
