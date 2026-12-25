@@ -45,7 +45,7 @@ interface HeaderAction {
 
 /**
  * What a page hands its header: everything but where it is, which the app says (#668). A page whose
- * controls live in its own state (Tasks, the Calendar, the Graph, Quizzes, the Trash) is given a
+ * controls live in its own state (Tasks, the Calendar, the Graph, the Trash) is given a
  * `PageHeader` and calls it with its parts, so the header is drawn once, above the page, and never
  * as a second bar inside it.
  */
@@ -122,7 +122,7 @@ function titleWriter(
  * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
  * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
- * **A board, a quiz or a table is renamed where its controls are.** *Rename* in the `⋯`, or a file
+ * **A board or a table is renamed where its controls are.** *Rename* in the `⋯`, or a file
  * just made (`nameInBar`), puts the title into a box: in the header's title, or at the head of the
  * corner or the page's head. In the header a press on the title opens Search and a double-click
  * renames.
@@ -216,9 +216,9 @@ export function Toolbar({
       split: more.length > 0 && !id,
       disabled: frozen,
     });
-  /* *Tags…* on a board, a quiz or a table — a note has its Tags row under its title (#327). The card
+  /* *Tags…* on a board or a table — a note has its Tags row under its title (#327). The card
      hangs from the `⋯` the row was in. */
-  if (sidebar && boardName && (kind === "board" || kind === "quiz" || kind === "table"))
+  if (sidebar && boardName && (kind === "board" || kind === "table"))
     rows.push({
       key: "tags",
       label: "Tags…",

@@ -331,7 +331,7 @@ test("a kind hidden from the tree says so, keeps the folder and the open file, a
   await expect(menu).toBeVisible();
   await expect(menu).toContainText("Show in Files");
   /* One row per kind the tree tells apart, events included. */
-  await expect(menu.locator("[data-dag-sidebar-filter-kind]")).toHaveCount(8);
+  await expect(menu.locator("[data-dag-sidebar-filter-kind]")).toHaveCount(7);
   const notes = menu.locator('[data-dag-sidebar-filter-kind="note"]');
   await expect(notes).toHaveAttribute("aria-checked", "true");
   await expect(notes).toContainText("Notes");
@@ -620,7 +620,7 @@ test("the sidebar is the places, two labelled sections and the vault at the foot
   const places = await page
     .locator("[data-dag-sidebar-place]")
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-sidebar-place")));
-  expect(places).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
+  expect(places).toEqual(["home", "tasks", "calendar", "graph"]);
 
   /* Each label is the label voice: 11px, heavy, quiet — and no capitals. */
   const label = await filesLabel.evaluate((el) => {
@@ -641,7 +641,7 @@ test("the sidebar is the places, two labelled sections and the vault at the foot
   await search.hover();
   await expect(page.locator("[data-dag-tip]")).toHaveText("Find and run (Ctrl+K)");
   await make.hover();
-  await expect(page.locator("[data-dag-tip]")).toHaveText("New board, note, task, event, quiz, table or folder, or upload files");
+  await expect(page.locator("[data-dag-tip]")).toHaveText("New board, note, task, event, table or folder, or upload files");
 
   /* Housekeeping is the vault's menu: Settings, with its chord, and Trash, after the vault's rows. */
   await expect(page.locator("[data-dag-settings-toggle]")).toHaveCount(0);
@@ -1172,9 +1172,7 @@ test("one New control names every kind, and a refused create says why under the 
   await expect(newControl).toHaveAttribute("aria-label", "New");
   /* An icon in the window row (#1206): its name is the label, and what it makes is the drawn tooltip. */
   await newControl.hover();
-  await expect(page.locator("[data-dag-tip]")).toHaveText(
-    /new board, note, task, event, quiz, table or folder, or upload files/i,
-  );
+  await expect(page.locator("[data-dag-tip]")).toHaveText(/new board, note, task, event, table or folder, or upload files/i);
   /* The folder-with-plus beside it is gone: Folder is a row of the one menu, not a second New. */
   await expect(page.locator("[data-dag-sidebar-new-folder]")).toHaveCount(0);
 
@@ -1187,12 +1185,11 @@ test("one New control names every kind, and a refused create says why under the 
     "Note from template…",
     "Task",
     "Event",
-    "Quiz",
     "Table",
     "Folder",
     "Upload files…",
   ]);
-  for (const kind of ["board", "note", "template", "task", "event", "quiz", "table", "folder", "upload"])
+  for (const kind of ["board", "note", "template", "task", "event", "table", "folder", "upload"])
     await expect(menu.locator(`[data-dag-sidebar-new-kind="${kind}"] svg`)).toHaveCount(1);
 
   /* Folder makes `Untitled` in the open file's folder and starts the inline rename, from the one
@@ -1440,18 +1437,11 @@ test.describe("the tree's empty space", () => {
     await page.setViewportSize({ width: 1200, height: 1500 });
     await fresh(page, `/?board=${board()}`);
     /* Nothing was made, wherever it would have gone: the top level has no new note, and the URL
-     no note. Any `.md` that is not a board, a quiz or a table is a note. */
+     no note. Any `.md` that is not a board or a table is a note. */
     const topNotes = () =>
       fs
         .readdirSync(BOARDS)
-        .filter(
-          (f) =>
-            f.endsWith(".md") &&
-            !f.endsWith(".board.md") &&
-            !f.endsWith(".quiz.md") &&
-            !f.endsWith(".table.md") &&
-            !f.startsWith("e2e-"),
-        )
+        .filter((f) => f.endsWith(".md") && !f.endsWith(".board.md") && !f.endsWith(".table.md") && !f.startsWith("e2e-"))
         .sort()
         .join();
     const was = topNotes();
@@ -1460,7 +1450,7 @@ test.describe("the tree's empty space", () => {
     const menu = page.locator("[data-dag-sidebar-new-menu]");
     await expect(menu).toBeVisible();
     /* Every entry is offered, carries the lock's style, and a press on one is answered. */
-    for (const kind of ["board", "note", "task", "event", "quiz", "table", "folder", "upload"])
+    for (const kind of ["board", "note", "task", "event", "table", "folder", "upload"])
       await expect(menu.locator(`[data-dag-sidebar-new-kind="${kind}"]`)).toHaveAttribute("data-dag-readonly-blocked", "");
     await expect(menu.locator("[data-dag-sidebar-menu-locked]")).toHaveText("Read only: unlock to make anything.");
 

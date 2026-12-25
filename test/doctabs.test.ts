@@ -67,7 +67,6 @@ describe("a place", () => {
     expect(kindOf("")).toBe("home");
     expect(kindOf("board=plan&page=p2")).toBe("board");
     expect(kindOf("note=ideas")).toBe("note");
-    expect(kindOf("quiz=q")).toBe("quiz");
     expect(kindOf("table=t&tab=x")).toBe("table");
     expect(kindOf("file=a.pdf")).toBe("file");
     expect(kindOf("tasks=1&project=p")).toBe("tasks");
@@ -76,7 +75,6 @@ describe("a place", () => {
     expect(kindOf("tasks=inbox&note=x")).toBe("tasks");
     expect(kindOf("calendar=week")).toBe("calendar");
     expect(kindOf("graph=1")).toBe("graph");
-    expect(kindOf("quizzes=1&run=mistakes")).toBe("quizzes");
     expect(kindOf("trash=1")).toBe("trash");
     expect(kindOf("chat=new")).toBe("assistant");
     expect(kindOf("search=export")).toBe("search");
@@ -297,13 +295,9 @@ describe("the keys", () => {
 });
 
 describe("the tabs kept between runs", () => {
-  const lists = (
-    over: Partial<Record<"boards" | "notes" | "quizzes" | "tables" | "files", string[]>>,
-    ids: Record<string, string>,
-  ) => ({
+  const lists = (over: Partial<Record<"boards" | "notes" | "tables" | "files", string[]>>, ids: Record<string, string>) => ({
     boards: [],
     notes: [],
-    quizzes: [],
     tables: [],
     files: [],
     ...over,
@@ -331,6 +325,23 @@ describe("the tabs kept between runs", () => {
     expect(parseTabs("nope")).toBeNull();
   });
 
+  it("open a quiz an older version left open as its note, and drop a tab on the Quizzes page", () => {
+    const got = parseTabs({
+      list: [
+        { id: "t000000000001", place: "quiz=Learning%2Fdeck&run=1", doc: "d1" },
+        { id: "t000000000002", place: "quizzes=1" },
+        { id: "t000000000003", place: "" },
+      ],
+      active: "t000000000002",
+    })!;
+    expect(got.tabs.list).toEqual([
+      { id: "t000000000001", place: "note=Learning%2Fdeck.quiz" },
+      { id: "t000000000003", place: "" },
+    ]);
+    expect(got.tabs.active).toBe("t000000000001");
+    expect(got.files.get("t000000000001")).toEqual({ name: "Learning/deck.quiz", doc: "d1" });
+  });
+
   it("save each tab's file id only while it is on that file", () => {
     const files: TabFiles = new Map([
       ["ta", { name: "plan", doc: "d1" }],
@@ -351,9 +362,9 @@ describe("the tabs kept between runs", () => {
     const held = restore(three(), "board=plan&page=p9");
     expect(held.active).toBe("ta");
     expect(held.list[0]!.place).toBe("board=plan&page=p9");
-    const fresh = restore(three(), "quiz=q");
-    expect(fresh.list.map((t) => t.place)).toEqual(["board=plan", "note=ideas", "quiz=q", "tasks=1"]);
-    expect(activeTab(fresh).place).toBe("quiz=q");
+    const fresh = restore(three(), "table=q");
+    expect(fresh.list.map((t) => t.place)).toEqual(["board=plan", "note=ideas", "table=q", "tasks=1"]);
+    expect(activeTab(fresh).place).toBe("table=q");
   });
 
   it("open a bare address on Home in a window already open, beside the tab that was in front", () => {

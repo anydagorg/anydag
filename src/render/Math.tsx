@@ -1,6 +1,6 @@
 /**
  * An equation, drawn by KaTeX. What every surface draws one with: a
- * board's text card, a note read-only, an embedded note, the PDF, a quiz, and the note editor.
+ * board's text card, a note read-only, an embedded note, the PDF, and the note editor.
  *
  * Four things here are load-bearing:
  *

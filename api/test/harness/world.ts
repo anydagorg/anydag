@@ -133,7 +133,7 @@ const isDoc = (rel: string): boolean => !rel.startsWith(".anydag/") && rel.toLow
 const isPicture = (rel: string): boolean => !rel.startsWith(".anydag/") && rel.toLowerCase().endsWith(".png");
 const docSuffix = (rel: string): string => (rel.toLowerCase().endsWith(".board.md") ? ".board.md" : ".md");
 /** The name the vault lists a document under: its path less the kind's suffix, case folded. */
-const docName = (rel: string): string => rel.toLowerCase().replace(/(\.(board|quiz|table|note))?\.md$/, "");
+const docName = (rel: string): string => rel.toLowerCase().replace(/(\.(board|table|note))?\.md$/, "");
 const latin1 = (b: Uint8Array): string => Buffer.from(b).toString("latin1");
 const tokensIn = (b: Uint8Array): string[] => latin1(b).match(TOKEN) ?? [];
 

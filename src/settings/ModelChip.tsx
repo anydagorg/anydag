@@ -15,8 +15,8 @@ export function ModelChip({
   where,
   onOpen,
 }: {
-  /** The surface the chip sits on, for the page and its checks: prompt, rewrite or flashcards. */
-  where: "prompt" | "rewrite" | "flashcards";
+  /** The surface the chip sits on, for the page and its checks: prompt or rewrite. */
+  where: "prompt" | "rewrite";
   /** A dialog that must close before Settings opens can pass its own; Settings is the default. */
   onOpen?(): void;
 }) {

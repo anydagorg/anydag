@@ -52,8 +52,8 @@ export interface RawRead {
 
 export interface NativeLister {
   list(types: string[]): RawListing;
-  /** Stale texts of the last listing, read in the order named: each one's file and kind code. */
-  read(files: string[], kinds: Uint8Array): RawRead;
+  /** Stale texts of the last listing, read in the order named: by file. */
+  read(files: string[]): RawRead;
 }
 
 /** Each text's reference candidates, one text after another (`markdown_refs`, `server/markdown.ts`). */
@@ -103,7 +103,7 @@ export interface Native {
 export const FAILED = 0xffffffff;
 
 /** A document's kind by its code (`kind_code` in the binding); `FOLDER` is a folder. */
-export const KIND_CODES = ["board", "note", "quiz", "table", "file"] as const;
+export const KIND_CODES = ["board", "note", "table", "file"] as const;
 export const FOLDER = 255;
 
 /** What a document's stat says, and what reading a stale text found (`found_code`, `read_code`). */

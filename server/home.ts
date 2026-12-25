@@ -1,14 +1,14 @@
 /**
  * `~/.anydag/` — everything the app keeps that is not the person's documents (decision 6).
  *
- * `anydag.sqlite` holds the id index, the recent vaults, practice records and the rebuildable
+ * `anydag.sqlite` holds the id index, the recent vaults and the rebuildable
  * caches; `parse.sqlite` what the grammar made of each text (`server/parse-store.ts`), a cache by
  * stat and sha1 that the grammar's worker keeps; `fronts.sqlite` what each text's frontmatter says
  * (`server/front-store.ts`), a cache by stat that the listing's worker keeps; `settings.json` the
  * person's own preferences.
  * **Nothing here is needed for a vault to be correct**: the ids are in the files and every row of
- * `docs` can be rebuilt by walking a vault, so deleting this folder costs a rescan, a parse and a
- * practice history, never a document or a link.
+ * `docs` can be rebuilt by walking a vault, so deleting this folder costs a rescan and a
+ * parse, never a document or a link.
  *
  * `node:sqlite`, so there is no native module to rebuild for Electron. WAL and a busy timeout,
  * because the CLI running the server in-process and the app may both have it open.
@@ -59,13 +59,6 @@ create table if not exists vaults (
   name text not null,
   opened text not null
 );
-create table if not exists practice (
-  vault text not null,
-  quiz text not null,
-  question text not null,
-  record text not null,
-  primary key (vault, quiz, question)
-);
 create table if not exists kv (key text primary key, value text not null);
 `;
 
@@ -80,6 +73,9 @@ export class Home {
     this.db = new DatabaseSync(path.join(dir, "anydag.sqlite"));
     this.db.exec("pragma journal_mode = wal; pragma busy_timeout = 5000; pragma synchronous = normal;");
     this.db.exec(SCHEMA);
+    /* A `.quiz.md` file is a note (#1211); a row an older version wrote says otherwise until the next
+       listing. Its `practice` table, where there is one, is the person's and is left as it is. */
+    this.db.exec("update docs set kind = 'note' where kind = 'quiz'");
   }
 
   /** A prepared statement, prepared once. */
@@ -168,10 +164,8 @@ export class Home {
     if (oldId === newId) return;
     this.tx(() => {
       this.sql("delete from docs where vault = ?").run(newId);
-      this.sql("delete from practice where vault = ?").run(newId);
       this.sql("delete from vaults where id = ?").run(newId);
       this.sql("update docs set vault = ? where vault = ?").run(newId, oldId);
-      this.sql("update practice set vault = ? where vault = ?").run(newId, oldId);
       this.sql("update vaults set id = ? where id = ?").run(newId, oldId);
       // `tabs:<vault>` is the window's document tabs in that vault (`/api/tabs`), and
       // `graph-view:<vault>` how its Graph page was left (`/api/graph-view`): the same vault.

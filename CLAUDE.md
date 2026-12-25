@@ -1,7 +1,7 @@
 # AnyDag
 
 A **local desktop app** that replaces Obsidian: open a folder — a **vault** — and its notes, boards,
-quizzes, tables, tasks and attachments are listed, edited, linked and searched, with no account and no
+tables, tasks and attachments are listed, edited, linked and searched, with no account and no
 cloud. Everything is a plain file in that folder; the app keeps only rebuildable indexes outside it.
 This file is the short map for anyone working on the code, person or agent. The long account — what
 each layer owns, the rules the gate holds, the traps — is in [`docs/architecture/`](docs/architecture/README.md),
@@ -20,7 +20,7 @@ workflow (issues, branches, PRs) is in [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTI
   file, so the file has **two writers and neither can take a lock** (a sha1 `base` on every write, a
   409 on a stale one, `merge3` for text).
 - **Notes** (any `.md`, BlockNote editor that rewrites only the block it touched, `[[wikilinks]]`,
-  `$equations$`), **quizzes** (`.quiz.md`), **tables** (`.table.md`), **tasks** / **projects** /
+  `$equations$`), **tables** (`.table.md`), **tasks** / **projects** /
   **events** (a note with `status:`, `project:` or `start:`), **attachments**, a **calendar**, a
   **trash** (nothing is deleted at once), several **vaults** in one server, an end-to-end-encrypted
   **sync** server, a read-only **lock**, **opt-in anonymous logs**.
@@ -82,7 +82,7 @@ the app's home).
 | `src/settings/` | app preferences, their sync, and the rule a snapshot reads none | diagrams, the board format |
 | `src/auth/` | the one local user (`/api/auth/me`), the gate | boards; there is no sign-in |
 | `src/note/` | `.note.md`: frontmatter, Markdown ↔ blocks through remark, span map, `merge3`, `math.ts` | browser, React, the board format |
-| `src/quiz/` · `src/table/` | `.quiz.md` / `.table.md`: parser, codes, one-span writers | browser, React (server and CLI import them verbatim) |
+| `src/table/` | `.table.md`: parser, codes, one-span writers | browser, React (server and CLI import them verbatim) |
 | `src/files/` · `src/ui/table/` | attachments on the page · a table's grid and editors | what a file is (the server decides) · the format |
 | `src/blocks/` | BlockNote configured once, loaded lazily | which file it writes |
 | `src/view/` | drawing read-only: `?view=1`, snapshots, embeds | `src/edit/`, BlockNote (`test/view-graph.test.ts` holds it) |
@@ -102,7 +102,7 @@ the app's home).
 no pointer in it** (`pick.ts`, `build.ts`, `drag.ts`, `connect.ts`, `snap.ts`, `history.ts`), which
 is what makes a drop testable without a browser. Full tables: [`layers.md`](docs/architecture/layers.md).
 
-**`src/board/`, `src/dsl/`, `src/note/`, `src/quiz/` and `src/table/` are bundled into the server and
+**`src/board/`, `src/dsl/`, `src/note/` and `src/table/` are bundled into the server and
 the CLI** (plain Node, outside Vite): keep them free of browser APIs **and of `@/` aliases**. The
 server is a bundle too (`server/dist/`): a change to any of them is not served until it is rebuilt.
 
@@ -176,7 +176,7 @@ One line each; the full account with the defect that found it is in
 | pan and zoom · the sidebar, file tree, tabs | [`getting-around.md`](docs/architecture/getting-around.md) · [`sidebar.md`](docs/architecture/sidebar.md) |
 | notes, equations | [`notes.md`](docs/architecture/notes.md) |
 | tasks, projects, the calendar, time zones | [`tasks-projects-calendar.md`](docs/architecture/tasks-projects-calendar.md) |
-| quizzes · tables · attachments | [`quizzes.md`](docs/architecture/quizzes.md) · [`tables.md`](docs/architecture/tables.md) · [`attachments.md`](docs/architecture/attachments.md) |
+| tables · attachments | [`tables.md`](docs/architecture/tables.md) · [`attachments.md`](docs/architecture/attachments.md) |
 | ids, `dag:` references, embeds, backlinks, wikilinks, `?view=1` | [`references.md`](docs/architecture/references.md) |
 | what a file in a vault means, for a reader or writer that is not this code | [`spec/`](spec/README.md) and its conformance suite |
 | search · the trash · the lock | [`search.md`](docs/architecture/search.md) · [`trash.md`](docs/architecture/trash.md) · [`lock.md`](docs/architecture/lock.md) |

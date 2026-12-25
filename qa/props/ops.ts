@@ -1,12 +1,11 @@
 /**
  * One op on a document of each kind that has a writer of ops, chosen from numbers: the same three
  * integers always make the same op on the same text, so a counterexample shrinks to a text and three
- * small numbers. What the page, the CLI and an agent send — `/__board/patch`, `/table`, `/quiz`.
+ * small numbers. What the page, the CLI and an agent send — `/__board/patch`, `/table`.
  */
 import { locateItems } from "../../src/board/locate";
 import type { PatchOp } from "../../src/board/patch";
 import { isItemType } from "../../src/board/types";
-import { parseQuiz } from "../../src/quiz/parse";
 import { parseTable } from "../../src/table/parse";
 
 export type Seed = readonly [number, number, number];
@@ -54,19 +53,5 @@ export function tableOps(text: string, [a, b, c]: Seed): object[] | null {
       return row ? [{ op: "removeRow", tab: tab.id, row: row.id }] : null;
     default:
       return [{ op: "addColumn", tab: tab.id, id: `k${c}`, name: `Col ${c}` }];
-  }
-}
-
-/** Quiz ops: a question moved to the end, taken out, or added. `null` when there is nothing to act on. */
-export function quizOps(text: string, [a, b, c]: Seed): object[] | null {
-  const ids = parseQuiz(text).questions.flatMap((q) => (q.id ? [q.id] : []));
-  const id = ids[a % Math.max(1, ids.length)];
-  switch (b % 3) {
-    case 0:
-      return id ? [{ op: "move", id }] : null;
-    case 1:
-      return id ? [{ op: "remove", id }] : null;
-    default:
-      return [{ op: "set", markdown: `## Added ${c}? {#add${c}}\n- [x] y\n- [ ] n\n` }];
   }
 }

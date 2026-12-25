@@ -1,5 +1,5 @@
 /**
- * Tags: the frontmatter's `tags:`, on a note, a task, an event, a board, a quiz or a table.
+ * Tags: the frontmatter's `tags:`, on a note, a task, an event, a board or a table.
  *
  * **One parser reads them and one writer changes them**, these — the local server's listing and
  * routes, the page, the CLI and the MCP tools all import this file, held to `test/fixtures/tags.json`.

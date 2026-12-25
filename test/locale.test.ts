@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { clock, dayLabel } from "../src/assistant/words";
 import { collation, locale, setLocale } from "../src/locale";
-import { folderQuizzes } from "../src/quiz/folder";
 
 /* The unit suite shares modules between files: every test here leaves the locale as it found it. */
 afterEach(() => setLocale(undefined));
@@ -41,14 +40,5 @@ describe("the system's locale (#304)", () => {
     expect([...names].sort(collation().compare)).toEqual(["a", "ä", "z"]);
     setLocale("sv");
     expect([...names].sort(collation().compare)).toEqual(["a", "z", "ä"]);
-  });
-
-  it("orders a shared module's lists by it: a folder's quizzes", () => {
-    const quizzes = ["c/z.quiz.md", "c/ae.quiz.md"];
-    const titles = { "c/z.quiz.md": "Z", "c/ae.quiz.md": "Ä" };
-    setLocale("sv");
-    expect(folderQuizzes(quizzes, titles, "c")).toEqual(["c/z.quiz.md", "c/ae.quiz.md"]);
-    setLocale("en");
-    expect(folderQuizzes(quizzes, titles, "c")).toEqual(["c/ae.quiz.md", "c/z.quiz.md"]);
   });
 });

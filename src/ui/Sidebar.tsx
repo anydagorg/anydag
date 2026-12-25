@@ -31,11 +31,9 @@ import {
   ExternalLink,
   File as FileGlyph,
   FilePlus2,
-  FileQuestion,
   FileText,
   FolderInput,
   FolderPlus,
-  GraduationCap,
   Grid2x2Plus,
   LayoutTemplate,
   Link as LinkMark,
@@ -236,7 +234,6 @@ const NO_TASKS: Readonly<Record<string, Task>> = {};
 const NO_PROJECTS: Readonly<Record<string, Project>> = {};
 const NO_JOINS: Readonly<Record<string, Joined>> = {};
 const NO_EVENTS: Readonly<Record<string, NoteEvent>> = {};
-const NO_QUESTIONS: Readonly<Record<string, number>> = {};
 const NO_SIZES: Readonly<Record<string, number>> = {};
 
 /**
@@ -251,7 +248,6 @@ const FILTER_ICON = {
   project: Briefcase,
   event: CalendarClock,
   board: Workflow,
-  quiz: GraduationCap,
   table: Table2,
   attachment: FileGlyph,
 } satisfies Record<ShownKind, LucideIcon>;
@@ -266,14 +262,9 @@ const TASK_MENU: Readonly<Record<string, TaskChange>> = {
 };
 
 /**
- * What a row's tooltip says: the file's name, and its kind when that is not a board. A quiz says how
- * many questions it asks when the list has said.
+ * What a row's tooltip says: the file's name, and its kind when that is not a board.
  */
-function hintOf(
-  e: Entry,
-  questions: Readonly<Record<string, number>>,
-  sizes: Readonly<Record<string, number>> = NO_SIZES,
-): string {
+function hintOf(e: Entry, sizes: Readonly<Record<string, number>> = NO_SIZES): string {
   switch (e.kind) {
     /* An attachment says what it is and how big: `specs/q3.pdf (PDF · 2.3 MB)`. */
     case "file":
@@ -282,10 +273,6 @@ function hintOf(
       return e.name;
     case "note":
       return `${e.name} (note)`;
-    case "quiz": {
-      const n = questions[e.name];
-      return n === undefined ? `${e.name} (quiz)` : `${e.name} (quiz, ${counted(n, ["question", "questions"])})`;
-    }
     case "table":
       return `${e.name} (table)`;
     default:
@@ -375,11 +362,11 @@ const pressed = (a: ReturnType<typeof ahead>) => ({ ...hover(a), onPointerDown: 
 /**
  * What the sidebar can do to the files. Every one is a request to `Shell`, which knows what is
  * open — so an open file follows itself through a rename or a move — and which names next whatever
- * the store settled on: a board, a quiz or a table in its row here, a note in its own title.
+ * the store settled on: a board or a table in its row here, a note in its own title.
  */
 export interface SidebarFiles {
   /**
-   * A board, a note, a quiz, a table, a task — which is a note that starts with
+   * A board, a note, a table, a task — which is a note that starts with
    * a status — or an event, a note that starts with a start. Resolves `null` once it was made and
    * opened, or the sentence saying why it was not — which the column says under the tree. A locked
    * app answers through the lock's own notice instead, so it resolves `null` too.
@@ -494,8 +481,6 @@ export function Sidebar({
   templates = null,
   taskFolder,
   events = NO_EVENTS,
-  quizzes = EMPTY,
-  questions = NO_QUESTIONS,
   tables = EMPTY,
   attachments = EMPTY,
   sizes = NO_SIZES,
@@ -504,7 +489,6 @@ export function Sidebar({
   onRetry,
   board,
   note,
-  quiz = null,
   table = null,
   file = null,
   tasksOpen = false,
@@ -515,10 +499,6 @@ export function Sidebar({
   onCalendar,
   graphOpen = false,
   onGraph,
-  quizzesOpen = false,
-  mistakes = 0,
-  onQuizzes,
-  onPracticeFolder,
   assistantOpen = false,
   searchOpen = false,
   trashOpen = false,
@@ -564,10 +544,7 @@ export function Sidebar({
   taskFolder: string;
   /** Which notes are events, and when — `/__board/list`'s `events`. */
   events?: Readonly<Record<string, NoteEvent>>;
-  /** Every quiz, the third kind of file — `/__board/list`'s `quizzes` — and how many questions each asks. */
-  quizzes?: string[];
-  questions?: Readonly<Record<string, number>>;
-  /** Every table, a fourth kind with a text — `/__board/list`'s `tables`. */
+  /** Every table, a third kind with a text — `/__board/list`'s `tables`. */
   tables?: string[];
   /** Every attachment — `/__board/list`'s `files` — and how big each is. */
   attachments?: string[];
@@ -586,7 +563,6 @@ export function Sidebar({
   onRetry?(): void;
   board: string | null;
   note: string | null;
-  quiz?: string | null;
   table?: string | null;
   file?: string | null;
   /** Whether the Tasks page is what is open, which its entry marks as the current page. */
@@ -603,12 +579,6 @@ export function Sidebar({
   /** And the Graph page. */
   graphOpen?: boolean;
   onGraph?(): void;
-  /** The same three for the Quizzes page: whether it is open, how many questions are in Mistakes, and the way there. */
-  quizzesOpen?: boolean;
-  mistakes?: number;
-  onQuizzes?(): void;
-  /** Every quiz under a folder as one run: the folder's menu offers it when it holds one. */
-  onPracticeFolder?(folder: string): void;
   /** Whether the Assistant page is what is open, so Home is not marked current under it. The
       Assistant has no row here (#669, decision 2.4): it is a tool beside the page, opened from the
       window row's *Assistant*, and its full page from a control inside that panel. */
@@ -688,15 +658,15 @@ export function Sidebar({
   const setBulkProblems = useCallback((problems: string[], retry?: Retry) => setProblems({ problems, retry }), []);
 
   /* Every file of every kind — `everyFile`, so a kind added to `FILE_KINDS` is listed here with no
-     line of this changed, and a quiz is not missing from the tree the way it was from `boards + notes`. */
+     line of this changed, and no kind is missing from the tree as one was from `boards + notes`. */
   const entries = useMemo<Entry[]>(
     () =>
-      everyFile({ boards, notes, quizzes, tables, files: attachments }).map(({ name, kind }) => ({
+      everyFile({ boards, notes, tables, files: attachments }).map(({ name, kind }) => ({
         kind,
         name,
         title: titles[name],
       })),
-    [boards, notes, quizzes, tables, attachments, titles],
+    [boards, notes, tables, attachments, titles],
   );
   /* What the server says this build may show — the sync row is a glance at a server that may not be
      in it (`src/features.ts`). Mounted or not, never hidden once drawn: the hook under it asks for
@@ -720,13 +690,11 @@ export function Sidebar({
     ? keyOf({ kind: "board", name: board })
     : note
       ? keyOf({ kind: "note", name: note })
-      : quiz
-        ? keyOf({ kind: "quiz", name: quiz })
-        : table
-          ? keyOf({ kind: "table", name: table })
-          : file
-            ? keyOf({ kind: "file", name: file })
-            : null;
+      : table
+        ? keyOf({ kind: "table", name: table })
+        : file
+          ? keyOf({ kind: "file", name: file })
+          : null;
   const all = useMemo(() => tree(entries, folders, store), [entries, folders, store]);
   const kinds = useMemo<Kinds>(() => ({ tasks, projects, events }), [tasks, projects, events]);
   const counts = useMemo(() => kindCounts(entries, kinds), [entries, kinds]);
@@ -780,7 +748,7 @@ export function Sidebar({
   }, [sel, bulk, picking]);
 
   /* The open file, whichever kind — where the New menu offers to make the next one. */
-  const currentName = board ?? note ?? quiz ?? table ?? file;
+  const currentName = board ?? note ?? table ?? file;
   /* The favourites that still name something. One renamed elsewhere — by an agent, on disk, on
      another device — names nothing here, and is left undrawn rather than drawn broken; the next
      change to the list lets it go. */
@@ -1470,7 +1438,7 @@ export function Sidebar({
     },
   };
 
-  /* The five places, the ones still drawn, and the one in front: what the Places section is. A
+  /* The four places, the ones still drawn, and the one in front: what the Places section is. A
      place with no page to open — a page that is not there — is not drawn, so the list can never
      offer a row that does nothing. */
   const [away, setAway] = useAwayPlaces();
@@ -1486,20 +1454,17 @@ export function Sidebar({
     home: onHome,
     tasks: onTasks,
     calendar: onCalendar,
-    quizzes: onQuizzes,
     graph: onGraph,
   } satisfies Record<PlaceId, (() => void) | undefined>;
   const places = PLACES.filter((p) => !away.has(p.id) && (p.id === "home" || placeOpen[p.id]));
   const homeOpen =
     !board &&
     !note &&
-    !quiz &&
     !table &&
     !file &&
     !tasksOpen &&
     !calendarOpen &&
     !graphOpen &&
-    !quizzesOpen &&
     !trashOpen &&
     !assistantOpen &&
     !searchOpen;
@@ -1511,7 +1476,6 @@ export function Sidebar({
     home: homeOpen,
     tasks: tasksOpen && (!tasksUnfolded || !taskPlaceDrawn),
     calendar: calendarOpen,
-    quizzes: quizzesOpen,
     graph: graphOpen,
   };
   /* A place put away takes its row with it; the focus goes to the place after it, or back to the
@@ -1579,8 +1543,8 @@ export function Sidebar({
           keeps their 40px clear and the window is dragged by it. Not drawn anywhere else. */}
       {place === "docked" ? <div className="dag-sidebar__lights" aria-hidden="true" /> : null}
 
-      {/* Places: the five named views over the whole vault, in the order the app opens them —
-          Home, Tasks, Calendar, Quizzes, Graph (decisions 2.0 and 2.1 of the design refresh). A
+      {/* Places: the four named views over the whole vault, in the order the app opens them —
+          Home, Tasks, Calendar, Graph (decisions 2.0 and 2.1 of the design refresh). A
           row is a place, so it is a `dag-sidebar__act` rather than a file's `dag-sidebar__row`; its
           own menu puts it away, and Settings brings it back. They are what the column begins with, under
           no heading (#1206): the group is named for a screen reader alone. */}
@@ -1604,14 +1568,6 @@ export function Sidebar({
                   p.id === "tasks" && openTasks ? (
                     <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
                       {openTasks}
-                    </span>
-                  ) : p.id === "quizzes" && mistakes ? (
-                    <span
-                      className="dag-sidebar__badge"
-                      data-dag-sidebar-quizzes-open={mistakes}
-                      aria-label={`${mistakes} in Mistakes`}
-                    >
-                      {mistakes}
                     </span>
                   ) : null
                 }
@@ -1701,7 +1657,7 @@ export function Sidebar({
                     data-dag-sidebar-favourite={e.name}
                     data-dag-kind={e.kind}
                     aria-current={current ? "page" : undefined}
-                    title={hintOf(e, questions, sizes)}
+                    title={hintOf(e, sizes)}
                     onClick={() => onOpen(e.kind, e.name)}
                     /* A middle click opens it in a new tab, as a browser opens a link. */
                     onAuxClick={middle(() => onOpen(e.kind, e.name, "behind"))}
@@ -2001,7 +1957,7 @@ export function Sidebar({
                     className="dag-sidebar__tool"
                     data-dag-sidebar-add={line.path}
                     aria-label={`New in ${line.path}`}
-                    tip="New board, note, task, quiz, table or folder here, or upload files"
+                    tip="New board, note, task, table or folder here, or upload files"
                     onClick={(e) => openMenu(line, e.currentTarget, true)}
                   >
                     <Plus {...SMALL} aria-hidden="true" />
@@ -2100,7 +2056,7 @@ export function Sidebar({
                   data-dag-sidebar-under={line.project}
                   aria-expanded={line.fold?.open}
                   aria-current={current ? "page" : undefined}
-                  title={hintOf(line.entry, questions, sizes)}
+                  title={hintOf(line.entry, sizes)}
                   onClick={(e) => {
                     if (held.current) return void (held.current = false);
                     if (dragged.current || select(e, key)) return;
@@ -2250,7 +2206,6 @@ export function Sidebar({
             !!ids[menuLine.entry.name] &&
             isPinned(taskPins, { kind: "project", id: ids[menuLine.entry.name]! })
           }
-          practise={menuLine.type === "folder" && !!onPracticeFolder && quizzes.some((q) => q.startsWith(`${menuLine.path}/`))}
           elsewhere={elsewhere.length > 0}
           locked={locked}
           onClose={() => settle(mode.key)}
@@ -2307,7 +2262,6 @@ export function Sidebar({
             else if (what === "new-template") make.pick("template", where);
             else if (what === "new-task") make.pick("task", where);
             else if (what === "new-event") make.pick("event", where);
-            else if (what === "new-quiz") make.pick("quiz", where);
             else if (what === "new-table") make.pick("table", where);
             else if (what in TASK_MENU) files.task(where, TASK_MENU[what]!);
             else if (what.startsWith("turn-")) void turnFile(where, what.slice("turn-".length) as TurnKind);
@@ -2315,7 +2269,6 @@ export function Sidebar({
               const id = menuLine.type === "file" ? ids[where] : undefined;
               if (id) setTaskPin({ kind: "project", id }, what === "pin-tasks");
             } else if (what === "new-folder") make.pick("folder", where);
-            else if (what === "practise" && menuLine.type === "folder") onPracticeFolder?.(where);
           }}
         />
       ) : null}
@@ -2534,14 +2487,7 @@ function useAttachmentsFolder(): string {
 }
 
 /** What a row's menu may still do while the app is locked: nothing in it changes a file. */
-const READ_PICKS: ReadonlySet<Pick> = new Set<Pick>([
-  "open-tab",
-  "favourite",
-  "unfavourite",
-  "copy-link",
-  "download",
-  "practise",
-]);
+const READ_PICKS: ReadonlySet<Pick> = new Set<Pick>(["open-tab", "favourite", "unfavourite", "copy-link", "download"]);
 
 type Pick =
   | "new-in"
@@ -2555,7 +2501,6 @@ type Pick =
   | "new-template"
   | "new-task"
   | "new-event"
-  | "new-quiz"
   | "new-table"
   | "new-folder"
   | "mark-done"
@@ -2563,7 +2508,6 @@ type Pick =
   | `turn-${TurnKind}`
   | "pin-tasks"
   | "unpin-tasks"
-  | "practise"
   | "favourite"
   | "unfavourite"
   | "copy-link"
@@ -2604,7 +2548,6 @@ function RowMenu({
   turn,
   pin,
   pinned = false,
-  practise = false,
   elsewhere,
   locked = false,
   onPick,
@@ -2624,8 +2567,6 @@ function RowMenu({
   pin?: TaskPin;
   /** Whether this project is already pinned under Tasks. */
   pinned?: boolean;
-  /** A folder with a quiz under it: every one of them can be practised as one run. */
-  practise?: boolean;
   /** Whether there is another vault to move this to. */
   elsewhere: boolean;
   /** Read only: the rows that change a file are left out, and the menu says why. */
@@ -2668,7 +2609,6 @@ function RowMenu({
           {item("new-template", "New note from template…", <LayoutTemplate {...ICON} aria-hidden="true" />)}
           {item("new-task", "New task", <SquareCheckBig {...ICON} aria-hidden="true" />)}
           {item("new-event", "New event", <CalendarPlus {...ICON} aria-hidden="true" />)}
-          {item("new-quiz", "New quiz", <FileQuestion {...ICON} aria-hidden="true" />)}
           {item("new-table", "New table", <Grid2x2Plus {...ICON} aria-hidden="true" />)}
           {item("new-folder", "New folder", <FolderPlus {...ICON} aria-hidden="true" />)}
           {item("upload", "Upload files…", <Upload {...ICON} aria-hidden="true" />)}
@@ -2690,7 +2630,6 @@ function RowMenu({
               ? item("unfavourite", "Remove from favourites", <StarOff {...ICON} aria-hidden="true" />)
               : item("favourite", "Add to favourites", <Star {...ICON} aria-hidden="true" />)
             : null}
-          {practise ? item("practise", "Practice the quizzes", <GraduationCap {...ICON} aria-hidden="true" />) : null}
           {/* A task's status, from the row, as the Tasks page sets it. */}
           {task
             ? finished(task.state)

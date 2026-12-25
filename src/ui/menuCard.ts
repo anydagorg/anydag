@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * A menu that hangs from its button as a card — the top bar's `⋯` (`PageMore`) and the quiz form's
- * menus (#257): open or shut, the box that holds both, the button and the card.
+ * A menu that hangs from its button as a card — the top bar's `⋯` (`PageMore`) and a place row's
+ * menus: open or shut, the box that holds both, the button and the card.
  *
  * It shuts by a press outside the box or by Escape, and Escape hands the focus back to the button.
  * Escape is taken in the capture phase and stopped, so the innermost thing closes first: an open

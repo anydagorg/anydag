@@ -27,7 +27,6 @@ import { readFront } from "../src/note/front";
 import { joinOfFront, projectOfFront, type Joined, type Project } from "../src/note/project";
 import { tagsOfFront } from "../src/note/tags";
 import { indexedTaskOfFront, type Task } from "../src/note/task";
-import { parseQuiz } from "../src/quiz/parse";
 import { titleOfFront } from "../src/refs/extract";
 import {
   core,
@@ -64,7 +63,6 @@ export interface Front {
   event: NoteEvent | undefined;
   /** The frontmatter's `tags:`, every kind; `undefined` for none, which is most texts. */
   tags: string[] | undefined;
-  asks: (string | null)[] | undefined;
 }
 
 /** What the listing read of one document: a text's frontmatter, a file's size, and when it was born. */
@@ -108,14 +106,6 @@ export const noteChange = (f: Front, own: boolean) => ({
  * every reader parsing it again was five parses a note, and most of a cold listing of 50,000 (#655).
  */
 export function frontOf(kind: TextKind, text: string, stamp: string, changed: number | null = null): Front {
-  let asks: (string | null)[] | undefined;
-  if (kind === "quiz") {
-    try {
-      asks = parseQuiz(text).questions.map((q) => q.id ?? null);
-    } catch {
-      asks = [];
-    }
-  }
   const front = readFront(text);
   const tags = tagsOfFront(front);
   return {
@@ -127,7 +117,6 @@ export function frontOf(kind: TextKind, text: string, stamp: string, changed: nu
     joins: kind === "note" ? joinOfFront(front) : undefined,
     event: kind === "note" ? eventOfFront(front) : undefined,
     tags: tags.length ? tags : undefined,
-    asks,
   };
 }
 
@@ -399,10 +388,7 @@ function reader(native: NativeLister, docs: Listed[], found: Uint8Array): () => 
   return () => {
     if (at >= batch.found.length) {
       const part = stale.slice(from, (from += READ_BATCH));
-      batch = native.read(
-        part.map((d) => d.file),
-        Uint8Array.from(part, (d) => KIND_CODES.indexOf(d.kind)),
-      );
+      batch = native.read(part.map((d) => d.file));
       at = 0;
       text = 0;
     }

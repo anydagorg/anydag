@@ -28,8 +28,6 @@ const FACTS = [
   "joins",
   "events",
   "tags",
-  "quizzes",
-  "questions",
   "tables",
   "files",
   "sizes",

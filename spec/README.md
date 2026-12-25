@@ -17,7 +17,6 @@ gets a new version of this spec.
 | [`vault.md`](vault.md) | the folder: which files are documents and of which kind, names, document ids, the `.anydag/` folder, what opening a vault may write |
 | [`board.md`](board.md) | `<name>.board.md`: frontmatter, fences, attribute lists, item ids, pages, `edges` links, line endings and byte-order marks, and the patch a writer applies |
 | [`note.md`](note.md) | `<name>.md` (and `.note.md`): frontmatter, title, tasks, projects, events, tags, equations, and the frontmatter writers |
-| [`quiz.md`](quiz.md) | `<name>.quiz.md`: questions, options, explanations, flashcards, and the three question ops |
 | [`table.md`](table.md) | `<name>.table.md`: tabs, typed columns, rows, sort and filter, and the table ops |
 | [`references.md`](references.md) | `dag:` references and embeds, `[[wikilinks]]`, and what a wikilink resolves to |
 | [`open-questions.md`](open-questions.md) | every oddity in one list, and the questions v0.2 should settle |

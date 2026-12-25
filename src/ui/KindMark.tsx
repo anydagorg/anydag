@@ -1,4 +1,4 @@
-import { File as FileGlyph, FileText, GraduationCap, Table2, Workflow, type LucideIcon } from "lucide-react";
+import { File as FileGlyph, FileText, Table2, Workflow, type LucideIcon } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
 import { FileIcon } from "@/files/FileIcon";
@@ -16,7 +16,6 @@ export const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLi
 const KIND_ICON = {
   board: Workflow,
   note: FileText,
-  quiz: GraduationCap,
   table: Table2,
   file: FileGlyph,
 } satisfies Record<FileKind, LucideIcon>;

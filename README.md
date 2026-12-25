@@ -8,7 +8,7 @@
 <h1 align="center">Everything you learn and make,<br> in one folder.</h1>
 
 <p align="center">
-  AnyDag is a free desktop app for notes, diagrams, quizzes, tables and tasks. They are plain files on
+  AnyDag is a free desktop app for notes, diagrams, tables and tasks. They are plain files on
   your computer, with no account.
 </p>
 
@@ -73,18 +73,6 @@ document  ||--o{ candidate
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/assets/pictures/erd-paper-dark-desktop.webp">
     <img src="site/assets/pictures/erd-paper-desktop.webp" alt="The diagram that text draws, Data model: the tables workspace, app_user, document and candidate with their columns, joined by their keys." width="776" height="728">
-  </picture>
-</p>
-
-## Remember it with quizzes made from your notes.
-
-Turn a note into a quiz and practise it. Mistakes brings back the questions you got wrong until they
-stay.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="site/assets/pictures/quiz-paper-dark-desktop.webp">
-    <img src="site/assets/pictures/quiz-paper-desktop.webp" alt="The quiz Memory basics on question 2, which practice makes a memory last longest: Spaced repetition is chosen and right, with the explanation under it." width="720" height="520">
   </picture>
 </p>
 

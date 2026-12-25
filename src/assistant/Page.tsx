@@ -41,7 +41,7 @@ export function AssistantView({
 }: {
   raw: string | null;
   onChat(id: string | null): void;
-  onOpen(kind: "board" | "note" | "quiz" | "table", name: string): void;
+  onOpen(kind: "board" | "note" | "table", name: string): void;
   /** A press on the header's title: the search, as on every page. */
   onBoards(): void;
 }) {

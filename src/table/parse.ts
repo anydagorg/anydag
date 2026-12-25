@@ -13,8 +13,8 @@
  *     | --- | ---: | --- |
  *     | Acme {#r7k2m} | 1200 | Won |
  *
- * **A tab is a `##` heading and everything up to the next one** — the quiz's rule, and for its
- * reason: only `##` delimits, and fences are tracked across the whole file, so a table inside a code
+ * **A tab is a `##` heading and everything up to the next one**:
+ * only `##` delimits, and fences are tracked across the whole file, so a table inside a code
  * sample is code. The tab's grid is **the first GFM table under its heading**; anything else under
  * it is kept by every writer and warned `WT_STRAY`.
  *

@@ -25,7 +25,6 @@ const PLACE_HOOK = {
   home: null,
   tasks: "data-dag-sidebar-tasks",
   calendar: "data-dag-sidebar-calendar",
-  quizzes: "data-dag-sidebar-quizzes",
   graph: "data-dag-sidebar-graph",
 } satisfies Record<PlaceId, string | null>;
 
@@ -76,7 +75,7 @@ export function PlaceRow({
   current: boolean;
   /** The whole-window sheet on a phone: its Home row is the only way home, so it keeps its hook. */
   sheet: boolean;
-  /** A fact at the row's end — the open tasks' count, the questions still in Mistakes. */
+  /** A fact at the row's end — the open tasks' count. */
   aside?: ReactNode;
   /** The fold control a place with places inside it has (#724): Tasks is the only one today. */
   twisty?: { expanded: boolean; onToggle(): void };

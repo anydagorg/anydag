@@ -64,7 +64,7 @@ Seventeen things are load-bearing:
   `touch` directly, and a scan decides against the base whatever a note says.
 - **A conflict is visible**: ours stays at the path and theirs is written beside it as
   `<stem> (conflict <device> <YYYY-MM-DD HH.mm>)<suffix>`, keeping its id unless ours has the same
-  one. Text merges with `merge3` first; a merged board, quiz or table that would not parse is not a
+  one. Text merges with `merge3` first; a merged board or table that would not parse is not a
   merge; `.anydag/settings.json` and `.anydag/tags.json` — the vault's tag list and their colours,
   *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) — merge by key
   (`src/settings/merge.ts`), so two devices recolouring two tags both keep their change, as

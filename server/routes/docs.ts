@@ -51,7 +51,6 @@ import {
   OccurrenceBody,
   PatchBody,
   PutBody,
-  QuizBody,
   RenameBody,
   RetitleBody,
   TableBody,
@@ -247,7 +246,6 @@ async function indexAnswer(
       joins: (own && f?.joins) || null,
       event: (own && f?.event) || null,
       tags: (own && (f?.tags as string[] | undefined)) || null,
-      questions: f?.questions ?? null,
       refs: resolveWikiRefs((f?.refs as Ref[] | undefined) ?? [], ix),
     };
     now.set(d.key, { f, own, out: doc });
@@ -609,8 +607,6 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
     templates,
     taskFolder,
     created: t.created,
-    quizzes: t.quizzes,
-    questions: Object.fromEntries(Object.entries(t.questions).map(([n, q]) => [n, q.length])),
     tables: t.tables,
     files: t.files,
     sizes: t.sizes,
@@ -693,7 +689,7 @@ export function docRoutes(app: Hono, s: Session): void {
     if (q.trim()) return c.json({ ...(await s.corpus.search(await overOf(s), q, limit, names)), tag });
     const carrying = new Set(names);
     const docs: { id: string | null; name: string; kind: TextKind; title: string | null }[] = [];
-    for (const kind of ["board", "note", "quiz", "table"] as const)
+    for (const kind of ["board", "note", "table"] as const)
       for (const name of byKind(tree)[kind])
         if (carrying.has(name)) docs.push({ id: tree.ids[name] ?? null, name, kind, title: tree.titles[name] ?? null });
     const label = (d: (typeof docs)[number]) => d.title ?? leafOf(d.name);
@@ -1047,34 +1043,6 @@ export function docRoutes(app: Hono, s: Session): void {
       } catch (e) {
         if (!(e instanceof Conflict)) throw e;
         if (base !== null) return c.json({ error: "the table changed underneath this edit", base: e.base, text: e.text }, 409);
-      }
-    }
-    throw err(409, `\`${name}\` kept changing underneath the edit; try again`);
-  });
-
-  /*
-   * `{name, base?, ops}`: a quiz edited one question at a time, by its `{#id}` —
-   * `src/quiz/ops.ts` through the grammar, and every other byte of the quiz left alone. The table's
-   * loop: with no `base` a write that meets a moved text is recomputed from the text that beat it.
-   */
-  app.post("/__board/quiz", async (c) => {
-    const body = await bodyAs(c, QuizBody);
-    const name = str(body.name);
-    const { ops, base } = body;
-    for (let i = 0; i < 4; i++) {
-      const current = await mustRead(s.vault, name, "quiz");
-      if (base !== null && base !== current.base) {
-        return c.json({ error: "the quiz changed underneath this edit", base: current.base, text: current.text }, 409);
-      }
-      const got = await grammar.quiz(current.text, false, ops);
-      const answer = { name, changed: got.changed, ids: got.ids ?? [], diagnostics: got.diagnostics ?? [] };
-      if (!got.changed) return c.json({ ...answer, base: current.base, text: current.text });
-      try {
-        const after = await s.vault.write(name, "quiz", got.text, current.base);
-        return c.json({ ...answer, base: after.base, text: after.text });
-      } catch (e) {
-        if (!(e instanceof Conflict)) throw e;
-        if (base !== null) return c.json({ error: "the quiz changed underneath this edit", base: e.base, text: e.text }, 409);
       }
     }
     throw err(409, `\`${name}\` kept changing underneath the edit; try again`);

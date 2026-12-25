@@ -53,9 +53,8 @@ describe("POST /__board/tags/apply", () => {
     expect(readText(env.root, "plan.md")).toMatch(/^---\ntitle: Plan\ntags: \[b, c\]\n(id: \w+\n)?---\nbody\n$/);
   });
 
-  it("writes a board, a quiz and a table, a board's new frontmatter followed by a blank line", async () => {
+  it("writes a board and a table, a board's new frontmatter followed by a blank line", async () => {
     write(env.root, "arch.board.md", "```md {#one}\nhi\n```\n");
-    write(env.root, "drill.quiz.md", "---\ntitle: Drill\n---\n\n## One? {#q1}\n- [x] y\n- [ ] n\n");
     write(
       env.root,
       "deals.table.md",
@@ -63,12 +62,11 @@ describe("POST /__board/tags/apply", () => {
     );
     for (const [name, kind] of [
       ["arch", "board"],
-      ["drill", "quiz"],
       ["deals", "table"],
     ])
       expect((await postJson("/__board/tags/apply", { name, kind, add: ["design"] })).body.tags).toEqual(["design"]);
     expect(readText(env.root, "arch.board.md")).toMatch(/^---\ntags: \[design\]\n(id: \w+\n)?---\n\n```md \{#one\}/);
-    expect((await get("/__board/list")).tags).toEqual({ arch: ["design"], drill: ["design"], deals: ["design"] });
+    expect((await get("/__board/list")).tags).toEqual({ arch: ["design"], deals: ["design"] });
   });
 
   it("creates a tag the vault has never seen — registered with the hue given, or its default — and no other", async () => {

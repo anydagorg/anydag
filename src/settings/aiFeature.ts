@@ -4,7 +4,7 @@ import { modelChoiceText, type ModelChoice } from "./modelChoice";
 export type AiFeature = "diagrams" | "assistant";
 
 export const AI_FEATURE_LABEL: Readonly<Record<AiFeature, string>> = {
-  diagrams: "Diagrams and flashcards",
+  diagrams: "Diagrams",
   assistant: "Assistant",
 };
 

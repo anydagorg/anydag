@@ -23,7 +23,7 @@
 # quiz's questions and broke `touch-targets.spec.ts`, which its selection never ran — so from #560 a
 # run that started while the pull request carried the `queue` label ran everything, about three
 # minutes a landing (a median 5.3 min, p90 6.2, against 2.2, p90 3.3). The selection now carries the
-# journeys a change reaches (`scripts/journeys.mjs`): the quiz's code reaches J-QUIZZES, whose specs
+# journeys a change reaches (`scripts/journeys.mjs`): a table's code reaches J-TABLES, whose specs
 # run, and a path the map does not know reaches every journey, which is the whole suite. A release
 # runs everything at its own counts (`release.yml`), and so does the nightly.
 #

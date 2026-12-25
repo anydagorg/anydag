@@ -2,7 +2,7 @@
   "name": "anydag",
   "author": "AnyDag contributors",
   "license": "AGPL-3.0-only",
-  "description": "A local infinite canvas Claude draws on: notes, boards, quizzes, tables and tasks in a folder of your disk.",
+  "description": "A local infinite canvas Claude draws on: notes, boards, tables and tasks in a folder of your disk.",
   "private": true,
   "type": "module",
   "engines": {

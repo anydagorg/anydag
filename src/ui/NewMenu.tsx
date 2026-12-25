@@ -2,7 +2,6 @@ import {
   CalendarPlus,
   FileText,
   FolderPlus,
-  GraduationCap,
   LayoutTemplate,
   SquareCheckBig,
   SquarePen,
@@ -23,7 +22,7 @@ import { leaf } from "./tree";
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/** What the New menu makes: the five kinds with a text, the two notes that start as more, and the two that are not files. */
+/** What the New menu makes: the three kinds with a text, the two notes that start as more, and the two that are not files. */
 export type Making = TextKind | "task" | "event" | "template" | "folder" | "upload";
 
 /** The New menu's rows, in the order a person reaches for them — a board first, as the app is a canvas. */
@@ -33,7 +32,6 @@ const MAKES: { what: Making; label: string; icon: LucideIcon; hook?: string }[] 
   { what: "template", label: "Note from template…", icon: LayoutTemplate, hook: "data-dag-sidebar-new-template" },
   { what: "task", label: "Task", icon: SquareCheckBig, hook: "data-dag-sidebar-new-task" },
   { what: "event", label: "Event", icon: CalendarPlus, hook: "data-dag-sidebar-new-event" },
-  { what: "quiz", label: "Quiz", icon: GraduationCap, hook: "data-dag-sidebar-new-quiz" },
   { what: "table", label: "Table", icon: Table2, hook: "data-dag-sidebar-new-table" },
 ];
 
@@ -62,7 +60,7 @@ export function NewTool({
         aria-label="New"
         aria-haspopup="menu"
         aria-expanded={open !== null}
-        tip="New board, note, task, event, quiz, table or folder, or upload files"
+        tip="New board, note, task, event, table or folder, or upload files"
         {...lockedAffordance(locked)}
         onClick={(e) => {
           if (locked) return void refuseLocked();

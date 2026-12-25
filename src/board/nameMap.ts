@@ -17,7 +17,7 @@ export const nameMap = <T extends object>(from?: T, over?: T): T & Writable<T> =
   ({ __proto__: null, ...from, ...over }) as unknown as T & Writable<T>;
 
 /** What `/__board/list` answers by document name. */
-const BY_NAME = ["titles", "tasks", "projects", "joins", "events", "tags", "created", "ids", "questions", "sizes"] as const;
+const BY_NAME = ["titles", "tasks", "projects", "joins", "events", "tags", "created", "ids", "sizes"] as const;
 
 /**
  * A listing off the wire, its maps by name made name maps again (#1118): `JSON.parse` gives plain

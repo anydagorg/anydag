@@ -28,7 +28,6 @@ export interface Vault {
 export interface Removed {
   boards: string[];
   notes: string[];
-  quizzes: string[];
   tables?: string[];
   files?: string[];
   folders: string[];

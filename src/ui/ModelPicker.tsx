@@ -75,7 +75,7 @@ function titleOf(name: string, provider: string | undefined, model: string | nul
 }
 
 /**
- * One model picker for every AI surface: the diagrams' and flashcards' model, the Assistant's
+ * One model picker for every AI surface: the diagrams' model, the Assistant's
  * default, and the composer's per-turn choice.
  *
  * A button opens a popover with a search field and a listbox — the WAI-ARIA combobox pattern, with

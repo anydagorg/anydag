@@ -43,6 +43,13 @@ large board and leaves a small one at 100%, with the paper around it. The explic
 Home, the button — still calls `fitTo()` at its full range, because a person asking to frame one
 small card means to look at it closely; `0` and the zoom figure remain 100% rather than a fit.
 
+**The board is drawn again at every zoom, and `.dag-layer` carries no `will-change`** (#1204).
+`Viewport` writes `translate() scale()` on that one layer. With `will-change: transform` on it,
+Chromium kept the bitmap it had drawn at the first scale and stretched it to the next, so a board
+zoomed to 400% stayed blurry until a click repainted it. A pan or a zoom that stutters on a large
+board is a cost to find in what the board paints, not a reason to bring the hint back.
+`e2e/navigate.spec.ts` holds it.
+
 ### The dock's tooltip
 
 Both bars float at the foot of the drawing: the dock centred on it, the zoom cluster in its
@@ -149,7 +156,7 @@ Every Escape handler in `src/`, and where it sits in the order:
 
 | Layer | Handlers |
 |---|---|
-| a menu, popover or tooltip | `Tooltip` (through `installEscape`); `menuCard.ts` (the page's `⋯` in `PageMore`, the quiz form's menus in `quiz/Menu.tsx`); the dock's `⋯` and the selection bar's menus; `TasksMenu`; `HeaderPopover`; `TagPopover`, `TagChip`, `TagFilter`, `TagEditor`; `Palette`; `ModelPicker`; the Assistant's scope and mentions (`Composer`); `IconPicker`; the sidebar's New, filter and row menus; `Vaults`; `CalendarFrame`'s jump; `Backlinks`; the table's option lists (`Grid`); the graph's matches (`graph/Find.tsx`) |
+| a menu, popover or tooltip | `Tooltip` (through `installEscape`); `menuCard.ts` (the page's `⋯` in `PageMore`); the dock's `⋯` and the selection bar's menus; `TasksMenu`; `HeaderPopover`; `TagPopover`, `TagChip`, `TagFilter`, `TagEditor`; `Palette`; `ModelPicker`; the Assistant's scope and mentions (`Composer`); `IconPicker`; the sidebar's New, filter and row menus; `Vaults`; `CalendarFrame`'s jump; `Backlinks`; the table's option lists (`Grid`); the graph's matches (`graph/Find.tsx`) |
 | find and run or a dialog | `Dialog` (find and run, Settings, feedback, the logs question), with what their fields take first — `FindRun` empties its words, then shuts; `Settings` and its panes (`Ai`, `Files`, `Sync`, `Tags`); `FeedbackCard`; *What's sent* (`telemetry/Prompt`); `Export`; `RewriteDialog`; `GenerateCards` |
 | the dock's tray | `Library` (its search empties first) and the board's chain (`onTrayEscape`) |
 | the side panel, as a drawer | under 720px a sheet over the window, from wherever the focus is: `useAppKeys` (`closeDrawer`); the drawer over the page's edge (#671, *What gives way* in `sidebar.md`), from inside it only, after its own controls: `SidePanel` |
@@ -164,9 +171,9 @@ Ctrl/⌘+Enter in the source close it; as a sheet the window does, and as a draw
 
 **The window keeps the browser's history, and the address is the entry.** Opening a file from a
 sidebar row, the search or a reference is a `pushState` of the address the app already has
-(`?board=`, `?note=`, `?quiz=`, `?table=`, `?file=`); Tasks, Calendar, Quizzes, Trash, the Assistant
-and Search are their own keys, and a board's own page is `?page=`. A theme, a table's tab, a quiz's
-run, a calendar's view and a rename of the file already open are `replaceState`, because they are
+(`?board=`, `?note=`, `?table=`, `?file=`); Tasks, Calendar, Trash, the Assistant
+and Search are their own keys, and a board's own page is `?page=`. A theme, a table's tab,
+a calendar's view and a rename of the file already open are `replaceState`, because they are
 the same place under another coat. So in `anydag serve` the browser's own Back, Forward, Alt+Left,
 ⌘[ and mouse buttons work with no help from the page, and a reload lands on the page the address
 names.

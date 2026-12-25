@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { concerns, onNote, onQuiz } from "@/board/events";
+import { concerns, onNote } from "@/board/events";
 import type { Board } from "@/board/types";
 import { assertNever, useBoard, type FileKind } from "@/board/useBoard";
 import type { ViewportHandle } from "@/canvas/Viewport";
@@ -11,8 +11,6 @@ import { taskOf } from "@/note/task";
 import { tagsOf } from "@/note/tags";
 import { NoteTitleRead } from "@/ui/NoteTitle";
 import { drawnSettled } from "@/render/settled";
-import { parseQuiz, askable } from "@/quiz/parse";
-import { Runner, Sheet } from "@/ui/quiz/Runner";
 import { ProjectLine } from "@/ui/ProjectBar";
 import { EventLine } from "@/ui/EventBar";
 import { TaskLine } from "@/ui/TaskGlyph";
@@ -32,7 +30,6 @@ import { useFiles } from "@/files/useFiles";
 
 import { BoardView } from "./BoardView";
 import { NoteMarkdown } from "./NoteRead";
-import { usePublishDrawn } from "./drawn";
 import { TableFrame } from "./TableRead";
 import { useTableText } from "./tableText";
 
@@ -44,7 +41,7 @@ import { useTableText } from "./tableText";
  * inspector, the library and BlockNote are never fetched, not merely never mounted.
  * `test/view-graph.test.ts` holds that to the import graph.
  *
- * What to open is `?board=`, `?note=`, `?quiz=`, `?table=`, or `?ref=<id>` — a permanent id, which is
+ * What to open is `?board=`, `?note=`, `?table=`, or `?ref=<id>` — a permanent id, which is
  * the form a reference carries, because a name changes when a person renames it.
  */
 export function ViewApp() {
@@ -53,20 +50,17 @@ export function ViewApp() {
   const [target, setTarget] = useState<{ kind: FileKind; name: string } | null | "missing">(() => {
     if (ref) return null;
     const table = query.get("table");
-    const quiz = query.get("quiz");
     const file = query.get("file");
     const note = query.get("note");
     const board = query.get("board");
     if (file) return { kind: "file", name: file };
     return table
       ? { kind: "table", name: table }
-      : quiz
-        ? { kind: "quiz", name: quiz }
-        : note
-          ? { kind: "note", name: note }
-          : board
-            ? { kind: "board", name: board }
-            : "missing";
+      : note
+        ? { kind: "note", name: note }
+        : board
+          ? { kind: "board", name: board }
+          : "missing";
   });
 
   useEffect(() => {
@@ -86,8 +80,6 @@ export function ViewApp() {
   switch (target.kind) {
     case "note":
       return <NotePage name={target.name} />;
-    case "quiz":
-      return <QuizPage name={target.name} />;
     case "board":
       return <BoardPage name={target.name} />;
     case "table":
@@ -352,93 +344,6 @@ function FileFrame({
     <div className="dag-app dag-app--file dag-app--view" data-dag-view="file">
       {bar}
       {url ? <FileView name={name} title={title} bytes={bytes} url={url} download={download} /> : null}
-    </div>
-  );
-}
-
-/** The read-only quiz: the text, kept current off the feed, drawn by `QuizFrame`. */
-function QuizPage({ name }: { name: string }) {
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const id = useIndex().docs.find((d) => d.kind === "quiz" && d.name === name)?.id;
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      void fetch(`/__board/get?name=${encodeURIComponent(name)}&kind=quiz`)
-        .then(async (r) => {
-          const data = (await r.json()) as { text?: string; error?: string };
-          if (!live) return;
-          if (r.ok) setText(data.text ?? "");
-          else setError(data.error ?? `could not load \`${name}\``);
-        })
-        .catch((e: Error) => live && setError(e.message));
-    read();
-    const off = onQuiz((change) => {
-      if (!concerns(change, name)) return;
-      if (change.sha1 === null) setError(`\`${name}\` was deleted`);
-      else read();
-    });
-    return () => {
-      live = false;
-      off();
-    };
-  }, [name]);
-
-  if (error) return <Missing what={error} />;
-  const title = text === null ? name : (splitNote(text).title ?? name);
-  return (
-    <QuizFrame
-      name={name}
-      text={text}
-      bar={
-        <Bar title={title}>
-          <OwnerEnd id={id} edit={withVault(`?quiz=${encodeURIComponent(name)}`)} />
-        </Bar>
-      }
-    />
-  );
-}
-
-/**
- * A quiz drawn read-only, as `NoteFrame` is for a note.
- *
- * **Read-only is taking it, with nothing recorded.** On `?view=1` the quiz is a
- * run with no `record`, so whoever is looking can answer every question and see how they did,
- * and nothing is kept — there is no practice record for a read-only view, and a person's
- * Mistakes are theirs.
- * Under `?snapshot=1` it is the sheet, every question with its answers showing: a picture of a quiz
- * is a fact about the file, and a run frozen on its first question is a picture of nothing.
- */
-function QuizFrame({ name, text, bar }: { name: string; text: string | null; bar: ReactNode }) {
-  const query = new URLSearchParams(location.search);
-  const snapshot = query.get("snapshot") === "1";
-  useTheme(query.get("theme") ?? undefined, snapshot);
-
-  /* Ready once drawn: its equations and the boards embedded in it. */
-  const root = useRef<HTMLDivElement>(null);
-  usePublishDrawn(root, text, { enabled: text !== null });
-
-  const quiz = useMemo(() => (text === null ? null : parseQuiz(text)), [text]);
-  const title = text === null ? name : (splitNote(text).title ?? name);
-  const questions = useMemo(
-    () =>
-      quiz
-        ? quiz.questions
-            .filter(askable)
-            .map((question) => ({ quiz: { name, title, description: quiz.description, shuffle: quiz.shuffle }, question }))
-        : [],
-    [quiz, name, title],
-  );
-  return (
-    <div className="dag-app dag-app--quiz dag-app--view" data-dag-view="quiz" ref={root}>
-      {bar}
-      {quiz === null ? null : snapshot ? (
-        <div className="dag-quiz-page">
-          <Sheet name={name} title={title} description={quiz.description} questions={quiz.questions} />
-        </div>
-      ) : (
-        <Runner questions={questions} title={title} empty="This quiz has no question that can be asked yet." />
-      )}
     </div>
   );
 }

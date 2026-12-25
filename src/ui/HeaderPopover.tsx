@@ -1,4 +1,4 @@
-import { Info, ListFilter, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { ListFilter, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "./controls";
@@ -196,15 +196,6 @@ export function FilterPopover({
 }) {
   return (
     <HeaderPopover label="Filter" icon={ListFilter} held={held} hook={hook}>
-      {children}
-    </HeaderPopover>
-  );
-}
-
-/** A run's **About**: what its quiz says of itself, which is not on the page beside the question (#680). */
-export function AboutPopover({ card, children }: { card: string; children: ReactNode }) {
-  return (
-    <HeaderPopover label="About" icon={Info} card={card} hook={{ button: "data-dag-run-about-show" }}>
       {children}
     </HeaderPopover>
   );

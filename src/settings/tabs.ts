@@ -5,8 +5,7 @@
  *
  * **Three groups, and the line between them is where a setting is kept** (#678, decisions 2.3 and
  * 4.3). *You* is the person's, the same in every vault: the theme, which model each AI feature uses
- * (#191), the calendar's zone and week start, the quiz practice threshold, which is kept with the
- * practice records in the app's home, and the keyboard shortcuts, whose one home this is. *This
+ * (#191), the calendar's zone and week start, and the keyboard shortcuts, whose one home this is. *This
  * computer* is this machine's alone: the API keys the desktop app keeps in the system keyring, the
  * addresses of the person's other calendars, kept in the app's home (#738), whether this install
  * sends logs, and what is installed here. *This vault* is stored with the vault and switches when it
@@ -24,7 +23,6 @@ export type SettingsTab =
   | "appearance"
   | "ai"
   | "calendar"
-  | "quizzes"
   | "providers"
   | "calendars"
   | "vault-general"
@@ -47,7 +45,7 @@ export interface TabGroup {
 
 /** The tabs in the order they are drawn, which is also the order the arrow keys walk. */
 export const GROUPS: readonly TabGroup[] = [
-  { group: "you", tabs: ["appearance", "ai", "calendar", "quizzes", "shortcuts"] },
+  { group: "you", tabs: ["appearance", "ai", "calendar", "shortcuts"] },
   { group: "computer", tabs: ["providers", "calendars", "privacy", "about"] },
   { group: "vault", tabs: ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"] },
 ];
@@ -100,7 +98,6 @@ export const TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   appearance: "Appearance",
   ai: "AI",
   calendar: "Calendar",
-  quizzes: "Quizzes",
   providers: "Providers",
   calendars: "Other calendars",
   "vault-general": "General",

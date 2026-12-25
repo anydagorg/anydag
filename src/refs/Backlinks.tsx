@@ -1,4 +1,4 @@
-import { File as FileGlyph, FileText, GraduationCap, LayoutDashboard, Link2, Table2, type LucideIcon } from "lucide-react";
+import { File as FileGlyph, FileText, LayoutDashboard, Link2, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { FileKind } from "@/board/useBoard";
@@ -6,11 +6,10 @@ import { PropLine, PropNone } from "@/ui/PropLine";
 
 import { backlinksOf, hrefFor, titleOf, useIndex } from "./useIndex";
 
-/* Each kind's mark, keyed on the kind so a quiz is never drawn as a board. */
+/* Each kind's mark, keyed on the kind so a table is never drawn as a board. */
 const KIND_ICON = {
   board: LayoutDashboard,
   note: FileText,
-  quiz: GraduationCap,
   table: Table2,
   file: FileGlyph,
 } satisfies Record<FileKind, LucideIcon>;

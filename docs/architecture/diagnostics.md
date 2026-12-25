@@ -8,8 +8,7 @@ Every diagnostic carries a stable `code` from `src/dsl/codes.ts` as well as a me
 the code**; the message is written for a person and may be reworded. `E_`/`W_` is the diagram DSL,
 `EB_`/`ANYDAG_` the board file around it — which is what distinguishes the two grammars that can both
 report "unterminated string" — and `EG_` what the generator says about a model's answer to a prompt
-card, which may parse clean and still be wrong (`EG_WRONG_TYPE`), or to a request for flashcards
-(`EG_NOT_A_CARD`: a question the quiz parser reads clean that is not a card). None of them is drawn on the
+card, which may parse clean and still be wrong (`EG_WRONG_TYPE`). None of them is drawn on the
 canvas — see *Problems* for where a person reads them. `GET /__board/diagnostics?name=` is the same
 parse, server-side, through the same `diagnoseBoard` the page's dock calls, and `anydag snapshot`
 prints it. The
@@ -103,7 +102,7 @@ and decides which diagnostics a person sees; `src/ui/Problems.tsx` is the dock, 
 and the frame mark are the other two readers.
 
 **A file that cannot be opened at all is not a diagnostic.** `src/ui/FileProblem.tsx` is one card,
-drawn by a board, a note, a quiz and a table, and chosen by a `switch` on the load's reason: a 404 is
+drawn by a board, a note and a table, and chosen by a `switch` on the load's reason: a 404 is
 `missing` (search for it, look in the trash, go home), a `fetch` that rejected is `unreachable` (the
 server is not answering, and *Try again* asks once), and every other answer or failure is
 `unreadable` (*Open as text* when the bytes arrived, and go home). `LoadProblem` (`src/board/useBoard.ts`)

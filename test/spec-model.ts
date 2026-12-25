@@ -32,8 +32,6 @@ import { adoptedBy, kindNow, turnInto, type TurnKind } from "../src/note/turn";
 import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { logOf, withLogEntry } from "../src/note/log";
-import { applyQuizOps } from "../src/quiz/ops";
-import { parseQuiz, pinned } from "../src/quiz/parse";
 import { refsInBoard, refsInMarkdown, type Ref } from "../src/refs/extract";
 import { applyTableOps } from "../src/table/ops";
 import { parseTable, type Tab } from "../src/table/parse";
@@ -282,38 +280,6 @@ export function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.upgrade) return convertNote(text, { ...edit.upgrade, projects: new Set((edit.upgrade.projects ?? []).map(nameKey)) });
   return null;
 }
-
-/* -- quiz -------------------------------------------------------------------------------------- */
-
-export function readQuiz(text: string): Obj {
-  const quiz = parseQuiz(text);
-  return defined({
-    frontmatter: quiz.front || null,
-    description: quiz.description,
-    shuffle: quiz.shuffle,
-    questions: quiz.questions.map((q) =>
-      defined({
-        id: q.id,
-        prompt: q.prompt,
-        body: q.body,
-        options: q.options.map((o) => ({ text: o.text, correct: o.correct, pin: o.pin, pinned: pinned(o), line: o.line })),
-        why: q.why,
-        open: q.open,
-        card: q.card,
-        multiFlag: q.multiFlag,
-        multi: q.multi,
-        stray: q.stray,
-        line: q.line,
-      }),
-    ),
-    diagnostics: diagnostics(quiz.diagnostics),
-  });
-}
-
-export const writeQuiz = (text: string, edit: { ops: unknown[] }): string | null => {
-  const done = applyQuizOps(text, edit.ops);
-  return done.ok ? done.text : null;
-};
 
 /* -- table ------------------------------------------------------------------------------------- */
 

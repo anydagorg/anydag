@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { frontId, validId, validInstant, withId } from "../../server/ids";
 import { byKind, Conflict, NotFound, Refused, sha1, version } from "../../server/vault";
-import { BOARD, NOTE, PDF, QUIZ, TABLE, has, makeEnv, readText, sweepTemps, write, type Env } from "./helpers";
+import { BOARD, NOTE, PDF, TABLE, has, makeEnv, readText, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
 beforeEach(() => {
@@ -85,9 +85,8 @@ describe("read and write", () => {
   it("a newly written text is born on disk at the kind's suffix", async () => {
     await env.vault.create("a", "board", BOARD);
     await env.vault.create("b", "note", NOTE);
-    await env.vault.create("c", "quiz", QUIZ);
     await env.vault.create("d", "table", TABLE);
-    expect(["a.board.md", "b.md", "c.quiz.md", "d.table.md"].every((f) => has(env.root, f))).toBe(true);
+    expect(["a.board.md", "b.md", "d.table.md"].every((f) => has(env.root, f))).toBe(true);
     expect(has(env.root, "b.note.md")).toBe(false);
   });
 });
@@ -119,9 +118,7 @@ describe("names", () => {
   it("one name across every text kind", async () => {
     expect(await env.vault.create("plan", "board", BOARD)).toBe("plan");
     expect(await env.vault.create("plan", "note", NOTE)).toBe("plan 2");
-    expect(await env.vault.create("plan", "quiz", QUIZ)).toBe("plan 3");
-    expect(await env.vault.create("plan", "table", TABLE)).toBe("plan 4");
-    expect(await env.vault.read("plan", "quiz")).toBeNull();
+    expect(await env.vault.create("plan", "table", TABLE)).toBe("plan 3");
     expect(await env.vault.read("plan", "table")).toBeNull();
     expect(await env.vault.read("plan", "note")).toBeNull();
   });
@@ -441,11 +438,10 @@ describe("texts and components", () => {
   it("texts keys a board by its name and any other kind `<name>.<kind>.md`, and includes components", async () => {
     await env.vault.create("plan", "board", BOARD);
     await env.vault.create("n", "note", NOTE + "![](plan.assets/paste-1.png)\n");
-    await env.vault.create("drill", "quiz", QUIZ);
     await env.vault.create("deals", "table", TABLE);
     await env.vault.create("components/card", "board", "a component\n");
     const texts = await env.vault.texts();
-    expect(Object.keys(texts).sort()).toEqual(["components/card", "deals.table.md", "drill.quiz.md", "n.note.md", "plan"]);
+    expect(Object.keys(texts).sort()).toEqual(["components/card", "deals.table.md", "n.note.md", "plan"]);
     expect(texts["n.note.md"]).toContain("paste-1.png");
   });
 
@@ -514,18 +510,6 @@ describe("kinds", () => {
     expect((err as Conflict).text).toBe(after.text);
   });
 
-  it("a quiz is listed with its questions and its title", async () => {
-    await env.vault.create("plan", "board", BOARD);
-    const name = await env.vault.create("study/drill", "quiz", QUIZ);
-    const tree = await env.vault.tree();
-    expect(tree.quizzes).toEqual(["study/drill"]);
-    expect(tree.questions).toEqual({ "study/drill": ["q1", null] });
-    expect(tree.titles[name]).toBe("Drill");
-    expect(tree.ids[name]).toBeTruthy();
-    await env.vault.write(name, "quiz", QUIZ + "\n## Three {#q3}\n- [x] a\n- [ ] b\n", null);
-    expect((await env.vault.tree()).questions).toEqual({ "study/drill": ["q1", null, "q3"] });
-  });
-
   it("a table is listed apart, with its title, and byKind picks the list", async () => {
     await env.vault.create("plan", "board", BOARD);
     const name = await env.vault.create("sales/deals", "table", TABLE);
@@ -545,11 +529,6 @@ describe("kinds", () => {
     const gone = await env.vault.rmdir("work", true);
     expect(gone.tables).toEqual(["work/pipeline"]);
     expect((await env.vault.tree()).tables).toEqual([]);
-  });
-
-  it("a recursive rmdir says which quizzes went", async () => {
-    await env.vault.create("work/drill", "quiz", QUIZ);
-    expect((await env.vault.rmdir("work", true)).quizzes).toEqual(["work/drill"]);
   });
 });
 

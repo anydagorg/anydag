@@ -183,6 +183,18 @@ test("ctrl and a wheel zoom about the pointer", async ({ page }) => {
   expect(still.y).toBeCloseTo(pinned.y, 0);
 });
 
+/*
+ * Sharp as soon as the zoom ends (#1204). `will-change: transform` on the layer made Chromium keep
+ * the bitmap it drew at one zoom and stretch it to the next, until a click repainted the board.
+ *
+ * The style, not the pixels: the headless browser here draws the layer again either way, so a
+ * screenshot compared with the same view drawn afresh passed with the hint put back.
+ */
+test("the board's layer carries no will-change, which keeps a zoomed board blurry", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".dag-layer")).toHaveCSS("will-change", "auto");
+});
+
 test("holding space turns a press on an item into a pan", async ({ page }) => {
   await open(page);
   const before = await view(page);

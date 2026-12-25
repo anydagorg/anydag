@@ -2,11 +2,11 @@
  * The lock: the app in read-only mode, so somebody can browse without changing anything by
  * accident.
  *
- * **What it stops is every change to a file**: a board's items, a note's text and title, a quiz's
- * form, a table's cells, the task, event and project bars, a status button, a drag on the calendar
+ * **What it stops is every change to a file**: a board's items, a note's text and title, a
+ * table's cells, the task, event and project bars, a status button, a drag on the calendar
  * or the Tasks page, and the sidebar's New, rename, move, delete, upload and drag. What it leaves is
  * everything that only reads or is not a file: opening, search, export,
- * practising a quiz, Settings, and selecting and panning on a board.
+ * Settings, and selecting and panning on a board.
  *
  * **It is this browser's, and survives a reload**. A phone can stay
  * locked while the laptop edits, which is the case the lock is most for: a finger brushing a board is
@@ -66,11 +66,11 @@ export function setLocked(on: boolean): void {
 
 /**
  * **What was being typed when the lock arrives is written, not dropped** (#848). The lock is about
- * what happens next: a card's text, a panel field, a table cell, a quiz field or a name typed before
+ * what happens next: a card's text, a panel field, a table cell or a name typed before
  * it is the person's, as a note's pending text is (its save asks no lock). Each of those editors
  * registers how to finish what it holds with {@link useBeforeLock}, and is called here, before the
  * page hears the lock and draws its read-only half — which closes the card, the panel, the cell and
- * the name box, and draws a quiz as its sheet. While they run, {@link isLocked} still says no, so the
+ * the name box. While they run, {@link isLocked} still says no, so the
  * write goes the way leaving the field would have sent it, through the same floor every write asks.
  *
  * The order matters, and is why this is not each editor's own `storage` listener: a lock from another

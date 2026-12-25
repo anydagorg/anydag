@@ -1,16 +1,4 @@
-import {
-  Check,
-  CircleAlert,
-  FileText,
-  Folder,
-  GraduationCap,
-  RotateCcw,
-  Table2,
-  Trash2,
-  Workflow,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, CircleAlert, FileText, Folder, RotateCcw, Table2, Trash2, Workflow, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { onTrash } from "@/board/events";
@@ -29,15 +17,11 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
 const SMALL = { ...ICON, size: 14 } as const;
 
 /* An attachment wears its type's own mark (`AttachmentIcon`), as it does in the sidebar. */
-const KIND_ICON = { board: Workflow, note: FileText, quiz: GraduationCap, table: Table2 } satisfies Record<
-  Exclude<FileKind, "file">,
-  LucideIcon
->;
+const KIND_ICON = { board: Workflow, note: FileText, table: Table2 } satisfies Record<Exclude<FileKind, "file">, LucideIcon>;
 
 const KIND_WORD: Record<FileKind | "folder", string> = {
   board: "Board",
   note: "Note",
-  quiz: "Quiz",
   table: "Table",
   file: "File",
   folder: "Folder",
@@ -79,7 +63,7 @@ const nameOf = (e: TrashEntry): string => (e.kind === "folder" ? leaf(e.name) : 
 /** What a folder held, counted: `3 files and 1 folder`. */
 function holding(e: TrashEntry): string {
   if (!e.holds) return "";
-  const files = [e.holds.boards, e.holds.notes, e.holds.quizzes, e.holds.tables, e.holds.files].reduce((n, l) => n + l.length, 0);
+  const files = [e.holds.boards, e.holds.notes, e.holds.tables, e.holds.files].reduce((n, l) => n + l.length, 0);
   const folders = Math.max(0, e.holds.folders.length - 1);
   const parts = [files ? counted(files, ["file", "files"]) : "", folders ? counted(folders, ["folder", "folders"]) : ""].filter(
     Boolean,

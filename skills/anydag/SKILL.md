@@ -50,9 +50,6 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `board_mkdir` · `board_rmdir` · `board_mvdir` | folders; `board_mvdir` moves one whole and refuses a destination that exists; `board_rmdir` moves one to the trash, and one with anything in it only with `recursive` |
 | `note_list` · `note_read` · `note_create` · `note_write` · `note_rename` · `note_duplicate` · `note_delete` · `note_title` | notes, the same way — Markdown, under the same `base` rule |
 | `template_list` · `note_from_template` · `template_starters` | note templates — the notes in the vault's templates folder (`Templates` when it exists); `note_from_template` makes a note from one with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in once, and a template with `kind: task` or a `start:` makes a task (with a number of its own) or an event; `template_starters` writes a Meeting, a Daily and an ADR template **only when the person asked** |
-| `quiz_list` · `quiz_read` · `quiz_create` · `quiz_write` · `quiz_rename` · `quiz_duplicate` · `quiz_delete` · `quiz_title` · `quiz_check` | quizzes, the same way, and `quiz_check` for the `EQ_`/`WQ_` codes (with `text`, a draft's) |
-| `quiz_question_set` · `quiz_question_remove` · `quiz_question_move` | **one question at a time** by its `{#id}`, every other byte of the quiz left alone: add or replace one (its Markdown from the `##`, written as given), remove one, reorder — use these rather than `quiz_write` for anything but a new quiz |
-| `quiz_questions` · `quiz_answer` · `quiz_mistakes` · `quiz_threshold` | running one in the conversation: the questions as data, then **only the answers the person gave**; what is still in Mistakes; how many right in a row take one out |
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
@@ -67,14 +64,14 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `event_keep` · `event_follow` | keep an outside event in the vault, so notes on it have a file: `event_keep` with its `calendar` (name or id) and `uid` (from `outside`; a repeating one's `start` too) makes a `kind: event` note with `from:` (the calendar's name) and `uid:`, drawn as one row with it. When `event_list`'s `kept.state` is `moved`, the note keeps its own time until `event_follow` moves it there; `gone` means the calendar dropped it and the note stays |
 | `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
-| `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
+| `search` · `refs` · `resolve` | the page's search over every board, note and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
 | `image_add` · `image_get` · `image_unused` · `image_sweep` | a picture beside a board (placed) or a note (kept) — **by `url` when it is on the web**, which the server fetches, rather than its bytes through the conversation; looking at one; the ones nothing names any more |
 | `file_upload` · `file_list` · `file_get` · `file_rename` · `file_duplicate` · `file_title` · `file_delete` | attachments: any file — a PDF, a picture, a sheet — kept beside the boards and notes and referred to by `dag:<id>` (see *Attachments*), given as base64 `data` — for a file of up to about 48 MB — or as an `https://` `url` the server fetches, which is how a bigger one goes (a private address is refused) — and its `sha256` comes back, to prove the bytes arrived; `file_list` says what this vault accepts, `file_get` shows a picture or a text file, and `file_delete` moves it to the trash and says what used it |
 | `trash_list` · `trash_restore` · `trash_delete` · `trash_empty` | what was deleted: **every `*_delete` and `board_rmdir` moves a thing to the trash**, where it stays for `days` (thirty) and `trash_restore` puts it back with its id; `trash_delete` and `trash_empty` delete for good, each with a `confirm` — **ask the person first**; give `trash_empty` the `ids` you showed them, so one trashed since stays |
 | `sync_status` · `sync_now` | whether the vault syncs to a sync server and how it is going (`state`, `pending`, `conflicts`, `last`), and a pull-and-push now — **only in builds with the `cloud` switch on: if they are not in the tool list, this build has none**. Pairing and linking are the person's — they take a one-time code and a passphrase, typed in Settings → Sync or `anydag sync` — so there is no tool for either; a vault that is not linked says `unlinked` |
 | `component_delete` | removing a saved component, for good — keeping one is `board_create` under `components/` |
 | `vault_list` · `vault_open` · `vault_create` · `vault_close` · `board_transfer` | the vaults (folders) this app serves, opening a folder as one, making one, closing one — **never deleting its folder** — and moving a file or a whole folder from one vault to another with its id |
-| `settings` · `whoami` · `llm` · `generate` | the person's preferences (change them only when asked); who this is and what is answering; which models could draw; asking one to (it spends money, and you can usually write the DSL) — or, with `kind: "flashcards"`, asking one for flashcards from a topic or a note's text, each already read by the quiz parser |
+| `settings` · `whoami` · `llm` · `generate` | the person's preferences (change them only when asked); who this is and what is answering; which models could draw; asking one to (it spends money, and you can usually write the DSL) |
 | `feedback` | a bug or an idea sent to AnyDag's maintainers as a **public** GitHub issue — **only when the person asked you to send feedback**, never to report your own trouble; tell them first exactly what goes: their words, each file, the whole text of each board or note they named, and the app's version, system and arch |
 
 Nothing here can see the drawing — a snapshot and an SVG, PNG or PDF export need
@@ -109,8 +106,8 @@ so it works whichever of the two it finds and uses the running app when there is
 moves them to the trash and back, runs sync, answers for logs, and — the one thing MCP cannot do —
 **sees the drawing**: `anydag snapshot` and the exports open the page in Playwright.
 Everything finer than a whole file — an item's attributes, a page, a link, a card, an edge, a row, a
-task's status, a quiz question, a table cell, a search, the library, a model asked to draw, the
-Assistant — is **not a CLI command**: it is an MCP tool (`board_patch`, `task_set`, `quiz_question_set`,
+task's status, a table cell, a search, the library, a model asked to draw, the
+Assistant — is **not a CLI command**: it is an MCP tool (`board_patch`, `task_set`,
 `table_edit`, `search`, `library`, `generate`, …, listed above), or text you write into the file.
 With no MCP tools, write the whole board with `board write` and check it with `board diagnose`.
 
@@ -119,14 +116,14 @@ anydag vault ls                        # the vaults there are, and the default o
 anydag board new plan                  # prints the settled name — it may come back numbered
 anydag board cat plan --json           # the text, and the `base` a write has to carry
 anydag board write plan --base <sha1> --file plan.board.md   # prints the diagnostics; exit 4 on an error
-anydag board diagnose --file draft.board.md   # a draft checked before it is written anywhere; `quiz check` and `table check` take --file too
+anydag board diagnose --file draft.board.md   # a draft checked before it is written anywhere; `table check` takes --file too
 anydag snapshot plan -o /tmp/plan.png  # the picture, every diagnostic, every Q_ finding
 ```
 
 | Commands | For |
 |---|---|
-| `anydag ls` | every board, note, quiz, table, attachment and folder in the vault, with `--ids`, a folder to look in, and `--boards`/`--notes`/`--quizzes`/`--tables`/`--files` to narrow it |
-| `anydag board` · `anydag note` · `anydag quiz` · `anydag table` | one file as a whole, the same five for each kind: `new`, `cat`, `write` (under the `base` you read, or `--force`), `mv` (a rename, or a move with a `/`) and `rm` (to the trash). Beside them `anydag board diagnose`, `anydag quiz check` and `anydag table check` say what the parser thinks, with `--file` for a draft |
+| `anydag ls` | every board, note, table, attachment and folder in the vault, with `--ids`, a folder to look in, and `--boards`/`--notes`/`--tables`/`--files` to narrow it |
+| `anydag board` · `anydag note` · `anydag table` | one file as a whole, the same five for each kind: `new`, `cat`, `write` (under the `base` you read, or `--force`), `mv` (a rename, or a move with a `/`) and `rm` (to the trash). Beside them `anydag board diagnose` and `anydag table check` say what the parser thinks, with `--file` for a draft |
 | `anydag folder` | `new`, `mv` and `rm` (`-r` for one with anything in it) — the folder goes to the trash whole |
 | `anydag file` | attachments: `anydag file upload report.pdf --folder specs` prints its name and id, `anydag file ls` what there is and what this vault accepts, `get`, `mv`, and `rm`, which says what uses it first |
 | `anydag trash` | what was deleted — every `rm` above moves a thing there for thirty days: `anydag trash ls`, `anydag trash restore <id-or-name>` (back where it was, with its id), `anydag trash rm` and `anydag trash empty`, which delete for good and ask first |
@@ -461,8 +458,8 @@ title asking for one. What the editor holds:
 | `equation` | `$$` on a line, the TeX, `$$` on a line — or a ```` ```math ```` fence — drawn centred by KaTeX |
 | `callout` | a `>` quote whose first line is `[!kind]`, an optional title after it, and `-` (folded) or `+` (open) straight after the bracket to make it fold — GitHub's `note` `tip` `important` `warning` `caution` and Obsidian's `abstract` `info` `todo` `success` `question` `failure` `danger` `bug` `example` `quote`, with Obsidian's aliases (`hint`, `error`, `faq`, …); an unknown kind is drawn as a `note` and kept as written |
 
-**Equations are TeX between dollars, everywhere Markdown is drawn** — a note, a board's text card, a
-quiz: `$x^2$` in a line, and `$$\sum_i x_i$$` written mid-line is drawn centred on a line of its own.
+**Equations are TeX between dollars, everywhere Markdown is drawn** — a note, a board's text
+card: `$x^2$` in a line, and `$$\sum_i x_i$$` written mid-line is drawn centred on a line of its own.
 A single `$` follows Pandoc's rule, so a price stays a price: the dollars must hug the formula — no
 space just inside either one, and no digit straight after the closing one — and `\$` is always a
 dollar. So `$5 and $10` is text and `$W_Q$` is an equation. A formula KaTeX cannot read is drawn as its
@@ -596,7 +593,7 @@ one not counted (`project_read`).
     ---
     The spring release: the export fixed, the copy written, five customers heard.
 
-**Any document can carry tags** — a note, a task, an event, a board, a quiz or a table — as a
+**Any document can carry tags** — a note, a task, an event, a board or a table — as a
 frontmatter `tags:` list, beside projects and independent of them:
 
     ---
@@ -677,134 +674,9 @@ the vault's `attachments/` folder**, a pasted screenshot included; an older `<na
 document is still read, never written. On disk an attachment is simply the file; through the API it is
 `POST /__board/file?name=<file>&folder=<folder>` with the bytes as the body.
 
-## Writing a quiz
-
-A **quiz** is the third kind of file: `<vault>/<name>.quiz.md`, listed and foldered beside the
-boards and notes, opened at `?quiz=<name>` in a form of its own, and practised there. Write one when
-what was asked for is questions somebody will answer — revision for an exam, a check after a
-training, a drill. It is strict Markdown:
-
-    ---
-    title: Postgres internals
-    ---
-
-    Anything before the first question is the quiz's description.
-
-    ## What does VACUUM reclaim? {#q7f3a2}
-
-    Anything between the heading and the options is the rest of the prompt: a paragraph, a code block.
-
-    - [ ] Index bloat only
-    - [x] The space of dead tuples
-    - [ ] Old WAL segments
-
-    > The explanation, shown once the question has been answered. Optional.
-
-    ## Which fields decide a row's visibility? {#q2b91c}
-
-    - [x] `xmin`
-    - [x] `xmax`
-    - [ ] `ctid`
-
-    ## Which query lists every member? {#q5d3a1}
-
-    - [x] The one with no filter
-      ```sql
-      select * from cd.members;
-      ```
-    - [ ] The one with a filter
-      ```sql
-      select * from cd.members where memid > 0;
-      ```
-
-- **A question is a `##` heading and everything up to the next one.** A `#` or `###` inside it is
-  prose, and so is anything in a fenced code block.
-- **The options are one checklist**, `[x]` for each correct one: two options at least, one correct
-  at least. One ticked asks for one answer; several ask for all of them; `{#id multi}` asks for all
-  of them when only one is right.
-- **An option is Markdown, and may run over several lines**: every line indented under it (two
-  spaces) is the option's, blank lines and fenced code blocks included. When the answers are
-  snippets — which query, which config, which function — put each snippet *in its option*, as
-  above, rather than in the prompt labelled A to D: the run draws it beside its checkbox.
-- **`shuffle: true` in the frontmatter shows each question's options in a fresh order every run**,
-  so a question in Mistakes cannot be passed by remembering where its answer was. An option ending
-  in `{pin}` keeps its place, and so does one that begins *All of the above*, *None of the above*,
-  *Both* or *Neither*. Off by default; the sheet a snapshot draws keeps the written order.
-- **The explanation is one `>` quote after the options.** Anything else after the options is refused.
-- **A question with no checklist and a `>` quote at its end is an open question**, answered in
-  words: the run gives a text box (a code box when the quote holds a code block), then shows the
-  quote as the model answer, and the person says whether they had it — which is what goes into
-  Mistakes. Nothing grades the words. Write one when the honest question is "write the query" or
-  "explain why", rather than inventing three wrong answers:
-
-      ## List the members who joined after September 2012 {#q8e1f0}
-
-      The table is `cd.members`.
-
-      > ```sql
-      > select * from cd.members where joindate >= '2012-09-01';
-      > ```
-      >
-      > `>=` keeps the first day itself.
-
-- **`card` on the heading makes an open question a flashcard**: the run shows the front with no box
-  to type in, the person thinks of the answer, shows the back (the quote), and says whether they had
-  it. Write cards for terms, definitions and facts to recall, a quote of a paragraph or less as the
-  back. A bare word, beside the id — `{#q… card}`, never `.card` — and no checklist:
-
-      ## What is MVCC? {#q3c9d2 card}
-
-      > Multi-version concurrency control: each transaction reads a snapshot, so readers never
-      > block writers.
-
-- **A person can have a model write flashcards in the app**, once they have turned AI features on
-  (Settings → AI; off by default): the quiz page's *Generate flashcards*
-  takes a topic or one of their notes, shows the cards with a box each, and adds only the ones kept.
-  You write cards yourself — from a note you read with `note_read`, with `quiz_question_set` — and
-  `generate` with `kind: "flashcards"` is for when the person asks for *their* model to do it; show
-  them what comes back and add only what they keep.
-- **`{#id}` names the question**, and a person's record of it is kept against that name, so keep an
-  id when you rewrite a question and never reuse one for a different question. You may leave it off
-  — `q` and six characters are written in the first time the quiz is edited or answered — but when
-  you rewrite a quiz that already has ids, carry them over.
-
-`anydag quiz check <name>`, `quiz_check`, or `quiz write`, prints what is wrong with its line. Branch
-on the code:
-
-| Code | Means |
-|---|---|
-| `EQ_NO_PROMPT` | a `##` with nothing but its `{…}` |
-| `EQ_NO_OPTIONS` | no checklist under a question, and no `>` quote ending it to make it an open question — or a `card` with no back |
-| `EQ_ONE_OPTION` | only one option |
-| `EQ_NO_ANSWER` | no option ticked `[x]` |
-| `EQ_EMPTY_OPTION` | a `- [ ]` with no text |
-| `EQ_STRAY` | something after the options that is not the one `>` explanation |
-| `EQ_DUPLICATE_ID` | two questions with one `{#id}` |
-| `WQ_NO_ID` | a question with no id yet — fine, one is written in later |
-| `WQ_UNKNOWN_ATTR` | a word in the heading's `{…}` other than `#id`, `multi` and `card`; `multi` on an open question or a card; `card` on a question with options |
-| `WQ_OPEN_FENCE` | a code block never closed, so everything after it is code |
-| `WQ_EMPTY` | no questions yet |
-
-**A course is a folder of quizzes**, one per topic, and it is practised as one run as well as quiz
-by quiz: the folder's menu in the sidebar has *Practice the quizzes* (`?quizzes=1&run=folder:<path>`), which asks every quiz under it — subfolders too — in the order the
-sidebar shows them, so name them so they sort (`1 · Basics`, `2 · Joins`, … `10 · Windows`).
-
-What somebody answered is theirs, not the file's: a question they missed goes into **Mistakes**, and
-leaves it once they get it right twice in a row there (a number they can change in Settings). None of
-that is in the quiz, and nothing you write changes it — but deleting a question takes it out of
-Mistakes, and changing its id starts its history again. Through the API: `POST /__board/create {name,
-text, kind: "quiz"}`, `GET /__board/get?name=…&kind=quiz`, `POST /__board/put?name=…&kind=quiz
-{text, base}`. A quiz is embedded on a board as `![Title](dag:<id>)` in an `md` card, like a note.
-
-**A board is drawn inside a quiz**: `![The schema](dag:<board id>)` on a line of its own in the
-description, a question's prompt, an option of more than one line or the explanation is the board
-itself, read-only and fitted to the question's width — so a schema question shows the `erd` and a
-system-design question its `arch`. Draw the diagram as a board first, then embed it by its id; never
-hand-draw an SVG of something AnyDag can draw.
-
 ## Writing a table
 
-A **table** is the fourth kind of file: `<vault>/<name>.table.md`, listed and foldered beside
+A **table** is the third kind of file: `<vault>/<name>.table.md`, listed and foldered beside
 the others, opened at `?table=<name>` as a grid. Write one when what was asked for is data — rows of
 things with the same fields: a pipeline, an inventory, a list of people, the numbers behind a chart.
 It is Markdown, a GFM pipe table per tab:

@@ -34,15 +34,6 @@ hi
 \`\`\`
 `;
 const NOTE = "# Idea\n\nA paragraph.\n";
-const QUIZ = `---
-title: Drill
----
-
-## What does VACUUM reclaim? {#qvac}
-
-- [x] The space of dead tuples
-- [ ] Index bloat only
-`;
 const TABLE = `---
 title: Pipeline
 ---
@@ -57,7 +48,6 @@ title: Pipeline
 let folder = "";
 const board = () => `${folder}/plan`;
 const note = () => `${folder}/idea`;
-const quiz = () => `${folder}/drill`;
 const table = () => `${folder}/grid`;
 
 /** A day `by` days from today, here, written as a task's `due:` is. */
@@ -72,9 +62,8 @@ test.beforeEach(async ({ page }, info) => {
   fs.mkdirSync(path.join(BOARDS, folder), { recursive: true });
   fs.writeFileSync(path.join(BOARDS, `${board()}.board.md`), BOARD);
   fs.writeFileSync(path.join(BOARDS, `${note()}.note.md`), NOTE);
-  fs.writeFileSync(path.join(BOARDS, `${quiz()}.quiz.md`), QUIZ);
   fs.writeFileSync(path.join(BOARDS, `${table()}.table.md`), TABLE);
-  /* **Writing a file is not the server knowing it.** The four fixtures land with `fs` and the
+  /* **Writing a file is not the server knowing it.** The three fixtures land with `fs` and the
      watcher reports them a moment later; a page opened in that window asks about a file the
      listing does not name yet and draws *Nothing open* instead of the page this check is about.
      Waiting on the list is the same one-round-trip rule the rest of the suite follows. */
@@ -85,11 +74,10 @@ test.beforeEach(async ({ page }, info) => {
         const body = (await (await page.request.get("/__board/list", { params: { vault } })).json()) as {
           boards: string[];
           notes: string[];
-          quizzes: string[];
           tables: string[];
         };
-        const names = new Set([...body.boards, ...body.notes, ...body.quizzes, ...body.tables]);
-        return [board(), note(), quiz(), table()].every((name) => names.has(name));
+        const names = new Set([...body.boards, ...body.notes, ...body.tables]);
+        return [board(), note(), table()].every((name) => names.has(name));
       },
       { timeout: 10_000 },
     )
@@ -124,11 +112,6 @@ const PAGES: { what: string; url: () => string; here: (page: Page) => Promise<vo
     what: "a note",
     url: () => `/?note=${note()}`,
     here: (page) => expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 }),
-  },
-  {
-    what: "a quiz",
-    url: () => `/?quiz=${quiz()}`,
-    here: (page) => expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 }),
   },
   {
     what: "a table",
@@ -238,8 +221,8 @@ test("opening three files and going home lists them newest first", async ({ page
   await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
   await page.goto(`/?note=${note()}`);
   await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
-  await page.goto(`/?quiz=${quiz()}`);
-  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 });
+  await page.goto(`/?table=${table()}`);
+  await expect(page.locator("[data-dag-grid]")).toBeVisible({ timeout: 10_000 });
 
   await dock(page);
   await homeRow(page).click();
@@ -247,16 +230,16 @@ test("opening three files and going home lists them newest first", async ({ page
 
   const rows = page.locator("[data-dag-home-recent-item]");
   await expect(rows).toHaveCount(3);
-  /* The stored order, not the list's: the newest file first — the quiz, the note, then the board. */
+  /* The stored order, not the list's: the newest file first — the table, the note, then the board. */
   expect(await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-home-recent-item")))).toEqual([
-    quiz(),
+    table(),
     note(),
     board(),
   ]);
 
   /* A row opens what it names. */
   await rows.first().click();
-  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("[data-dag-grid]")).toBeVisible({ timeout: 10_000 });
 });
 
 test("what is overdue and due today is under Today; tomorrow's and a done one are not", async ({ page }) => {
@@ -455,8 +438,8 @@ test("an empty vault is Home with Start grown, writes no byte, and shows a file 
 
     /* Every kind is a row that says what it is for, and the two ways a vault fills by itself. */
     const starts = page.locator('[data-dag-home-section="start"] [data-dag-welcome-start]');
-    await expect(starts).toHaveCount(6);
-    await expect(page.locator('[data-dag-home-section="start"] .dag-listrow')).toHaveCount(6);
+    await expect(starts).toHaveCount(5);
+    await expect(page.locator('[data-dag-home-section="start"] .dag-listrow')).toHaveCount(5);
     await expect(page.locator('[data-dag-home-section="start"]')).toContainText("A reading list or a tracker.");
     await expect(page.locator("[data-dag-home-open-folder]")).toBeVisible();
     await expect(page.locator("[data-dag-home-agent]")).toBeVisible();
@@ -522,51 +505,17 @@ test("a first run: an empty vault writes nothing, the first note and the first b
   });
 });
 
-test("a vault with no tasks, events or quizzes shows no empty section", async ({ page }) => {
+test("a vault with no tasks or events shows no empty section", async ({ page }) => {
   await ownVault(page, async (dir, id) => {
     fs.writeFileSync(path.join(dir, "map.board.md"), BOARD);
     await page.goto(`/?vault=${id}`);
     await expect(page.locator('[data-dag-home-new-item="map"]')).toBeVisible({ timeout: 15_000 });
-    /* Continue and Start, and nothing else: no Today, no Practise, not even as a heading. */
+    /* Continue and Start, and nothing else: no Today, not even as a heading. */
     await expect(page.locator("[data-dag-home-section]")).toHaveCount(2);
     expect(
       await page
         .locator("[data-dag-home-section]")
         .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-home-section"))),
     ).toEqual(["continue", "start"]);
-  });
-});
-
-test("a quiz with questions in Mistakes is under Practise, and its row starts the practice", async ({ page }) => {
-  await ownVault(page, async (dir, id) => {
-    fs.writeFileSync(path.join(dir, "drill.quiz.md"), QUIZ);
-    let quizId = "";
-    await expect
-      .poll(
-        async () => {
-          const body = (await (await page.request.get("/__board/list", { params: { vault: id } })).json()) as {
-            ids: Record<string, string>;
-          };
-          quizId = body.ids.drill ?? "";
-          return quizId;
-        },
-        { timeout: 10_000 },
-      )
-      .not.toBe("");
-    const r = await page.request.post("/api/practice", {
-      params: { vault: id },
-      data: { events: [{ quiz: quizId, question: "qvac", correct: false, run: "quiz" }] },
-    });
-    expect(r.ok(), await r.text()).toBe(true);
-
-    await page.goto(`/?vault=${id}`);
-    const row = page.locator('[data-dag-home-section="practise"] [data-dag-home-practise-item="drill"]');
-    await expect(row).toBeVisible({ timeout: 15_000 });
-    await expect(row).toContainText("Drill");
-    await expect(row).toContainText("1 question");
-    await row.click();
-    await expect.poll(() => new URL(page.url()).searchParams.get("run")).toBe("1");
-    await expect(page.getByRole("heading", { name: "What does VACUUM reclaim?" })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Question 1 of 1")).toBeVisible();
   });
 });

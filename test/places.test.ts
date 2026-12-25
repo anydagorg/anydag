@@ -8,8 +8,8 @@ import { PLACES, awayOf, awayValue, type PlaceId } from "@/ui/places";
  */
 describe("the places in the sidebar", () => {
   it("holds the five places in the order the app draws them", () => {
-    expect(PLACES.map((p) => p.id)).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
-    expect(PLACES.map((p) => p.label)).toEqual(["Home", "Tasks", "Calendar", "Quizzes", "Graph"]);
+    expect(PLACES.map((p) => p.id)).toEqual(["home", "tasks", "calendar", "graph"]);
+    expect(PLACES.map((p) => p.label)).toEqual(["Home", "Tasks", "Calendar", "Graph"]);
   });
 
   it("reads only the names it knows, in the list's order", () => {
@@ -23,6 +23,6 @@ describe("the places in the sidebar", () => {
   it("stores what is away, or nothing when nothing is", () => {
     expect(awayValue(new Set<PlaceId>())).toBeNull();
     expect(awayValue(new Set<PlaceId>(["graph", "tasks"]))).toBe("tasks,graph");
-    expect(awayValue(awayOf("quizzes"))).toBe("quizzes");
+    expect(awayValue(awayOf("graph"))).toBe("graph");
   });
 });

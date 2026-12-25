@@ -10,7 +10,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-import { onBoard, onBoards, onFile, onNote, onQuiz, onTable, onTags } from "@/board/events";
+import { onBoard, onBoards, onFile, onNote, onTable, onTags } from "@/board/events";
 import { refresher } from "@/board/refresher";
 import { GraphVersion, read, type Graph } from "@/graph/model";
 import type { GraphWire } from "@/graph/wire";
@@ -68,7 +68,7 @@ function subscribe(listen: () => void): () => void {
   listeners.add(listen);
   if (!off) {
     void graphs.ask();
-    const stops = [onBoard(soon), onNote(soon), onQuiz(soon), onTable(soon), onFile(soon), onBoards(soon), onTags(soon)];
+    const stops = [onBoard(soon), onNote(soon), onTable(soon), onFile(soon), onBoards(soon), onTags(soon)];
     off = () => {
       for (const stop of stops) stop();
     };

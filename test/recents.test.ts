@@ -26,10 +26,21 @@ describe("the recent files Home draws", () => {
           { kind: "note" },
           { kind: "note", name: "" },
           null,
-          file("quiz", "drill"),
+          file("table", "drill"),
         ]),
       ),
-    ).toEqual([file("board", "plan"), file("quiz", "drill")]);
+    ).toEqual([file("board", "plan"), file("table", "drill")]);
+  });
+
+  it("reads a quiz an older version opened as the note its file is", () => {
+    expect(
+      parseRecent(
+        JSON.stringify([
+          { kind: "quiz", name: "Learning/deck" },
+          { kind: "quiz", name: "" },
+        ]),
+      ),
+    ).toEqual([file("note", "Learning/deck.quiz")]);
   });
 
   it("caps a list written by another version and drops its duplicates", () => {
@@ -39,8 +50,8 @@ describe("the recent files Home draws", () => {
   });
 
   it("puts a repeated open at the top rather than adding a second row", () => {
-    const entries = [file("note", "b"), file("board", "a"), file("quiz", "q")];
-    expect(rememberRecent(entries, file("board", "a"))).toEqual([file("board", "a"), file("note", "b"), file("quiz", "q")]);
+    const entries = [file("note", "b"), file("board", "a"), file("table", "q")];
+    expect(rememberRecent(entries, file("board", "a"))).toEqual([file("board", "a"), file("note", "b"), file("table", "q")]);
   });
 
   it("keeps five, newest first", () => {

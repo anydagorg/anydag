@@ -28,7 +28,7 @@ export const BUNDLE = path.join(here, "dist", "anydag-server.mjs");
 
 /**
  * What the running server reads off the disk: the cheat sheets `GET /__board/dsl` serves to the
- * Inspector and to `dsl_reference`, and the guide and flashcards prompts the grammar's `/system`
+ * Inspector and to `dsl_reference`, and the guide prompt the grammar's `/system`
  * route assembles. Both live under `docs/` in the repository, which `server/handle.ts` finds from a
  * checkout — but a bundle has no repository above it, and the packaged app has none at all, so
  * `docsRoot` looks for `docs/` beside the bundle first and a build has to put it there (#398).

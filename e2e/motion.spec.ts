@@ -35,7 +35,6 @@ async function durations(page: Page) {
     };
     const sw = make("input", "dag-switch");
     const chev = make("span", "dag-sidebar__chev");
-    const bar = make("span", "dag-run__progress-bar");
     const spin = make("span", "dag-prompt__spin");
     /* The new shell's arrivals (#682): what comes from outside the page at the base duration, and
        what opens under the pointer at the fast one. Each is a class the chrome styles, drawn here
@@ -59,7 +58,6 @@ async function durations(page: Page) {
       switch: css(sw).transitionDuration,
       knob: css(sw, "::before").transitionDuration,
       chev: css(chev).transitionDuration,
-      bar: css(bar).transitionDuration,
       spin: css(spin).animationName,
       panel: css(panel).animationDuration,
       tray: css(tray).animationDuration,
@@ -100,7 +98,6 @@ test("transitions read the theme's two durations", async ({ page }) => {
   expect(d.switch).toBe("0.16s");
   expect(d.knob).toBe("0.16s");
   expect(d.chev).toBe("0.12s");
-  expect(d.bar).toBe("0.16s");
   expect(d.spin).toBe("dag-prompt-spin");
   /* A fill under the pointer, a menu and a tooltip are the fast duration; the arrivals are base. */
   expect(await hoverFill(page)).toBe("0.12s");
@@ -122,7 +119,6 @@ test("asking for less motion stops every one of them from one block", async ({ p
   expect(d.switch).toBe("0s");
   expect(d.knob).toBe("0s");
   expect(d.chev).toBe("0s");
-  expect(d.bar).toBe("0s");
   /* Every arrival and every fill is still named, but asks for no time at all. */
   expect(await hoverFill(page)).toBe("0s");
   expect(d.panel).toBe("0s");

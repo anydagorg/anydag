@@ -1,13 +1,10 @@
-import { useEffect, type RefObject } from "react";
-
 import { drawnSettled } from "@/render/settled";
 import { readIndex } from "@/refs/useIndex";
 
 /**
  * When Markdown drawn read-only is *finished* — the bar `data-dag-ready` holds a board to: the fonts,
- * every embed, every equation and every picture. A note's PDF waits on it, and so do
- * a quiz's sheet and run, because a quiz can hold a board now and a picture of a quiz taken
- * before its board is drawn is a picture of an empty frame.
+ * every embed, every equation and every picture. A note's PDF waits on it,
+ * because a picture taken before an embedded board is drawn is a picture of an empty frame.
  *
  * It gives up after `READY_WITHIN` and says so anyway, because a picture that never comes is worse
  * than one with a gap where a broken embed was.
@@ -56,28 +53,4 @@ export async function drawn(el: HTMLElement, { index = true }: { index?: boolean
   /* And two frames, so an embed's viewport has painted the fit its readiness set off. */
   await frame();
   await frame();
-}
-
-/**
- * `data-dag-ready` on the document once what `root` holds is drawn, for as long as `key` stands —
- * what a snapshot of a quiz waits on. Off again when `key` changes, or it unmounts.
- */
-export function usePublishDrawn(
-  root: RefObject<HTMLElement | null>,
-  key: unknown,
-  { index = true, enabled = true }: { index?: boolean; enabled?: boolean } = {},
-): void {
-  useEffect(() => {
-    const el = root.current;
-    if (!enabled || !el) return;
-    let live = true;
-    const gaveUp = new Promise<void>((r) => setTimeout(r, READY_WITHIN));
-    void Promise.race([drawn(el, { index }), gaveUp]).then(() => {
-      if (live) document.documentElement.dataset.dagReady = "1";
-    });
-    return () => {
-      live = false;
-      delete document.documentElement.dataset.dagReady;
-    };
-  }, [root, key, index, enabled]);
 }

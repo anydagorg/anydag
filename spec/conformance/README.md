@@ -29,7 +29,7 @@ conformance/
 The grammar cases and their model are defined in [`../grammars.md`](../grammars.md). AnyDag runs them
 with [`test/spec-grammars.test.ts`](../../test/spec-grammars.test.ts).
 
-`<kind>` is `board` (`.board.md`), `note` (`.md`), `quiz` (`.quiz.md`), `table` (`.table.md`)
+`<kind>` is `board` (`.board.md`), `note` (`.md`), `table` (`.table.md`)
 or `references` (read only, `.md` or `.board.md`). Every `expected.json` and `edit.json` has an
 `about`: one sentence saying what the case holds. It is not part of the answer, and a runner copies
 it across before comparing.
@@ -116,23 +116,6 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 "zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
 {"project"}}` (a sub-task taken by the task made that project), or `{"upgrade": {"number"?, "project"?,
 "projects"?}}` (*Converting the lines written before v0.2*: refused when there is nothing to write).
-
-### Quiz ([`quiz.md`](../quiz.md))
-
-```jsonc
-{
-  "frontmatter": "the whole block, both `---` lines and the break after" | null,
-  "description", "shuffle": bool,
-  "questions": [{
-    "id"?, "prompt", "body",
-    "options": [{"text", "correct", "pin", "pinned", "line"}],
-    "why", "open", "card", "multiFlag", "multi", "stray"?, "line"
-  }],
-  "diagnostics": [ … ]
-}
-```
-
-Edit: `{"ops": [quiz ops]}`. A case never relies on a random id, so every `set` names one.
 
 ### Table ([`table.md`](../table.md))
 

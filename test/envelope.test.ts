@@ -31,14 +31,14 @@ describe("the id envelope an export carries", () => {
 
 describe("importKind", () => {
   it("reads the kind off the name first, and a plain Markdown file with frontmatter is a board", () => {
-    expect(importKind("drill.quiz.md", "## Q\n")).toBe("quiz");
+    expect(importKind("drill.quiz.md", "## Q\n")).toBe("note");
     expect(importKind("Plan.NOTE.md", "---\ntitle: x\n---\n# Plan\n")).toBe("note");
     expect(importKind("plan.board.md", "")).toBe("board");
     expect(importKind("plan.md", "---\ntitle: x\n---\n")).toBe("board");
     expect(importKind("readme.md", "# Just text\n")).toBeNull();
   });
 
-  it("does not take an exported note for a board, as both importers did before the quiz", () => {
+  it("does not take an exported note for a board, as both importers once did", () => {
     expect(importKind("onboarding.note.md", "---\nid: abcdefghjk\ntitle: Onboarding\n---\n")).toBe("note");
   });
 });

@@ -39,7 +39,6 @@ import {
   taskOf,
   whoOf,
 } from "../../src/note/task";
-import { parseQuiz } from "../../src/quiz/parse";
 import { indexTexts, refsInBoard, refsInMarkdown, titleOf } from "../../src/refs/extract";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
@@ -160,14 +159,6 @@ function oldEventOf(text: string): NoteEvent | undefined {
 }
 
 function oldFrontOf(kind: TextKind, text: string, stamp: string, changed: number | null = null) {
-  let asks: (string | null)[] | undefined;
-  if (kind === "quiz") {
-    try {
-      asks = parseQuiz(text).questions.map((q) => q.id ?? null);
-    } catch {
-      asks = [];
-    }
-  }
   const tags = tagsOf(text);
   return {
     stamp,
@@ -178,14 +169,12 @@ function oldFrontOf(kind: TextKind, text: string, stamp: string, changed: number
     joins: kind === "note" ? oldJoinOf(text) : undefined,
     event: kind === "note" ? oldEventOf(text) : undefined,
     tags: tags.length ? tags : undefined,
-    asks,
   };
 }
 
 function oldIndexed(key: string, text: string) {
   const note = key.endsWith(".note.md");
-  const quiz = key.endsWith(".quiz.md");
-  const markdown = note || quiz || key.endsWith(".table.md");
+  const markdown = note || key.endsWith(".table.md");
   const task = note ? oldTaskOf(text) : undefined;
   const project = note ? oldProjectOf(text) : undefined;
   const joins = note ? oldJoinOf(text) : undefined;
@@ -199,7 +188,6 @@ function oldIndexed(key: string, text: string) {
     ...(joins ? { joins } : {}),
     ...(event ? { event } : {}),
     ...(tags.length ? { tags } : {}),
-    ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),
     refs,
   };
 }
@@ -273,7 +261,7 @@ const TEXTS: Record<string, string> = {
   board: "---\ntitle: t\ntags: [board]\n---\n\n```md {#one}\nhi [[Plan]] [x](dag:k3f9x2m1qa)\n```\n",
 };
 
-const KINDS: readonly TextKind[] = ["board", "note", "quiz", "table"];
+const KINDS: readonly TextKind[] = ["board", "note", "table"];
 
 /** The same block found before and after, so the readers of its lines read the same lines. */
 function sameBlock(text: string): void {
@@ -312,7 +300,7 @@ describe("a frontmatter read once", () => {
   it("answers `indexTexts` byte for byte as the readers did, under every suffix", () => {
     const keyed: Record<string, string> = {};
     for (const [name, text] of Object.entries(TEXTS))
-      for (const suffix of [".note.md", ".quiz.md", ".table.md", ".md"]) keyed[`${name}${suffix}`] = text;
+      for (const suffix of [".note.md", ".table.md", ".md"]) keyed[`${name}${suffix}`] = text;
     expect(JSON.stringify(indexTexts(keyed))).toBe(JSON.stringify(oldIndexTexts(keyed)));
   });
 
@@ -347,7 +335,7 @@ async function ask(route: string): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
-/** Every text written as a note, and the board, quiz and table as their own kinds, ids kept unique. */
+/** Every text written as a note, and the board and table as their own kinds, ids kept unique. */
 function fill(): { file: string; kind: TextKind; name: string; text: string }[] {
   const out: { file: string; kind: TextKind; name: string; text: string }[] = [];
   let n = 0;
@@ -387,7 +375,6 @@ function checkList(docs: readonly Doc[], list: Listed): void {
     expect(JSON.stringify(list.joins![d.name]), at).toBe(JSON.stringify(was.joins));
     expect(JSON.stringify(list.events![d.name]), at).toBe(JSON.stringify(was.event));
     expect(JSON.stringify(list.tags![d.name]), at).toBe(JSON.stringify(was.tags));
-    if (d.kind === "quiz") expect(list.questions![d.name]).toBe(was.asks!.length);
     if (typeof was.id === "string") expect(list.ids![d.name], at).toBe(was.id);
   }
 }
@@ -404,7 +391,7 @@ function checkIndex(docs: readonly Doc[], index: Record<string, unknown>[], titl
     const w = was[keyOf(d)]! as Record<string, unknown>;
     const at = `${d.name} (${d.kind})`;
     expect(x.title, at).toBe(w.title ?? titles[d.name] ?? leafOf(d.name));
-    for (const field of ["task", "project", "joins", "event", "tags", "questions"])
+    for (const field of ["task", "project", "joins", "event", "tags"])
       expect(JSON.stringify(x[field]), `${at}: ${field}`).toBe(JSON.stringify(w[field] ?? null));
   }
   return seen;

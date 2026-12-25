@@ -78,7 +78,7 @@ describe("dispatch", () => {
     expect(r.out.join("\n")).toMatch(/board write <name>/);
     expect(r.out.join("\n")).toMatch(/sync status/);
     /* The gestures inside a board are the page's and MCP's: the admin CLI has none of them. */
-    expect(r.out.join("\n")).not.toMatch(/node set|item add|table set|quiz practice|task ls|chat say/);
+    expect(r.out.join("\n")).not.toMatch(/node set|item add|table set|quiz|task ls|chat say/);
     expect(await main(["board", "cat"], r.io, env)).toBe(2);
     expect(r.err.at(-1)).toMatch(/usage: anydag board cat <name>/);
     expect(await main(["nonsense"], r.io, env)).toBe(2);
@@ -113,7 +113,6 @@ describe("ls", () => {
     boards: ["plan", "work/flow", "work/deep/map"],
     folders: ["work", "work/deep", "home"],
     notes: ["work/todo", "home/list"],
-    quizzes: ["work/drill"],
     tables: [],
     files: ["work/spec.pdf"],
     ids: {
@@ -122,13 +121,11 @@ describe("ls", () => {
       "work/deep/map": "cccccccccc",
       "work/todo": "dddddddddd",
       "home/list": "eeeeeeeeee",
-      "work/drill": "ffffffffff",
       "work/spec.pdf": "gggggggggg",
     },
     shared: ["plan", "work/todo"],
     titles: { "work/todo": "To do", "home/list": "List" },
     tasks: { "work/todo": { status: "todo" } },
-    questions: { "work/drill": 3 },
     sizes: { "work/spec.pdf": 12 },
   };
 
@@ -140,7 +137,7 @@ describe("ls", () => {
     expect(got.boards).toEqual(["work/flow", "work/deep/map"]);
     expect(got.folders).toEqual(["work", "work/deep"]);
     expect(got.notes).toEqual(["work/todo"]);
-    expect(Object.keys(got.ids).sort()).toEqual(["work/deep/map", "work/drill", "work/flow", "work/spec.pdf", "work/todo"]);
+    expect(Object.keys(got.ids).sort()).toEqual(["work/deep/map", "work/flow", "work/spec.pdf", "work/todo"]);
     expect(got.shared).toEqual(["work/todo"]);
     expect(got.titles).toEqual({ "work/todo": "To do" });
     expect(got.tasks).toEqual({ "work/todo": { status: "todo" } });
@@ -151,7 +148,7 @@ describe("ls", () => {
     const r = recorder();
     expect(await main(["ls", "--notes", "--json"], r.io, env)).toBe(0);
     const got = JSON.parse(r.out.join(""));
-    expect(got).toMatchObject({ boards: [], folders: [], notes: ["work/todo", "home/list"], quizzes: [], files: [] });
+    expect(got).toMatchObject({ boards: [], folders: [], notes: ["work/todo", "home/list"], files: [] });
     expect(Object.keys(got.ids).sort()).toEqual(["home/list", "work/todo"]);
     const all = recorder();
     expect(await main(["ls", "--json"], all.io, env)).toBe(0);
@@ -262,7 +259,7 @@ describe("trash", () => {
     entries: [
       entry("aaaaaaaaaa", "plan"),
       entry("bbbbbbbbbb", "work", "folder", {
-        holds: { boards: ["work/a"], notes: [], quizzes: [], tables: [], files: [], folders: ["work", "work/x"] },
+        holds: { boards: ["work/a"], notes: [], tables: [], files: [], folders: ["work", "work/x"] },
       }),
       entry("cccccccccc", "dup"),
       entry("dddddddddd", "dup"),

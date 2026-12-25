@@ -114,7 +114,7 @@ export function readFront(text: string): FrontRead {
 
 /**
  * Where a document's frontmatter ends and the document starts, for a reader that reads the rest
- * line by line: past a byte-order mark, and past a frontmatter found by `frontBlock`. Quizzes and
+ * line by line: past a byte-order mark, and past a frontmatter found by `frontBlock`. Boards and
  * tables ask here, so a `---` pair means the same in every kind of file (#643) and a mark hides no
  * frontmatter (#460). `front` is the block without the mark, both `---` lines and the break after
  * included, or `""`.

@@ -22,7 +22,6 @@ its conformance suite. A change here that makes a file read or write differently
 | [`design-and-layout.md`](design-and-layout.md) | Design rules, the three ELK knobs and the six layouts that are not ELK's, what `data-dag-ready` means, and what was refused. |
 | [`notes.md`](notes.md) | The `.note.md` format, the block editor that never writes a byte, the two writers and the merge; TeX between dollars. |
 | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) | A note with `kind: task` (its number, seven states, who, its log), a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules. |
-| [`quizzes.md`](quizzes.md) | The `.quiz.md` format, the runner, Mistakes and the practice record. |
 | [`tables.md`](tables.md) | The `.table.md` format: tabs, typed cells, the smallest-span writers, sort and filter, CSV. |
 | [`attachments.md`](attachments.md) | Any file kept in the vault: ids, previews, what the server serves inline, the zip export. |
 | [`trash.md`](trash.md) | Nothing is deleted at once: the vault's trash, restore, expiry, and its routes. |
@@ -36,7 +35,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`charts.md`](charts.md) | The `chart` dialect: its model, scales, colour, and the pointer's relationship to it. |
 | [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier; the keys every page shares, F6 and Escape's order. |
 | [`settings.md`](settings.md) | Preferences, the Settings modal, and why a snapshot reads none of them. |
-| [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, rewriting an existing diagram, and flashcards for a quiz. |
+| [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, and rewriting an existing diagram. |
 | [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, Search, folders, the page foot and the document tabs. |
 | [`icons.md`](icons.md) | Four vocabularies behind one `icon=` attribute, and where the art lives. |
 | [`editing.md`](editing.md) | Every gesture is a write to the board file: the table of gestures, the leader key, picking inside a diagram, the controls and text emphasis. |
@@ -91,7 +90,6 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | F6, the regions | [`getting-around.md`](getting-around.md) |
 | Feedback | [`feedback.md`](feedback.md) |
 | Find and run | [`search.md`](search.md) |
-| Flashcards from a model | [`prompt-cards.md`](prompt-cards.md) |
 | Folders | [`sidebar.md`](sidebar.md) |
 | Gate | [`gate-and-releases.md`](gate-and-releases.md) |
 | Geometric shapes | [`free-canvas.md`](free-canvas.md) |
@@ -115,8 +113,6 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Protocol 2, and an older peer | [`sync.md`](sync.md) |
 | Prompt cards | [`prompt-cards.md`](prompt-cards.md) |
 | Prompt to edit | [`prompt-cards.md`](prompt-cards.md) |
-| Quizzes | [`quizzes.md`](quizzes.md) |
-| Quotas and history | [`sync.md`](sync.md) |
 | Reaching what the file can say | [`editing-drag.md`](editing-drag.md) |
 | Reading it as a tree | [`sidebar.md`](sidebar.md) |
 | Resource use and limits | [`limits.md`](limits.md) |

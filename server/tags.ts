@@ -70,7 +70,7 @@ export interface TagInfo {
   kinds: TextKind[];
 }
 
-const KINDS: readonly TextKind[] = ["board", "note", "quiz", "table"];
+const KINDS: readonly TextKind[] = ["board", "note", "table"];
 
 /** Every listed text's kind, by name. */
 function kindsOf(tree: Tree): Map<string, TextKind> {

@@ -5,11 +5,11 @@ import type { Ctx } from "./context";
  * board's diagnostics are read back and printed.
  */
 
-export type Kind = "board" | "note" | "quiz" | "table";
+export type Kind = "board" | "note" | "table";
 
 /**
- * `kind=note`, `kind=quiz` or `kind=table` on the wire, and nothing for a board — which is what every board route
- * expects. Written as "anything but a board" since the quiz: the first version said
+ * `kind=note` or `kind=table` on the wire, and nothing for a board — which is what every board route
+ * expects. Written as "anything but a board" because the first version said
  * `kind === "note" ? "note" : undefined`, and a third kind sent through it went out as a board.
  */
 export const kindQuery = (kind: Kind): string | undefined => (kind === "board" ? undefined : kind);

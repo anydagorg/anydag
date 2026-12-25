@@ -125,7 +125,7 @@ describe("hrefForPath", () => {
     expect(hrefForPath("a/b.board.md")).toBe("?board=a%2Fb");
     expect(hrefForPath("n.note.md")).toBe("?note=n");
     expect(hrefForPath("plain (conflict).md")).toBe("?note=plain%20(conflict)");
-    expect(hrefForPath("q.quiz.md")).toBe("?quiz=q");
+    expect(hrefForPath("q.quiz.md")).toBe("?note=q.quiz");
     expect(hrefForPath("t.table.md")).toBe("?table=t");
     expect(hrefForPath("attachments/x.pdf")).toBe("?file=attachments%2Fx.pdf");
   });

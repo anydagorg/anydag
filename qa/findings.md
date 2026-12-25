@@ -451,7 +451,7 @@ seeds close behind for almost no work. The browser found little that was new but
 findings into something a person can see.
 
 **What to add next.** (1) Run the convergence harness on 10,000 seeds nightly and shrink F-09 to
-its smallest schedule. (2) Point the table model at quizzes (`applyQuizOps`) and at kept views and
+its smallest schedule. (2) Point the table model at kept views and
 tags, the journeys with no test. (3) A generated-file round trip through the store (`/__board/put`
 and back) for every kind, with BOM and CRLF, to hold *what the store writes is LF with no BOM* and
 *opening writes nothing*. (4) Concurrency as a property: two random route calls at once against the

@@ -34,6 +34,7 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 import type watcher from "@parcel/watcher";
 
 import { canonical } from "../src/board/eol";
+import { quizAsNote, quizNameOf } from "../src/board/oldQuiz";
 import type { NoteEvent } from "../src/note/event";
 import type { Joined, Project } from "../src/note/project";
 import type { Task } from "../src/note/task";
@@ -113,7 +114,6 @@ export const version = (text: string): Version => ({ text, base: sha1(text) });
 export interface Tree {
   boards: string[];
   notes: string[];
-  quizzes: string[];
   tables: string[];
   files: string[];
   folders: string[];
@@ -127,8 +127,6 @@ export interface Tree {
   /** Each document's tags, every kind but a file — a template's left out, as its task is. */
   tags: Record<string, string[]>;
   created: Record<string, string>;
-  /** Each quiz's question ids in file order, `null` for one with none yet. */
-  questions: Record<string, (string | null)[]>;
   sizes: Record<string, number>;
 }
 
@@ -136,7 +134,6 @@ export interface Tree {
 export const byKind = (t: Tree): Record<Kind, string[]> => ({
   board: t.boards,
   note: t.notes,
-  quiz: t.quizzes,
   table: t.tables,
   file: t.files,
 });
@@ -145,7 +142,6 @@ export const byKind = (t: Tree): Record<Kind, string[]> => ({
 export interface Removed {
   boards: string[];
   notes: string[];
-  quizzes: string[];
   tables: string[];
   files: string[];
   folders: string[];
@@ -176,7 +172,6 @@ export type Change =
       event?: NoteEvent | null;
       /** A text's tags, `[]` for none — every kind but a file, so a row redraws in place. */
       tags?: string[];
-      questions?: number | null;
     }
   | { type: "tree" }
   /**
@@ -957,7 +952,6 @@ export class Vault {
     const t: Tree = {
       boards: [],
       notes: [],
-      quizzes: [],
       tables: [],
       files: [],
       folders,
@@ -969,7 +963,6 @@ export class Vault {
       events: nameMap(),
       tags: nameMap(),
       created: nameMap(),
-      questions: nameMap(),
       sizes: nameMap(),
     };
     const lists = byKind(t);
@@ -995,7 +988,6 @@ export class Vault {
       /* A template that carries a `status:`, a `project:` or a `start:` is a note to copy, not a task
          to do: it is left out of the maps every page that draws them reads. */
       if (!template) intoTree(t, d.name, f.front);
-      if (f.front.asks) t.questions[d.name] = f.front.asks;
     };
     if (!(await sliced(docs, read, pace))) return null;
     const rows = await this.reconcileSliced(docs, fronts, births, pace, from);
@@ -1910,13 +1902,14 @@ export class Vault {
   private keptOfManifest(raw: unknown): Kept | null {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const k = raw as Record<string, unknown>;
-    if (!validId(k.id) || typeof k.kind !== "string" || !(KINDS as readonly string[]).includes(k.kind)) return null;
+    const kind = k.kind === "quiz" ? "note" : k.kind;
+    if (!validId(k.id) || typeof kind !== "string" || !(KINDS as readonly string[]).includes(kind)) return null;
     if (!validInstant(k.created)) return null;
     if (typeof k.minted !== "number" || !Number.isInteger(k.minted) || k.minted < 0) return null;
     if (k.title !== null && k.title !== undefined && typeof k.title !== "string") return null;
     return {
       id: k.id,
-      kind: k.kind as Kind,
+      kind: kind as Kind,
       created: k.created,
       minted: k.minted,
       title: typeof k.title === "string" ? k.title : null,
@@ -1948,18 +1941,21 @@ export class Vault {
       return null;
     }
     if (!validId(data.id) || typeof data.name !== "string") return null;
+    /* A quiz trashed before `.quiz.md` was a note: the same file, under a note's name (#1211). */
+    const quiz = data.kind === "quiz";
+    const said = quiz ? "note" : data.kind;
+    const name = quiz ? quizAsNote(data.name) : data.name;
     const kind =
-      typeof data.kind === "string" && (data.kind === "folder" || (KINDS as readonly string[]).includes(data.kind))
-        ? (data.kind as Kind | "folder")
+      typeof said === "string" && (said === "folder" || (KINDS as readonly string[]).includes(said))
+        ? (said as Kind | "folder")
         : "board";
-    if (kind === "folder" ? this.ownFolder(data.name) === null : this.ownFiles(data.name, kind) === null) return null;
+    if (kind === "folder" ? this.ownFolder(name) === null : this.ownFiles(name, kind) === null) return null;
     const docs = this.keptDocs(data.docs);
     if (!docs) return null;
-    const holds =
-      data.holds && typeof data.holds === "object" ? { ...emptyRemoved(), ...(data.holds as Partial<Removed>) } : null;
+    const holds = data.holds && typeof data.holds === "object" ? heldOf(data.holds as OldRemoved) : null;
     return {
       id: data.id,
-      name: data.name,
+      name,
       kind,
       title: typeof data.title === "string" && data.title ? data.title : null,
       deleted: validInstant(data.deleted) ? data.deleted : instant(new Date(0)),
@@ -2150,6 +2146,19 @@ export class Vault {
   }
 
   /**
+   * An entry's pictures, back beside the document that settled as `settled`. An entry made when a
+   * `.quiz.md` was a quiz holds them under the quiz's name, which is how its text names their folder.
+   */
+  private restorePictures(entry: Trashed, settled: string): void {
+    const images = this.trashSource(entry, assetsPrefix(entry.name));
+    if (isDir(images)) fs.cpSync(images, this.writeAt(assetsPrefix(settled)), { recursive: true });
+    const quiz = entry.kind === "note" ? quizNameOf(entry.name) : null;
+    if (quiz === null) return;
+    const pictures = this.trashSource(entry, assetsPrefix(quiz));
+    if (isDir(pictures)) fs.cpSync(pictures, this.writeAt(assetsPrefix(quiz)), { recursive: true, force: false });
+  }
+
+  /**
    * Put an entry back where it was, returning it as it landed. A name taken since is numbered — a
    * folder's too, never merged — and every document keeps its id and the day it was made.
    *
@@ -2184,7 +2193,6 @@ export class Vault {
       holds = {
         boards: was.boards.map(moved),
         notes: was.notes.map(moved),
-        quizzes: was.quizzes.map(moved),
         tables: was.tables.map(moved),
         files: was.files.map(moved),
         folders: was.folders.map(moved),
@@ -2207,8 +2215,7 @@ export class Vault {
       const dst = this.writeAt(target);
       this.makeDirs(path.dirname(dst));
       moveFile(src, dst);
-      const images = this.trashSource(entry, assetsPrefix(entry.name));
-      if (isDir(images)) fs.cpSync(images, this.writeAt(assetsPrefix(settled)), { recursive: true });
+      this.restorePictures(entry, settled);
       const kept = docs[file];
       if (kept) doc = this.back(kept, target);
     }
@@ -2719,7 +2726,6 @@ export class Vault {
             title: (own && f.title) || null,
             ...(found.kind === "note" ? noteChange(f, own) : {}),
             tags: (own && f.tags) || [],
-            ...(found.kind === "quiz" ? { questions: f.asks?.length ?? 0 } : {}),
           });
         }
         if (tree) this.emit({ type: "tree" });
@@ -2931,11 +2937,19 @@ async function sliced<T>(
 }
 
 function emptyRemoved(): Removed {
-  return { boards: [], notes: [], quizzes: [], tables: [], files: [], folders: [] };
+  return { boards: [], notes: [], tables: [], files: [], folders: [] };
+}
+
+/** What a folder's entry says it holds. One made when a quiz was a kind lists them apart (#1211). */
+type OldRemoved = Partial<Removed> & { quizzes?: unknown };
+function heldOf({ quizzes, ...held }: OldRemoved): Removed {
+  const out = { ...emptyRemoved(), ...held };
+  const old = Array.isArray(quizzes) ? quizzes.filter((q) => typeof q === "string") : [];
+  return old.length ? { ...out, notes: [...out.notes, ...old.map(quizAsNote)] } : out;
 }
 
 function pluralOf(kind: Kind): Exclude<keyof Removed, "folders"> {
-  return ({ board: "boards", note: "notes", quiz: "quizzes", table: "tables", file: "files" } as const)[kind];
+  return ({ board: "boards", note: "notes", table: "tables", file: "files" } as const)[kind];
 }
 
 const exists = (abs: string): boolean => fs.existsSync(abs);

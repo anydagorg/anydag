@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { expect, test, type Locator, type Page } from "./fixture";
+import { expect, test, type Page } from "./fixture";
 import { detailsRow, expectDetails, toggleDetails } from "./more";
 import { suiteVault } from "./vault";
 
@@ -28,10 +28,6 @@ test.beforeEach(async ({ page }, info) => {
   );
   fs.writeFileSync(path.join(BOARDS, folder, "b.board.md"), "---\ntitle: B\n---\n\n```md {#b x=0 y=0 w=320}\nB\n```\n");
   fs.writeFileSync(path.join(BOARDS, folder, "idea.note.md"), "---\ntitle: Idea\n---\n# Idea\n\nStart.\n");
-  fs.writeFileSync(
-    path.join(BOARDS, folder, "drill.quiz.md"),
-    "---\ntitle: Drill\n---\n\nShort.\n\n## Yes? {#qyes}\n- [x] y\n- [ ] n\n",
-  );
   const vault = await suiteVault(page.request);
   await expect
     .poll(
@@ -215,7 +211,7 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
 });
 
 /**
- * Every place on the page header (#668): Tasks, the calendar, the Graph, Quizzes and the trash draw
+ * Every place on the page header (#668): Tasks, the calendar, the Graph and the trash draw
  * their controls on the one header — no bar of their own under it, nothing floating over the page —
  * so above each there are the same two 40px rows. Their view options are one button called
  * *Display*, never *Show* or *Colour*, reached by the keyboard as by the pointer, ringed when focused.
@@ -230,7 +226,6 @@ const PLACES = [
     display: "[data-dag-calendar-show]",
   },
   { what: "the Graph", url: "/?graph=1", here: "[data-dag-graph-page]", display: "[data-dag-graph-display]" },
-  { what: "Quizzes", url: "/?quizzes=1", here: "[data-dag-quizzes]", display: null },
   { what: "the trash", url: "/?trash=1", here: "[data-dag-trash]", display: null },
 ];
 
@@ -319,54 +314,13 @@ function ownBars(page: Page): Promise<string[]> {
   });
 }
 
-test("no page draws a top bar of its own: Quizzes, a quiz, a practice run and the places, with or without the bar", async ({
-  page,
-}) => {
-  const pages = [
-    ...PLACES.map(({ url, here }) => ({ url, here })),
-    { url: `/?quiz=${name("drill")}`, here: "[data-dag-quiz-question]" },
-    { url: `/?quiz=${name("drill")}&run=1`, here: '[data-dag-run="asking"]' },
-    { url: `/?quizzes=1&run=${encodeURIComponent(`folder:${folder}`)}`, here: '[data-dag-run="asking"]' },
-  ];
-  for (const { url, here } of pages) {
+test("no place draws a top bar of its own, with or without the bar", async ({ page }) => {
+  for (const { url, here } of PLACES) {
     await page.goto(url);
     await expect(page.locator(here).first()).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => rowsAbove(page), { message: url }).toEqual(rowsFor(url));
     expect(await ownBars(page), url).toEqual([]);
   }
-});
-
-test("a quiz's controls are in the page header and reached by the keyboard, ring and all", async ({ page }) => {
-  const reach = async (control: Locator) => {
-    await control.focus();
-    await expect.poll(() => ringed(page)).toBe(true);
-  };
-
-  /* New quiz asks the title first: shut without one, nothing is written. */
-  await page.goto("/?quizzes=1");
-  const make = header(page).locator("[data-dag-quizzes-make]");
-  await reach(make);
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-dag-quizzes-new]")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-quizzes-dialog]")).toHaveCount(0);
-
-  await page.goto(`/?quiz=${name("drill")}`);
-  const practise = header(page).locator("[data-dag-quiz-practice]");
-  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 15_000 });
-  await reach(practise);
-  await page.keyboard.press("Enter");
-  await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
-
-  const about = header(page).locator("[data-dag-run-about-show]");
-  await reach(about);
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-dag-run-about]")).toContainText("Short.");
-  await page.keyboard.press("Escape");
-  await expect(about).toBeFocused();
-  await reach(header(page).locator("[data-dag-run-exit]"));
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible();
 });
 
 /**

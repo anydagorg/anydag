@@ -5,7 +5,7 @@
 ## AnyDag
 
 A **local desktop app** that replaces Obsidian: open a folder — a **vault** — and its notes, boards,
-quizzes, tables, tasks and attachments are listed, edited, linked and searched, with no account and
+tables, tasks and attachments are listed, edited, linked and searched, with no account and
 no cloud. Everything is a plain file in that folder; the app keeps only rebuildable indexes outside
 it. This file is the map of the code for anyone working on it, person or agent: what each layer owns,
 the rules the gate holds, and the things that will bite. `AGENTS.md` is the same file.
@@ -35,7 +35,7 @@ are drawn and followed by name, the way Obsidian writes them, and a rename made 
 rewrites the ones that named what moved. See *Notes* and *Wikilinks follow a rename*.
 
 And **Markdown anywhere holds equations**: TeX between dollars — `$x^2$` in a line, `$$` on lines of
-their own — drawn by KaTeX in a note, its editor, a board's text card, a quiz and the PDF, with a single
+their own — drawn by KaTeX in a note, its editor, a board's text card and the PDF, with a single
 `$` read by Pandoc's rule so a price stays a price. See *Equations*.
 
 And **a note can be a task**: `kind: task` in its frontmatter makes it one, with the vault's
@@ -45,10 +45,9 @@ and `who:`. **A folder can be a project**: a note with a `project:` in it.
 `where:`, is an **event** (one written before #735 with a `start:` and no kind still is), and the
 **Calendar** draws events, tasks and notes. See *Tasks*, *Projects* and *The calendar*.
 
-And a person can **write a quiz** (`<name>.quiz.md`, practised a question at a time, the misses kept
-in **Mistakes**), **keep data in a table** (`<name>.table.md`, a typed grid of tabs), and **keep any
+And a person can **keep data in a table** (`<name>.table.md`, a typed grid of tabs), and **keep any
 file** — a PDF, a picture, a spreadsheet — as an **attachment** in the vault's `attachments/` folder,
-referred to by id from any note or board. See *Quizzes*, *Tables* and *Attachments*.
+referred to by id from any note or board. See *Tables* and *Attachments*.
 
 And they **reference each other by id**: every document has a permanent one, `id:` in its own
 frontmatter (an attachment's is in `<vault>/.anydag/files/`), a note links to or embeds a board with

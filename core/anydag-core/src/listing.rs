@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::names::Kind;
 use crate::stat::{self, Stat};
 use crate::walk::{Listed, Walked, abs, walk};
 
@@ -52,7 +51,7 @@ pub enum Found {
 pub enum Read {
     /// The text, whole, as Node reads one as UTF-8: a byte it cannot read is U+FFFD, a byte-order mark kept.
     Text(String),
-    /// A text that opens with no frontmatter block, and is not a quiz: every reader of a frontmatter
+    /// A text that opens with no frontmatter block: every reader of a frontmatter
     /// answers for it what it answers for `""`, so its text need not cross.
     Bare,
     /// A text that could not be read.
@@ -115,10 +114,10 @@ impl Lister {
 
     /// Texts the last listing found `Stale`, read side by side, in the order asked. A text that
     /// cannot be read is forgotten, so the next listing finds it `Stale` again.
-    pub fn read(&mut self, texts: &[(&str, Kind)]) -> Vec<Read> {
+    pub fn read(&mut self, texts: &[&str]) -> Vec<Read> {
         let root = self.root.as_str();
-        let reads = parallel(texts, |(file, kind)| read_text(&abs(root, file), *kind));
-        for ((file, _), r) in texts.iter().zip(&reads) {
+        let reads = parallel(texts, |file| read_text(&abs(root, file)));
+        for (file, r) in texts.iter().zip(&reads) {
             if matches!(r, Read::Unread) {
                 self.stamps.remove(&key(file));
             }
@@ -144,13 +143,13 @@ pub fn stat_found(root: &str, d: &Listed, had: Option<Stamp>, inside: &Inside) -
 }
 
 /// One text's bytes, as `fs.readFileSync(abs, "utf8")` gives them.
-pub fn read_text(at: &Path, kind: Kind) -> Read {
+pub fn read_text(at: &Path) -> Read {
     let Ok(bytes) = fs::read(at) else { return Read::Unread };
     let text = match String::from_utf8(bytes) {
         Ok(t) => t,
         Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
     };
-    if kind != Kind::Quiz && !crate::front::opens_with_block(&text) {
+    if !crate::front::opens_with_block(&text) {
         return Read::Bare;
     }
     Read::Text(text)

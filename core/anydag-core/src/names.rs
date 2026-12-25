@@ -6,12 +6,11 @@ use std::collections::HashSet;
 
 use crate::js;
 
-/// What a document is: one of the four texts, or an attachment.
+/// What a document is: one of the three texts, or an attachment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Board,
     Note,
-    Quiz,
     Table,
     File,
 }
@@ -22,7 +21,6 @@ impl Kind {
         match self {
             Kind::Board => "board",
             Kind::Note => "note",
-            Kind::Quiz => "quiz",
             Kind::Table => "table",
             Kind::File => "file",
         }
@@ -34,8 +32,7 @@ impl Kind {
 }
 
 /// The suffixes `classify` tries, in its order, and the kind each one is.
-const SUFFIXES: [(&str, Kind); 4] =
-    [(".board.md", Kind::Board), (".quiz.md", Kind::Quiz), (".table.md", Kind::Table), (".note.md", Kind::Note)];
+const SUFFIXES: [(&str, Kind); 3] = [(".board.md", Kind::Board), (".table.md", Kind::Table), (".note.md", Kind::Note)];
 
 /// What `classify` found: the kind, and how many UTF-16 code units of the path its suffix is — the
 /// name is the path without them.

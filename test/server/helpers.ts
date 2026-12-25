@@ -10,6 +10,7 @@ import { Vault, type Change } from "../../server/vault";
 
 export const BOARD = "---\ntitle: t\n---\n\n```md {#one}\nhi\n```\n";
 export const NOTE = "---\ntitle: Onboarding\n---\n# Onboarding\n\nA paragraph.\n";
+/** A file of a kind an older version had, which is a note now (#1211). */
 export const QUIZ = "---\ntitle: Drill\n---\n\n## One? {#q1}\n- [x] y\n- [ ] n\n\n## Two?\n- [ ] y\n- [x] n\n";
 export const TABLE = "---\ntitle: Deals\n---\n\n## Deals {#deals}\n\n| Name {#name} |\n| --- |\n| Acme {#racme} |\n";
 export const PDF = Buffer.from("%PDF-1.4\n% an attachment\n");

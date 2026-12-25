@@ -31,7 +31,7 @@ Several items bring **the links that run between them** and the text those carry
 item that is not in the file (`linksWithin` in `src/edit/linkEnds.ts`; the layer's copy is pruned, not
 the page). `anydag board export --item a --item b` goes through the same `renderExport`, so it draws
 the same. The button reads and writes nothing, so it works while the app is locked, where there is no
-selection bar at all. Under 720px it stays in the corner as a 44px mark: a note's, a quiz's and a
+selection bar at all. Under 720px it stays in the corner as a 44px mark: a note's and a
 table's fold into the `⋯`, and a board's `⋯` has no rows for it.
 
 **An exported board is the theme on screen**, which is the

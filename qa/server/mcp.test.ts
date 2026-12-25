@@ -15,7 +15,7 @@
  *    for a 409, the base to read again; it may refuse first, in its own words, what the route would
  *    refuse too);
  *  - M3 the two vaults hold the same bytes (ids, trash entries' names and minutes aside: `comparable`),
- *    and the answers recorded in the home — the quiz threshold and the practice — read the same.
+ *    and the answers recorded in the home — the settings — read the same.
  *
  * The CLI is not here: it is an admin tool, not a second copy of the app (decided on 6 December,
  * `docs/architecture/cli.md`), and `test/parity.test.ts` holds its admin commands as it did.
@@ -32,7 +32,7 @@ import { findView } from "../../src/note/keptview";
 import { newTaskName, newTaskText } from "../../src/ui/NewTask";
 import { type Backend, inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
-import { BOARD, QUIZ, TABLE } from "../../test/server/helpers";
+import { BOARD, TABLE } from "../../test/server/helpers";
 import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
 import type { Answer, Server } from "./harness";
@@ -114,18 +114,16 @@ interface Op {
   agent(a: Agent): Promise<Got>;
 }
 
-const KINDS = ["note", "board", "quiz", "table"] as const;
+const KINDS = ["note", "board", "table"] as const;
 type Kind = (typeof KINDS)[number];
 const DOCS: Record<Kind, string[]> = {
   note: ["Notes/a", "Tasks/t", "Events/one", "Notes/new"],
   board: ["b", "b2", "components/c"],
-  quiz: ["q", "q2"],
   table: ["t", "t2"],
 };
 const TEXTS: Record<Kind, string[]> = {
   note: ["# New\n\nWords.\n", NOTE, ""],
   board: [BOARD, BOARD.replace("hi", "hello")],
-  quiz: [QUIZ, "---\ntitle: Drill 2\n---\n"],
   table: [TABLE, TABLE.replace("Acme", "Globex")],
 };
 const FILE_OF = (kind: Kind, name: string) => `${name}${kind === "note" ? "" : `.${kind}`}.md`;
@@ -242,20 +240,6 @@ const docOps: fc.Arbitrary<Op>[] = [
     )
     .map((ops) =>
       same(`table_edit ${JSON.stringify(ops)}`, "/__board/table", { name: "t", ops }, "table_edit", { name: "t", ops }),
-    ),
-  fc
-    .constantFrom(
-      {
-        tool: "quiz_question_set",
-        args: { markdown: "## Three? {#q3}\n- [x] y\n- [ ] n\n" },
-        ops: [{ op: "set", markdown: "## Three? {#q3}\n- [x] y\n- [ ] n\n" }],
-      },
-      { tool: "quiz_question_set", args: { markdown: "not a question" }, ops: [{ op: "set", markdown: "not a question" }] },
-      { tool: "quiz_question_remove", args: { id: "q1" }, ops: [{ op: "remove", id: "q1" }] },
-      { tool: "quiz_question_move", args: { id: "q1", after: "q2" }, ops: [{ op: "move", id: "q1", after: "q2" }] },
-    )
-    .map((q) =>
-      same(`${q.tool} ${JSON.stringify(q.args)}`, "/__board/quiz", { name: "q", ops: q.ops }, q.tool, { name: "q", ...q.args }),
     ),
   fc
     .constantFrom("Ideas", "Notes", "")
@@ -698,25 +682,6 @@ const appOps: fc.Arbitrary<Op>[] = [
       (a) => a.tool("template_starters", {}),
     ),
   ),
-  fc.constantFrom(2, 5).map((graduate) =>
-    op(
-      `quiz_threshold ${graduate}`,
-      ["PUT /api/practice"],
-      (p) => p.call("PUT", "/api/practice", { graduate }),
-      (a) => a.tool("quiz_threshold", { graduate }),
-    ),
-  ),
-  fc.constantFrom(true, false).map((correct) =>
-    op(
-      `quiz_answer q1 ${correct}`,
-      ["POST /api/practice"],
-      async (p) => {
-        const { id } = await p.get("/__board/get?name=q&kind=quiz");
-        return p.call("POST", "/api/practice", { events: [{ quiz: id, question: "q1", correct, run: "quiz" }] });
-      },
-      (a) => a.tool("quiz_answer", { name: "q", answers: [{ question: "q1", correct }] }),
-    ),
-  ),
   fc
     .tuple(fc.constantFrom("app", "vault"), fc.constantFrom<Json>({ weekStart: "sunday" }, { qa: { a: 1 } }))
     .map(([level, set]) =>
@@ -817,12 +782,11 @@ const LEFT_OUT: Record<string, string> = {
 
 /* -- the property ------------------------------------------------------------------------------- */
 
-/** What the home records, read the same way on each side: the quiz threshold, the practice, the settings. */
+/** What the home records, read the same way on each side: the settings. */
 async function home(s: Server): Promise<string> {
-  const practice = (await s.get("/api/practice")).body;
   const app = (await s.get("/api/settings")).body;
   const vault = (await s.get("/api/vault/settings")).body;
-  return JSON.stringify({ practice, app, vault })
+  return JSON.stringify({ app, vault })
     .replace(/\b[a-z0-9]{10}\b/g, "<id>")
     .replace(/"\d{4}-\d\d-\d\dT[^"]*"/g, '"<time>"');
 }

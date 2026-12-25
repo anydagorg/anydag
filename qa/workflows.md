@@ -1,7 +1,8 @@
 # The journeys
 
 > What a person comes to AnyDag to do, from start to finish. Twenty-seven agreed on 6 December 2026
-> (#814): twenty-six for phase 1, and J-SYNC, which waits for phase 2.
+> (#814), twenty-six since quizzes were removed (#1211): twenty-five for phase 1, and J-SYNC, which
+> waits for phase 2.
 
 A journey is **baselined** when it clears the six checks of *The bar* in [`README.md`](README.md), or
 one has a written exception. The journeys are what a feature issue names (*Definition of Ready* in
@@ -40,7 +41,6 @@ Baselined first.
 | J-TAGS | Tags | tag anything, rename, merge, colour | `tag.*` | not tested | not tested |
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
 | J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** (both fixed) |
-| J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
 | J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over all 14 types; layout properties L1–L3 over all 14 types, in Node | **F-11** (fixed), **F-23** (fixed), **F-24 F-25 F-27**, **F-26** (fixed), **F-90 F-91** |
 | J-SYNC | Sync between devices | pair, sync, edit offline, rename, conflict copies | `sync.*` | the existing seeded convergence harness, 1,150 fresh seeds | **F-09** |
 | J-ASSIST | The Assistant and models | chat, approve, undo, prompt cards | `chat.*` `models.*` | not tested (needs a model login) | not tested |
@@ -71,7 +71,6 @@ different machines: the grammar carries no open major, the canvas carries four.
 | J-VIEWS | Keep a view | a filter, an order and a display kept under a name | `view.*` | P3 | — |
 | J-CALENDARS | Other calendars | add a published calendar, keep one of its events, follow a move | `calendars.*` `event.keep` `event.follow` | P8 | — |
 | J-TAGS | Tags | tag anything, rename, merge, colour | `tag.*` | P3 | — |
-| J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | P3, P6 | SM-SAVE, SM-PRACTICE |
 | J-ASSIST | The Assistant | chat, approve, undo, prompt cards, with the person's own model login | `chat.*` `models.*` | P5 | A, F |
 | J-GRAPH | The graph view | the vault as a graph | `vault.graph-view` | P13 | — |
 | J-EXPORT | Export and import | an item as SVG or PNG, a board out, Obsidian or Mermaid in | `picture.export` `picture.snapshot` `board.import` `table.import` `table.export` | P1, P3 | — |
@@ -111,7 +110,7 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 | J-SEARCH | browser survey (the page opens, axe) | passes (shallow) |
 | J-SETTINGS | browser survey (the logs prompt) | passes (#564 seen) |
 | J-LOCK, J-HOME | not tested | not tested |
-| J-VIEWS, J-CALENDARS, J-TAGS, J-QUIZZES, J-ASSIST | not tested | not tested |
+| J-VIEWS, J-CALENDARS, J-TAGS, J-ASSIST | not tested | not tested |
 | J-GRAPH | browser survey (opens, axe) | passes (shallow) |
 | J-EXPORT, J-DESKTOP | not tested | not tested |
 | J-SYNC | `phase2/sync.test.ts`; the convergence harness | F-09 (phase 2) |
@@ -142,7 +141,6 @@ a happy path in the smoke tier and nothing deeper yet. Where the test is, by jou
 | J-TAGS | `tags.spec.ts` · a tag made where it is typed; `tag-manager.spec.ts` · rename and merge | the page; every document's `tags:` |
 | J-SEARCH | `search.spec.ts` · a board result opens on its item | the page; the file, unchanged |
 | J-TABLES | `tables.spec.ts` · typing into a cell | the grid; the table file |
-| J-QUIZZES | `quizzes.spec.ts` · a run records a miss into Mistakes | the run; the quiz file and its pool |
 | J-ASSIST | `assistant.spec.ts` · a turn makes a note, Undo and Redo; a delete waits on approval | the **scripted harness** (`ANYDAG_CHAT_FAKE=1`), no model login; the note |
 | J-SETTINGS | `settings.spec.ts`, `telemetry.spec.ts` · the logs question, `feedback.spec.ts` · send | the page; the board, unchanged |
 | J-GRAPH | `graph.spec.ts` · settles, a file found by name opens | the page; the vault's files, unchanged |
