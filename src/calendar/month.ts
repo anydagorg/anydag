@@ -134,10 +134,10 @@ export function isOver(item: CalItem, today: string, now: number): boolean {
 
 /**
  * What a week holds, in words (C3.3): how it is going for this week and the past ones, how many tasks
- * are planned for one to come.
+ * are planned for one to come. A week that holds none says nothing (#1210).
  */
 export function weekHolds(week: Pick<MonthWeek, "when" | "planned" | "done">): string {
-  if (!week.planned) return { past: "No tasks", this: "Nothing planned", coming: "No tasks yet" }[week.when];
+  if (!week.planned) return "";
   if (week.when === "coming") return `${week.planned} ${week.planned === 1 ? "task" : "tasks"}`;
   return `${week.done} of ${week.planned} done`;
 }

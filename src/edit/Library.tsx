@@ -621,8 +621,6 @@ export function Library({
             ),
           )}
         </div>
-
-        <p className="dag-panel__count">Click to add, or drag onto the board</p>
       </div>
       {/* Beside the tray rather than in it: the tray steps aside during a drag, and this must not. */}
       <div ref={ghost} className="dag-ghost" hidden aria-hidden="true" />

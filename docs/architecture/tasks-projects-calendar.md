@@ -28,7 +28,7 @@ the task's file, and a sidebar row dropped on the canvas places it.
 read that fails with no kept copy to draw is said in **the one state form** (`ListNotRead` in
 `src/ui/ListProblem.tsx`: *Can't read your tasks* or *Can't read your calendar*, one sentence saying
 the server isn't answering and nothing saved is lost, and **Try again**, in the alert role at the top of the reading
-column) — never *Reading the tasks…* for good, and never days that say *Nothing yet* as though the vault
+column) — never *Reading the tasks…* for good, and never empty days as though the vault
 were empty. `useBoardList` holds the answer for the window (`failed`, `retry`); `App` provides it through
 `ListProblemProvider`, so a page reads it with `useListProblem()` without the flag being passed through
 every page between. A kept list that is on screen is not replaced: only the sidebar says a later failure,
@@ -2220,9 +2220,10 @@ a task, not the morning.
   asked, so a refusal or a dismissed prompt is not asked again on each load.
 - **Pressing it opens the calendar on that event**: the window comes forward, the page goes to
   `?calendar=1&date=<its day>`, and the event's item there takes the focus (`useReminderFocus`).
-- **Settings → Calendar → Reminders says it plainly**: silent while the app is closed, then or later,
-  and whether this browser may show them — allowed, blocked (and where to change that), not yet
-  answered (with the one button that asks), or no notifications at all; on the desktop, the system's.
+- **Settings → Calendar → Reminders says the one surprise**, *Shown only while AnyDag is open.*, and
+  what a person has to act on: the button that asks this browser, or that it blocks them and where to
+  change that, or that it has no notifications. Allowed needs no words; the row's
+  `data-dag-setting-reminders` carries the state (#1210).
 
 Names claimed, grepped first: `dag:reminders-shown`, `dag:notify-asked`, `dag:reminder-focus`,
 `dag:notify`, `data-dag-setting-reminders` and the IPC channels `notify:show` and `notify:open`.

@@ -1043,6 +1043,19 @@ test("the switch is Day, Week and Month; it opens on this week, and on the range
   await page.evaluate(() => localStorage.removeItem("dag:calendar-view"));
 });
 
+test("an empty week, day and month are their days, and say nothing about what is not there", async ({ page }) => {
+  await calendar(page, "calendar=week&date=2037-02-11");
+  const cal = page.locator("[data-dag-calendar]");
+  await expect(page.locator("[data-dag-cal-list] [data-dag-cal-day]")).toHaveCount(7);
+  for (const range of ["week", "day", "month"]) {
+    await page.goto(`${page.url().replace(/calendar=[a-z]+/, `calendar=${range}`)}`);
+    await expect(cal).toHaveAttribute("data-dag-calendar", range, { timeout: 15_000 });
+    await expect(page.locator("[data-dag-cal-day]").first()).toBeVisible();
+    await expect(cal).not.toContainText(/nothing|no tasks|none/i);
+  }
+  await page.evaluate(() => localStorage.removeItem("dag:calendar-view"));
+});
+
 test("the side lists the week's tasks with no day, and next week at its foot opens next week", async ({ page }) => {
   const loose = write("loose", "Reply to the beta", ["kind: task", "state: todo", "week: 2034-W33"]);
   const picked = write("picked", "Interview", ["kind: task", "state: in-progress", "week: 2034-W33", "day: 2034-08-16"]);

@@ -138,11 +138,7 @@ function ChannelChoice({ updates }: { updates: UpdateState }) {
   const offered = CHANNELS.some((c) => c.value === value);
   return (
     <Group>
-      <Field
-        label="Update channel"
-        hint={`This version's own is ${channelName(updates.versionChannel)}. A change applies at the next check; going back to a steadier channel asks before it installs an older version. Kept on this computer only.`}
-        save="update-channel"
-      >
+      <Field label="Update channel" hint="Kept on this computer only." save="update-channel">
         <select
           className="dag-select"
           data-dag-setting-update-channel=""

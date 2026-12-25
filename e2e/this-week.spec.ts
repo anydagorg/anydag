@@ -85,8 +85,8 @@ async function weekPage(page: Page, files: Record<string, string>, day = MONDAY)
   await page.clock.setFixedTime(new Date(`${day}T12:00:00`));
   await page.goto(`/?tasks=week&vault=${ws}`);
   await expect(page.locator('[data-dag-tasks="week"]')).toBeVisible({ timeout: 15_000 });
-  /* The count is drawn once the list has arrived. */
-  await expect(count(page)).toBeVisible({ timeout: 15_000 });
+  /* The count is there once the list has arrived, with no words in a week that holds nothing (#1210). */
+  await expect(count(page)).toBeAttached({ timeout: 15_000 });
   return ws;
 }
 
@@ -238,7 +238,7 @@ test("a week with nothing planned says so; Pull from Todo opens Todo beside it, 
   });
   const empty = page.locator("[data-dag-week-empty]");
   await expect(empty).toContainText("Nothing planned this week");
-  await expect(count(page)).toHaveText("Nothing planned");
+  await expect(count(page)).toHaveText("");
 
   await empty.locator("[data-dag-week-pull]").click();
   const todo = page.locator("[data-dag-week-todo]");

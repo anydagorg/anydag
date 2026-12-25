@@ -228,7 +228,7 @@ describe("what a thing says", () => {
     expect(daySigns(things, "2026-12-05")).toEqual([]);
   });
 
-  it("says what a week holds: how it is going, or how many are planned for one to come", () => {
+  it("says what a week holds: how it is going, how many are planned for one to come, or nothing", () => {
     const tasks: Record<string, Task> = {
       a: { state: "done", week: "2026-W49" },
       b: { state: "todo", week: "2026-W49" },
@@ -238,9 +238,9 @@ describe("what a thing says", () => {
     };
     const index = indexOf({ tasks });
     const weeks = calendarDays(index, "2026-11-23", "2026-12-20", NOW).weeks.map((w) => weekHolds(monthWeek(w, NOW)));
-    expect(weeks).toEqual(["1 of 1 done", "1 of 2 done", "1 task", "No tasks yet"]);
-    expect(weekHolds({ when: "this", planned: 0, done: 0 })).toBe("Nothing planned");
-    expect(weekHolds({ when: "past", planned: 0, done: 0 })).toBe("No tasks");
+    expect(weeks).toEqual(["1 of 1 done", "1 of 2 done", "1 task", ""]);
+    expect(weekHolds({ when: "this", planned: 0, done: 0 })).toBe("");
+    expect(weekHolds({ when: "past", planned: 0, done: 0 })).toBe("");
     expect(weekHolds({ when: "coming", planned: 4 })).toBe("4 tasks");
   });
 });

@@ -12,14 +12,10 @@ import { useSettings } from "../useSettings";
 
 import { Fact, Facts, Field, Group, Reset } from "./common";
 
-const PROBLEMS: { value: ProblemsShow; label: string; hint: string }[] = [
-  {
-    value: "notify",
-    label: "Show, then hide",
-    hint: "A new error shows for a few seconds. The count stays at the bottom until it is fixed.",
-  },
-  { value: "badge", label: "Count only", hint: "Nothing pops up. The count at the bottom opens the list." },
-  { value: "off", label: "Hide", hint: "Nothing on the board. The editor panel still lists the open item's problems." },
+const PROBLEMS: { value: ProblemsShow; label: string; hint?: string }[] = [
+  { value: "notify", label: "Show, then hide" },
+  { value: "badge", label: "Count only" },
+  { value: "off", label: "Hide", hint: "The editor panel still lists them." },
 ];
 
 /**
@@ -92,11 +88,7 @@ export function GeneralPane() {
       </Facts>
 
       <Group title="Close">
-        <Field
-          label="Close this vault"
-          hint="The folder and its files stay as they are, and the vault stays on the recent list."
-          plain
-        >
+        <Field label="Close this vault" hint="The folder and its files stay." plain>
           <button type="button" className="dag-button" data-dag-vault-close-setting="" onClick={() => void closeThis(here.id)}>
             <Power size={14} strokeWidth={2} aria-hidden="true" />
             <span>Close vault</span>

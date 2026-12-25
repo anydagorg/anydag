@@ -6,7 +6,7 @@ import { desktop } from "@/vault/desktop";
 import { useVaults } from "@/vault/useVaults";
 import { Switch } from "@/ui/controls";
 
-import { Field, Group, Hint, ICON, copyText } from "./common";
+import { Field, Group, ICON, copyText } from "./common";
 
 /** The clients a person can copy a line for. "Other" is every MCP client that takes a command. */
 const CLIENTS = [
@@ -63,19 +63,11 @@ export function AgentAccessPane() {
 
   return (
     <>
-      <Group
-        title="Connection"
-        footer={
-          <Hint data-dag-setting-mcp-hint="">
-            Starts <code>anydag mcp</code> for this vault. Read only adds <code>--read-only</code>, so the agent reads the vault
-            and changes nothing.
-          </Hint>
-        }
-      >
-        <Field label="Read only" hint="An agent can read this vault, and every tool that writes is refused.">
+      <Group title="Connection">
+        <Field label="Read only" hint="Changes the command below; copy it again.">
           <Switch data-dag-setting-agent-readonly="" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
         </Field>
-        <Field label="Client" hint="Where the line below goes." plain stack>
+        <Field label="Client" plain stack>
           <div
             className="dag-settings__clients"
             role="tablist"
@@ -110,11 +102,11 @@ export function AgentAccessPane() {
             <CopyLine value={code} hook="mcp-claude-code" multiline />
           </Field>
         ) : client === "claude-desktop" ? (
-          <Field label="Claude Desktop" hint="Add this to its config file, then restart it." plain stack>
+          <Field label="Claude Desktop" hint="Add to its config file, then restart it." plain stack>
             <CopyLine value={config} hook="mcp-claude-desktop" multiline />
           </Field>
         ) : (
-          <Field label="Other client" hint="Any MCP client that starts a command over stdio." plain stack>
+          <Field label="Other client" hint="Any client that starts a command over stdio." plain stack>
             <CopyLine value={other} hook="mcp-other-client" multiline />
           </Field>
         )}

@@ -1,18 +1,13 @@
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { useFeatures } from "@/features";
 import { setConsent, useTelemetry } from "@/telemetry/client";
-import { NEVER, SENT } from "@/telemetry/what";
+import { WhatLogsHold } from "@/telemetry/WhatLogsHold";
 import { Switch } from "@/ui/controls";
 import { markSaved } from "../saved";
 
-import { Fact, Facts, Field, Group, Hint } from "./common";
-
-/** What the tab says a build that cannot send logs yet does with the choice. */
-const HELD = "Logs are not sent from this version yet.";
-
-/** Where the answer is kept, on its own row: no vault and no sync carries it to another computer. */
-const KEPT = "This choice is for this computer only.";
+import { Fact, Facts, Field, Group } from "./common";
 
 /**
  * Logs: whether this install sends them, what they hold, and where they go. This computer's, the
@@ -22,8 +17,11 @@ const KEPT = "This choice is for this computer only.";
  * the first build that can send carries it to the server.
  *
  * **Drawn in every build (#326).** With the `cloud` switch off nothing is sent and no telemetry
- * request is made, but the toggle is still drawn and still records the choice, and one line under it
+ * request is made, but the toggle is still drawn and still records the choice, and *Where they go*
  * says so. That is the one exception to #103's rule: Sync and Send feedback stay hidden.
+ *
+ * **What the logs hold is behind one fold** (#1210), the lists Home's question opens too, so a person
+ * can read it before answering and nobody else has to read past it.
  */
 export function PrivacyPane() {
   const status = useTelemetry();
@@ -38,11 +36,11 @@ export function PrivacyPane() {
         <Field
           label="Send anonymous logs"
           hint={
-            failed
-              ? "That did not save. Try again in a moment."
-              : canSend
-                ? `Errors, which features are used, and how fast pages draw. Nothing you write, and nothing that names you. ${KEPT}`
-                : `${HELD} ${KEPT}`
+            failed ? (
+              <span role="alert">That did not save. Try again in a moment.</span>
+            ) : (
+              "This choice is for this computer only."
+            )
           }
           save="telemetry.consent"
         >
@@ -56,6 +54,16 @@ export function PrivacyPane() {
             }}
           />
         </Field>
+        <details className="dag-settings__more" data-dag-setting-telemetry-what="">
+          <summary>
+            <span className="dag-settings__name">What's sent</span>
+            <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+          </summary>
+          <div className="dag-settings__moreBody">
+            <WhatLogsHold />
+            {canSend ? <p className="dag-telemetry-dialog__hint">Off drops unsent logs and the install id.</p> : null}
+          </div>
+        </details>
       </Group>
 
       <Facts>
@@ -69,28 +77,6 @@ export function PrivacyPane() {
           </span>
         </Fact>
       </Facts>
-
-      <Group title="What is sent">
-        <ul className="dag-telemetry__list">
-          {SENT.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </Group>
-
-      <Group title="Never sent">
-        <ul className="dag-telemetry__list">
-          {NEVER.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </Group>
-
-      <Hint>
-        {canSend
-          ? "Turning this off drops anything not yet sent and forgets the install id. Nothing is sent from a snapshot or a read-only page."
-          : "Your choice is kept and applies when a version that sends logs is installed. Nothing is sent from a snapshot or a read-only page."}
-      </Hint>
     </>
   );
 }

@@ -122,9 +122,7 @@ test("Settings says a reminder is silent while the app is closed, and that this 
   await page.goto("/");
   await openSettings(page, "calendar");
   const row = page.locator("[data-dag-setting-reminders]");
-  await expect(row).toContainText("only while AnyDag is open");
-  await expect(row).toContainText("When the app is closed nothing is shown, then or later.");
-  await expect(row.locator("[data-dag-setting-reminders-state]")).toHaveAttribute("data-dag-setting-reminders-state", "granted");
-  await expect(row).toContainText("Allowed in this browser.");
+  await expect(row).toContainText("Shown only while AnyDag is open.");
+  await expect(row).toHaveAttribute("data-dag-setting-reminders", "granted");
   await expect(row.locator("[data-dag-setting-reminders-allow]")).toHaveCount(0);
 });

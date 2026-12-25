@@ -356,15 +356,6 @@
   border-radius: 4px; /* inline code a line tall */
   padding: 1px 4px;
 }
-.dag-settings__prose {
-  max-width: 68ch;
-  margin: 0;
-  padding: 12px 16px;
-  font-size: var(--chrome-text-md);
-  line-height: 1.5;
-  color: var(--dag-color-slate);
-  text-wrap: pretty;
-}
 /* A row that opens onto more: the file types, the desktop app's config. Closed by default, because
    what is in it is reference, not a decision. */
 .dag-settings__more > summary {

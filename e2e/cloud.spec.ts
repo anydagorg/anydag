@@ -101,7 +101,7 @@ test("hides every server-backed feature but the logs toggle, and asks for none o
   const toggle = page.locator("[data-dag-setting-telemetry]");
   await expect(toggle).toBeVisible();
   await expect(toggle).not.toBeChecked();
-  await expect(page.locator('[data-dag-settings-pane="privacy"]')).toContainText("Logs are not sent from this version yet.");
+  await expect(page.locator('[data-dag-settings-pane="privacy"]')).toContainText("this version does not send logs yet");
   /* It records the choice with no request: there is no route to ask and nothing to send. */
   await toggle.click();
   await expect(toggle).toBeChecked();

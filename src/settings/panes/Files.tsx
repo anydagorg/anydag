@@ -12,10 +12,10 @@ import { useSettings } from "../useSettings";
 
 import { Field, Group, ICON, Reset } from "./common";
 
-const PLACEMENT: { value: PasteSize; label: string; hint: string }[] = [
-  { value: "screen", label: "As it appeared", hint: "The size it was on your screen. Usually right." },
-  { value: "pixels", label: "Actual pixels", hint: "One image pixel per board pixel, so a 2× capture stays sharp zoomed out." },
-  { value: "width", label: "Fixed width", hint: "Every image lands at the same width." },
+const PLACEMENT: { value: PasteSize; label: string; hint?: string }[] = [
+  { value: "screen", label: "As it appeared" },
+  { value: "pixels", label: "Actual pixels", hint: "A 2× capture lands twice as wide." },
+  { value: "width", label: "Fixed width" },
 ];
 
 /**
@@ -50,19 +50,13 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
           pref={ATTACHMENTS}
           hook="attachments"
           label="Attachments folder"
-          hint="Where an uploaded file is kept, inside the vault. Files already there stay where they are."
+          hint="Files already uploaded stay where they are."
           placeholder="attachments"
         />
       </Group>
 
       <Group title="Templates">
-        <FolderSetting
-          pref={TEMPLATES}
-          hook="templates"
-          label="Templates folder"
-          hint="Notes in this folder are offered by New note from template. Empty uses Templates, when the vault has one."
-          placeholder="Templates"
-        />
+        <FolderSetting pref={TEMPLATES} hook="templates" label="Templates folder" placeholder="Templates" />
       </Group>
 
       <Group title="Tasks">
@@ -70,17 +64,13 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
           pref={TASKS_FOLDER}
           hook="tasks-folder"
           label="Tasks folder"
-          hint="New tasks are made here, unless they are made in a project. Empty uses Tasks, made by the first task."
+          hint="A task made in a project stays there."
           placeholder="Tasks"
         />
       </Group>
 
       <Group title="Links">
-        <Field
-          label="Update links when a file moves"
-          hint="Renaming or moving a file rewrites the [[wikilinks]] to it in every other file."
-          save={UPDATE_LINKS}
-        >
+        <Field label="Update links when a file moves" hint="Rewrites the [[wikilinks]] in every other file." save={UPDATE_LINKS}>
           <Switch
             data-dag-setting-update-links=""
             checked={links}
@@ -121,12 +111,7 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
             />
           </Field>
         ) : null}
-        <Field
-          label="Largest width kept"
-          hint="Wider images are scaled down once, as PNG. Leave it empty to keep every original as it was pasted."
-          save="paste.maxWidth"
-          settle={SETTLE}
-        >
+        <Field label="Largest width kept" hint="Wider images are scaled down, as PNG." save="paste.maxWidth" settle={SETTLE}>
           <TextField
             data-dag-setting-paste-max=""
             type="number"
@@ -183,7 +168,7 @@ function FolderSetting({
   /** What the suite finds the field by: `data-dag-setting-<hook>`. */
   hook: string;
   label: string;
-  hint: string;
+  hint?: string;
   placeholder: string;
 }) {
   const stored = usePref(pref) ?? "";
@@ -244,12 +229,11 @@ function UnusedImages({ boardName }: { boardName: string | null }) {
   const unused = useUnusedAssets(boardName);
   /* Removing the files is a change to the board's folder, which the lock refuses. */
   const locked = useLocked();
-  const hint = "Images no item on this board draws any more. Only this board's are counted.";
   if (!boardName) {
-    return <Field label="Unused images" hint="Open a board to count the images nothing on it draws any more." plain />;
+    return <Field label="Unused images" hint="Open a board to count them." plain />;
   }
   return (
-    <Field label="Unused images on this board" hint={hint} plain>
+    <Field label="Unused images on this board" plain>
       {unused.files.length === 0 ? (
         <span className="dag-settings__value" data-dag-setting-unused="0">
           None

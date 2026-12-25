@@ -92,7 +92,7 @@ export function weekDone(
 
 /** How the week is going, in the words this page's header and the calendar's both say: *5 of 9* and *done*. */
 export function goingWords({ done, planned }: { done: number; planned: number }): { count: string; done: string } {
-  return planned ? { count: `${done} of ${planned}`, done: " done" } : { count: "Nothing planned", done: "" };
+  return { count: `${done} of ${planned}`, done: " done" };
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();

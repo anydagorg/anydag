@@ -119,9 +119,8 @@ test("K opens the links fence, and makes one where there is none", async ({ page
   await page.locator(".dag-viewport").click({ position: { x: 20, y: 20 } });
   await lead(page, "k");
   await expect(page.locator("[data-dag-inspector]")).toHaveCount(1);
-  /* The links are changed on the canvas, so the panel says how rather than showing their text
-     (#145) — which is also the end of a letter typed after K landing in the fence's first line. */
-  await expect(page.locator("[data-dag-links-hint]")).toBeVisible();
+  /* The links are changed on the canvas, so the panel does not show their text (#145) — which is
+     also the end of a letter typed after K landing in the fence's first line. */
   await expect(page.locator("[data-dag-body]")).toHaveCount(0);
 
   /* On a board with no fence, the same key writes one. */

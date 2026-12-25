@@ -509,7 +509,7 @@ function GitProps({
     return (
       <div className="dag-props" data-dag-props={id}>
         <Head what={subject.what} id={id} line={line} onOut={onOut} />
-        <p className="dag-field__hint">A git graph draws its lines from the history. Pick a commit to change it.</p>
+        <p className="dag-field__hint">A git graph's lines come from its history.</p>
       </div>
     );
   }
@@ -548,7 +548,7 @@ function GitProps({
       </div>
       <p className="dag-field__hint" data-dag-git-on={branch}>
         On <strong>{branch}</strong>
-        {tip ? " — its tip: drag it onto another lane to merge it there." : "."}
+        {tip ? ", its tip" : ""}
       </p>
       <div className="dag-props__row" role="group" aria-label="Order">
         {/* Disabled rather than missing where the history does not allow the swap, so the
@@ -1190,8 +1190,7 @@ function PickProps({
     return (
       <div className="dag-props" data-dag-props={id}>
         <p className="dag-inspector__hint" data-dag-legacy-pseudo={word}>
-          This {word} is written as <code>[*]</code>, so nothing else can link to it. Give it a name and it is a {word} state like
-          any other.
+          Nothing can link to it without a name.
         </p>
         <div className="dag-props__row" role="group" aria-label="Structure">
           <button
@@ -1950,7 +1949,6 @@ function MessageProps({
           <StickyNote {...ICON} aria-hidden="true" /> Note
         </button>
       </div>
-      <p className="dag-field__hint">Shift-click another message to pick the run between them, then Wrap in from the bar.</p>
     </div>
   );
 }
@@ -2104,9 +2102,6 @@ function SequenceProps({ body, onBody }: { body: string; onBody(next: string): v
       >
         <Plus {...ICON} aria-hidden="true" /> Add a participant
       </button>
-      <p className="dag-field__hint">
-        Drag from one lifeline to another to draw a message. Click a message or a fragment's tab to change it.
-      </p>
     </>
   );
 }
@@ -2515,23 +2510,13 @@ function ItemProps({
        * - An `md`, a note or an image: the item's own hue, on the fence — F6's attribute, and
        *   until it was shown here only writable by typing it onto the fence line.
        * - A multi-node diagram: **no style block at all.** There is no one line a swatch could
-       *   honestly recolour, and the person picks the card they mean.
+       *   honestly recolour, and the person picks the card they mean. Nothing says so (#1210).
        */}
       {links ? null : lone ? (
         <NodeStyle type={item.type} layout={item.layout} body={body} lone={lone} onBody={onBody} />
       ) : !diagram ? (
         <Hues hue={item.hue ?? ""} onSet={(h) => editor.setAttrs(item.id, { hue: h })} />
-      ) : item.type === "chart" ? null : (
-        /* A many-card diagram has no style block, and an empty panel reads as one that failed to
-           load rather than as one with nothing to say. This says which — and it is the same move
-           the `col=` refusal and the `aspect` note already make: where a control would be a lie,
-           put the reason where somebody is looking for the control. The footer says it too, in
-           grey, under everything; a person who opened this panel to recolour something is looking
-           at the top of it. */
-        <p className="dag-field__hint" data-dag-item-pickme="">
-          Click a card to change its colour, kind, icon or text.
-        </p>
-      )}
+      ) : null}
 
       {/*
        * A diagram's own hue: the tint of its frame — the hairline round it and the band behind its
@@ -2657,10 +2642,6 @@ function ItemProps({
                   value={item.subtitle ?? ""}
                   onSet={(v) => attr("subtitle", v)}
                 />
-                {/* A header is something the author asks for — no fallback to the id, no
-                    exception for how many cards it holds — so a diagram with neither is quietly
-                    missing the one thing that would draw it. `frame=full` is the other way. */}
-                {!item.title && !item.subtitle ? <p className="dag-field__hint">Set a title to draw a header.</p> : null}
                 {/* The dialects with no direction to set. Not `hasGraph()`: three of these are
                     `Graph`s whose layout has an axis of its own, and one of them (`chart`) is
                     not — the two questions happen to overlap on `sequence` and nowhere else. */}
@@ -2758,8 +2739,8 @@ function ItemProps({
                   <>
                     <p className="dag-field__hint">
                       {convert === "detach"
-                        ? "Every card keeps where it is now, and you place them from here on."
-                        : "Every x= and y= goes, and the layout takes over again."}
+                        ? "Cards keep their place; you move them now."
+                        : "Your placement goes; the layout takes over again."}
                     </p>
                     <button
                       type="button"
@@ -2784,12 +2765,7 @@ function ItemProps({
             {/* `resizeOfItem` says which of the three this item is — the item and not the type,
                 because a fence opened `layout=fixed` has stopped folding. Only a diagram's is a
                 lie worth naming. */}
-            {diagram && resizeOfItem(item) === "aspect" ? (
-              <>
-                <Wrapping item={item} editor={editor} />
-                <p className="dag-field__hint">The side handles set the shape ELK folds this towards.</p>
-              </>
-            ) : null}
+            {diagram && resizeOfItem(item) === "aspect" ? <Wrapping item={item} editor={editor} /> : null}
           </div>
         ) : null}
       </div>

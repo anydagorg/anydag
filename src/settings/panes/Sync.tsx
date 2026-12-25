@@ -184,13 +184,7 @@ function Link({ status, locked, problem }: { status: SyncStatus; locked: boolean
         <PairForm status={status} locked={locked} paired={paired} onPaired={() => setPaired(true)} />
       </Group>
       <Problem text={problem} />
-      {paired ? (
-        <Choices locked={locked} />
-      ) : (
-        <Hint data-dag-sync-intro="">
-          Sync keeps this vault on your other devices. Pair this device with a sync server to begin.
-        </Hint>
-      )}
+      {paired ? <Choices locked={locked} /> : null}
     </>
   );
 }
@@ -238,9 +232,10 @@ function PairForm({
   };
   return (
     <>
-      <Field label="Server address" hint="Where the sync server is, such as https://sync.example.com." plain>
+      <Field label="Server address" plain>
         <TextField
           wide
+          placeholder="https://sync.example.com"
           data-dag-sync-server-input=""
           spellCheck={false}
           autoComplete="off"
@@ -301,11 +296,7 @@ function Choices({ locked }: { locked: boolean }) {
   return (
     <>
       <Group title="Link this vault">
-        <Field
-          label="Upload this vault"
-          hint="Make a new remote from the files here. You choose a passphrase and get a recovery code."
-          plain
-        >
+        <Field label="Upload this vault" hint="Makes a new remote, with its own passphrase." plain>
           <button
             type="button"
             className="dag-button"
@@ -317,7 +308,7 @@ function Choices({ locked }: { locked: boolean }) {
           </button>
         </Field>
         {mode === "upload" ? <UploadForm /> : null}
-        <Field label="Download into this vault" hint="Needs an empty vault. Opens as a new vault with the remote's files." plain>
+        <Field label="Download into this vault" hint="Needs an empty vault." plain>
           <button
             type="button"
             className="dag-button"
@@ -329,11 +320,7 @@ function Choices({ locked }: { locked: boolean }) {
           </button>
         </Field>
         {mode === "download" && remotes ? <JoinForm mode="download" remotes={remotes} /> : null}
-        <Field
-          label="Merge"
-          hint="Join a vault that already has files to a remote. Files that differ become conflict copies."
-          plain
-        >
+        <Field label="Merge" hint="Files that differ become conflict copies." plain>
           <button
             type="button"
             className="dag-button"
@@ -357,7 +344,7 @@ function UploadForm() {
   const bad = passphraseProblem(a, b);
   return (
     <>
-      <Field label="Passphrase" hint="Encrypts the vault's key. The server never sees it. At least 8 characters." plain>
+      <Field label="Passphrase" hint="The server never sees it. 8 characters minimum." plain>
         <TextField
           wide
           type="password"
@@ -399,11 +386,6 @@ function JoinForm({ mode, remotes }: { mode: "download" | "merge"; remotes: Sync
   const go = () => startLink({ mode, remote, ...(useRecovery ? { recovery: secret.trim() } : { passphrase: secret }) });
   return (
     <>
-      {mode === "merge" ? (
-        <Hint data-dag-sync-merge-warning="">
-          Files that differ here and on the remote are kept both ways, one as a conflict copy.
-        </Hint>
-      ) : null}
       <Field label="Remote" plain>
         <select className="dag-select" data-dag-sync-remote="" value={remote} onChange={(e) => setRemote(e.target.value)}>
           {remotes.map((r) => (
@@ -452,11 +434,7 @@ function Recovery({ code, problem, onDone }: { code: string; problem: string | n
       <Problem text={problem} />
       <Group
         title="Your recovery code"
-        footer={
-          <Hint data-dag-sync-recovery-note="">
-            This opens the vault if the passphrase is forgotten. It is shown once and kept nowhere. Save it somewhere safe.
-          </Hint>
-        }
+        footer={<Hint data-dag-sync-recovery-note="">Shown once. Opens the vault without the passphrase.</Hint>}
       >
         <Field label="Recovery code" plain stack>
           <span className="dag-sync__code">
@@ -587,9 +565,7 @@ function Linked({ status, locked }: { status: SyncStatus; locked: boolean }) {
 
       {status.conflicts.length > 0 ? (
         <Group title="Conflict copies">
-          <Hint data-dag-sync-conflicts-note="">
-            Two devices changed these at once. Open each, keep what you want, and delete the copy.
-          </Hint>
+          <Hint data-dag-sync-conflicts-note="">Keep what you want, then delete the copy.</Hint>
           <ul className="dag-sync__conflicts" data-dag-sync-conflicts="">
             {status.conflicts.map((rel) => (
               <li key={rel}>
@@ -605,7 +581,7 @@ function Linked({ status, locked }: { status: SyncStatus; locked: boolean }) {
       <Devices locked={locked} />
 
       <Group title="Unlink">
-        <Field label="Unlink this vault" hint="Stops syncing here. The files here and the remote are kept." plain>
+        <Field label="Unlink this vault" hint="The files here and the remote are kept." plain>
           <Confirm
             label="Unlink"
             question="Stop syncing this vault?"

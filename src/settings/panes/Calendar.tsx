@@ -37,43 +37,31 @@ function zoneNames(keep: string | null): string[] {
   return [...all].sort();
 }
 
-/** What the reminders row says of the notifications here, for each state (#737). */
-const NOTIFY_WORDS: Readonly<Record<NotifyState, string>> = {
-  desktop: "Shown as the system's notifications.",
-  granted: "Allowed in this browser.",
+/** What the reminders row says of the notifications here (#737): only a state that stops them. */
+const NOTIFY_WORDS: Readonly<Partial<Record<NotifyState, string>>> = {
   denied: "Blocked in this browser: allow notifications for this site in the browser's settings to see them.",
-  default: "This browser has not been allowed to show them yet.",
   unsupported: "This browser cannot show notifications.",
 };
 
 /**
- * Reminders (#737, C2.2): what they do, said plainly — **silent while the app is closed** — and
- * whether this browser may show them. A browser is asked once, at the first reminder; one that was
+ * Reminders (#737, C2.2): the one thing that would surprise — **silent while the app is closed** — and
+ * what stops this browser showing them, when something does. A browser is asked once, at the first reminder; one that was
  * never answered has the button here, which is a press, the one ask every browser allows.
  */
 function Reminders() {
   const state = useNotifyState();
   const asked = askedBefore();
+  const stopped = NOTIFY_WORDS[state];
   return (
     <Group title="Reminders">
-      <Field
-        label="Reminders"
-        hint={
-          <>
-            An event with a <code>remind:</code> line, such as <code>remind: 30m</code>, notifies that long before it starts, only
-            while AnyDag is open. When the app is closed nothing is shown, then or later.{" "}
-            <span data-dag-setting-reminders-state={state}>{NOTIFY_WORDS[state]}</span>
-          </>
-        }
-        plain
-        data-dag-setting-reminders=""
-      >
+      <Field label="Reminders" hint="Shown only while AnyDag is open." plain data-dag-setting-reminders={state}>
         {state === "default" ? (
           <button type="button" className="dag-button" data-dag-setting-reminders-allow="" onClick={() => void askToNotify()}>
             {asked ? "Ask again" : "Allow notifications"}
           </button>
         ) : undefined}
       </Field>
+      {stopped ? <p className="dag-settings__problem">{stopped}</p> : null}
     </Group>
   );
 }
@@ -97,11 +85,7 @@ export function CalendarPane() {
   return (
     <>
       <Group title="Time">
-        <Field
-          label="Time zone"
-          hint="Events keep the moment they name, so changing this moves where they show, not when they are."
-          save={TIME_ZONE}
-        >
+        <Field label="Time zone" hint="Moves where events show, not when they are." save={TIME_ZONE}>
           <select
             className="dag-select dag-select--wide"
             data-dag-setting-time-zone=""

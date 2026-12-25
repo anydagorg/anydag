@@ -148,7 +148,6 @@
 .dag-calside__task:focus-visible,
 .dag-calside__row:focus-visible,
 .dag-calside__next:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-calside__none { margin: 0 6px 4px; }
 /* A day's side in Hours (#743): a task finished keeps its row and loses its weight, its state mark
    saying so; the notes' count is a row that opens their list. */
 .dag-calside__task[data-done] { color: var(--dag-color-slate); }
@@ -260,7 +259,6 @@
 .dag-cal-dots__list .dag-calendar__place::before { content: none; }
 .dag-cal-dots__list .dag-calendar__item[data-mark] { border: 1px solid var(--dag-color-outline); }
 .dag-cal-dots__list .dag-calendar__item[data-all-day]:not([data-outside]) { background: var(--dag-color-paper200); }
-.dag-cal-dots__none { margin: 0; padding: 0 4px; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
 .dag-calendar__step { flex: none; display: inline-flex; gap: 2px; }
 .dag-calendar__title { margin: 0; }
 .dag-calendar__views { display: inline-flex; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
@@ -790,7 +788,6 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-list__rows { display: flex; flex-direction: column; min-width: 0; }
 .dag-cal-list__group { margin: 0; padding: 0; list-style: none; }
 .dag-cal-list__rule { align-self: stretch; margin: 4px 7px; border: 0; border-top: 1px solid var(--dag-color-outline); }
-.dag-cal-list__empty { margin: 0; padding: 4px 7px; }
 .dag-cal-list__count {
   display: flex;
   align-items: center;
@@ -882,8 +879,6 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
    column is stuck over its day, so it wears both too. */
 .dag-cal-list[data-dag-cal-list] .dag-cal-list__day[data-dag-cal-picked] { background: var(--dag-color-accentSoft); box-shadow: inset 0 0 0 1px var(--dag-color-accent); }
 [data-dag-cal-list="columns"] .dag-cal-list__day[data-dag-cal-picked] .dag-cal-list__head { background: var(--dag-color-accentSoft); box-shadow: inset 1px 0 0 var(--dag-color-accent), inset -1px 0 0 var(--dag-color-accent), inset 0 1px 0 var(--dag-color-accent); }
-/* An empty day's words stand on its heading's line, where its first row would. */
-[data-dag-cal-list="bands"] .dag-cal-list__empty { display: flex; align-items: center; min-height: var(--chrome-row-list); padding-block: 0; }
 [data-dag-cal-list="day"] .dag-cal-list__days { min-height: 100%; }
 [data-dag-cal-list="day"] .dag-cal-list__day { flex: 1; align-items: center; }
 [data-dag-cal-list="day"] .dag-cal-list__day[data-today] { background: transparent; }

@@ -215,7 +215,7 @@ test("an open panel follows the selection, and what was typed is written on the 
 
   /* Two selected is no one shape to change, and not the board either. */
   await page.locator('[data-dag-item="sk-a"]').click({ modifiers: ["Shift"] });
-  await expect(column(page).locator("[data-dag-details-none]")).toHaveText("2 items selected. Select one to change it.");
+  await expect(column(page).locator("[data-dag-details-none]")).toHaveText("2 items selected.");
   await expect(section(page, "file")).toHaveCount(0);
 
   /* Escape lets go of them and leaves the panel docked, on the board now. */

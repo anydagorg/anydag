@@ -419,7 +419,7 @@ function IconPicker({
           : found.fellBack
             ? `nothing in ${labelOf(mode)}; ${shown.length} in ${labelOf(effective)}`
             : shown.length > view.length
-              ? `showing ${view.length} of ${shown.length}; keep typing to narrow`
+              ? `${view.length} of ${shown.length} shown`
               : `${shown.length} of ${ALL.length} icons`}
       </p>
     </div>

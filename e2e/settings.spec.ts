@@ -360,6 +360,19 @@ test("the tabs are in two groups, App and This vault, with no caption under a he
   await expect(page.locator("[data-dag-settings-tab-button]")).toHaveCount(groups.flatMap(([, , tabs]) => tabs).length);
 });
 
+test("Settings → Calendar is a page of controls: under 150 words, the zones' own names apart", async ({ page }) => {
+  await open(page);
+  await openSettings(page, "calendar");
+  const pane = page.locator('[data-dag-settings-pane="calendar"]');
+  await expect(pane.locator("[data-dag-setting-time-zone]")).toBeVisible();
+  const words = await pane.evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    for (const select of copy.querySelectorAll("select")) select.remove();
+    return (copy.textContent ?? "").split(/\s+/).filter(Boolean).length;
+  });
+  expect(words).toBeLessThan(150);
+});
+
 test("a setting that never leaves this computer says so on its row, and one that travels does not", async ({ page }) => {
   await open(page);
   await openSettings(page, "calendars");
@@ -636,7 +649,7 @@ test("the AI tab wears the prompt card's look in every theme", async ({ page }) 
     await openSettings(page, "ai");
     const pane = page.locator('[data-dag-settings-pane="ai"]');
     await expect(pane.locator(".dag-settings__group--prompt")).toHaveCount(2);
-    await expect(pane.locator("[data-dag-setting-assistant-hint]")).toBeVisible();
+    await expect(pane.locator("[data-dag-setting-assistant-model]")).toBeVisible();
     /* Off any control and its focus ring, as the elevation picture does. */
     const box = (await pane.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + 4);
@@ -738,9 +751,7 @@ test("in the app, a key is saved in its own row and tested with one short call",
      refuses an address that is not http(s). */
   const custom = page.locator('[data-dag-provider="custom"]');
   /* Its row says where they stay (#1220). */
-  await expect(custom.locator("[data-dag-provider-kept]")).toHaveText(
-    "The address, the model and the key are kept on this computer only.",
-  );
+  await expect(custom.locator("[data-dag-provider-kept]")).toHaveText("Kept on this computer only.");
   const address = custom.locator("input[data-dag-provider-base-url]");
   await custom.locator('[data-dag-setting-key="ANYDAG_LLM_API_KEY"] input').fill("sk-test");
   await address.fill("ftp://nope");

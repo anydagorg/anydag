@@ -1,0 +1,5 @@
+{
+  "_": "How many descriptions the chrome still draws that are longer than eight words: in Settings, and everywhere else under src/. DESIGN.md's One line or nothing is the rule, and scripts/lib/descriptions.mjs says what a description is. scripts/check-design.mjs fails when a count goes up and prints every one over it; lower a count in the commit that cuts one (#1210).",
+  "settings": 0,
+  "elsewhere": 20
+}

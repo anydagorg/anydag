@@ -2115,9 +2115,7 @@ function BoardDetailsPanel({
         {subject.on === "board" ? <BoardDetails board={board} editable={editable} docId={docId} onMeta={editor.setMeta} /> : null}
         {subject.on === "none" ? (
           <p className="dag-inspector__hint" data-dag-details-none={subject.count}>
-            {subject.locked
-              ? "Unlock the board to change what is selected."
-              : `${subject.count} items selected. Select one to change it.`}
+            {subject.locked ? "Unlock the board to change what is selected." : `${subject.count} items selected.`}
           </p>
         ) : null}
       </DetailsColumn>

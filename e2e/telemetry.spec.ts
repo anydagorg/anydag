@@ -174,6 +174,12 @@ test("a yes sends events that name no document, and Privacy turns it off", async
   const toggle = page.locator("[data-dag-setting-telemetry]");
   await expect(toggle).toBeChecked();
   await expect(page.locator("[data-dag-setting-telemetry-to]")).toContainText("sync.example");
+  /* What the logs hold is folded here, and opens onto the lists the question on Home shows (#1210). */
+  const what = page.locator("[data-dag-setting-telemetry-what]");
+  await expect(what.getByText("Never sent")).toBeHidden();
+  await what.locator("summary").press("Enter");
+  await expect(what.getByText("Never sent")).toBeVisible();
+  await expect(what).toContainText("What you write");
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   expect(server.puts).toEqual([true, false]);

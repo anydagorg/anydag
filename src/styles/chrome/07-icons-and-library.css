@@ -312,21 +312,10 @@
   font-size: var(--chrome-text-md);
 }
 .dag-inspector__sheet pre { font-size: var(--chrome-text-sm); }
-.dag-inspector__foot {
-  flex: none;
-  /* At the panel's foot, whatever is above it: three lines of properties used to end in a rule
-     halfway down a column with nothing under it. */
-  margin-top: auto;
-  padding: 6px 12px;
-  border-top: 1px solid var(--dag-color-outlineSoft);
-  font-family: var(--dag-font-sans);
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
-}
 
 /* The open item's problems, under its source: where somebody editing it is already looking. */
 /* The panel's Problems block (#145): at the top, words and the act that answers them. */
-/* An `edges` fence with no link picked: what to do instead of reading its statements (#145). */
+/* What the column says when no one item is what it is about: several selected, or a locked board. */
 .dag-inspector__hint { margin: 10px 14px; font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
 
 .dag-inspector__problems {
