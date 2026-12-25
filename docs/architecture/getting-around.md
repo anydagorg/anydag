@@ -43,6 +43,13 @@ large board and leaves a small one at 100%, with the paper around it. The explic
 Home, the button — still calls `fitTo()` at its full range, because a person asking to frame one
 small card means to look at it closely; `0` and the zoom figure remain 100% rather than a fit.
 
+**The board is drawn again at every zoom, and `.dag-layer` carries no `will-change`** (#1204).
+`Viewport` writes `translate() scale()` on that one layer. With `will-change: transform` on it,
+Chromium kept the bitmap it had drawn at the first scale and stretched it to the next, so a board
+zoomed to 400% stayed blurry until a click repainted it. A pan or a zoom that stutters on a large
+board is a cost to find in what the board paints, not a reason to bring the hint back.
+`e2e/navigate.spec.ts` holds it.
+
 ### The dock's tooltip
 
 Both bars float at the foot of the drawing: the dock centred on it, the zoom cluster in its

@@ -41,9 +41,12 @@ export function FileName({ entry, tasks }: { entry: Entry; tasks: Readonly<Recor
   );
 }
 
-/** What a screen reader is told a row is: its name, a task's number first, and a project's count after. */
-export function spoken(line: FileRow, name: string, tasks: Readonly<Record<string, Task>>): string {
-  if (line.type === "folder") return name;
+/**
+ * What a screen reader is told a row is: its name, a task's number first, and a project's count after.
+ * The folder the vault saves its tasks in says so, as its mark does (#1219).
+ */
+export function spoken(line: FileRow, name: string, tasks: Readonly<Record<string, Task>>, taskFolder: string): string {
+  if (line.type === "folder") return line.path === taskFolder ? `${name}, the tasks folder` : name;
   const number = numberOf(line.entry, tasks);
   if (number) return `${number} ${name}`;
   const n = line.fold?.unfinished;

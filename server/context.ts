@@ -364,15 +364,17 @@ export class Session {
     }));
   }
 
-  /** Re-read a vault's own settings — the attachments folder — after they were written. */
+  /** Re-read a vault's own settings — the attachments, templates and tasks folders — after they were written. */
   reconfigure(vault: Vault): void {
     const opts = vaultOptions(vault.root);
     vault.attachments = opts.attachments ?? "attachments";
     const was = vault.templatesFolder();
+    const hadTasks = vault.tasksFolder();
     vault.templates = cleanFolder(opts.templates ?? "");
     vault.tasks = cleanFolder(opts.tasks ?? "");
-    /* Every page reads which notes are tasks off the list, and a folder named templates changes that. */
-    if (vault.templatesFolder() !== was) vault.emit({ type: "tree" });
+    /* Every page reads which notes are tasks off the list, and a folder named templates changes that;
+       and which folder new tasks go in, which the sidebar marks (#1219). */
+    if (vault.templatesFolder() !== was || vault.tasksFolder() !== hadTasks) vault.emit({ type: "tree" });
   }
 
   async closeAll(): Promise<void> {

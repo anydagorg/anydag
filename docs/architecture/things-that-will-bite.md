@@ -1082,6 +1082,13 @@
   layout. Any new SVG text there wants the same rule, and a paint defect is chased with pixels, not
   the DOM: the label was present, visible, sized and on top the whole time.
 
+- **`will-change: transform` on something that is scaled keeps it blurry.** The hint tells Chromium to
+  keep the bitmap it has and let the compositor transform it, so a new `scale()` stretches the old
+  one. `.dag-layer` had it, and a board zoomed to 400% stayed soft until a click repainted the layer
+  (#1204). It is for a thing that moves at one size, as a sidebar row in a drag does; on the board's
+  layer it is refused by `e2e/navigate.spec.ts`. The DOM says nothing about it: the transform, the
+  zoom and every box are right while the picture is wrong.
+
 - **A sketch's frame now moves with a bowed line, and a drag can move it.** The frame grows past
   the boxes to hold a back edge's bow and its label, so the drawing's top-left sits that
   far into the frame. A drag that changes how high the bow goes changes that margin, and the

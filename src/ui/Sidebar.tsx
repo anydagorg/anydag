@@ -32,9 +32,7 @@ import {
   File as FileGlyph,
   FilePlus2,
   FileText,
-  Folder as FolderIcon,
   FolderInput,
-  FolderOpen,
   FolderPlus,
   Grid2x2Plus,
   LayoutTemplate,
@@ -102,6 +100,7 @@ import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
 import { FileMark } from "./FileMark";
+import { FolderMark } from "./FolderMark";
 import { underProjects } from "./projectRows";
 import { FileName, MoreTasks, ProjectTwist, onTwist, spoken } from "./ProjectTwist";
 import { TaskGlyph } from "./TaskGlyph";
@@ -479,6 +478,7 @@ export function Sidebar({
   projects = NO_PROJECTS,
   joins = NO_JOINS,
   templates = null,
+  taskFolder,
   events = NO_EVENTS,
   tables = EMPTY,
   attachments = EMPTY,
@@ -538,6 +538,8 @@ export function Sidebar({
   /** Which project each note names — `/__board/list`'s `joins` — and the folder of the vault's templates. */
   joins?: Readonly<Record<string, Joined>>;
   templates?: string | null;
+  /** The folder the vault saves its tasks in — `/__board/list`'s `taskFolder` — whose row wears the Tasks mark (#1219). */
+  taskFolder: string;
   /** Which notes are events, and when — `/__board/list`'s `events`. */
   events?: Readonly<Record<string, NoteEvent>>;
   /** Every table, a third kind with a text — `/__board/list`'s `tables`. */
@@ -1891,7 +1893,7 @@ export function Sidebar({
               "aria-setsize": line.size,
               "aria-posinset": line.pos,
               "aria-selected": sel.has(key),
-              "aria-label": spoken(line, name, tasks),
+              "aria-label": spoken(line, name, tasks, taskFolder),
             };
 
             if (mode?.kind === "rename" && mode.key === key && line.type === "file") {
@@ -2094,6 +2096,7 @@ export function Sidebar({
                     data-dag-sidebar-shut={line.open ? undefined : line.path}
                     data-dag-sidebar-store={line.path === store ? "" : undefined}
                     aria-expanded={line.open}
+                    aria-label={treeItem["aria-label"]}
                     title={line.path}
                     onClick={(e) => {
                       if (held.current) return void (held.current = false);
@@ -2104,7 +2107,7 @@ export function Sidebar({
                   >
                     <span className="dag-sidebar__indent" aria-hidden="true" />
                     <ChevronRight {...SMALL} className="dag-sidebar__chev" aria-hidden="true" />
-                    {line.open ? <FolderOpen {...SMALL} aria-hidden="true" /> : <FolderIcon {...SMALL} aria-hidden="true" />}
+                    <FolderMark path={line.path} open={line.open} taskFolder={taskFolder} />
                     <span className="dag-sidebar__name" title={line.path}>
                       {line.name}
                     </span>
@@ -2251,6 +2254,7 @@ export function Sidebar({
         <NewMenu
           at={sheet ? { x: making.left, y: making.below } : making}
           here={making.here}
+          taskFolder={taskFolder}
           locked={locked}
           onClose={() => setMaking(null)}
           onPick={(what, folder) => {
@@ -2608,6 +2612,7 @@ function useAttachmentsFolder(): string {
 function NewMenu({
   at,
   here,
+  taskFolder,
   locked = false,
   onPick,
   onClose,
@@ -2615,6 +2620,8 @@ function NewMenu({
   at: { x: number; y: number };
   /** The open file's folder, or `""`. */
   here: string;
+  /** The folder the vault saves its tasks in, which the head marks as the tree does. */
+  taskFolder: string;
   /** Read only: every entry is offered and answers a press with the lock's notice, and makes nothing. */
   locked?: boolean;
   onPick(what: Making, folder: string): void;
@@ -2674,7 +2681,7 @@ function NewMenu({
       onKeyDown={onKey}
     >
       <p className="dag-sidebar__menu-where" data-dag-sidebar-new-where={folder}>
-        <FolderIcon {...SMALL} aria-hidden="true" />
+        <FolderMark path={folder} taskFolder={taskFolder} />
         <span>
           {folder ? (
             <>

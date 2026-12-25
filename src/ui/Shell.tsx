@@ -1239,6 +1239,7 @@ export function Shell({
               projects={projects}
               joins={joins}
               templates={templates}
+              taskFolder={taskFolder}
               events={events}
               tables={tables}
               attachments={attachments}
