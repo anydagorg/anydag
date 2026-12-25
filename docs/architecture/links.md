@@ -88,6 +88,13 @@ its crossings being that layout's to avoid. Three things about it:
   one hop.
 - **The arc stands above a line that runs across and right of one that runs down**, whichever way the
   arrow points — `labelFor`'s side — so two lines in one direction hop the same way.
+- **It is a half-circle on the line itself.** The line is cut a radius either side of the crossing, along
+  the line, and the half-circle's diameter is the chord between the cuts; both sides stay the curve the
+  router drew. It meets the line at a right angle, so on a slanted line one foot stands nearly upright and
+  can be taken for a step, though the two sides are in line to a tenth of a pixel. Size is what tells them
+  apart: a radius of 6 read as a notch, 9 reads as an arc. Rounding the feet, or a flatter arc, was drawn and
+  read worse. `reference/crossings` is the board it was judged on, and its baseline is held to a
+  hundred pixels, since a dozen hops are fewer than the suite's one per cent.
 - **It looks for crossings by square of paper**, not by pair: `Squares` files each line's steps as it goes,
   because this runs on every frame of a drag. Comparing every pair took as long as the routing did.
 

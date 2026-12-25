@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import type { BoardLink } from "@/board/types";
@@ -5,7 +8,7 @@ import { routeLinks } from "@/layout/boardRoute";
 import { parseDiagram } from "@/dsl/parse";
 import { layoutGraph } from "@/layout/elk";
 import { withHops } from "@/layout/hops";
-import { piecesOf } from "@/layout/path";
+import { pieceAt, piecesOf, type Point } from "@/layout/path";
 import { sizeGraph, sizeLabels } from "@/layout/size";
 import type { Box, RoutedEdge } from "@/layout/types";
 import { crossingCount, flatten } from "@/quality/geometry";
@@ -47,11 +50,22 @@ const tops = (e: RoutedEdge) =>
     .filter((p) => p.length === 4)
     .flatMap((p, i) => (i % 2 === 0 ? [p[3]!] : []));
 
+const link = (from: string, to: string): BoardLink => ({
+  id: `${from}-${to}`,
+  fence: "links",
+  from: { item: from },
+  to: { item: to },
+  dash: false,
+  head: "chevron",
+  tail: "none",
+  line: 1,
+});
+
 describe("where a hop is drawn", () => {
   it("draws one at a right angle, on the later line, and leaves the earlier one alone", () => {
     const [a, b] = hop([across, down]);
     expect(a).toBe(across);
-    expect(b!.d).toBe("M100,0 L100,94 C103.3,94 106,96.7 106,100 C106,103.3 103.3,106 100,106 L100,200");
+    expect(b!.d).toBe("M100,0 L100,91 C105,91 109,95 109,100 C109,105 105,109 100,109 L100,200");
     /* The other way round it is the other line, which is what "later" means. */
     const [c, d] = hop([down, across]);
     expect(c).toBe(down);
@@ -138,16 +152,6 @@ describe("where a crossing stays plain", () => {
 });
 
 describe("the links between items", () => {
-  const link = (from: string, to: string): BoardLink => ({
-    id: `${from}-${to}`,
-    fence: "links",
-    from: { item: from },
-    to: { item: to },
-    dash: false,
-    head: "chevron",
-    tail: "none",
-    line: 1,
-  });
   const route = (boxes: Record<string, Box>, links = [link("w", "e"), link("n", "s")]) =>
     routeLinks({ links, boxes: new Map(Object.entries(boxes)), nodeBoxes: new Map(), metric: T.metric });
 
@@ -169,6 +173,83 @@ describe("the links between items", () => {
     const moved = route({ ...CROSS, w: { ...CROSS.w, y: 260 }, e: { ...CROSS.e, y: 260 } });
     expect(joint(route(CROSS)) - joint(moved)).toBeCloseTo(100, 0);
     expect(hops(route({ ...CROSS, w: { ...CROSS.w, y: 900 }, e: { ...CROSS.e, y: 900 } }))).toEqual([0, 0]);
+  });
+});
+
+/**
+ * The board the shape was judged on: nine boxes in three columns and the curves between them, which
+ * cross on a slant. A hop there has to be a half-circle standing on the line, and the line on both sides
+ * of it the curve the router drew.
+ */
+describe("a hop on a routed curve", () => {
+  const src = fs.readFileSync(path.resolve(__dirname, "../boards/local/reference/crossings.board.md"), "utf8");
+  const boxes = new Map(
+    [...src.matchAll(/\{#(\w+) x=(\d+) y=(\d+)\}/g)].map((m) => [m[1]!, { x: Number(m[2]), y: Number(m[3]), w: 170, h: 76 }]),
+  );
+  const links = [...src.matchAll(/^(\w+) --> (\w+)$/gm)].map((m) => link(m[1]!, m[2]!));
+  const routed = (hop: number) =>
+    routeLinks({ links, boxes, nodeBoxes: new Map(), metric: { ...T.metric, edge: { ...T.metric.edge, hop } } }).edges;
+  /* No line is long enough for a hop this wide, so these are the router's own curves. */
+  const plain = routed(10_000);
+
+  const sub = (p: Point, q: Point): Point => ({ x: p.x - q.x, y: p.y - q.y });
+  const size = (p: Point) => Math.hypot(p.x, p.y);
+  const degrees = (p: Point, q: Point) => (Math.acos((p.x * q.x + p.y * q.y) / size(p) / size(q)) * 180) / Math.PI;
+
+  /** Each hop: where it leaves the line and comes back, its top, and the way the line runs on each side. */
+  const hops = routed(R).flatMap((e, i) => {
+    const ps = piecesOf(e.d);
+    const old = piecesOf(plain[i]!.d)[0]!;
+    return ps.flatMap((p, k) =>
+      k % 3 === 1
+        ? [
+            {
+              old,
+              a: p[0]!,
+              top: p[3]!,
+              b: ps[k + 1]![3]!,
+              before: sub(ps[k - 1]![3]!, ps[k - 1]![2]!),
+              after: sub(ps[k + 2]![1]!, ps[k + 2]![0]!),
+            },
+          ]
+        : [],
+    );
+  });
+
+  /** The nearest point of a curve, and the way the curve runs there. */
+  const nearest = (curve: Point[], p: Point) => {
+    let best = { off: Infinity, along: { x: 0, y: 0 } };
+    const n = 4000;
+    for (let i = 1; i < n; i++) {
+      const off = size(sub(pieceAt(curve, i / n), p));
+      if (off < best.off) best = { off, along: sub(pieceAt(curve, (i + 1) / n), pieceAt(curve, (i - 1) / n)) };
+    }
+    return best;
+  };
+
+  it("is drawn at every crossing of the board", () => expect(hops).toHaveLength(12));
+
+  it("leaves the line and comes back to it on the curve the router drew", () => {
+    for (const h of hops) for (const p of [h.a, h.b]) expect(nearest(h.old, p).off).toBeLessThan(0.15);
+  });
+
+  it("keeps the line on both sides running the way that curve runs there", () => {
+    for (const h of hops) {
+      expect(degrees(h.before, nearest(h.old, h.a).along)).toBeLessThan(1);
+      expect(degrees(h.after, nearest(h.old, h.b).along)).toBeLessThan(1);
+      /* And straight across the gap: neither side is stepped sideways from the other. */
+      expect(degrees(h.before, sub(h.b, h.a))).toBeLessThan(6);
+      expect(degrees(h.after, sub(h.b, h.a))).toBeLessThan(6);
+    }
+  });
+
+  it("is a half-circle on the chord between them", () => {
+    for (const h of hops) {
+      const middle = { x: (h.a.x + h.b.x) / 2, y: (h.a.y + h.b.y) / 2 };
+      expect(Math.abs(size(sub(h.b, h.a)) - R * 2)).toBeLessThan(0.3);
+      expect(Math.abs(size(sub(h.top, middle)) - R)).toBeLessThan(0.15);
+      expect(Math.abs(degrees(sub(h.top, middle), sub(h.b, h.a)) - 90)).toBeLessThan(1);
+    }
   });
 });
 
