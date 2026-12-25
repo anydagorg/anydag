@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { parseBoard } from "@/board/parseBoard";
-import { loneShape, resizeShape } from "@/edit/build";
+import { loneShape } from "@/edit/build";
+import { drawingOp, memberOf } from "@/edit/resize";
 import { CODES } from "@/dsl/codes";
 import { SHAPE_KINDS, type Graph } from "@/dsl/ir";
 import { kindsOf, parseDiagram } from "@/dsl/parse";
@@ -202,10 +203,15 @@ describe("a lone shape", () => {
   });
 
   it("is resized on its own line, and nothing else in the body moves", () => {
+    const resized = (it: ReturnType<typeof item>) => {
+      const laid = { nodes: { c: { x: 0, y: 0, w: 120, h: 120 } }, groups: {} };
+      const from = { x: 0, y: 0, w: 136, h: 136 };
+      return drawingOp(it, memberOf(it, from, laid), from, { ...from, w: 216, h: 176 }, laid, 8);
+    };
     const a = item('circle c "Start" hue=teal %% the entry point');
-    expect(resizeShape(a.body, loneShape(a)!, 200, 160)).toBe('circle c "Start" hue=teal w=200 h=160 %% the entry point');
+    expect(resized(a)).toHaveProperty("body", 'circle c "Start" hue=teal w=200 h=160 %% the entry point');
     /* A size already there is rewritten in place, not written twice. */
     const b = item('circle c "Start" w=120 h=120');
-    expect(resizeShape(b.body, loneShape(b)!, 200, 160)).toBe('circle c "Start" w=200 h=160');
+    expect(resized(b)).toHaveProperty("body", 'circle c "Start" w=200 h=160');
   });
 });

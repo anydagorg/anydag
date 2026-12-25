@@ -97,7 +97,7 @@ toggle alone of the three, because its 390px are needed for the tab in front. **
 column is the window's top-left corner**, so it keeps the traffic lights' 40px clear above Home
 (`dag-sidebar__lights`, [`desktop.md`](desktop.md)); it is drawn nowhere else.
 
-Fifteen things are load-bearing:
+Twenty things are load-bearing:
 
 - **The shell is above both pages, which is the whole reason it exists.** `App` renders a `NoteApp`
   or a `BoardApp` and never both, so a sidebar inside either would be torn down and rebuilt on every
@@ -170,6 +170,16 @@ Fifteen things are load-bearing:
 
   `test/project-rows.test.ts` holds the rules, and `e2e/projects.spec.ts` the presses, the keys, the
   rename and the drop.
+- **The folder that stores tasks wears the Tasks mark** (#1219). The sidebar said *Tasks* twice, once as
+  a place and once in *Files* as a folder like any other, and nothing said the second is where the
+  first's notes are saved. `FolderMark` (`src/ui/FolderMark.tsx`) draws the Tasks place's own glyph, read
+  from `PLACES`, on the folder whose path is the list's `taskFolder` (Settings → Files → *Tasks folder*,
+  `Tasks` unless it names another), open or shut; every other folder is a folder. It is a shape in the
+  row's ink, with no hue. `spoken` adds *the tasks folder* to the row's name. The New menu's head draws
+  the same mark; *Move to…* and the header's folders are words, with no mark for any folder. It still
+  opens, folds, renames and takes drops as any folder, and a changed setting moves the mark in every
+  open page: `Session.reconfigure` sends a `tree` event when the folder it names changes. Held by
+  `test/folder-mark.test.ts`, `test/server/tasks-folder.test.ts` and `e2e/folders.spec.ts`.
 - **Only the rows in view, and a margin, are in the DOM** (#281). A folder of 5,000 files was 5,000 rows,
   90,000 elements and 6.7 s to draw (`limits.md`); it is a window of about forty rows now, so what it
   costs is the tree's height, not the folder's size. `src/ui/virtual.ts` is the window with no DOM in it
@@ -700,8 +710,7 @@ as it was. Before #667 a page had one, two or three rows above it depending on t
   are answered in the column, which comes up over the page to answer (`dag:sidebar` is not written).
   A press on *New* or in its menu does not put a floating column away.
 - **Details opens the panel the page in front has today** (`src/ui/details.ts`): on a board, the
-  item selected and then the board's own properties, or the board's alone when nothing or several
-  are selected (#670); on a note, task, project or event, its properties and then the file's. It is
+  item selected, or the board's own properties with nothing selected (#670, #1217); on a note, task, project or event, its properties and then the file's. It is
   reached by `Ctrl/⌘+Shift+\` (`details` in `appKeys.ts`) and by the *Details* row of the page's
   `⋯`, a `menuitemcheckbox` that says whether the panel is open (`detailsItem` in `Toolbar.tsx`,
   `data-dag-details-toggle`; on a task the row shows or folds the lines of the task's sheet instead,
@@ -761,7 +770,7 @@ each a column of their own, added side by side: with all of them open a 1440px w
 (`src/ui/SidePanel.tsx`). The window row spans both, so the two buttons sit over the panel they open.
 
 - **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the top of the
-  board's Details, drawn in the side panel, with the board's own properties under it since #670; a
+  board's Details, drawn in the side panel, or the board's own properties with nothing selected (#670, #1217); a
   task's properties were a task's Details until #1167 moved them to its sheet under its title; the Assistant's panel is
   the other tenant. The library was already a tray over the canvas (`dag-library`), and the Graph's
   panel a card over its stage: neither is docked, so neither is a tenant.

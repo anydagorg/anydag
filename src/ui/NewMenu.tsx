@@ -1,7 +1,6 @@
 import {
   CalendarPlus,
   FileText,
-  Folder as FolderIcon,
   FolderPlus,
   GraduationCap,
   LayoutTemplate,
@@ -18,11 +17,11 @@ import type { TextKind } from "@/board/useBoard";
 import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
 
 import { IconButton } from "./controls";
+import { FolderMark } from "./FolderMark";
 import { useMenuBox } from "./menuBox";
 import { leaf } from "./tree";
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-const SMALL = { ...ICON, size: 14 } as const;
 
 /** What the New menu makes: the five kinds with a text, the two notes that start as more, and the two that are not files. */
 export type Making = TextKind | "task" | "event" | "template" | "folder" | "upload";
@@ -44,7 +43,15 @@ const MAKES: { what: Making; label: string; icon: LucideIcon; hook?: string }[] 
  * next file, with the top level one press away. It is in the window row, and in the sheet's head on a
  * phone, where the sheet covers that row (`SidebarTools.tsx`).
  */
-export function NewTool({ here, onPick }: { here: string; onPick(what: Making, folder: string): void }) {
+export function NewTool({
+  here,
+  taskFolder,
+  onPick,
+}: {
+  here: string;
+  taskFolder: string;
+  onPick(what: Making, folder: string): void;
+}) {
   const locked = useLocked();
   const [open, setOpen] = useState<{ at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -70,6 +77,7 @@ export function NewTool({ here, onPick }: { here: string; onPick(what: Making, f
         <NewMenu
           at={open.at}
           here={here}
+          taskFolder={taskFolder}
           from={open.from}
           locked={locked}
           onClose={close}
@@ -102,6 +110,7 @@ export function NewTool({ here, onPick }: { here: string; onPick(what: Making, f
 export function NewMenu({
   at,
   here,
+  taskFolder,
   from,
   locked = false,
   onPick,
@@ -110,6 +119,8 @@ export function NewMenu({
   at: { x: number; y: number };
   /** The open file's folder, or `""`. */
   here: string;
+  /** The folder the vault saves its tasks in, which the head marks as the tree does. */
+  taskFolder: string;
   /** The button that opened it, which closes it itself and takes the focus back; none from the tree. */
   from?: HTMLElement | null;
   /** Read only: every entry is offered and answers a press with the lock's notice, and makes nothing. */
@@ -140,7 +151,7 @@ export function NewMenu({
       onKeyDown={onKey}
     >
       <p className="dag-sidebar__menu-where" data-dag-sidebar-new-where={folder}>
-        <FolderIcon {...SMALL} aria-hidden="true" />
+        <FolderMark path={folder} taskFolder={taskFolder} />
         <span>
           {folder ? (
             <>

@@ -15,9 +15,11 @@ apart from the originals. Claude can write `group=` by hand; any name works.
 
 **A group resizes as one** from the eight handles on its dashed box, which appear only when
 every member is selected: a member picked out of its group wears its own eight, and two sets around
-one thing would say nothing about which acts on what. Each member answers the way its own handles
+one thing would say nothing about which acts on what. A side stretches the group along one axis, a
+corner keeps its proportions and Shift frees the corner, as on one item (*What a handle does* in
+[`editing-drag.md`](editing-drag.md)). Each member answers the way its own handles
 would — a box scales, a drawing's shapes scale, a laid-out diagram only moves — and
-`test/group-resize.test.ts` holds the arithmetic.
+`test/group-resize.test.ts` and `test/resize-rule.test.ts` hold the arithmetic.
 
 A **diagram's** `group` is a different thing: a brace in the fence, with a hue, a sublabel, an optional
 `dir=` and — in `usecase` and `c4` — the word `system` for the same statement. The properties view

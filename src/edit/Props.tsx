@@ -104,7 +104,8 @@ import { convertPseudo, detachable, freshNodeId, hasPseudo, LEGACY_PSEUDO, loneN
 import { layered } from "./drag";
 import { EdgeEnds, type EndChoices } from "./EdgeEnds";
 import { edgeTargets } from "./pick";
-import { IconPicker } from "./IconPicker";
+import { IconField } from "./IconPicker";
+import { shapeName } from "./names";
 import type { Editor } from "./useEditor";
 
 /**
@@ -180,6 +181,18 @@ function kindOf(src: string, kinds: readonly string[]): string {
   return /^\s*([A-Za-z0-9_-]+)\s/.exec(src)?.[1] ?? "";
 }
 
+/** A diagram that is one card and nothing else: the card, and the kind word its line draws it as. */
+export interface Lone {
+  node: Node;
+  kind: string;
+}
+
+/** {@link loneNode} with its kind, read off the draft: what names the panel and what it writes. */
+export function loneShown(item: Pick<BoardItem, "type" | "body" | "dir" | "aspect" | "layout">): Lone | null {
+  const node = loneNode(item);
+  return node && { node, kind: kindOf(item.body.split("\n")[node.line - 1] ?? "", kindsOf(item.type)) };
+}
+
 /** The retired flags a line wears, by name, for the one sentence that says what is out of date. */
 const retiredOn = (src: string): string[] =>
   ["focus", "current"].filter((w) => new RegExp(`(?:^|\\s)${w}(?:\\s|$)`).test(src.replace(/"[^"]*"/g, '""')));
@@ -196,6 +209,7 @@ export function Props({
   pages,
   body,
   subject,
+  lone,
   showItem,
   onBody,
   onRenameNode,
@@ -209,6 +223,8 @@ export function Props({
   /** The panel's draft — what the person is looking at, which may be ahead of the file. */
   body: string;
   subject: Subject | null;
+  /** The item's one card, when it is one card: its controls are the item's. */
+  lone: Lone | null;
   /** Whether the item's own fields belong on screen: the props half, or an item with no halves. */
   showItem: boolean;
   onBody(next: string): void;
@@ -244,6 +260,7 @@ export function Props({
         layout={item.layout}
         body={body}
         subject={subject}
+        alone={lone !== null}
         wrap={wrap?.word ?? null}
         onWrap={() => editor.wrapPicked()}
         onPseudo={(kind) => editor.growPseudo(kind)}
@@ -284,7 +301,9 @@ export function Props({
       />
     );
   }
-  return showItem ? <ItemProps item={item} editor={editor} pages={pages} body={body} retired={retired} onBody={onBody} /> : null;
+  return showItem ? (
+    <ItemProps item={item} editor={editor} pages={pages} body={body} lone={lone} retired={retired} onBody={onBody} />
+  ) : null;
 }
 
 /** One of an edge's two strings, written when the field is left or on Enter, and off with nothing in it. */
@@ -436,16 +455,19 @@ function LinkActions({ src, onSet, onDelete }: { src: string; onSet(line: string
 
 /* ------------------------------------------------------------------ the thing inside a diagram */
 
-function Head({ what, id, line, onOut }: { what: string; id: string; line: number; onOut(): void }) {
+/** `id` is `null` where the thing is the whole item, and there is no other card to tell it from (#1217). */
+function Head({ what, id, line, onOut }: { what: string; id: string | null; line: number; onOut(): void }) {
   return (
     <div className="dag-props__head">
       <button type="button" className="dag-props__out" data-dag-prop-out="" title="Back to the item (Esc)" onClick={onOut}>
         <CornerUpLeft {...ICON} aria-hidden="true" />
       </button>
       <span className="dag-props__what">{what}</span>
-      <span className="dag-props__id" title={`line ${line}`}>
-        {id}
-      </span>
+      {id === null ? null : (
+        <span className="dag-props__id" title={`line ${line}`}>
+          {id}
+        </span>
+      )}
     </div>
   );
 }
@@ -822,53 +844,182 @@ function Em({ src, onSet }: { src: string; onSet(flag: Flag, on: boolean): void 
   );
 }
 
+/** The statement's kind, chosen from the words its dialect has. */
+function KindField({ kinds, kind, onSet }: { kinds: readonly string[]; kind: string; onSet(kind: string): void }) {
+  return (
+    <label className="dag-field dag-field--row">
+      <span>Kind</span>
+      <select className="dag-select" data-dag-prop-kind="" value={kind} onChange={(e) => onSet(e.target.value)}>
+        {kinds.map((k) => (
+          <option key={k} value={k}>
+            {k}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
- * The style block for a diagram item that is one bare node.
+ * What a statement says in words: its title, the second string under it, and its description.
  *
- * The item's frame has no fill, no kind and no icon — there is genuinely nothing to style about
- * it — and the node inside it has all three. So the item view shows *that node's* controls and
- * writes its line in the body, the way a pick does, rather than an attribute on the fence.
+ * The strings are read the way `textSlots` reads them: the *consecutive* run right after the id. Not a
+ * regular expression over the line, because a quoted modifier value (`icon="two words"`) is a string
+ * too and would shift every slot along by one; the tokenizer already knows which is which, and its
+ * `value` is the content without the quotes and with the escapes resolved.
+ */
+function Words({
+  type,
+  kind,
+  what,
+  id,
+  src,
+  onLine,
+}: {
+  type: string;
+  kind: string;
+  what: Subject["what"];
+  id: string;
+  /** The statement's line, as the draft has it. */
+  src: string;
+  onLine(line: string): void;
+}) {
+  const toks = tokenize(src, []).filter((t) => t.kind !== "sep" && t.kind !== "eof");
+  const idAt = toks[0]?.kind === "word" ? (toks[1]?.kind === "word" ? 1 : 0) : -1;
+  const strings: string[] = [];
+  for (let i = idAt + 1; i >= 1 && i < toks.length && toks[i]!.kind === "string"; i++) strings.push(toks[i]!.value);
+  const slot = (n: number) => strings[n] ?? "";
+  /* The string the card draws as its description, if it draws one. For a C4 person or external
+     system that is the *second* string — the one this panel called "Meta" — until a third is
+     written, so the field has to know which slot it is. */
+  const descAt = what === "node" ? descriptionSlot(type, kind, strings.length) : null;
+  const title = type === "mindmap" ? src.replace(/^[ \t]*(root\s+)?/, "") : type === "timeline" ? (labelOf(src) ?? "") : slot(0);
+  return (
+    <>
+      <Field
+        /* A shape's words are what is written on it; a card's are its title. */
+        label={type === "chart" ? "Label" : type === "sketch" && what === "node" ? "Text" : "Title"}
+        hook="data-dag-prop-title"
+        value={title}
+        placeholder={id}
+        onSet={(v) => {
+          /* A mindmap line *is* its title — indentation is the grammar and there is no id to
+             hang a string off — so clearing it would leave a blank line where a statement was.
+             Everywhere else an empty box means the title comes off, which the grammar can say. */
+          const t = v.trim();
+          if (type === "mindmap" && t === "") return;
+          onLine(setTitle(src, t || null, type));
+        }}
+      />
+      {!pickControls(type, what).meta || descAt === 1 ? null : (
+        <Field
+          label={what === "group" ? "Sublabel" : "Meta"}
+          hook="data-dag-prop-meta"
+          value={slot(1)}
+          onSet={(v) => onLine(setMeta(src, v.trim() || null))}
+        />
+      )}
+      {descAt === null ? null : (
+        <Field
+          label="Description"
+          hook="data-dag-prop-desc"
+          value={slot(descAt)}
+          onSet={(v) => onLine(descAt === 1 ? setMeta(src, v.trim() || null) : setDesc(src, v.trim() || null))}
+        />
+      )}
+    </>
+  );
+}
+
+/** Whether the author places this statement's box: a sketch, or any fence opened `layout=fixed`. */
+const placedIn = (type: string, layout?: "fixed"): boolean => type === "sketch" || layout === "fixed";
+
+/** A start or an end state: a dot or a ring, with no words, colour, icon, status or size to choose. */
+const isDot = (type: string, kind: string): boolean => hasPseudo(type) && (kind === "start" || kind === "end");
+
+/**
+ * The box, in pixels. A card's width is the one size an automatic layout still takes from the author; a
+ * placed shape, group or frame takes both. Empty is "auto" — the size it would have had — and clearing
+ * a box takes the `w=`/`h=` off the line. A stroke's box is its points' bounds, written only by a resize.
+ */
+function Size({ src, placed, onLine }: { src: string; placed: boolean; onLine(line: string): void }) {
+  return (
+    <div className="dag-props__fields" role="group" aria-label="Size">
+      <NumberField
+        label="Width"
+        hook="data-dag-prop-w"
+        value={readModifier(src, "w") ?? ""}
+        min={1}
+        onSet={(n) => onLine(setExtent(src, "w", n))}
+      />
+      {placed ? (
+        <NumberField
+          label="Height"
+          hook="data-dag-prop-h"
+          value={readModifier(src, "h") ?? ""}
+          min={1}
+          onSet={(n) => onLine(setExtent(src, "h", n))}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The controls for a diagram item that is one bare node: a box, an ellipse, a line of text.
+ *
+ * The item's frame has no words, no fill and no kind of its own, and the node inside it has all three.
+ * So the item view shows *that node's* controls and writes its line in the body, the way a pick does,
+ * rather than an attribute on the fence. **The words, then the size, then the colour** (#1217), which
+ * is the order `PickProps` keeps too; the kind and the icon come after what most people came for.
  *
  * Everything reads and writes the **line**, not the parse. `finalize()` has already done its
  * inheriting by the time a hue reaches the IR, so a swatch that offered the parsed node's hue
  * would offer to write what the card is already showing; a one-node diagram has no group, but
  * the reading habit is one rule, not two — the same paragraph `PickProps` carries on its own hue.
  */
-function NodeStyle({ type, body, node, onBody }: { type: string; body: string; node: Node; onBody(next: string): void }) {
+function NodeStyle({
+  type,
+  layout,
+  body,
+  lone: { node, kind },
+  onBody,
+}: {
+  type: string;
+  layout?: "fixed";
+  body: string;
+  lone: Lone;
+  onBody(next: string): void;
+}) {
   const src = body.split("\n")[node.line - 1] ?? "";
   const write = (next: string) => onBody(replaceLine(body, node.line, next));
   const mod = (key: ModifierKey, value: string | null) => write(setModifier(src, key, value));
-  const hue = /(?:^|\s)hue=([A-Za-z0-9_-]+)/.exec(src)?.[1] ?? "";
+  const hue = readModifier(src, "hue") ?? "";
   const kinds = kindsOf(type);
-  const kind = kindOf(src, kinds);
-  const icon = /(?:^|\s)icon=([A-Za-z0-9_:.-]+)/.exec(src)?.[1] ?? "";
+  const dot = isDot(type, kind);
+  /* A pen stroke is its points: it draws no words, and its box is theirs. */
+  const ink = kind === "ink";
 
   return (
     <div className="dag-props__fields" data-dag-item-style={node.id}>
-      <Hues hue={hue} onSet={(h) => mod("hue", h)} />
-      <Em src={src} onSet={(f, on) => write(setFlag(src, f, on))} />
-      {kinds.length > 0 && kinds.includes(kind) ? (
-        <label className="dag-field dag-field--row">
-          <span>Kind</span>
-          <select className="dag-select" data-dag-prop-kind="" value={kind} onChange={(e) => write(setKind(src, e.target.value))}>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      {/* The picker a pick gets, not a bare field: a lone picture dropped from the library is
-          exactly the item whose icon somebody wants to change, and fifteen hundred emoji plus
-          every logo is not a vocabulary anybody can type from memory. */}
-      <IconPicker
-        key={`${node.id}:${node.line}`}
-        value={icon}
-        hue={hue === "" ? undefined : (hue as Hue)}
-        kind={kind}
-        onSet={(v) => mod("icon", v)}
-      />
+      {dot ? null : (
+        <>
+          {ink ? null : <Words type={type} kind={kind} what="node" id={node.id} src={src} onLine={write} />}
+          {ink ? null : <Size src={src} placed={placedIn(type, layout)} onLine={write} />}
+          <Hues hue={hue} onSet={(h) => mod("hue", h)} />
+          {ink ? null : <Em src={src} onSet={(f, on) => write(setFlag(src, f, on))} />}
+        </>
+      )}
+      {kinds.includes(kind) ? <KindField kinds={kinds} kind={kind} onSet={(k) => write(setKind(src, k))} /> : null}
+      {dot ? null : (
+        <IconField
+          key={`${node.id}:${node.line}`}
+          value={readModifier(src, "icon") ?? ""}
+          hue={hue === "" ? undefined : (hue as Hue)}
+          kind={kind}
+          onSet={(v) => mod("icon", v)}
+        />
+      )}
     </div>
   );
 }
@@ -939,6 +1090,7 @@ function PickProps({
   layout,
   body,
   subject,
+  alone,
   wrap,
   column,
   retired,
@@ -959,6 +1111,8 @@ function PickProps({
   layout?: "fixed";
   body: string;
   subject: Subject;
+  /** The picked card is all the item holds, so it is named and its id is not said. */
+  alone: boolean;
   /** What a board link's ends may name — the items on its page and their cards. Only for a link. */
   linkEnds?: EndChoices;
   /** Whether the picked board link carries a text card. */
@@ -1131,15 +1285,13 @@ function PickProps({
   /* A sequence participant has no kind word to choose — `kind=` is how it is told apart — so it
      gets a menu of its own, written the way the parser reads it. `null` for any other statement. */
   const participant = type === "sequence" && isNode ? participantKind(src, PARTICIPANT_KINDS) : null;
-  /* Where the pixels are the author's — a sketch, or any fence opened `layout=fixed` — a shape,
-     a group and a frame each have a box of their own to size. Elsewhere only a card's width is
-     the author's to give: ELK decides everything else, and a height or a group's box written there
-     is read and then ignored. A stroke's box is its points' bounds and is written only by a resize. */
-  /* A start or an end state is a dot and a ring: it has no text, colour, icon, status or size to choose,
-     so offering them would be offering writes the drawing ignores. Kind stays — it is how one
-     becomes the other, or a real state. */
-  const bare = isNode && hasPseudo(type) && (kind === "start" || kind === "end");
-  const placed = type === "sketch" || layout === "fixed";
+  /* Where the pixels are the author's, a shape, a group and a frame each have a box of their own to
+     size. Elsewhere only a card's width is the author's to give: ELK decides everything else, and a
+     height or a group's box written there is read and then ignored. */
+  /* A dot has nothing to offer but its kind, which is how one becomes the other, or a real state:
+     anything else would be a write the drawing ignores. */
+  const bare = isNode && isDot(type, kind);
+  const placed = placedIn(type, layout);
   const sizable = kinds.length > 0 && kind !== "ink" && !bare && (isNode || (what === "group" && placed));
   const retiredHere = retired.includes(line) ? retiredOn(src) : [];
   /*
@@ -1158,22 +1310,6 @@ function PickProps({
   const isMind = type === "mindmap";
   /* Which of the words below this type's parser reads — see `pickControls`. */
   const controls = pickControls(type, what);
-  /*
-   * The statement's own strings — its title, meta and desc — read the way `textSlots` reads them:
-   * the *consecutive* run right after the id. Not a regular expression over the line, because a
-   * quoted modifier value (`icon="two words"`) is a string too and would shift every slot along by
-   * one; the tokenizer already knows which is which, and its `value` is the content without the
-   * quotes and with the escapes resolved.
-   */
-  const toks = tokenize(src, []).filter((t) => t.kind !== "sep" && t.kind !== "eof");
-  const idAt = toks[0]?.kind === "word" ? (toks[1]?.kind === "word" ? 1 : 0) : -1;
-  const strings: string[] = [];
-  for (let i = idAt + 1; i >= 1 && i < toks.length && toks[i]!.kind === "string"; i++) strings.push(toks[i]!.value);
-  const slot = (n: number) => strings[n] ?? "";
-  /* The string the card draws as its description, if it draws one. For a C4 person or external
-     system that is the *second* string — the one this panel called "Meta" — until a third is
-     written, so the field has to know which slot it is. */
-  const descAt = isNode && !isChart ? descriptionSlot(type, kind, strings.length) : null;
   const status = STATUSES.find((s) => new RegExp(`(?:^|\\s)${s}(?:\\s|$)`).test(src.replace(/"[^"]*"/g, '""'))) ?? "";
   const icon = /(?:^|\s)icon=([A-Za-z0-9_:.-]+)/.exec(src)?.[1] ?? "";
   /* A timeline entry is its own dialect — a date, a label and the two words it reads — so its
@@ -1186,78 +1322,34 @@ function PickProps({
     <div className="dag-props" data-dag-props={id}>
       {/* A chart says which of its two words this is, because both are `node` to everything else on
           the board and "series" against "slice" is the whole difference a reader cares about. */}
-      <Head what={isChart && kind ? kind : what} id={id} line={line} onOut={onOut} />
+      <Head
+        what={isChart && kind ? kind : isNode && kinds.includes(kind) ? shapeName(type, kind) : what}
+        id={alone ? null : id}
+        line={line}
+        onOut={onOut}
+      />
 
+      {/* The words, then the size, then the colour (#1217): what a person reaching into a card wants
+          first. What it is and what it is made of come under them. */}
       <div className="dag-props__fields">
-        {participant !== null ? (
-          <label className="dag-field dag-field--row">
-            <span>Kind</span>
-            <select
-              className="dag-select"
-              data-dag-prop-kind=""
-              value={participant}
-              onChange={(e) => write(setParticipantKind(src, e.target.value))}
-            >
-              {PARTICIPANT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         {isChart && onId ? <ChartId id={id} onId={onId} /> : null}
-        {isNode && kinds.length > 0 && kinds.includes(kind) ? (
-          <label className="dag-field dag-field--row">
-            <span>Kind</span>
-            <select
-              className="dag-select"
-              data-dag-prop-kind=""
-              value={kind}
-              onChange={(e) => write(setKind(src, e.target.value))}
-            >
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        {bare ? null : (
-          <Field
-            label={isChart ? "Label" : "Title"}
-            hook="data-dag-prop-title"
-            value={
-              type === "mindmap" ? src.replace(/^[ \t]*(root\s+)?/, "") : type === "timeline" ? (labelOf(src) ?? "") : slot(0)
-            }
-            placeholder={id}
-            onSet={(v) => {
-              /* A mindmap line *is* its title — indentation is the grammar and there is no id to
-                 hang a string off — so clearing it would leave a blank line where a statement was.
-                 Everywhere else an empty box means the title comes off, which the grammar can say. */
-              const t = v.trim();
-              if (type === "mindmap" && t === "") return;
-              write(setTitle(src, t || null, type));
-            }}
+        {bare ? null : <Words type={type} kind={kind} what={what} id={id} src={src} onLine={write} />}
+        {/* The data itself, which is the whole reason this dialect exists. */}
+        {isChart ? (
+          <ValuesField
+            label={kind === "slice" ? "Value" : "Values"}
+            value={valuesText(src)}
+            one={kind === "slice"}
+            onSet={(values) => write(setValues(src, values))}
           />
-        )}
-
-        {/* Colour and text style, directly after the kind and the name: what a person
-            reaching into a card wants first. The strings and the values below are the thing's own
-            content — not chrome — so they keep their place, and keep it *under* these. */}
+        ) : null}
+        {sizable ? <Size src={src} placed={placed} onLine={write} /> : null}
         {controls.hue && !bare ? <Hues hue={hue} onSet={(h) => mod("hue", h)} /> : null}
         {controls.em && !bare ? <Em src={src} onSet={(f, on) => write(setFlag(src, f, on))} /> : null}
-
-        {!controls.meta || bare || descAt === 1 ? null : (
-          <Field
-            label={what === "group" ? "Sublabel" : "Meta"}
-            hook="data-dag-prop-meta"
-            value={slot(1)}
-            onSet={(v) => write(setMeta(src, v.trim() || null))}
-          />
-        )}
+        {participant !== null ? (
+          <KindField kinds={PARTICIPANT_KINDS} kind={participant} onSet={(k) => write(setParticipantKind(src, k))} />
+        ) : null}
+        {isNode && kinds.includes(kind) ? <KindField kinds={kinds} kind={kind} onSet={(k) => write(setKind(src, k))} /> : null}
         {/* A boundary's own two choices, which are the only things about a container that are not
             its name, its colour or what is in it. Read off the *line*, as the hue is. */}
         {what === "group" && containersOf(type).includes("system") && (first === "group" || first === "system") ? (
@@ -1273,23 +1365,6 @@ function PickProps({
               <option value="system">system</option>
             </select>
           </label>
-        ) : null}
-        {/* The data itself, which is the whole reason this dialect exists. */}
-        {isChart ? (
-          <ValuesField
-            label={kind === "slice" ? "Value" : "Values"}
-            value={valuesText(src)}
-            one={kind === "slice"}
-            onSet={(values) => write(setValues(src, values))}
-          />
-        ) : null}
-        {descAt !== null ? (
-          <Field
-            label="Description"
-            hook="data-dag-prop-desc"
-            value={slot(descAt)}
-            onSet={(v) => write(descAt === 1 ? setMeta(src, v.trim() || null) : setDesc(src, v.trim() || null))}
-          />
         ) : null}
       </div>
 
@@ -1335,7 +1410,7 @@ function PickProps({
           author's spacing and comments untouched — and is keyed to the pick so a change of card
           re-reads its mode and text from the line. */}
       {controls.icon && !bare ? (
-        <IconPicker
+        <IconField
           key={`${id}:${line}`}
           value={icon}
           hue={hue === "" ? undefined : (hue as Hue)}
@@ -1358,30 +1433,6 @@ function PickProps({
               <span>{label}</span>
             </label>
           ))}
-        </div>
-      ) : null}
-
-      {/* The box, in pixels. A card's width is the one size an automatic layout still takes from the
-          author; a placed shape, group or frame takes both. Empty is "auto" — the size it would have
-          had — and clearing a box takes the `w=`/`h=` off the line. */}
-      {sizable ? (
-        <div className="dag-props__row" role="group" aria-label="Size">
-          <NumberField
-            label="Width"
-            hook="data-dag-prop-w"
-            value={readModifier(src, "w") ?? ""}
-            min={1}
-            onSet={(n) => write(setExtent(src, "w", n))}
-          />
-          {placed ? (
-            <NumberField
-              label="Height"
-              hook="data-dag-prop-h"
-              value={readModifier(src, "h") ?? ""}
-              min={1}
-              onSet={(n) => write(setExtent(src, "h", n))}
-            />
-          ) : null}
         </div>
       ) : null}
 
@@ -2384,6 +2435,7 @@ function ItemProps({
   editor,
   pages,
   body,
+  lone,
   retired,
   onBody,
 }: {
@@ -2392,6 +2444,7 @@ function ItemProps({
   pages: BoardPage[];
   /** The draft, for the one type whose *item* fields are statements in its body rather than attrs. */
   body: string;
+  lone: Lone | null;
   /** The body lines the parser read a retired flag on. */
   retired: readonly number[];
   onBody(next: string): void;
@@ -2403,16 +2456,6 @@ function ItemProps({
   const links = isLinkType(item.type);
   const fixed = item.type === "sketch" || item.layout === "fixed";
   const attr = (key: string, value: string) => editor.setAttrs(item.id, { [key]: value.trim() === "" ? null : value });
-
-  /*
-   * A diagram item that is one bare node: the item view shows *that node's* styling controls and
-   * writes its line — the answer to why the panel looked useless over a shape dropped
-   * from the library. Memoised on the **draft** body, not on `item.body`: the panel's draft may
-   * be a quarter of a second ahead of the file, which is the same reason `Inspector.tsx` hands
-   * the draft to `pickFromLine` and `declaredAt`. The other item fields the parse reads ride
-   * along in the deps, because they are read even though the body is what usually moves.
-   */
-  const lone = useMemo(() => loneNode({ ...item, body }), [item.id, item.type, item.dir, item.aspect, item.layout, body]);
 
   /* A `dir=LR` statement in the body is the parser's own and wins over the fence's `dir=`, so the
      Direction control below would answer a change with no change. Offered as a move, not a
@@ -2432,7 +2475,7 @@ function ItemProps({
   return (
     <div className="dag-inspector__fields" data-dag-item-props={item.id}>
       {/*
-       * Style, always first. What it is depends on what the item is:
+       * What the thing is, always first. What that is depends on what the item is:
        *
        * - A diagram holding one bare node: that node's own controls (`NodeStyle`), written on
        *   the node's line in the body.
@@ -2442,7 +2485,7 @@ function ItemProps({
        *   honestly recolour, and the person picks the card they mean.
        */}
       {links ? null : lone ? (
-        <NodeStyle type={item.type} body={body} node={lone} onBody={onBody} />
+        <NodeStyle type={item.type} layout={item.layout} body={body} lone={lone} onBody={onBody} />
       ) : !diagram ? (
         <Hues hue={item.hue ?? ""} onSet={(h) => editor.setAttrs(item.id, { hue: h })} />
       ) : item.type === "chart" ? null : (

@@ -1,4 +1,13 @@
-import { createElement, Fragment, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createElement,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { useTabActive } from "@/ui/tabs/keep";
@@ -104,3 +113,59 @@ export function DetailsSlot({ children }: { children: ReactNode }): ReactNode {
   const at = useDetailsHost();
   return front && at ? createPortal(createElement(Fragment, null, children), at) : null;
 }
+
+/**
+ * What a board's Details draws (#1217): **one thing at a time**. The item selected, or, with nothing
+ * selected, the board — never the board's own properties under an item's, where *Row width* read as
+ * the box's.
+ */
+export type BoardSubject =
+  | { on: "item"; id: string }
+  | { on: "board" }
+  /** Something is selected and there is no one item to change: several, or the board is locked. */
+  | { on: "none"; count: number; locked: boolean };
+
+/** Which of them, or `null` with Details shut. It follows the selection however it was opened. */
+export function boardSubject({
+  open,
+  editing,
+  selected,
+  link,
+  locked,
+}: {
+  /** Details was asked for on the page, from its row, its chord or *Layout*. */
+  open: boolean;
+  /** The item its panel was opened on, by Enter, a double-click or *Edit*. */
+  editing: string | null;
+  selected: ReadonlySet<string>;
+  /** A link is picked on the canvas, which empties the selection: its controls are its fence's panel. */
+  link: boolean;
+  locked: boolean;
+}): BoardSubject | null {
+  const edited = locked ? null : editing;
+  if (!open && edited === null) return null;
+  if (selected.size === 0) return link && edited !== null ? { on: "item", id: edited } : { on: "board" };
+  const [first] = selected;
+  if (locked || selected.size > 1 || first === undefined) return { on: "none", count: selected.size, locked };
+  return { on: "item", id: first };
+}
+
+/**
+ * The subject to draw, once the field with the caret has been left. A press on another item moves the
+ * selection before the browser moves the focus, and a property line writes on its blur: drawn at once,
+ * the new subject took the field away with what was typed in it, or had it written on itself. So the
+ * field is left first, while its panel is still the one it was typed in.
+ */
+export function useSettledSubject(next: BoardSubject | null): BoardSubject | null {
+  const [drawn, setDrawn] = useState(next);
+  const settled = subjectKey(drawn) === subjectKey(next);
+  useLayoutEffect(() => {
+    if (settled) return;
+    const at = document.activeElement;
+    if (at instanceof HTMLElement && at.closest('[data-dag-details="board"]')) at.blur();
+    setDrawn(next);
+  }, [settled, next]);
+  return drawn;
+}
+
+const subjectKey = (s: BoardSubject | null): string => JSON.stringify(s);

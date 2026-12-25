@@ -313,6 +313,7 @@ release).
 | `pressed`, `dragging` | Escape, an item move | `cancelled` | the item goes back; no write; the selection stays | not run |
 | `pressed`, `dragging` | a pinch, an item move | `pinched` | the item goes back; no write | not run |
 | `dragging` | another move | `dragging` | — | held (*dragging one selected item…*) |
+| `dragging` | Shift pressed or let go of, a corner resize | `dragging` | repainted at once, the pointer still: free with Shift, in proportion without | held (`e2e/resize.spec.ts` *a shape: a side changes one dimension…*; `test/resize-rule.test.ts` *Shift in the middle of a drag*) |
 | `dragging` | pointer up | `dropped` | one write: `x=`/`y=`, or a structural line for a card | held (`e2e/edit.spec.ts` *a drag pins…*; `e2e/drag.spec.ts` *a step dropped on another band…*) |
 | `dragging` | `pointercancel`, an item or card move, a resize, a connect | `cancelled` | put back, nothing written | held (`e2e/pointercancel.spec.ts`), fixed #598 |
 | `dragging` | a pinch, a card move | `cancelled` | nothing written | held for the browser's cancel (`test/gesture.test.ts`), fixed #598 |
@@ -485,7 +486,7 @@ Journeys: J-CANVAS, J-SHELL. *The panel is the board's Details* and *What the pa
 `src/ui/sidePanelRule.ts`, `src/edit/Inspector.tsx`, `src/edit/Props.tsx`.
 
 **Where the state is held.** `editing` (the item the panel is open on) is `useState` in
-`useEditor.ts`; the board's own Details is `fileOpen` in `App.tsx`; the tenant (Details or the
+`useEditor.ts`; whether Details was asked for on the page is `asked` in `App.tsx`, and `boardSubject` (`src/ui/details.ts`) says from the selection what is drawn (#1217); the tenant (Details or the
 Assistant) is the Shell's. The draft is the Inspector's: `draft` (`useState`), and `sent`, `timer` and
 `pending` refs. `pending` is `{ id, body }`, with no board, and the write goes through `useEditor`'s
 newest board handle, which is F-21. There is no state for a write in flight: that is `useBoard`'s queue.
@@ -502,19 +503,19 @@ gone* is an event.
 | `closed` | type, blur, the debounce, a write's answer | — | cannot happen: no field is drawn, no draft waits | — |
 | `closed` | Escape, close, an item deleted, a board switch, the window closing | `closed` | ignored: nothing is held | not run |
 | `closed` | lock | `closed` | Enter opens nothing while locked | held (`e2e/lock.spec.ts` *a locked board is selected and panned…*) |
-| `file` | one item selected | `item` | the item above the board's section | held (`e2e/details.spec.ts` *a board's Details: the item selected first…*) |
-| `file` | several or none selected | `file` | — | not run |
+| `file` | one item selected | `item` | the item's panel in place of the board's section (#1217) | held (`e2e/details.spec.ts` *a board's Details: the item selected…*) |
+| `file` | several selected | `file` | a sentence, and no property of the board's | held (`test/board-details.test.ts`; *an open panel follows the selection…*) |
 | `file` | type in a board field, blur, Enter | `file` | written on its own timer, blur or Enter | held (`e2e/board-settings.spec.ts` *board layout: the flow is the frontmatter's…*) |
 | `file` | that write meets a 409 | `file` | both kept | held (*a layout written from Details over another writer's change…*) |
 | `file` | that write fails | `file` | said, the value kept | not run (the board's toast; #430, #846 below) |
 | `file` | Escape | `closed` in a drawer or sheet; `file` docked | docked, Escape never closes it (#681) | not run |
 | `file` | the Details row of the `⋯`, or `Ctrl/⌘+Shift+\` | `closed` | — | held (*Details opens the panel…*) |
 | `file` | a board switch in the tab, lock | `file` | the next board's properties; read-only when locked | not run |
-| `item` | a click on another item | `item` | ignored: the panel stays on its item | not run |
+| `item` | a click on another item | `item` | the panel follows the selection (#1217) | held (`e2e/details.spec.ts` *an open panel follows the selection…*) |
 | `item` | Enter, a double-click or Edit on another item | `item` | the panel moves to it | not run |
 | `item` | a press on the paper | `file` or `closed` | — | held to `file` (*a board's Details…*); to `closed` not run |
 | `item` | type in the text or a control; a property line's blur or Enter | `pending` | — | held (`e2e/props.spec.ts` *title, meta and the flags land on that one line*) |
-| `item` | Escape | `closed` in a drawer; `item` docked (the selection clears) | — | held in a drawer (`e2e/side-panel.spec.ts` *at 800px the panel is a drawer…*); docked not run |
+| `item` | Escape | `closed` in a drawer; `file` docked (the selection clears) | — | held in a drawer (`e2e/side-panel.spec.ts` *at 800px the panel is a drawer…*); docked in *an open panel follows the selection…* |
 | `item` | ×, Ctrl/⌘+Enter, Details, the Assistant taking the panel | `closed` | — | held (*Details opens the panel…*) |
 | `item` | the item deleted (by the person, by another writer), a board switch, lock, the window closing | `closed` | nothing waits, nothing lost | not run |
 | `item`, a write out | it lands | `item` | the field shows the file; anything typed meanwhile kept | held (`e2e/props.spec.ts`); typed meanwhile not run |
@@ -523,7 +524,7 @@ gone* is an event.
 | `item` | the debounce | — | cannot happen: no draft waits | — |
 | `pending` | type | `pending` | the 250 ms start again | not run |
 | `pending` | 250 ms | `item`, a write out | — | held (`e2e/props.spec.ts` *a note takes a hue, and hidden takes it off the canvas*) |
-| `pending` | a click on another item | `pending` | ignored: the panel and its draft stay | not run |
+| `pending` | a click on another item | `item` | the draft written to its own item first, a field with the caret left before the panel moves (`useSettledSubject`) | held (`e2e/details.spec.ts` *an open panel follows the selection…*) |
 | `pending` | Enter or Edit on another item, the paper, ×, Escape | `item` / `closed` | the draft written to its own item first | not run |
 | `pending` | a tab switch | `closed` | the page unmounts, and the draft goes through its own page | held (the model, #835) |
 | `pending` | another board opened in the same tab | `closed` | the draft written to the board it was typed on | **broken F-21** #589 (written onto the board switched to) |

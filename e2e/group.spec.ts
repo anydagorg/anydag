@@ -333,6 +333,54 @@ test("a circle in a group pulled sideways lands as the preview drew it: wider, a
   expect(now.width).toBeGreaterThan(was.width * 1.5);
 });
 
+test("a group's corner keeps its proportions, and Shift frees it", async ({ page }) => {
+  fs.writeFileSync(
+    file,
+    BOARD.replace("{#a x=0 y=0 w=200}", "{#a x=0 y=0 w=200 h=120 group=g1}").replace(
+      "{#b x=280 y=0 w=200}",
+      "{#b x=280 y=0 w=200 h=120 group=g1}",
+    ),
+  );
+  await open(page);
+  await page.locator(".dag-viewport").focus();
+  await page.keyboard.press("0");
+  await page.mouse.move(800, 600);
+  await page.mouse.wheel(0, 1);
+  await expect(page.locator(".dag-viewport")).toHaveAttribute("data-zoom", "1");
+  const before = read();
+  const pull = async (dx: number, dy: number) => {
+    const h = (await page.locator('[data-dag-group-handle="se"]').boundingBox())!;
+    const x = h.x + h.width / 2;
+    const y = h.y + h.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  /* 480 × 120, pulled half as large again: every member with it, and one undo for all of it. Alt
+     keeps the corner off the third note's edges. */
+  await clickItem(page, "a");
+  await expect(page.locator("[data-dag-selected]")).toHaveCount(2);
+  await page.keyboard.down("Alt");
+  await pull(240, 60);
+  await page.keyboard.up("Alt");
+  await expect.poll(read, { timeout: 5_000 }).toContain("{#a x=0 y=0 w=300 h=180 group=g1}");
+  expect(read()).toContain("{#b x=420 y=0 w=300 h=180 group=g1}");
+  await expect(page.locator("[data-dag-undo]")).toBeEnabled({ timeout: 5_000 });
+  await page.keyboard.press("Control+z");
+  await expect.poll(read, { timeout: 5_000 }).toBe(before);
+  await expect.poll(async () => Math.round((await page.locator("[data-dag-groupbox]").boundingBox())!.width)).toBe(496);
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.down("Shift");
+  await pull(240, 0);
+  await page.keyboard.up("Shift");
+  await page.keyboard.up("Alt");
+  await expect.poll(read, { timeout: 5_000 }).toContain("{#a x=0 y=0 w=300 h=120 group=g1}");
+});
+
 test("the marquee takes a whole group by touching one member, and the sheet lists the keys", async ({ page }) => {
   fs.writeFileSync(
     file,

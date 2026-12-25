@@ -21,8 +21,8 @@ there rather than with its own `pointerup` and `pointercancel`.
 |---|---|
 | tap or hold `space`, then a letter | nothing by itself — it opens a chord, and the letter is what acts; the whole set is `src/edit/bindings.ts` |
 | drag one or several | `x=`/`y=` on each fence line, snapped to the neighbours' guides or else the grid; alt for the grid alone |
-| the eight handles | `w=` and `h=`; `x=`/`y=` too from the left and top, so the far edge stays put |
-| the same eight on hand-placed content — a `sketch`, or any fence opened `layout=fixed` | every shape's own `x=`/`y=`/`w=`/`h=`, scaled by the box ratio, and the fence's box cleared on whichever axis scaled |
+| the eight handles | a side one of `w=` and `h=`, a corner both by the same factor, a corner with shift each on its own — *What a handle does* in [`editing-drag.md`](editing-drag.md); `x=`/`y=` too from the left and top, so the far edge stays put |
+| the same eight on hand-placed content — a `sketch`, or any fence opened `layout=fixed` | every shape's own `x=`/`w=` from a side, `y=`/`h=` from the top or bottom, all four from a corner, and the fence's box cleared on whichever axis scaled |
 | Delete / Backspace, or cut | the block gone, the blank line that separated it, and every link that named it or a card in it |
 | ctrl+D, or paste | a block appended, with a fresh id |
 | the editor panel (Enter, the toolbar's Edit, or a double-click where there is nothing to rename) | the body between the fences; `title=`, `subtitle=`, `dir=`, `note` |
@@ -31,7 +31,7 @@ there rather than with its own `pointerup` and `pointercancel`.
 | the library's tray (`space L`): click, Enter, or drag onto the board | a new item from `src/board/library/`; a fragment onto a diagram appends to its body — and nothing opens unless what landed is an `md`, whose text opens on the card |
 | arrows, shift for ten | `x=`/`y=`, one grid step |
 | ctrl+G, ctrl+shift+G | `group=<name>` on every selected fence line, or off it |
-| the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together; a laid-out diagram only moves |
+| the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together, along one axis from a side and in proportion from a corner; a laid-out diagram only moves |
 | `]`, `[`, or the toolbar's front and back | one `MoveOp` per selected item, one commit — the fence block cut and pasted back at the front or back of its page's stack |
 | ⌘⇧H / ctrl+shift+H | `hidden` toggled on every selected fence line |
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |
@@ -341,18 +341,29 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   React tree and editor while its DOM is beside the page rather than inside `.dag-body`. Opening the
   Assistant closes it (`editor.close`, which flushes the draft as unmounting always has); its width is
   the side panel's, and it has no grip of its own.
-- **The board's own properties are under the item's** (#670, *Details* in `DESIGN.md`).
-  `BoardDetailsPanel` in `App.tsx` draws one `DetailsColumn`: the item panel when an item is being
-  edited, then `BoardDetails` (`src/ui/BoardDetails.tsx`) — the layout and what links here — under
-  the board's title. Two ways in, kept apart by `useBoardDetails`: a double-click, Enter or `space A`
-  opens the **item** as before (`editor.ctl.open`), and the panel shuts when the selection leaves it;
-  *Details* — the row of the corner's `⋯`, or `Ctrl/⌘+Shift+\` — opens the **file** (`fileOpen`), which stays open while the selection
-  changes and opens on whatever single item is selected — an effect keyed on the selection alone, so
-  Escape on an item leaves the file's section rather than reopening it. Details is never refused on a
-  drawn board: with nothing selected it is the file's. Locked, the item cannot be opened and the
-  file's values are words. The item panel's text and number fields are property lines (`LineInput`
-  in `Props.tsx`); its swatches, icons and selects keep their controls, on a row at least the
-  property line's 32px.
+- **It is about the item selected or about the board, never both** (#670, #1217, *Details* in
+  `DESIGN.md`). `boardSubject` in `src/ui/details.ts` decides, from the selection alone: one item is its
+  panel; nothing selected is `BoardDetails` (`src/ui/BoardDetails.tsx`), the layout and what links here
+  under the board's title; several, or an item on a locked board, is one sentence
+  (`data-dag-details-none`). A picked link empties the selection, so its fence's panel stays while it is
+  picked. Two ways in, kept by `useBoardDetails` in `App.tsx`: a double-click, Enter or *Edit* on an item
+  (`editor.ctl.open`), which a click on the paper shuts; and *Details* — the row of the corner's `⋯`, or
+  `Ctrl/⌘+Shift+\` — which stays open until it is shut. Either way the panel **follows the selection**:
+  Escape on an item lets go of it and leaves the board's, docked. `⋯` → *Layout* lets go of the selection
+  first, since it asks for the board's. **The subject changes only once the field with the caret is
+  left** (`useSettledSubject`): a press on another item moves the selection before the browser moves the
+  focus, and a property line writes on its blur, so a panel redrawn at once lost what was typed.
+- **The heading is the thing's name** (#1217): `panelName` in `src/edit/names.ts`. For an item that is one
+  card (`loneShown`) it is the name of the library's atom for that kind — *Box*, *Speech bubble*,
+  *Service* — with a word of its own for the few kinds no atom drops, and for anything else `itemName`.
+  No id is in it; the item's is under *Advanced*. A picked card's strip has the same name, and keeps
+  its id only where there is another card to tell it from.
+- **The words, then the size, then the colour** (#1217), in the item view of a lone shape (`NodeStyle`) and
+  on a picked card (`PickProps`), which share the parts: `Words`, `Size`, `Hues`, `Em`, `KindField` and
+  `IconField`. `IconField` (`IconPicker.tsx`) draws the icon a card wears with *Change icon* and *Remove
+  icon*, or *Add icon*; the picker mounts on that press and stays open after a choice.
+- **Its text and number fields are property lines** (`LineInput` in `Props.tsx`); its swatches, icons
+  and selects keep their controls, on a row at least the property line's 32px.
 - **The panel is controls, with no Source tab** (#145, decided on #132: removed, not hidden behind
   a setting). It was Properties and Source for a diagram, with the half showing kept as a
   preference, `dag:inspector-mode`; the tab, the preference, the `mode` and `reveal` the editor kept
@@ -379,7 +390,7 @@ user who opens the UI must be able to make every change from the UI without seei
 DSL. `restate.ts` grew from a strip of three controls — a hue, a status, an icon — to the whole
 statement. A control that is missing is a line somebody has to go and type.
 
-`src/edit/Props.tsx` is the panel's Properties half, `src/edit/Rename.tsx` the box you type a name
+`src/edit/Props.tsx` is the panel's controls, `src/edit/Rename.tsx` the box you type a name
 into, `src/edit/NodeHandles.tsx` the handles on a picked card, and `src/edit/build.ts` the text
 arithmetic behind the `+` and behind Detach.
 

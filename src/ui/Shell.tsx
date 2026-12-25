@@ -1228,9 +1228,10 @@ export function Shell({
       peek: peeks ? peek : undefined,
       unpeek: peeks ? unpeek : undefined,
       here,
+      taskFolder,
       make,
     }),
-    [mode, shut, narrow, toggle, peeks, peek, unpeek, here, make],
+    [mode, shut, narrow, toggle, peeks, peek, unpeek, here, taskFolder, make],
   );
 
   const closePanel = useClosePanel(tenant, details);
@@ -1262,6 +1263,7 @@ export function Shell({
               projects={projects}
               joins={joins}
               templates={templates}
+              taskFolder={taskFolder}
               events={events}
               quizzes={quizzes}
               questions={questions}

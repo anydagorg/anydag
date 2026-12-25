@@ -23,6 +23,8 @@ export interface SidebarToolsOn {
   unpeek?(): void;
   /** The open file's folder, or `""`: where *New* makes. */
   here: string;
+  /** The folder the vault saves its tasks in, which the New menu marks as the tree does (#1219). */
+  taskFolder: string;
   make: Make;
 }
 
@@ -67,7 +69,7 @@ export function SidebarTools() {
       {on.sheet ? null : (
         <>
           <FindTool onFind={() => askPage("search")} />
-          <NewTool here={on.here} onPick={on.make.pick} />
+          <NewTool here={on.here} taskFolder={on.taskFolder} onPick={on.make.pick} />
         </>
       )}
     </div>

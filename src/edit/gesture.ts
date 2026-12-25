@@ -54,6 +54,36 @@ export function armGesture(
   return () => finish("cancel", null);
 }
 
+/**
+ * `armGesture` for a pull that reads Shift: pressed or let go of in the middle of a drag, it repaints
+ * at once from where the pointer already is, rather than at the pointer's next move. What a release
+ * writes is what was painted last.
+ */
+export function armShiftGesture(
+  move: (e: PointerEvent, shift: boolean) => void,
+  end: (how: GestureEnd, ev: PointerEvent | null) => void,
+  on: EventTarget = window,
+): () => void {
+  let last: PointerEvent | null = null;
+  const onShift = (ev: Event) => {
+    if ((ev as KeyboardEvent).key === "Shift" && last) move(last, ev.type === "keydown");
+  };
+  on.addEventListener("keydown", onShift);
+  on.addEventListener("keyup", onShift);
+  return armGesture(
+    (ev) => {
+      last = ev;
+      move(ev, ev.shiftKey);
+    },
+    (how, ev) => {
+      on.removeEventListener("keydown", onShift);
+      on.removeEventListener("keyup", onShift);
+      end(how, ev);
+    },
+    on,
+  );
+}
+
 /** Eat the `click` that ends a released gesture, so the release does not also pick what is under it. */
 export function eatClick(): void {
   addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
