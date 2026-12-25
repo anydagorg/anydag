@@ -178,7 +178,70 @@ export function useAppliedTheme(): Theme {
   return theme;
 }
 
-export function IconPicker({
+/**
+ * A card's icon in the panel (#1217): the one it wears, with *Change* and *Remove*, or *Add icon*. The
+ * picker is 1,200 logos and waits for the press — most shapes have no picture and want none — and stays
+ * open after a choice, so the next one, or its ink, is one press more.
+ */
+export function IconField(props: { value: string; hue: Hue | undefined; kind: string; onSet(value: string | null): void }) {
+  const { value, hue, kind, onSet } = props;
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const theme = useAppliedTheme();
+  /* Pressing a button here is not leaving the search field, which would write what is half typed in it. */
+  const hold = (e: React.MouseEvent) => {
+    if (open) e.preventDefault();
+  };
+  const current = iconFor(kind as NodeKind, theme, value);
+  return (
+    <>
+      <div className="dag-props__row" role="group" aria-label="Icon">
+        {value ? (
+          <>
+            <span
+              className={`dag-iconpick__current${current.mode === "brand" ? " dag-iconpick__current--brand" : ""}`}
+              style={hueVars(hue)}
+            >
+              <Icon icon={current} size={18} stroke={2} />
+            </span>
+            <span className="dag-iconpick__worn" data-dag-prop-icon-worn={value}>
+              {stripPrefix(value)}
+            </span>
+          </>
+        ) : null}
+        <button
+          ref={toggle}
+          type="button"
+          className="dag-props__add"
+          data-dag-prop-icon-open=""
+          aria-expanded={open}
+          onMouseDown={hold}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {value ? "Change icon" : "Add icon"}
+        </button>
+        {value ? (
+          <button
+            type="button"
+            className="dag-props__add"
+            data-dag-prop-icon-remove=""
+            onMouseDown={hold}
+            onClick={() => {
+              onSet(null);
+              /* This button goes with the icon, so the focus moves to the one that stays. */
+              toggle.current?.focus();
+            }}
+          >
+            Remove icon
+          </button>
+        ) : null}
+      </div>
+      {open ? <IconPicker {...props} /> : null}
+    </>
+  );
+}
+
+function IconPicker({
   value,
   hue,
   kind,
@@ -201,6 +264,8 @@ export function IconPicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /* It was asked for, so the search is where the next key goes. */
+  useEffect(() => inputRef.current?.focus(), []);
 
   /* The file may say something different under the editor — adopt it, which is what the old
      field's `key` remount did, minus the remount and the focus it took with it. */

@@ -1295,12 +1295,18 @@ a note's tags, a board's layout, a selected item's label — is changed in Detai
 on the thing itself. **Settings holds no document's properties**: it says how the app behaves, and
 has no tab for one file (the board's *Layout* left it for here).
 
-- **The selected thing first, then the file.** On a board, the item picked is on top (the item's
-  panel, `dag-inspector`), and the board's own properties under it, under the board's title. On a
-  note, its kind's section — *Project* or *Event* — is on top, and the file's (tags, what links
-  here) under it. **A task has no Details**: its properties are its sheet, under its title (*A
-  task's sheet*, below). Details follows the selection while it is open; with nothing selected it
-  shows the file alone.
+- **On a board, one thing at a time** (#1217): the item selected (its panel, `dag-inspector`) or, with
+  nothing selected, the board's own properties under the board's title. The two are never drawn
+  together: under a box, *Row width* read as the box's. Details follows the selection while it is
+  open; with several items selected, or one on a locked board, it says so in a sentence.
+- **An item's panel is headed with what the thing is**, in the library's word — *Box*, *Ellipse*,
+  *Text*, *Service* — then its title if it has one; never the fence's name for a lone shape, and
+  never an id, which is under *Advanced*. **The words come first, then the size, then the colour**, then
+  what it is and what it wears. The icons wait behind **Add icon**; a shape that has one shows it, with
+  *Change icon* and *Remove icon*.
+- **On a note, the kind's section first, then the file's**: *Project* or *Event* on top, and the file's
+  (tags, what links here) under it. **A task has no Details**: its properties are its sheet, under its
+  title (*A task's sheet*, below).
 - **A property is one line**, `PropLine` (`src/ui/PropLine.tsx`, `dag-propline`), **32px**
   (`--chrome-row-prop`), its words' height beyond that: the name quiet on the left
   (`dag-propline__name`, in `dag-voice-fact`), the value on the right (`dag-propline__value`). A

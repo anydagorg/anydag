@@ -29,6 +29,16 @@
 .dag-iconpick__current--brand { background: var(--dag-color-brandTile); }
 .dag-iconpick__current .dag-glyph { display: flex; align-items: center; justify-content: center; }
 .dag-iconpick__input { flex: 1; min-width: 0; }
+/* The icon a card wears, named beside its glyph while the picker is shut. */
+.dag-iconpick__worn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+}
 
 /* Mode as three chips, the inspector's own tab rule — a pressed one is underlined, because a
    background change alone did not read as *the* mode for the page foot either. */
