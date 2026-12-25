@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Hand,
   Keyboard,
-  LayoutGrid,
   LibraryBig,
   Lock,
   MoreHorizontal,
@@ -78,8 +77,6 @@ export interface DockActions {
   onPrompt?(): void;
   /** Open the links between items — the page's `edges` fence — in the editor panel. */
   onLinks(): void;
-  /** Tidy up: the board, or the selection when there is one. */
-  onTidy(): void;
   /** Keep the selection — or the whole page — as a component in the library. */
   onKeep(): void;
   onHelp(): void;
@@ -222,16 +219,6 @@ export function Dock({ edit, locked = false }: { edit?: DockActions; locked?: bo
               shortcut={chordFor("library")}
             >
               <LibraryBig {...ICON} aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              data-dag-tidy=""
-              aria-label={`Tidy up${hint("tidy")}`}
-              {...blocked}
-              onClick={act(edit.onTidy)}
-              tip="Tidy up: line every item up in rows, columns and grids with even gaps; with a selection, just those"
-              shortcut={chordFor("tidy")}
-            >
-              <LayoutGrid {...ICON} aria-hidden="true" />
             </IconButton>
           </div>
 

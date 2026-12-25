@@ -202,7 +202,6 @@ export const JOURNEYS = {
       "selbar.spec.ts",
       "sequence.spec.ts",
       "shapes.spec.ts",
-      "tidy.spec.ts",
       "components.spec.ts",
       "board-settings.spec.ts",
       "body-race.spec.ts",

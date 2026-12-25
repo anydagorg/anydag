@@ -237,7 +237,6 @@ test("a locked board is selected and panned, never moved, deleted, pasted onto o
   await expect(dock).toBeVisible();
   await expect(dock.locator("[data-dag-dock-locked]")).toHaveText("Locked");
   await expect(dock.locator("[data-dag-dock-prompt]")).toHaveAttribute("aria-disabled", "true");
-  await expect(dock.locator("[data-dag-tidy]")).toHaveAttribute("aria-disabled", "true");
   await expect(dock.locator("[data-dag-library-toggle]")).toHaveAttribute("aria-disabled", "true");
   for (const tool of ["Select", "Hand"])
     await expect(dock.getByRole("radio", { name: new RegExp(`^${tool}`) })).not.toHaveAttribute("aria-disabled", "true");

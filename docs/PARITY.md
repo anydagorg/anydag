@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**174 features, 0 gaps, 112 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**173 features, 0 gaps, 112 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -275,7 +275,6 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
 | A picture of a board, with what is wrong with the drawing | ✗ [36] | `snapshot` | ✗ [37] |
-| Tidy a board's layout | ✗ [36] | `tidy` | ✗ [37] |
 | A board as SVG or PNG, a note as PDF | ✗ [36] | `board export` `note export` | ✗ [37] |
 
 ## Assistant
@@ -334,7 +333,7 @@ above must say so. The one switch today is `cloud`, and no release build says it
 34. `generate` answers the draft and `board_patch` puts it where the card was: `{insert}` after it, `{remove}` on it.
 35. `generate` with `source` answers the rewritten body, and `board_patch`'s `{id, body}` lands it on the item.
 36. Drawn by the page: the layout runs in a browser against the real webfonts, and ELK reaches it through a specifier only Vite resolves, so there is no server route to call. The CLI drives the page in Playwright.
-37. A picture, a tidy and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead.
+37. A picture and an SVG, PNG or PDF are made by the page laid out in a browser, in the real webfonts, and this server has none. Every tool that names a document returns the `url` a person opens instead.
 38. An MCP client is itself an agent. A chat is a person's conversation, driven from the page or the CLI; an agent driving another model's chat through the person's own subscription is not something to offer.
 39. Only a chat's own MCP server calls this: it answers a request carrying `X-AnyDag-Chat` for a turn that is running, and 403s anything else. It is not a command: nothing outside a running turn has a block to start.
 40. Only a chat's own MCP server calls this: it answers a request carrying `X-AnyDag-Chat` for a turn that is running, and 403s anything else. A chat's own MCP server offers it as `change_block` (server/mcp/chat.ts), which is not one of this server's tools.

@@ -223,7 +223,7 @@ test("one item gets its own tools, and nothing that needs two", async ({ page })
   for (const hook of ["front", "back", "keep"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(bar.locator("[data-dag-selbar-front]")).toHaveCount(0);
-  for (const hook of ["group", "ungroup", "tidy"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(0);
+  for (const hook of ["group", "ungroup"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(0);
   /* A note is not a diagram: there is nothing for a model to rewrite, so there is no button that
      would only say so after somebody had typed. */
   await expect(bar.locator("[data-dag-rewrite-open]")).toHaveCount(0);
@@ -247,7 +247,7 @@ test("two items get the set tools, and nothing that means one", async ({ page })
   const bar = page.locator("[data-dag-selbar]");
   await expect(bar.locator(".dag-selbar__count")).toHaveText("2");
 
-  for (const hook of ["group", "tidy", "duplicate", "more", "delete"]) {
+  for (const hook of ["group", "duplicate", "more", "delete"]) {
     await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(1);
   }
   await bar.locator("[data-dag-selbar-more]").click();
@@ -255,8 +255,6 @@ test("two items get the set tools, and nothing that means one", async ({ page })
   await page.keyboard.press("Escape");
   for (const hook of ["edit", "export", "ungroup"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(0);
   await expect(bar.locator("[data-dag-rewrite-open]")).toHaveCount(0);
-  /* Tidy is on the leader chord, and its title says so. */
-  await expect(bar.locator("[data-dag-selbar-tidy]")).toHaveAttribute("title", /\(Space T\)$/);
 });
 
 test("a grouped selection offers Ungroup", async ({ page }) => {
