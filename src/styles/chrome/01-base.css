@@ -54,16 +54,32 @@
  * task, a result, a file on Home, a line in the Trash. A **sidebar row**, `ui.row.sidebar` (30px): a
  * row of the sidebar, and a menu's row, which is the same row on a raised card. Both carry the row
  * voice below (13px). They scale with the person's Text size exactly as the words in them do, so a
- * Large row is as roomy around its words as a Default one. There is no density setting: with three
- * text sizes it would be nine combinations to keep right.
+ * Large row is as roomy around its words as a Default one.
+ *
+ * **Density** (#1208, Settings → Appearance) says which pair they are: *Comfortable*, the two above, or
+ * *Compact*, `ui.row.listCompact` (28px) and `ui.row.sidebarCompact` (24px), with less air in
+ * `--chrome-row-inset`, the padding of a row's words that are a control themselves. That is the whole
+ * of the switch: a rule that reads a row's token follows it. Under *Compact* a row is never less than
+ * `ui.control.sm` (24px), the least a pointer's target may be, so the words shrink at *Small* and the
+ * row does not. The attribute is `src/ui/density.ts`'s, written on `<html>` before the first render.
  *
  * **A row's height in `chrome/` reads one of these**, never a number: `check-literals.mjs` holds
  * the rows it lists to it. Under 720px a row is `--dag-ui-control-touch` (44px) instead, unscaled,
  * as a finger is the same size whatever the words are.
  */
 :root {
-  --chrome-row-list: calc(var(--dag-ui-row-list) * var(--text-scale));
-  --chrome-row-sidebar: calc(var(--dag-ui-row-sidebar) * var(--text-scale));
+  --row-list: var(--dag-ui-row-list);
+  --row-sidebar: var(--dag-ui-row-sidebar);
+  --chrome-row-inset: var(--dag-ui-row-inset);
+}
+:root[data-dag-density="compact"]:not([data-dag-printing]) {
+  --row-list: var(--dag-ui-row-listCompact);
+  --row-sidebar: var(--dag-ui-row-sidebarCompact);
+  --chrome-row-inset: var(--dag-ui-row-insetCompact);
+}
+:root {
+  --chrome-row-list: max(var(--dag-ui-control-sm), calc(var(--row-list) * var(--text-scale)));
+  --chrome-row-sidebar: max(var(--dag-ui-control-sm), calc(var(--row-sidebar) * var(--text-scale)));
   /* A property line in Details (#670): its name on the left, its value on the right. */
   --chrome-row-prop: calc(var(--dag-ui-row-prop) * var(--text-scale));
 }

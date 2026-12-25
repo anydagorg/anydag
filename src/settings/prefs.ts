@@ -45,6 +45,12 @@ export const ACCENT = "dag:accent";
  */
 export const TEXT_SIZE = "dag:text-size";
 /**
+ * How tall a row of the sidebar and of a list is: `"compact"`, or absent for today's height (#1208).
+ * The person's, in every vault, {@link TEXT_SIZE}'s reason. `src/ui/density.ts` owns the two values
+ * and the root attribute; the heights are the theme's (`ui.row`).
+ */
+export const DENSITY = "dag:density";
+/**
  * Which model each AI feature uses: the `llm` and `assistant` sections of the settings object, as one
  * JSON string. **The person's, in every vault** (#191), beside the keys and sign-ins, which were
  * always this computer's: a second vault no longer starts the Assistant on another provider.
@@ -299,6 +305,7 @@ export const PREF_KEYS = [
   THEME,
   ACCENT,
   TEXT_SIZE,
+  DENSITY,
   AI,
   LIBRARY,
   SIDE_PANEL_WIDTH,

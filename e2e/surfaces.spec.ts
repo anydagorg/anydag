@@ -561,6 +561,19 @@ for (const theme of THEMES) {
   }
 }
 
+/* The sidebar in *Compact* (#1208): the column alone, since what is beside it is the pages' above, which
+   are the *Comfortable* one's pictures too. */
+for (const theme of THEMES) {
+  test(`sidebar, compact · ${theme}`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("dag:density", "compact"));
+    await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+    await boardReady(page);
+    await withSidebar(page);
+    await blur(page);
+    await shot(page, page.locator("[data-dag-sidebar]"), `sidebar-compact-${theme}`);
+  });
+}
+
 /* ── Settings, a pane at a time ─────────────────────────────────────────────────────────────── */
 
 /* AI and Shortcuts have theirs in `settings.spec.ts`. */

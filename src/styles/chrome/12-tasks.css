@@ -782,7 +782,8 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__title {
   flex: 0 1 auto;
   min-width: 0;
-  padding: 6px 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: var(--chrome-row-inset) 0;
   overflow: hidden;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -1008,7 +1009,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks-new__title {
   flex: 1;
   min-width: 0;
-  padding: 5px 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: min(5px, var(--chrome-row-inset)) 0;
   font: inherit;
   font-size: var(--chrome-text-md);
   color: var(--dag-color-ink);
@@ -1556,7 +1558,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasksec__title {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 6px 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: var(--chrome-row-inset) 0;
   overflow: hidden;
   font: inherit;
   font-size: var(--chrome-text-md);

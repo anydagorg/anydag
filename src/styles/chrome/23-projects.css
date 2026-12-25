@@ -167,7 +167,8 @@
 .dag-projects__name {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: var(--chrome-row-inset) 0;
   overflow: hidden;
   font: inherit;
   text-align: left;

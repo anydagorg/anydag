@@ -65,7 +65,8 @@ describe("theme.ui", () => {
 
   it("has a list row of 36px and a sidebar and menu row of 30px, each a pointer's target (#663)", () => {
     for (const theme of THEMES) {
-      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30, bar: 40, prop: 32 });
+      const { list, sidebar, bar, prop } = theme.ui.row;
+      expect({ list, sidebar, bar, prop }).toEqual({ list: 36, sidebar: 30, bar: 40, prop: 32 });
       /* A property line in Details (#670) sits between the two: a pointer's target, quieter than a list's. */
       expect(theme.ui.row.prop).toBeGreaterThan(theme.ui.row.sidebar);
       expect(theme.ui.row.prop).toBeLessThan(theme.ui.row.list);
@@ -74,6 +75,22 @@ describe("theme.ui", () => {
       expect(theme.ui.row.list).toBeGreaterThan(theme.ui.row.sidebar);
       /* The two rows above every page hold a default control with room around it (#667). */
       expect(theme.ui.row.bar).toBeGreaterThan(theme.ui.control.md);
+    }
+  });
+
+  it("has a compact list row of 28px and sidebar row of 24px, no less than a pointer's target (#1208)", () => {
+    for (const theme of THEMES) {
+      const { listCompact, sidebarCompact, inset, insetCompact, list, sidebar } = theme.ui.row;
+      expect({ listCompact, sidebarCompact, inset, insetCompact }).toEqual({
+        listCompact: 28,
+        sidebarCompact: 24,
+        inset: 6,
+        insetCompact: 4,
+      });
+      expect(sidebarCompact).toBeGreaterThanOrEqual(theme.ui.control.sm);
+      expect(sidebarCompact).toBeLessThan(sidebar);
+      expect(listCompact).toBeLessThan(list);
+      expect(listCompact).toBeGreaterThan(sidebarCompact);
     }
   });
 

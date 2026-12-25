@@ -456,9 +456,19 @@ Projects each draw the page header, and the module opens on This week.
   around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
   as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
   row is `--dag-ui-control-touch` (44px), not scaled, as a finger is the same size whatever the
-  words are. There is no density setting: with three text sizes it would be nine combinations. A
-  row whose words take two lines (a search result, a line in the Trash) is the list row's height
-  at least, and its words' beyond that.
+  words are. A row whose words take two lines (a search result, a line in the Trash) is the list
+  row's height at least, and its words' beyond that.
+
+  **Density** (#1208, Settings → Appearance) picks the pair. *Comfortable* is the two above;
+  *Compact* is `ui.row.listCompact`, 28px, and `ui.row.sidebarCompact`, 24px, with `ui.row.inset`
+  (6px, the air over and under a row's words where they are a control themselves) at 4px. It is one
+  attribute on `<html>`, and `--chrome-row-list`, `--chrome-row-sidebar` and `--chrome-row-inset` are
+  what changes, so a menu's row, a day's row on the Calendar and a file on Home follow. Two values and
+  no third: with three text sizes that is six combinations, and one rule keeps them right — **a row is
+  never under `ui.control.sm`** (24px), the least a pointer's target may be, so in Compact at *Small*
+  the words shrink and the row does not. Compact takes nothing from a heading, a gap between rows, the
+  property line, a control's own size or a finger's 44px, and nothing on the diagram surface or in a
+  note.
 
   **A row's height reads one of these, never a number.** `scripts/check-literals.mjs` lists every
   list the chrome draws today and fails when a rule for one of their rows types a `height` or

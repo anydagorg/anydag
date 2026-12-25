@@ -38,7 +38,7 @@ A new setting that never leaves the computer says so in its row's hint, in eight
 
 | Group | Tab | Holds |
 |---|---|---|
-| App | Appearance | the theme, the **accent** (#1207), the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
+| App | Appearance | the theme, the **accent** (#1207), the **text size** and the **density** (#1208) — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
@@ -83,7 +83,7 @@ second vault changed how the app looked, and the Assistant could start on anothe
   already has is never written over. The vault's own copy is left in place for an older app version,
   so nothing is lost. The first vault opened after the change is the one whose choice carries over.
 - **The MCP `generate` tool** reads `dag:ai` from the app's settings, and the vault's old `llm` only
-  when that is absent. The `settings` tool lists `dag:theme`, `dag:accent` and `dag:ai` at the `app` level.
+  when that is absent. The `settings` tool lists `dag:theme`, `dag:accent`, `dag:density` and `dag:ai` at the `app` level.
 - The old tab id `vault-ai` opens *AI* (`LEGACY_TABS`).
 
 **The accent is the person's too, and it is a name (#1207).** `dag:accent` holds a preset's name
@@ -128,6 +128,20 @@ the scale back to 1 with `data-dag-printing`, so what someone keeps is not a pic
 `e2e/text-size.spec.ts` measures the three steps, the board that does not move, the reload, the
 snapshot, the two fixed-width surfaces above, and that the sidebar, a menu and every Settings tab it
 opens hold at *Large*.
+
+**The density is the person's too, and it moves tokens and no rule (#1208).** `dag:density` holds
+`compact`, and an absent key is *Comfortable*, the rows as they were. `src/ui/density.ts` puts
+`data-dag-density` on `<html>` the way `textSize.ts` puts the step, and `01-base.css` picks
+`ui.row.listCompact`, `ui.row.sidebarCompact` and `ui.row.insetCompact` for it, so every rule that reads
+`--chrome-row-*` follows and none names the density. The exceptions are three rules in
+`03-sidebar.css`, for what sits on a sidebar row that is now as tall as its tools: the tools are
+centred, and a box to rename in is the row's height. Two lists place rows they have not drawn by the
+height of one that is, the file tree and a long Tasks list, so both listen with `useDensity`. The
+sidebar's moved line (`dag:sidebar-split`) is px and stays where it was put; its floors are three rows
+of whichever height a row has (`sidebar.md`). A snapshot and a printed page read none of it. A menu's
+row follows because it *is* the sidebar's row (`DESIGN.md`, *A row is a size*); a phone's rows are a
+finger's in both. `e2e/density.spec.ts`, `e2e/touch-targets.spec.ts` in both densities, and
+`sidebar-compact-*` in `surfaces.spec.ts` hold it. Refused: a third density, and one per vault.
 
 **Which places the sidebar shows is the person's, in every vault (#674).** `dag:sidebar-places` is a
 comma list of the four places that are away — Home, Tasks, Calendar, Graph — stored as what
@@ -200,9 +214,8 @@ Four things about the modal are load-bearing:
   modal announces each save once, so a screen reader hears one word rather than one per row. Each
   tab's Reset names its scope in its own text ("Reset Export to defaults") and resets what that tab
   shows and nothing else. A tab that now holds part of an old section splits the reset with it:
-  General's covers the settings object's `problems`, Appearance's the person's `THEME`, `ACCENT` and
-  `TEXT_SIZE`, and Files and
-  images' covers `paste`, `ATTACHMENTS`, `TEMPLATES` and `UPDATE_LINKS`. Before it resets it snapshots the values it
+  General's covers the settings object's `problems`, Appearance's the person's `THEME`, `ACCENT`,
+  `TEXT_SIZE` and `DENSITY`, and Files and images' covers `paste`, `ATTACHMENTS`, `TEMPLATES` and `UPDATE_LINKS`. Before it resets it snapshots the values it
   will change, then raises the modal's toast, `✓ <scope> reset · Undo`, for six seconds; Undo writes
   the snapshot back through the same setters. The attachments folder, the one text field that saves
   on Enter rather than as it is typed, keeps doing that; Escape with a change in it takes the change
@@ -361,6 +374,8 @@ The text size added the control's hook `data-dag-setting-text-size`, the root at
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
 note. Those are not theme tokens, like `--board-flow-*` and `--sidepanel-w`: no theme has an opinion
 about how big one person reads.
+The density added the control's hook `data-dag-setting-density`, the root attribute `data-dag-density` and the
+storage key `dag:density`, and in `chrome.css` `--row-list`, `--row-sidebar` and `--chrome-row-inset` (#1208).
 The accent added `data-dag-setting-accent` on each swatch, over the storage key `dag:accent` (#1207).
 The places added one switch per place, `data-dag-setting-place`, over the storage key
 `dag:sidebar-places` (#674).

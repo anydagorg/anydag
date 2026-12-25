@@ -194,6 +194,44 @@ test("neither side goes under three rows, in a shorter window and at a larger Te
   expect(await treeHeight(page)).toBeLessThan(4 * row + 12);
 });
 
+/*
+ * The position is px and the floors are rows (#1208): what is stored stays where it was put, whichever
+ * density it was put in, and each side keeps three of the rows it now has.
+ */
+test("a position kept from one density holds in the other, with three rows on both sides", async ({ page }) => {
+  const COMPACT = 3 * 24 + 12;
+  const choose = async (density: "comfortable" | "compact") => {
+    await openSettings(page, "appearance");
+    await page.locator("[data-dag-setting-density]").selectOption(density);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+  };
+  await open(page);
+  await drag(page, -90);
+  const at = Number(await stored(page));
+  const tree = await treeHeight(page);
+  await choose("compact");
+  await expect.poll(() => aboveHeight(page), "the line is where it was put").toBe(at);
+  expect(await stored(page)).toBe(String(at));
+  /* The vault's row under the tree is shorter too, and the tree has what it gave up. */
+  expect(await treeHeight(page)).toBeGreaterThanOrEqual(tree);
+  await expect(line(page)).toHaveAttribute("aria-valuemin", String(COMPACT));
+
+  /* The least there is in Compact, either way, is under the least in Comfortable. */
+  await drag(page, -800);
+  await expect.poll(() => aboveHeight(page)).toBe(COMPACT);
+  expect(await stored(page)).toBe(String(COMPACT));
+  await choose("comfortable");
+  await expect.poll(() => aboveHeight(page)).toBe(LEAST);
+  await expect(line(page)).toHaveAttribute("aria-valuemin", String(LEAST));
+
+  await choose("compact");
+  await drag(page, 800);
+  await expect.poll(() => treeHeight(page)).toBe(COMPACT);
+  await choose("comfortable");
+  await expect.poll(() => treeHeight(page)).toBe(LEAST);
+});
+
 test("the arrow keys move it, it says where it is, and the board under it keeps its card", async ({ page }) => {
   await open(page);
   /* A card selected on the board, which the same arrows would nudge. */

@@ -29,7 +29,7 @@
      to `height: auto` — shorter than the 24px tool it holds, which is what made `.dag-sidebar__favs`
      scroll. `Sidebar.tsx` reads it from the tree's computed style to place the rows it has not
      drawn — in px, which is why it is registered below. It is the sidebar row (#663), at the
-     person's Text size; the phone's taller row is the sheet's rule below. */
+     person's Text size and Density (#1208); the phone's taller row is the sheet's rule below. */
   --sidebar-row: var(--chrome-row-sidebar);
   /* Three rows and the padding round them: the least either side of the line above Files may be
      (#1209). Said in rows, so it is still three when the row's height changes. */
@@ -46,6 +46,7 @@
 @property --sidebar-row { syntax: "<length>"; inherits: true; initial-value: 30px; }
 /* Registered for the same reason: `SidebarSplit.tsx` reads the least a side of its line may be. */
 @property --sidebar-least { syntax: "<length>"; inherits: true; initial-value: 102px; }
+@property --sidebar-empty { syntax: "<length>"; inherits: true; initial-value: 26px; }
 /* `data-sidebar-sized` is React's (a width that is not the default); `data-sidebar-dragging` is the
    grip's, painted for the length of a drag so the column follows the pointer from the first pixel. */
 .dag-shell:is([data-sidebar-sized], [data-sidebar-dragging]) .dag-sidebar { --sidebar-cap: max(232px, 50vw); }
@@ -254,7 +255,7 @@ html[data-dag-sidebar-drag] .dag-sidebar__split { pointer-events: none; }
   /* An open empty folder's *Empty* line, said once: the tree draws only the rows in view
      (`virtual.ts`) and places each by its offset, so `Sidebar.tsx` reads this to know where a line
      it has not drawn would be. The row's height is the column's `--sidebar-row` above. */
-  --sidebar-empty: 26px;
+  --sidebar-empty: min(26px, var(--sidebar-row));
   /* It takes what is left, and never less than four rows (three on the sheet) with its own padding below them: the tree is
      the app's main way to move (decision 5.2, *the most rows stay in view*), so it is the places
      above it that shrink (#854), not it. */
@@ -350,6 +351,9 @@ html[data-dag-sidebar-drag] .dag-sidebar__split { pointer-events: none; }
   min-width: 168px;
   z-index: var(--dag-ui-layer-popover);
 }
+/* A Compact row (#1208) is as tall as the tool on it, which is centred on it rather than 3px down. In
+   `:where`, so the sheet's own rules below, a finger's, still win. */
+:where(:root[data-dag-density="compact"]) .dag-sidebar__tools { top: calc((var(--sidebar-row) - var(--dag-ui-control-sm)) / 2); }
 /* `IconButton size="sm"`: the size, corner and colour are the component's. The hover is not the
    usual `paper100`, which is the row's own ground under a hovered row, so the tool would vanish. */
 .dag-sidebar__tool:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
@@ -390,6 +394,9 @@ html[data-dag-sidebar-drag] .dag-sidebar__split { pointer-events: none; }
   border: 1px solid var(--dag-color-outline);
   border-radius: var(--dag-ui-radius-control);
 }
+/* A Compact row with its box open is still as tall as a row: the tree places the rows after it so. */
+:where(:root[data-dag-density="compact"]) .dag-sidebar__line--ask { padding-block: 0; }
+:where(:root[data-dag-density="compact"] .dag-sidebar__line--ask) :is(.dag-sidebar__name-input, .dag-sidebar__move) { height: var(--sidebar-row); }
 /* DESIGN.md's input focus: an accent hairline and a soft ring, never a change of size. */
 .dag-sidebar__name-input:focus-visible,
 .dag-sidebar__move:focus-visible { outline: none; border-color: var(--dag-color-accent); box-shadow: var(--focus-ring-inset); }

@@ -33,6 +33,7 @@ import { hasWords, missingProject, wordsOf } from "@/note/keptview";
 import { refuseLocked } from "@/settings/lock";
 
 import { Button, IconButton } from "./controls";
+import { useDensity } from "./density";
 import { FilterPopover } from "./HeaderPopover";
 import { ListRow } from "./ListRow";
 import { ListNotRead, useListProblem } from "./ListProblem";
@@ -893,6 +894,8 @@ function TaskRows({
   want: MutableRefObject<string | null>;
 } & HTMLAttributes<HTMLDivElement>) {
   const box = useRef<HTMLDivElement>(null);
+  /* A row's height changes with the Density (#1208), so the list is drawn again when it does. */
+  useDensity();
   const many = rows.length > DRAW_ALL;
   const offsets = useMemo(
     () => (many ? offsetsOf(new Array<number>(rows.length).fill(height)) : null),

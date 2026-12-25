@@ -144,6 +144,7 @@ import {
 } from "./filter";
 import { VaultSwitcher } from "./Vaults";
 import { anchorTop, drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
+import { useDensity } from "./density";
 import { useTextSize } from "./textSize";
 import { SidebarSplit } from "./SidebarSplit";
 import { rowLine } from "@/sync/status";
@@ -803,10 +804,11 @@ export function Sidebar({
    * below that has to find a row — the arrows, the reveal, a drop's target — asks `lines` and
    * `offsets`, never the page. `row` and `empty` are the CSS's (`--sidebar-row`, `--sidebar-empty`), read
    * rather than repeated here, so the phone's taller rows are the stylesheet's to say. A row grows and
-   * shrinks with the Text size (#663), so they are read again when it changes.
+   * shrinks with the Text size (#663) and the Density (#1208), so they are read again when either changes.
    */
   const [metrics, setMetrics] = useState({ row: 30, empty: 26 });
   const textSize = useTextSize();
+  const density = useDensity();
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -814,7 +816,7 @@ export function Sidebar({
     const row = Number.parseFloat(css.getPropertyValue("--sidebar-row")) || 30;
     const empty = Number.parseFloat(css.getPropertyValue("--sidebar-empty")) || 26;
     setMetrics((m) => (m.row === row && m.empty === empty ? m : { row, empty }));
-  }, [sheet, textSize]);
+  }, [sheet, textSize, density]);
   const offsets = useMemo(() => offsetsOf(lines.map((l) => metrics.row + (bareWords(l) ? metrics.empty : 0))), [lines, metrics]);
   /* Read by the scroll handler and the reveal, which must not be recreated on every list. */
   const offsetsRef = useRef(offsets);
