@@ -4216,10 +4216,13 @@ export function useEditor({
          Every dialog in the app's frame (`ui/Dialog.tsx`) and every toast (`ui/Toast.tsx`) is the
          same rule: a key aimed at one of their controls must not reach the board. The side
          panel's grip is here for its arrows: it is focusable and a separator, so it is not
-         `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
+         `typing()`, and Left/Right must move the panel's edge rather than a selected item. The line
+         above the sidebar's Files is the same, for Up and Down (#1209). */
       if (
         e.target instanceof Element &&
-        e.target.closest("[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-feedback],[data-dag-sidepanel-grip]")
+        e.target.closest(
+          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-feedback],[data-dag-sidepanel-grip],[data-dag-sidebar-split]",
+        )
       )
         return;
       if (typing(e.target)) {

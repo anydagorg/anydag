@@ -378,6 +378,19 @@ short even for those minimums (a phone on its side) makes the sheet scroll as on
 sticky at the top of the glass. `e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and
 1440 × 900.
 
+**The line above Files gives the tree more of the column** (#1209). It is a focusable separator
+(`dag-sidebar__split`, `data-dag-sidebar-split`) in the air between the last row above it and the
+Files heading, 12px high and the column wide, and it adds no height. **At rest it draws nothing**, as the
+column's own edge does, and under a pointer or in a drag it is the 1px `accent` line with
+`ns-resize`; focused it wears the inset ring. Once it has been moved, the places and the favourites are one
+box of that height that scrolls as one (`dag-sidebar__above`), and the line is a hairline in `outline`, because
+a row can end exactly on it and nothing else would say there is more above. The arrow keys move
+it a sidebar row, four with Shift; a double click puts it back. Neither side goes under three rows
+(`--sidebar-least`, counted in the sidebar row, so it follows the Text size). The position is
+`dag:sidebar-split`, this computer's and not the person's. A phone's sheet and a folded Files have no line. It
+sits above the heading and never between the heading and the list, which are one drop target for a file. It is the
+one control of the shell under 24px: any taller it would lie over a row and over that target.
+
 **A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
 also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
 preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma

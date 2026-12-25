@@ -31,6 +31,9 @@
      drawn — in px, which is why it is registered below. It is the sidebar row (#663), at the
      person's Text size; the phone's taller row is the sheet's rule below. */
   --sidebar-row: var(--chrome-row-sidebar);
+  /* Three rows and the padding round them: the least either side of the line above Files may be
+     (#1209). Said in rows, so it is still three when the row's height changes. */
+  --sidebar-least: calc(var(--sidebar-row) * 3 + 12px);
   height: 100%;
   min-height: 0;
   font-size: var(--chrome-text-md);
@@ -41,6 +44,8 @@
 /* Registered as a length so that `getComputedStyle` hands `Sidebar.tsx` the row's px, not the
    `calc()` the Text size multiplies it by: unregistered, a custom property computes to its text. */
 @property --sidebar-row { syntax: "<length>"; inherits: true; initial-value: 30px; }
+/* Registered for the same reason: `SidebarSplit.tsx` reads the least a side of its line may be. */
+@property --sidebar-least { syntax: "<length>"; inherits: true; initial-value: 102px; }
 /* `data-sidebar-sized` is React's (a width that is not the default); `data-sidebar-dragging` is the
    grip's, painted for the length of a drag so the column follows the pointer from the first pixel. */
 .dag-shell:is([data-sidebar-sized], [data-sidebar-dragging]) .dag-sidebar { --sidebar-cap: max(232px, 50vw); }
@@ -93,6 +98,56 @@
    shrink to what remains, never under two rows, and scroll inside their own box (Tasks open adds four
    more). */
 .dag-sidebar__places { flex: 0 1 auto; min-height: calc(var(--sidebar-row) * 2 + 12px); overflow-y: auto; scrollbar-width: thin; }
+/*
+ * What is above Files, and the line under it (#1209, `SidebarSplit.tsx`). Until somebody moves the line
+ * this box is no box: the places and the favourites are the column's own items, laid out by the rules
+ * around this one. With a position it is that tall and scrolls as one, so neither part keeps a scroll
+ * of its own inside it. Both sides keep three rows, on a shorter window too: the tree's floor holds
+ * and this side gives way down to its own. Names grepped first: `dag-sidebar__above`,
+ * `dag-sidebar__split`, `data-dag-sidebar-split` and `data-dag-sidebar-splitting` were nobody's.
+ */
+.dag-sidebar__above { display: contents; }
+.dag-sidebar__above[data-sized] {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 var(--sidebar-above);
+  min-height: var(--sidebar-least);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.dag-sidebar__above[data-sized] > .dag-sidebar__places { flex: none; overflow: visible; }
+.dag-sidebar__above[data-sized] > .dag-sidebar__favs { max-height: none; }
+.dag-sidebar__above[data-sized] ~ .dag-sidebar__tree { min-height: var(--sidebar-least); }
+/* The strip that takes the pointer is the air already there, 4px under what is above and the 8px over
+   the heading, and its margins give that height back: it adds nothing to the column. */
+.dag-sidebar__split {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 12px;
+  margin: -4px 8px -8px;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: ns-resize;
+  touch-action: none;
+}
+/* The line it moves, drawn where one side ends, as the column's own edge is. Nothing at rest until it
+   has been put somewhere; from then on it is a hairline, since a row can end exactly on it and what is
+   scrolled out of sight above would otherwise look like all there is. */
+.dag-sidebar__split::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: transparent;
+}
+.dag-sidebar__above:where([data-sized]) + .dag-sidebar__split::after { background: var(--dag-color-outline); }
+.dag-sidebar__split:hover::after,
+html[data-dag-sidebar-splitting] .dag-sidebar__split::after { background: var(--dag-color-accent); }
+.dag-sidebar__split:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* A file being dragged past it is not a hand on the line. */
+html[data-dag-sidebar-drag] .dag-sidebar__split { pointer-events: none; }
 /* A folded section keeps its label and nothing under it (#995): `hidden` on a box the rules above
    give a `display` of its own. */
 .dag-sidebar__favs[hidden],

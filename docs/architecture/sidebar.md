@@ -39,6 +39,32 @@ brought back from Settings → Appearance; it is `dag:sidebar-places`, a prefere
 sidebar is "in Notion style", the place people "find their way to most of what the app has to offer";
 Notion is the model for the tree and the peek, and Linear's sidebar for the folding labels.
 
+**The line above Files is dragged to give the tree more of the column** (#1209,
+`src/ui/SidebarSplit.tsx`). It wraps what is above the heading, the places and the favourites, and draws
+the separator after them (`data-dag-sidebar-split`, `role="separator"`), so it is above the heading
+and never between it and the list: the heading names the top level while a file is held over the list,
+by being the element directly before it (#1205). Five things about it:
+
+- **Until somebody moves it the wrapper is no box** (`display: contents`) and the separator's margins
+  give back its 12px, so the places, the well and the tree are the column's own flex items and lay
+  out as they did before there was a line. With a position (`data-sized`) the wrapper is a flex item
+  that tall which scrolls as one; the places and the favourites give up the scrolls of their own.
+- **The floors are the stylesheet's**: `--sidebar-least`, three of `--sidebar-row` and 12px of
+  padding, is the `min-height` of both sides, registered as a length so the page reads it in px. A
+  window shorter than the one the line was put in is therefore answered by flex and not by a
+  listener, and the stored position is not rewritten by it. The arithmetic of a drag and a key is `clampAbove`
+  and `stepAbove` in `src/ui/sidebarRoom.ts` (`test/sidebar-room.test.ts`).
+- **The position is the height of the side above, in px**, `dag:sidebar-split`: this computer's, one
+  for every vault, written with `writeLocal` and out of `PREF_KEYS` (`settings.md`). A double click removes it.
+- **A drag renders the wrapper and the line only.** The position is `SidebarSplit`'s own state and its
+  children are the same elements from one move to the next; the tree hears its new height from its
+  `ResizeObserver`. The pointer is captured, so a column floating over the page does not leave under it.
+- **With Files folded, or on a phone's sheet, there is no line** and the position is only kept. How far what is
+  above was scrolled is carried between the places' own box and the wrapper, so neither the first drag, the double
+  click nor a fold moves it.
+
+`e2e/sidebar-split.spec.ts` holds all of it.
+
 **A place is put away, not deleted.** The four places are `PLACES` in `src/ui/places.ts`, one list
 for the column and for find and run. A place's `⋯` (`data-dag-sidebar-place-more`), a right-click or
 `shift+F10` opens one menu whose entry is *Put away*; the preference is `dag:sidebar-places` in
@@ -387,7 +413,7 @@ every width nothing in the shell, the search or a table's strip is under
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
-`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places`, `dag:sidebar-folded`,
+`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places`, `dag:sidebar-folded`, `dag:sidebar-split`,
 `dag:tasks-open`, `dag:tasks-pins` and `dag:favourites`, a project's tasks' hooks
 `data-dag-sidebar-twist`, `data-dag-sidebar-under`, `data-dag-sidebar-todo` and `data-dag-sidebar-more-tasks`, the find-and-run and Settings hooks
 `data-dag-search-place` and `data-dag-setting-place`, and the event `dag:chrome` — and for Tasks'

@@ -110,6 +110,12 @@ section added later is open by
 default. A section's label folds it (`data-dag-sidebar-fold`); `src/ui/sections.ts` reads and writes
 it through `usePref`. It is in the person's half of `PREF_KEYS`, and never written into the vault.
 
+**Where the line above Files was put is this computer's (#1209).** `dag:sidebar-split` is a height in px,
+absent until somebody moves the line. It is not in `PREF_KEYS`, unlike the column's width: how much
+of the column the tree needs depends on the window it is in, so it is written with `writeLocal`,
+travels nowhere and wakes no sync. It names no file, so it is one value for every vault, not in `PER_VAULT`.
+`src/ui/sidebarRoom.ts` reads and writes it, and a snapshot reads none of it.
+
 **Tasks' places and pins are the person's too (#724).** `dag:tasks-open` says whether the Tasks row
 is unfolded to its places — `"0"` is closed, and absent is open, so the week and its count are in
 view for a person who has never touched it. `dag:tasks-pins` is a JSON list of `{kind, id}`: a

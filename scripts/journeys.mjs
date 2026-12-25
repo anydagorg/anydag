@@ -63,8 +63,8 @@ export const JOURNEYS = {
   },
   "J-SHELL": {
     paths: [
-      "src/ui/{Shell,Sidebar,SidePanel,Dock,Logo,PageFoot,PageMore,HeaderPopover,PlaceRow,Home}.tsx",
-      "src/ui/{sidePanelRule,sidePanelWidth,headerFold,history,recents,places,regions,windowInset,bottomBars,sections}.ts",
+      "src/ui/{Shell,Sidebar,SidePanel,Dock,Logo,PageFoot,PageMore,HeaderPopover,PlaceRow,Home,SidebarSplit}.tsx",
+      "src/ui/{sidePanelRule,sidePanelWidth,headerFold,history,recents,places,regions,windowInset,bottomBars,sections,sidebarRoom}.ts",
       "src/ui/{appKeys,useAppKeys,shellCommands,tablistKeys,tree,homeLists,textSize,chrome}.ts",
       "src/ui/{FileLine,FileMark,KindMark}.tsx",
       "src/ui/tabs/**",
@@ -101,6 +101,7 @@ export const JOURNEYS = {
       "sidebar-current.spec.ts",
       "sidebar-places.spec.ts",
       "sidebar-room.spec.ts",
+      "sidebar-split.spec.ts",
       "sidebar-virtual.spec.ts",
       "sidebar.spec.ts",
       "surfaces.spec.ts",

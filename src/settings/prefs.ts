@@ -117,6 +117,13 @@ export const SIDEBAR_FOLDERS = "dag:sidebar-open";
  */
 export const SIDEBAR_HIDDEN = "dag:sidebar-hidden";
 /**
+ * Where the line above *Files* was put (#1209): how tall what is above it is, in px, and absent until
+ * somebody moves it. **This computer's, in every vault, and deliberately not in `PREF_KEYS`**: it is a
+ * height chosen for this screen, which says nothing about another. Written with {@link writeLocal};
+ * `src/ui/sidebarRoom.ts` owns its bounds and its reading, and a snapshot reads none of it.
+ */
+export const SIDEBAR_SPLIT = "dag:sidebar-split";
+/**
  * The list of files as this browser last fetched it, per vault — a cache, never a
  * preference, and never in `PREF_KEYS`: the sidebar draws it the moment the page loads and the
  * fetch replaces it, so a refresh does not show an empty tree for as long as the listing takes. It
