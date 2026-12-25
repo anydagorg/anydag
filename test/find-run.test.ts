@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BINDINGS } from "../src/edit/bindings";
 import { leaderCommands } from "../src/ui/commands";
-import { boardExports, exportRows } from "../src/ui/Export";
+import { boardExport, exportCommands } from "../src/ui/boardExport";
 import { best, fileHay, folderOf, foldText, labelHay, rankOf, termsOf } from "../src/ui/findMatch";
 import type { Entry } from "../src/ui/tree";
 
@@ -72,13 +72,15 @@ describe("commands", () => {
     expect(best(hay, termsOf("exp"), 6)).toEqual(["svg"]);
   });
 
-  it("an export row is found by the word Export, though its menu label does not say it", () => {
-    const rows = exportRows(boardExports(2), () => undefined);
-    expect(rows.map((r) => r.phrase)).toEqual([
+  it("an export says what it saves and as what, though its menu row says only the format", () => {
+    const said = (ids: string[]) => exportCommands(boardExport(ids, 2), async () => undefined).map((c) => c.label);
+    expect(said([])).toEqual([
       "Export board as SVG",
       "Export board as PNG (2×)",
-      "Export board file (.board.md)",
+      "Export board as a board file (.board.md)",
+      "Export board to the clipboard as SVG source",
     ]);
+    expect(said(["one", "two"])[0]).toBe("Export 2 items as SVG");
   });
 
   it("a board's leader chords are its commands, but not find and run itself", () => {

@@ -217,7 +217,8 @@ test("one item gets its own tools, and nothing that needs two", async ({ page })
   for (const hook of ["edit", "duplicate", "more", "delete"]) {
     await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(1);
   }
-  await expect(bar.locator("[data-dag-selbar-export]")).toHaveCount(1);
+  /* Export is the page's corner's, and follows the selection (#1218). */
+  await expect(bar.locator("[data-dag-selbar-export]")).toHaveCount(0);
   /* The order and Keep are used least, and live behind the ⋯ with their keys. */
   await bar.locator("[data-dag-selbar-more]").click();
   for (const hook of ["front", "back", "keep"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(1);
@@ -253,7 +254,7 @@ test("two items get the set tools, and nothing that means one", async ({ page })
   await bar.locator("[data-dag-selbar-more]").click();
   for (const hook of ["front", "back", "keep"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  for (const hook of ["edit", "export", "ungroup"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(0);
+  for (const hook of ["edit", "ungroup"]) await expect(bar.locator(`[data-dag-selbar-${hook}]`)).toHaveCount(0);
   await expect(bar.locator("[data-dag-rewrite-open]")).toHaveCount(0);
 });
 

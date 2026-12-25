@@ -126,7 +126,8 @@ import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEdito
 import { Item } from "@/render/Item";
 import type { Theme } from "@/theme/contract";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
-import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
+import { useBoardExport } from "@/ui/boardExport";
+import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
 import { ServerLostPage, useServerLost } from "@/ui/ServerLost";
 import { ListProblemProvider } from "@/ui/ListProblem";
@@ -3145,6 +3146,13 @@ function boxOnLine(
   return at && { x: at.x + at.w / 2, y: at.y + at.h / 2, w: item.w ?? theme.metric.md.lineMaxW };
 }
 
+/**
+ * Whether the selection bar is up: over a selection, or for a change out with the model. Locked, there
+ * is nothing it could do to a selection, so only a run still standing is drawn.
+ */
+const barDrawn = (selected: number, running: boolean, locked: boolean, rewrites: boolean): boolean =>
+  locked ? running && rewrites : running || selected > 0;
+
 function BoardApp({
   query,
   setQuery,
@@ -3724,7 +3732,7 @@ function BoardApp({
 
   /* Toolbar actions hand focus back to the board, so the shortcut typed next reaches it rather
      than the button that was just clicked. */
-  const focusBoard = () => viewport.current?.focus();
+  const focusBoard = useCallback(() => viewport.current?.focus(), []);
   const onTool = (t: Tool) => (editor.setTool(t), focusBoard());
   const onUndo = () => (editor.undo(), focusBoard());
   const onRedo = () => (editor.redo(), focusBoard());
@@ -3816,6 +3824,14 @@ function BoardApp({
   });
 
   const selectedItems = useMemo(() => items.filter((it) => selected.has(it.id)), [items, selected]);
+  /* The one export (#1218): the corner's button and find and run's commands, over the same scope. */
+  const boardSaves = useBoardExport({
+    exportAs: editor.exportAs,
+    selected: selectedItems,
+    scale: exportScale,
+    ready: !snapshot && board !== null && !problem,
+    after: focusBoard,
+  });
 
   /*
    * The picked card's box, in board coordinates.
@@ -3957,24 +3973,13 @@ function BoardApp({
                     hook: "data-dag-board-layout-open",
                     onSelect: boardDetails.openFile,
                   },
-                  ...exportRows(boardExports(exportScale), async (kind) => {
-                    await editor.exportAs(kind);
-                    focusBoard();
-                  }),
                 ]
               : []
           }
         >
           <Backlinks id={handle.docId} />
           {boardName && board ? (
-            <ExportButton
-              what="board"
-              options={boardExports(exportScale)}
-              onExport={async (kind) => {
-                await editor.exportAs(kind);
-                focusBoard();
-              }}
-            />
+            <ExportButton what="board" heading={boardSaves.heading} options={boardSaves.options} onExport={boardSaves.run} />
           ) : null}
         </Toolbar>
       )}
@@ -4152,14 +4157,11 @@ function BoardApp({
           </div>
         ) : null}
 
-        {/* Locked, the bar is one item's Export: a count over several things it can do nothing to is noise. */}
-        {!snapshot && ((locked ? selectedItems.length === 1 : selectedItems.length >= 1) || barRun.phase !== "idle") ? (
+        {!snapshot && barDrawn(selectedItems.length, barRun.phase !== "idle", locked, ai.rewrite) ? (
           <SelectionBar
             editor={editor}
             items={selectedItems}
-            boardName={board?.name ?? ""}
             run={barRun}
-            locked={locked}
             onAsk={ai.rewrite ? onAsk : undefined}
             onRetry={onRetry}
             onAccept={onAccept}

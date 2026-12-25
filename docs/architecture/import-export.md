@@ -9,10 +9,32 @@ canvas, and `save.ts` hands the browser a file. `boardToSvg()` is the board-leve
 `<foreignObject>` per item at its board position, the paper as a `<rect>`, the fonts once. Import
 lives in `useEditor.importFiles()`, reached by a file drop on the board or Import in the dock's `⋯`.
 
-**Export is at the end of the top bar** — `src/ui/Export.tsx`, on a board and
-on a note — and not in the `⋯` any more: it was found there by nobody, and a note has no dock. A board
-saves as SVG, as PNG at the export scale the menu states, or as its `.board.md`;
-a note as **a PDF** or its `.note.md`. **An exported board is the theme on screen**, which is the
+**Export is one button in the page's corner** — `src/ui/Export.tsx`, on a board and on a note. A note
+saves as **a PDF** or its `.note.md`.
+
+**A board's follows the selection** (#1218): it exports **what is selected when something is, and the
+board when nothing is**, and its menu says which over the formats (*Export board*, *Export 2 items*).
+There were three ways before — this button, three rows in the page's `⋯` and *Export this item* on the
+selection bar — and a person had to learn which one saved what. The scope and its formats are worked
+out once, in `src/ui/boardExport.ts` (`useBoardExport`: `heading`, `options` and `run`), and whatever
+offers an export draws that answer: the button, and find and run's commands (*Export 2 items as SVG*),
+which are published from there because they are no rows of the `⋯` now. Offer an export somewhere new
+by drawing the same three.
+
+| | Nothing selected | Items selected |
+|---|---|---|
+| SVG, and PNG at the export scale | the board, on its paper with its margin | one item edge to edge, named `<board>-<item>`; several as a board of only them |
+| Copy SVG source | the board's | theirs |
+| Board file (`.board.md`) | the board | not offered: a board file is a whole board |
+
+Several items bring **the links that run between them** and the text those carry, and no line to an
+item that is not in the file (`linksWithin` in `src/edit/linkEnds.ts`; the layer's copy is pruned, not
+the page). `anydag board export --item a --item b` goes through the same `renderExport`, so it draws
+the same. The button reads and writes nothing, so it works while the app is locked, where there is no
+selection bar at all. Under 720px it stays in the corner as a 44px mark: a note's, a quiz's and a
+table's fold into the `⋯`, and a board's `⋯` has no rows for it.
+
+**An exported board is the theme on screen**, which is the
 reader's choice or the default — a board no longer carries a theme of its own (issue #162). The
 CLI's `anydag board export` opens `?snapshot=1`, which reads no preference, so that file is the
 default theme; a `?theme=` in the URL is the way to name another. Four things about the PDF:
@@ -37,7 +59,7 @@ default theme; a `?theme=` in the URL is the way to name another. Four things ab
 `anydag note export --format pdf` is the same sheet through Chromium's own PDF writer: the note page
 answers `dag:export` with `kind: "pdf"` by setting the sheet out and replying with its title once it
 is drawn, and leaves it up for the script to print. Names claimed, grepped first: `dag-export*`,
-`data-dag-export-menu`, `data-dag-export-as`, `data-dag-export-failed` — and `data-dag-export`
+`data-dag-export-menu`, `data-dag-export-heading`, `data-dag-export-as`, `data-dag-export-failed` — and `data-dag-export`
 itself, which was the `⋯` menu's `<select>` and is the button's hook now — `dag-print*`,
 `data-dag-print`, `data-dag-printing` and `data-dag-embed-ready`.
 
