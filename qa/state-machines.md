@@ -313,6 +313,7 @@ release).
 | `pressed`, `dragging` | Escape, an item move | `cancelled` | the item goes back; no write; the selection stays | not run |
 | `pressed`, `dragging` | a pinch, an item move | `pinched` | the item goes back; no write | not run |
 | `dragging` | another move | `dragging` | — | held (*dragging one selected item…*) |
+| `dragging` | Shift pressed or let go of, a corner resize | `dragging` | repainted at once, the pointer still: free with Shift, in proportion without | held (`e2e/resize.spec.ts` *a shape: a side changes one dimension…*; `test/resize-rule.test.ts` *Shift in the middle of a drag*) |
 | `dragging` | pointer up | `dropped` | one write: `x=`/`y=`, or a structural line for a card | held (`e2e/edit.spec.ts` *a drag pins…*; `e2e/drag.spec.ts` *a step dropped on another band…*) |
 | `dragging` | `pointercancel`, an item or card move, a resize, a connect | `cancelled` | put back, nothing written | held (`e2e/pointercancel.spec.ts`), fixed #598 |
 | `dragging` | a pinch, a card move | `cancelled` | nothing written | held for the browser's cancel (`test/gesture.test.ts`), fixed #598 |

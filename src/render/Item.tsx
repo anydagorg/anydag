@@ -281,7 +281,13 @@ export const Item = memo(
                 key={dir}
                 className="dag-handle"
                 data-dag-handle={dir}
-                title={resize === "aspect" ? "Drag to reshape: the diagram folds to fit" : "Drag to resize"}
+                title={
+                  resize === "aspect"
+                    ? "Drag to reshape: the diagram folds to fit"
+                    : dir.length === 2
+                      ? "Drag to resize in proportion. Hold Shift to change the proportions."
+                      : "Drag to stretch"
+                }
                 onPointerDown={onResize(dir)}
               />
             ))

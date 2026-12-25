@@ -34,7 +34,7 @@ import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
 import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
-import { armGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
+import { armGesture, armShiftGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
 import { bindingFor, CHORD_MS, LEADER_CODE, topicKeyFor, WHICHKEY_MS, type Command } from "@/edit/bindings";
 
 import { renameItemId, renameNodeLinks } from "@/board/rename";
@@ -94,21 +94,16 @@ import {
 import {
   appendEdge,
   clearSpot,
-  boxesOf,
   cornerOf,
   frameShift,
   detach as detachBody,
   fileAt,
-  fixedGraph,
   freshNodeId,
   grow,
   growable,
   growTopic,
   hasPseudo,
-  loneShape,
   pinUnplaced,
-  resizeShape,
-  scaleFixed,
   soleCard,
   wrapGeometry,
   wrapPlan,
@@ -120,13 +115,19 @@ import { duplicateStatement, edgeAt, edgeLabelOf, looseOf, reattachLoose, type P
 import { columnAt as lifelineAt, drawMessage, runOf, slotAt, wrapRun } from "./message";
 import { guidesToSvg, snapBox, type Box } from "./snap";
 import {
+  boxOp,
+  drawingOp,
   framesOf,
   groupOf,
+  holdOf,
+  landing,
   memberOf,
   memberOps,
   minimum,
   paintOf,
   place as placeMember,
+  pullBox,
+  shownOf,
   sizeOnLine,
   type Member,
 } from "./resize";
@@ -2664,8 +2665,8 @@ export function useEditor({
       const { clientX: sx, clientY: sy } = e;
       const was = { transform: el.style.transform, width: el.style.width, height: el.style.height };
       let { w, h } = from;
-      const onMove = (ev: PointerEvent) => {
-        ({ w, h } = sizeOnLine(from, dir, { x: (ev.clientX - sx) / zoom, y: (ev.clientY - sy) / zoom }, g));
+      const onMove = (ev: PointerEvent, shift: boolean) => {
+        ({ w, h } = sizeOnLine(from, dir, { x: (ev.clientX - sx) / zoom, y: (ev.clientY - sy) / zoom }, g, shift));
         el.style.transform = `translate(${from.x - (w - from.w) / 2}px, ${from.y - (h - from.h) / 2}px)`;
         el.style.width = `${w}px`;
         el.style.height = `${h}px`;
@@ -2688,7 +2689,7 @@ export function useEditor({
           });
         });
       };
-      armGesture(onMove, onRelease(onUp, putBack));
+      armShiftGesture(onMove, onRelease(onUp, putBack));
     },
     [commit],
   );
@@ -2943,7 +2944,8 @@ export function useEditor({
     };
 
     /*
-     * Resize from any side or corner.
+     * Resize from any side or corner. **What a handle means is `pullBox`'s** (`resize.ts`): a side
+     * stretches one dimension, a corner keeps the proportions, and Shift frees a corner (#1214).
      *
      * An edge that moves snaps to the edges of the items around it — offered to `snapBox` as a
      * zero-sized box on that edge, taking an alignment on that axis and never a spacing, because a
@@ -2963,10 +2965,11 @@ export function useEditor({
      * honest answer rather than the flattering one.
      *
      * **And hand-placed content is the third**, which is the same defect one layout over: a
-     * `sketch` of two or more shapes, or any fence opened `layout=fixed`, is drawn by a passthrough
-     * that never reads the fence's box, so `w=`/`h=` there moved the frame and left the drawing
-     * parked in the corner of it. Those handles scale the drawing — `scaleFixed` — and the fence's
-     * box is cleared on whichever axis scaled so the frame hugs what it now holds.
+     * `sketch`, or any fence opened `layout=fixed`, is drawn by a passthrough that never reads the
+     * fence's box, so `w=`/`h=` there moved the frame and left the drawing parked in the corner of
+     * it. Those handles size the shape or scale the drawing, and the fence's box is cleared on
+     * whichever axis scaled so the frame hugs what it now holds. It is what a group does to such a
+     * member, so it is written the same way, as a group of one (`memberOps`).
      */
     const resize: EditorCtl["resize"] = (id, e, el, dir) => {
       if (e.button !== 0) return;
@@ -2979,65 +2982,26 @@ export function useEditor({
       const mode = item ? resizeOfItem(item) : "box";
       if (mode === "none") return;
       if (lineOf(id)) return resizeOnLine(id, e, el, dir, from, zoom);
-      /* One sketch shape standing alone: its handles resize the shape, not a frame around it. */
-      const lone = item ? loneShape(item) : null;
-      /* Behind it, hand-placed content — a sketch with two or more shapes, or any fence opened
-         `layout=fixed`: its handles scale the drawing, which the plain `box` write cannot mean.
-         Read once per gesture, like `lone`; the layout is asked on release, below. */
-      const fixed = item && mode === "box" ? fixedGraph(item) : null;
-      const minW = g * 20;
-      const minH = g * 4;
+      /* A drawing — one shape standing alone, or several: its handles mean what it draws, not the
+         frame around it. Read once per gesture, with where the layout put it. */
+      const laid = laidOutIn(id);
+      const whole: Box = { x: from.x, y: from.y, w: from.w, h: from.h };
+      const hold = holdOf(mode === "box" ? item : undefined, whole, laid, g);
       const sx = e.clientX;
       const sy = e.clientY;
       const overlay = el.closest<HTMLElement>(".dag-layer")?.querySelector<SVGElement>(".dag-guides") ?? null;
       const others = boxesBut(new Set([id]));
       const t = SNAP_PX / zoom;
 
-      let box: Box = { x: from.x, y: from.y, w: from.w, h: from.h };
+      let box: Box = whole;
 
-      /* One edge on one axis: where it lands, and the guide that says why. */
-      const edge = (axis: "x" | "y", at: number, off: boolean): { at: number; svg: string } => {
-        const probe: Box = axis === "x" ? { x: at, y: box.y, w: 0, h: box.h } : { x: box.x, y: at, w: box.w, h: 0 };
-        const sn = off ? null : snapBox(probe, others, t);
-        const hit = axis === "x" ? sn?.x : sn?.y;
-        if (hit === null || hit === undefined) return { at: snap(at, g), svg: "" };
-        return {
-          at: hit,
-          svg: guidesToSvg(
-            sn!.guides.filter((q) => q.axis === axis && q.kind === "align"),
-            0,
-          ),
-        };
-      };
-
-      const onMove = (ev: PointerEvent) => {
-        const dx = (ev.clientX - sx) / zoom;
-        const dy = (ev.clientY - sy) / zoom;
-        let svg = "";
-        let { x, y, w, h } = from;
-        if (dir.includes("e")) {
-          const r = edge("x", from.x + from.w + dx, ev.altKey);
-          w = Math.max(minW, r.at - from.x);
-          svg += r.svg;
-        }
-        if (dir.includes("w")) {
-          const r = edge("x", from.x + dx, ev.altKey);
-          x = Math.min(r.at, from.x + from.w - minW);
-          w = from.x + from.w - x;
-          svg += r.svg;
-        }
-        if (dir.includes("s")) {
-          const r = edge("y", from.y + from.h + dy, ev.altKey);
-          h = Math.max(minH, r.at - from.y);
-          svg += r.svg;
-        }
-        if (dir.includes("n")) {
-          const r = edge("y", from.y + dy, ev.altKey);
-          y = Math.min(r.at, from.y + from.h - minH);
-          h = from.y + from.h - y;
-          svg += r.svg;
-        }
-        box = { x, y, w, h };
+      const onMove = (ev: PointerEvent, shift: boolean) => {
+        const by = { x: (ev.clientX - sx) / zoom, y: (ev.clientY - sy) / zoom };
+        const land = landing(box, others, t, g, ev.altKey);
+        const pulled = pullBox(whole, hold.inner, { ...hold, dir, by, free: shift, land });
+        const { svg } = pulled;
+        box = pulled.box;
+        const { x, y, w, h } = box;
         if (overlay) overlay.innerHTML = svg;
         el.style.transform = `translate(${x}px, ${y}px)`;
         el.style.width = `${w}px`;
@@ -3053,100 +3017,17 @@ export function useEditor({
       const onUp = () => {
         clearGuides(overlay);
         el.style.height = "";
-        const attrs: Record<string, AttrValue | null> = {};
-        const o: Override = {};
-        if (box.x !== from.x) o.x = attrs.x = Math.round(box.x);
-        if (box.y !== from.y) o.y = attrs.y = Math.round(box.y);
-
-        if (mode === "aspect") {
-          /* The shape, not the box. `w` goes with it: a frame width left over from before is what
-             would keep the diagram in its old rectangle however ELK folds the content. */
-          if (box.w !== from.w) {
-            attrs.aspect = Math.round((box.w / Math.max(1, box.h)) * 100) / 100;
-            attrs.w = null;
-            el.style.width = "";
-          }
-        } else if (lone && laidOutIn(id)?.nodes[lone.id]) {
-          /* A lone shape: the handles mean the shape. Its own `w=`/`h=` change by exactly what
-             the item's box did — the frame is the shape plus a bare padding, and it hugs whatever
-             the shape becomes — and any `w=`/`h=` left on the fence goes, or it would hold the
-             frame at the old size around a shape that has moved on. One op, one undo entry. */
-          const now = laidOutIn(id)!.nodes[lone.id]!;
-          const g = gridRef.current;
-          const w = Math.max(g * 4, snap(now.w + (box.w - from.w), g));
-          const h = Math.max(g * 4, snap(now.h + (box.h - from.h), g));
-          el.style.width = "";
-          if (w === now.w && h === now.h && attrs.x === undefined && attrs.y === undefined) return;
-          const at: Record<string, AttrValue | null> = { ...attrs, w: null, h: null };
-          if (at.x !== undefined || at.y !== undefined) {
-            if (at.x === undefined) at.x = Math.round(from.x);
-            if (at.y === undefined) at.y = Math.round(from.y);
-          }
-          setOverrides((prev) => new Map(prev).set(id, { ...prev.get(id), ...o }));
-          const ops: PatchOp[] = [{ id, attrs: at, body: resizeShape(item!.body, lone, w, h) }];
-          if (at.x !== undefined) ops.push(...pins([id]));
-          void commit(ops);
-          return;
-        } else if (fixed) {
-          /* Hand-placed content: the handles scale the drawing, not a frame around it. */
-          const laid = laidOutIn(id);
-          /* The factors come off the content extent, not off the frame: the frame is the extent
-             plus a constant padding, so scaling the extent by the frame's own ratio would leave
-             the frame short of where the pointer let go by twice the padding. Same idiom the
-             lone branch uses — the box's delta is added to what the layout last said — because
-             it is the same fact being read twice. And the extent is the boxes' own, from their
-             corner: a line or a label reaching past them adds a margin that does not
-             scale, and counted in, it left the frame short of the pointer by the factor's share. */
-          const content = laid ? boxesOf(laid) : null;
-          const extentW = content?.w ?? 0;
-          const extentH = content?.h ?? 0;
-          if (!laid || !content || extentW <= 0 || extentH <= 0) {
-            /* An empty fence has no extent to scale, and the frame the pointer moved is still
-               real: the plain box write is the whole gesture, and the shared commit below the
-               chain is where it lands. */
-            if (box.w !== from.w) o.w = attrs.w = Math.round(box.w);
-            if (box.h !== from.h) o.h = attrs.h = Math.round(box.h);
-          } else {
-            const sx = (extentW + (box.w - from.w)) / extentW;
-            const sy = (extentH + (box.h - from.h)) / extentH;
-            /* The frame hugs the scaled content, so `w=`/`h=` go on the scaled axes — a fence
-               width left over from before would hold the frame at the old size around a drawing
-               that has moved on, which is exactly why the lone branch clears them. The untouched
-               axis's attribute stays alone: a side pull does not pin the other one. */
-            el.style.width = "";
-            if (sx === 1 && sy === 1 && attrs.x === undefined && attrs.y === undefined) return;
-            const at: Record<string, AttrValue | null> = {
-              ...attrs,
-              ...(sx !== 1 ? { w: null } : {}),
-              ...(sy !== 1 ? { h: null } : {}),
-            };
-            if (at.x !== undefined || at.y !== undefined) {
-              if (at.x === undefined) at.x = Math.round(from.x);
-              if (at.y === undefined) at.y = Math.round(from.y);
-            }
-            setOverrides((prev) => new Map(prev).set(id, { ...prev.get(id), ...o }));
-            const ops: PatchOp[] = [{ id, attrs: at, body: scaleFixed(fixed, laid, item!.body, sx, sy, gridRef.current) }];
-            if (at.x !== undefined) ops.push(...pins([id]));
-            void commit(ops);
-            return;
-          }
-        } else {
-          if (box.w !== from.w) o.w = attrs.w = Math.round(box.w);
-          if (box.h !== from.h) o.h = attrs.h = Math.round(box.h);
-        }
-        if (Object.keys(attrs).length === 0) return;
-        /* A height is only meaningful with a position to hang it on: an unpinned item that is
-           resized is pinned where it flows, so the box stays the box. */
-        if (attrs.h !== undefined || attrs.x !== undefined || attrs.y !== undefined) {
-          if (attrs.x === undefined) attrs.x = Math.round(from.x);
-          if (attrs.y === undefined) attrs.y = Math.round(from.y);
-        }
-        setOverrides((prev) => new Map(prev).set(id, { ...prev.get(id), ...o }));
-        const ops: PatchOp[] = [{ id, attrs }];
-        if (attrs.x !== undefined) ops.push(...pins([id]));
+        /* What the layout decides the width of is handed back to it. */
+        if (hold.member || (mode === "aspect" && box.w !== from.w)) el.style.width = "";
+        const op =
+          item && hold.member ? drawingOp(item, hold.member, whole, box, laid, g) : boxOp(id, whole, box, mode === "aspect");
+        if (!op) return;
+        setOverrides((prev) => new Map(prev).set(id, { ...prev.get(id), ...shownOf(op) }));
+        const ops: PatchOp[] = [op];
+        if (shownOf(op).x !== undefined) ops.push(...pins([id]));
         void commit(ops);
       };
-      armGesture(onMove, onRelease(onUp, putBack));
+      armShiftGesture(onMove, onRelease(onUp, putBack));
     };
 
     /*
@@ -3202,49 +3083,12 @@ export function useEditor({
 
       let g1: Box = g0;
 
-      /* One edge on one axis, snapped as `resize` snaps one. */
-      const edge = (axis: "x" | "y", at: number, off: boolean): { at: number; svg: string } => {
-        const probe: Box = axis === "x" ? { x: at, y: g1.y, w: 0, h: g1.h } : { x: g1.x, y: at, w: g1.w, h: 0 };
-        const sn = off ? null : snapBox(probe, others, t);
-        const hit = axis === "x" ? sn?.x : sn?.y;
-        if (hit === null || hit === undefined) return { at: snap(at, g), svg: "" };
-        return {
-          at: hit,
-          svg: guidesToSvg(
-            sn!.guides.filter((q) => q.axis === axis && q.kind === "align"),
-            0,
-          ),
-        };
-      };
-
-      const onMove = (ev: PointerEvent) => {
-        const dx = (ev.clientX - sx) / zoom;
-        const dy = (ev.clientY - sy) / zoom;
-        let svg = "";
-        let { x, y, w, h } = g0;
-        if (dir.includes("e")) {
-          const r = edge("x", g0.x + g0.w + dx, ev.altKey);
-          w = Math.max(least.w, r.at - g0.x);
-          svg += r.svg;
-        }
-        if (dir.includes("w")) {
-          const r = edge("x", g0.x + dx, ev.altKey);
-          x = Math.min(r.at, g0.x + g0.w - least.w);
-          w = g0.x + g0.w - x;
-          svg += r.svg;
-        }
-        if (dir.includes("s")) {
-          const r = edge("y", g0.y + g0.h + dy, ev.altKey);
-          h = Math.max(least.h, r.at - g0.y);
-          svg += r.svg;
-        }
-        if (dir.includes("n")) {
-          const r = edge("y", g0.y + dy, ev.altKey);
-          y = Math.min(r.at, g0.y + g0.h - least.h);
-          h = g0.y + g0.h - y;
-          svg += r.svg;
-        }
-        g1 = { x, y, w, h };
+      const onMove = (ev: PointerEvent, shift: boolean) => {
+        const by = { x: (ev.clientX - sx) / zoom, y: (ev.clientY - sy) / zoom };
+        const land = landing(g1, others, t, g, ev.altKey);
+        const pulled = pullBox(g0, g0, { dir, by, free: shift, least, land });
+        const { svg } = pulled;
+        g1 = pulled.box;
         if (overlay) overlay.innerHTML = svg;
         /* The dashed box goes around the members' frames, as `App` draws it from the places once
            the write lands, with its padding; its handles are its children and come along. */
@@ -3284,12 +3128,7 @@ export function useEditor({
              the box is the member's own — never a drawing's, which is the layout's answer and is
              snapped to the grid on the way back, so a predicted one might never be agreed with and
              an override is only let go once the file says the same thing. `resize`'s rule. */
-          const attrs = "attrs" in op ? (op.attrs ?? {}) : {};
-          o.set(m.id, {
-            ...(typeof attrs.x === "number" ? { x: attrs.x, y: attrs.y as number } : {}),
-            ...(m.follows === "box" && typeof attrs.w === "number" ? { w: attrs.w } : {}),
-            ...(m.follows === "box" && typeof attrs.h === "number" ? { h: attrs.h } : {}),
-          });
+          o.set(m.id, shownOf(op));
         }
         if (ops.length === 0) return;
         setOverrides((prev) => {
@@ -3301,7 +3140,7 @@ export function useEditor({
         if (ops.some((op) => "attrs" in op && op.attrs && "x" in op.attrs)) ops.push(...pins([...inGroup]));
         void commit(ops);
       };
-      armGesture(onMove, onRelease(onUp, putBack));
+      armShiftGesture(onMove, onRelease(onUp, putBack));
     };
 
     /**

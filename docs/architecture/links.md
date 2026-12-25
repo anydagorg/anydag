@@ -191,6 +191,7 @@ the line's is four rules, each in one place:
 - **It is drawn after the lines**, by `BoardEdges`' `drawText`, with the paper's colour behind it, and
   the SVG export keeps that order (`over`). Everything else on the paper is under the lines.
   With no `w=` it hugs its text (`dag-item--online`), so `Item` reports its width as well as its height.
+  Its handles follow the one resize rule, about its middle (`sizeOnLine`).
 - **No gesture writes it a position.** `lineOf` in `useEditor` is the one question: drags, nudges and
   a group's resize leave a carried card out, and dragging one alone is `pullLink`, the bend
   handle's own gesture. While an end is dragged or a line bent, `BoardEdges` places the cards again off
