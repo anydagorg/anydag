@@ -581,6 +581,8 @@ export interface ThemeMetric {
     diamond: { w: number; h: number };
     bus: { offset: number; junctionR: number; stroke: number };
     corner: number;
+    /** The arc a line steps over another in, where they cross: its height, and half its width. */
+    hop: number;
     fanSpan: number;
     reach: { min: number; max: number; along: number; across: number };
     labelOffset: number;

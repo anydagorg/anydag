@@ -3,6 +3,7 @@ import { endText } from "@/board/links";
 import type { BoardLink } from "@/board/types";
 import type { ThemeMetric } from "@/theme/contract";
 
+import { withHops } from "./hops";
 import { routeEdges, type RouteNode } from "./route";
 import type { Box, InnerBox, RoutedEdge } from "./types";
 
@@ -60,6 +61,8 @@ export interface LinkRouteInput {
    * how a link into a *diagram's* own group works, one level down.
    */
   groups?: ReadonlySet<string>;
+  /** What each link's label measured, so a hop keeps clear of it. The router places it without. */
+  labels?: Record<string, { w: number; h: number }>;
   metric: ThemeMetric;
 }
 
@@ -189,7 +192,7 @@ export function placeLinkTexts<P extends Box>(
   return out;
 }
 
-export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: LinkRouteInput): LinkRoute {
+export function routeLinks({ links, boxes, nodeBoxes, solo, groups, labels = {}, metric }: LinkRouteInput): LinkRoute {
   if (links.length === 0 || boxes.size === 0) return EMPTY;
 
   /* Only links whose ends are on the page can be drawn — both, or for a hanging link the one it has
@@ -344,8 +347,11 @@ export function routeLinks({ links, boxes, nodeBoxes, solo, groups, metric }: Li
     if (l.via) via[l.id] = { x: l.via.x - origin.x, y: l.via.y - origin.y };
   }
 
+  /* The card on a line is its label, so a hop keeps clear of it as it does of written words. */
+  const clear = [...texts].flatMap((id) => nodes[id] ?? []);
+
   return {
-    edges: routeEdges({ nodes, edges, bends: {}, via, metric }),
+    edges: withHops(routeEdges({ nodes, edges, bends: {}, via, metric }), { labels, clear, metric }),
     loose: stubs.map((st) => ({ link: st.link.id, ref: st.ref, x: st.x - origin.x, y: st.y - origin.y, size })),
     origin,
     size: { w: maxX - minX + margin * 2, h: maxY - minY + margin * 2 },

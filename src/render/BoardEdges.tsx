@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useState, type PointerEvent as ReactPoint
 import { linkTexts } from "@/board/flow";
 import type { BoardLink } from "@/board/types";
 import { placeLinkTexts, routeLinks, withGroupBoxes } from "@/layout/boardRoute";
+import { sizeLabels } from "@/layout/size";
 import type { Box, InnerBox } from "@/layout/types";
 import type { Theme } from "@/theme/contract";
 
@@ -132,10 +133,13 @@ export function BoardEdges({
     return placeLinkTexts(rest, live, { links: drawn, nodeBoxes, solo, groups, metric: theme.metric });
   }, [live, moves, bend, carried, drawn, nodeBoxes, solo, groups, theme]);
 
+  /* Measured only for the hops, which keep off the words (`layout/hops.ts`). */
+  const labels = useMemo(() => sizeLabels({ edges: drawn }, theme), [drawn, theme]);
+
   const routed = useMemo(() => {
     const { boxes: withGroups, names } = withGroupBoxes(placed, groups, carried);
-    return routeLinks({ links: drawn, boxes: withGroups, nodeBoxes, solo, groups: names, metric: theme.metric });
-  }, [drawn, placed, carried, nodeBoxes, solo, groups, theme]);
+    return routeLinks({ links: drawn, boxes: withGroups, nodeBoxes, solo, groups: names, labels, metric: theme.metric });
+  }, [drawn, placed, carried, nodeBoxes, solo, groups, labels, theme]);
 
   if (routed.edges.length === 0) return null;
 

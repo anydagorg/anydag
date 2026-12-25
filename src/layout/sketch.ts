@@ -1,6 +1,7 @@
 import type { Graph, Group, Node } from "@/dsl/ir";
 import type { ThemeMetric } from "@/theme/contract";
 
+import { withHops } from "./hops";
 import { labelReach, routeEdges, routeReach, type RouteNode } from "./route";
 import { isShape } from "./shapes";
 import type { Placed, PlacedGroup, SizedNode } from "./types";
@@ -27,6 +28,7 @@ import type { Placed, PlacedGroup, SizedNode } from "./types";
  *   can then drag. Placed children are never disturbed — the grid starts below them.
  * - **Routes the edges**, through the same `routeEdges` every other layout uses. It works from
  *   rectangles alone, which `boardRoute.ts` proves by feeding it a whole board's worth of items.
+ *   Where two of them cross, the later one hops the earlier (`hops.ts`).
  *
  * **The frame hugs the drawing, on every side.** Everything is translated so the top-left of the
  * content is the origin, whichever sign that corner had in the file. It used to be done only for a
@@ -165,13 +167,13 @@ export function layoutSketch(
      Routing is translation-invariant, so the second pass is the first one moved. The move is the
      drawing's and not the file's, so it comes off `origin`: a writer still turns a laid-out box
      back into the file's number by adding it. */
-  let placed = place(boxes, graph, sizes, metric);
+  let placed = place(boxes, graph, sizes, metric, labels);
   let reach = reachOf(placed.edges, labels);
   const sx = reach.left < 0 ? Math.ceil(-reach.left / grid) * grid : 0;
   const sy = reach.top < 0 ? Math.ceil(-reach.top / grid) * grid : 0;
   if (sx || sy) {
     for (const b of all) (b.x += sx), (b.y += sy);
-    placed = place(boxes, graph, sizes, metric);
+    placed = place(boxes, graph, sizes, metric, labels);
     reach = reachOf(placed.edges, labels);
   }
   const { nodes, rows, groups, edges } = placed;
@@ -212,6 +214,7 @@ function place(
   graph: Graph,
   sizes: Record<string, SizedNode>,
   metric: ThemeMetric,
+  labels: Record<string, { w: number; h: number }>,
 ): Pick<Placed, "nodes" | "rows" | "groups" | "edges"> {
   const nodes: Placed["nodes"] = {};
   const rows: Placed["rows"] = {};
@@ -254,7 +257,8 @@ function place(
     metric,
   });
 
-  return { nodes, rows, groups, edges };
+  /* Before the frame is measured: a hop on the topmost line stands above it. */
+  return { nodes, rows, groups, edges: withHops(edges, { labels, metric }) };
 }
 
 /** How far the lines and their labels reach, on every side. */
