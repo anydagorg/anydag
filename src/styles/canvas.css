@@ -46,11 +46,14 @@
 .dag-viewport[data-tool="hand"],
 .dag-viewport[data-tool="hand"] * { user-select: none; }
 
+/*
+ * No `will-change` here. With it Chromium keeps the bitmap it drew at one zoom and stretches it at
+ * the next, so the board stays blurry until something repaints it (#1204).
+ */
 .dag-layer {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
 
 /*
