@@ -36,6 +36,11 @@ describe("the leader table", () => {
     expect(bindingFor("q")).toBeUndefined();
   });
 
+  /* Tidy up was removed (#1215): it moved every item on the board in one press. */
+  it("leaves `t` unbound", () => {
+    expect(bindingFor("t")).toBeUndefined();
+  });
+
   it("claims no key that stayed bare", () => {
     for (const b of BINDINGS) expect(STILL_BARE).not.toContain(b.key);
   });

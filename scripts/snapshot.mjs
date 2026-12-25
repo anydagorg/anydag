@@ -5,11 +5,7 @@
  * This is the agent's eyes, on the Playwright the repo already installs, so a checkout is enough;
  * `anydag snapshot` is the same picture from the CLI.
  *
- *   node scripts/snapshot.mjs <board> [--item <id>] [--theme <name>] [--out <file.png>] [--port 3500] [--tidy] [--scale <n>]
- *
- * `--tidy` runs the page's tidy-up over the board first (see `tidy.mjs`) and writes the result to
- * the board file, so the picture is of the board as it will be read — which is what an agent wants
- * at the end of a draw.
+ *   node scripts/snapshot.mjs <board> [--item <id>] [--theme <name>] [--out <file.png>] [--port 3500] [--scale <n>]
  *
  * Prints, after the screenshot:
  *   - every diagnostic the parsers raise, as `CODE  line:col  message` (GET /__board/diagnostics)
@@ -25,7 +21,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { authed, signIn, enter } from "./session.mjs";
-import { launch, tidyInPage } from "./tidy.mjs";
+import { launch } from "./lib/browser.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("@playwright/test");
@@ -34,13 +30,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
-  console.log(`usage: node scripts/snapshot.mjs <board> [--item <id>] [--theme <name>] [--out <file.png>] [--port <n>] [--tidy]
+  console.log(`usage: node scripts/snapshot.mjs <board> [--item <id>] [--theme <name>] [--out <file.png>] [--port <n>]
   <board>   the board name as in boards/<name>.board.md, e.g. reference/architecture
   --item    fit one item rather than the whole board
   --theme   paper (default) · neutral · paper-dark · neutral-dark
   --scale   device scale factor (default 2)
   --out     where to write the PNG (default: snapshots/<board>[-<item>].png under the repo)
-  --tidy    tidy the board up first (writes the board file), then photograph it
 exit 0 clean · 4 parse error · 5 not ready · 6 no server`);
   process.exit(0);
 }
@@ -53,7 +48,6 @@ const item = opt("--item", null);
 const theme = opt("--theme", null);
 const scale = Number(opt("--scale", "2")) || 2;
 const port = Number(opt("--port", process.env.ANYDAG_PORT || 3500));
-const tidyFirst = args.includes("--tidy");
 const out =
   opt("--out", null) ??
   path.join(root, "snapshots", `${board.replace(/\//g, "-")}${item ? `-${item}` : ""}${theme ? `-${theme}` : ""}.png`);
@@ -86,7 +80,7 @@ if (theme) q.set("theme", theme);
 
 /* A machine with a Chromium already on it — a sandbox, a CI image — names it in `ANYDAG_CHROMIUM`, the
    same variable `playwright.config.ts` reads. Failing that, Playwright's own download; failing
-   that, the one place a managed image tends to put one. `launch` in `tidy.mjs` is that search. */
+   that, the one place a managed image tends to put one. `launch` in `lib/browser.mjs` is that search. */
 const browser = await launch(chromium);
 const context = await browser.newContext({
   viewport: { width: 1600, height: 1200 },
@@ -110,15 +104,6 @@ try {
   await page.evaluate(() => document.fonts.ready);
 } catch {
   ready = false;
-}
-
-/* Straighten the board before photographing it. The tidy is the page's own, run over every item
-   and written to the file; what is printed is what moved. */
-if (ready && tidyFirst) {
-  const t = await tidyInPage(page);
-  console.log(
-    t.moved === 0 ? `tidy  already tidy (${t.of} items)` : `tidy  moved ${t.moved} of ${t.of} items: ${(t.ids ?? []).join(", ")}`,
-  );
 }
 
 /* One item: park the layer at 1:1 with the item at the origin and size the viewport to it. The page

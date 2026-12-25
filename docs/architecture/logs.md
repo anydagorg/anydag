@@ -34,7 +34,7 @@ open page for a few seconds; changed in Settings → Privacy or with `anydag tel
 
 What a batch holds: errors and crashes (page and server — message and stack, scrubbed), `app.open`
 and `page.ready` (which *kind* of page, and in how many milliseconds), `board.open` (how many items,
-pages and of each diagram type), `feature.use` (export, generate, tidy — one word of `FEATURES`),
+pages and of each diagram type), `feature.use` (export, generate, search — one word of `FEATURES`),
 `route.timing` (each route template's count, 5xx count, mean and max, summed per minute), and an
 `env` of the version, desktop or browser, the system, the arch, the language, and a random install id.
 

@@ -1277,7 +1277,7 @@ function PageUnlessLost({ children }: { children: ReactNode }) {
  *
  * The cards stay rendered by the page because the page is what knows the theme and the board; the
  * sidebar is above both pages and knows neither. So it asks with a document event, the way
- * `dag:tidy` reaches the page from a script. `dag:chrome` and not `dag:settings`, which is the
+ * `dag:export` reaches the page from a script. `dag:chrome` and not `dag:settings`, which is the
  * settings-changed event: one name meaning two things is the hazard `docs/architecture/things-that-will-bite.md` records.
  */
 function useChromeRequests(on: { search(): void; settings(tab?: SettingsTab): void; feedback(): void }) {
@@ -3728,7 +3728,6 @@ function BoardApp({
   const onTool = (t: Tool) => (editor.setTool(t), focusBoard());
   const onUndo = () => (editor.undo(), focusBoard());
   const onRedo = () => (editor.redo(), focusBoard());
-  const onTidy = () => (void editor.tidy(), focusBoard());
   const onKeep = () => (void editor.saveAsComponent(), focusBoard());
   /* A prompt card is made from the chrome, so there is no pointer position to honour: `editor.add`
      puts its centre in the middle of the view. Not `focusBoard()` after: a fresh prompt card takes
@@ -4213,7 +4212,6 @@ function BoardApp({
                       focusBoard();
                       editor.links();
                     },
-                    onTidy,
                     onKeep,
                     onHelp: showShortcuts,
                     onImport: (files) => {

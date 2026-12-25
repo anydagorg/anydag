@@ -52,7 +52,7 @@ describe("/api/telemetry", () => {
   it("keeps the page's events only on yes, each cleaned", async () => {
     const { session, call } = appOf();
     const events = [
-      { name: "feature.use", at, props: { what: "tidy" } },
+      { name: "feature.use", at, props: { what: "search" } },
       { name: "feature.use", at, props: { what: "My secret board" } },
       { name: "note.text", at, props: { text: "hello" } },
     ];

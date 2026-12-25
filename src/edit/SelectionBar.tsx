@@ -7,7 +7,6 @@ import {
   Download,
   Group,
   Image,
-  LayoutGrid,
   LoaderCircle,
   MoreHorizontal,
   PackagePlus,
@@ -37,7 +36,6 @@ import { desktop } from "@/vault/desktop";
 
 import type { FragmentKind } from "@/dsl/sequence";
 
-import { chordFor } from "./bindings";
 import type { Draft, DraftDiagnostic } from "./generate";
 import { wrappable } from "./message";
 import type { Editor } from "./useEditor";
@@ -92,13 +90,11 @@ interface Props {
  * second duplicate and delete, and a text field for a model. Two answers to "what can I do with
  * this", in two places, one of which lived inside the zoomed layer and grew and shrank with the
  * board. This is the union, in screen space, and it shows **only what applies**: Group waits for
- * two, Ungroup for something grouped, Tidy for two (with one selected it tidied the whole board,
- * which is the dock's job), and Edit, the exports and the model only ever mean one item.
+ * two, Ungroup for something grouped, and Edit, the exports and the model only ever mean one item.
  *
  * **Icons, and every name in the tooltip with its key.** The labels and the `<kbd>` hints made the
- * bar 944px wide and wrap on any laptop; the tooltip is where every name the dock does
- * not print lives, and the keys come from the same places the dock's do — `chordFor()` for anything under
- * the leader, so `Tidy` stops saying `T`.
+ * bar 944px wide and wrap on any laptop; the tooltip is where every name the bar does not print
+ * lives.
  *
  * **The model is one icon.** It opens a dialog to type into (`RewriteDialog`, held by `App`), and
  * only on a single diagram — the field used to show over notes, images and pairs, and refuse only
@@ -378,17 +374,6 @@ export function SelectionBar({ editor, items, boardName, run, locked = false, on
               {grouped ? (
                 <Tool hook="ungroup" attr="data-dag-ungroup" label="Ungroup" keys="Ctrl+Shift+G" onClick={editor.ungroup}>
                   <Ungroup {...ICON} aria-hidden="true" />
-                </Tool>
-              ) : null}
-              {many ? (
-                <Tool
-                  hook="tidy"
-                  attr="data-dag-tidy"
-                  label="Tidy up the selection: rows, columns and grids with even gaps"
-                  keys={chordFor("tidy")}
-                  onClick={() => void editor.tidy()}
-                >
-                  <LayoutGrid {...ICON} aria-hidden="true" />
                 </Tool>
               ) : null}
               {many || grouped ? <span className="dag-dock__rule" /> : null}

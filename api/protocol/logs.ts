@@ -81,7 +81,6 @@ const FEATURES = [
   "export.csv",
   "generate",
   "rewrite",
-  "tidy",
   "search",
   "assistant",
   "import",

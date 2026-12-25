@@ -1,6 +1,6 @@
-# Groups, smart guides and tidy up
+# Groups and smart guides
 
-> `group=`, alignment and spacing guides, and the tidy arithmetic.
+> `group=`, and alignment and spacing guides.
 
 ### Groups
 
@@ -50,39 +50,3 @@ painted rectangle. `ctl` — the object `Item` calls — never changes identity,
 re-renders the two items whose outline changed and nothing else. The editor panel writes the file a
 quarter of a second after the last keystroke and the diagram redraws beside it through the same
 path Claude's writes take; there is no second copy of the item to keep in step.
-
-### Tidy up
-
-`src/board/tidy.ts` is the arithmetic, `useEditor.tidy()` runs it over the page's measured boxes,
-and `scripts/tidy.mjs` runs that from a shell. It reads the arrangement off the boxes rather than
-imposing one: **slice** where a line could pass between items on either axis (bands, columns),
-**recurse** into each piece, and **lay the tree out** — a stack one gap apart aligned to its leading
-edge, a grid with the widest cell setting its column and the tallest its row, a pile of overlapping
-boxes stacked along its longer side by centre. So three notes down the left of a diagram stay a
-column beside a diagram, and a re-flow into reading order — what `flow.ts` does for items with no
-position — is never what it does. A grid is only a grid when it has `rows + cols − 1` filled cells;
-two boxes on a diagonal would otherwise stay a diagonal.
-
-Four things worth knowing:
-
-- **Sizes are rounded up to the grid, and so is the gap.** Exact gaps and on-grid edges cannot both
-  hold against a 293px measured note, and an edge a nudge cannot reach is the worse defect. So a
-  gap is the board's gap plus up to seven pixels.
-- **It is a fixed point.** A tidy board tidies to itself — checked over five hundred random boards —
-  which is what lets the page skip the write, and lets an agent run it at the end of every draw as
-  a check. One pass is not always one: a stack of rows can come out lined up into columns by
-  chance, and the next reading sees a grid; `tidy()` therefore iterates until the reading and the
-  layout agree, which takes one extra pass in practice and is capped regardless.
-- **The page is the authority, not the server.** A diagram's height is known only once ELK has
-  laid it out in the real webfonts, so there is no `/__board/tidy` and cannot easily be one.
-  `scripts/tidy.mjs` opens the board under `?snapshot=1`, dispatches `dag:tidy` on the document,
-  and reads the result off `data-dag-tidy` (`{ moved, of, ids, dry }`); `--check` is a dry run that
-  exits 3 when the board is not tidy. The event works whether or not the editor is enabled.
-- **A group is tidied inside first, then as one box.** Its members keep their arrangement among
-  themselves and move together, which is what `group=` promises everywhere else.
-
-**The skill should run it last.** After the board is written and before the snapshot that judges
-it: `node scripts/snapshot.mjs <board> --tidy` is the one command that does both. An untidy board
-is not an error the parser can raise or a `Q_` code the scorer can find — it is only visible — and
-a note that overlaps the table beside it because the table came out taller than guessed is the
-commonest way a correct board looks wrong.

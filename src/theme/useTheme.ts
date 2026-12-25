@@ -73,7 +73,7 @@ function stored(): string | null {
  * writes a byte — but nothing reads it (issue #162).
  *
  * **A snapshot reads no storage at all** — source 2 is skipped when `snapshot` is set. `?snapshot=1`
- * means the page is a picture being taken by `snapshot.mjs`, `tidy.mjs` or a Playwright check, and a
+ * means the page is a picture being taken by `snapshot.mjs` or a Playwright check, and a
  * picture of a board must be a fact about the board rather than about whoever last opened it here.
  * That held by accident for four milestones, because a fresh browser context has empty storage; a
  * person pointing the snapshot script at a persistent profile got their own theme in the picture and
