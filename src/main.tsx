@@ -55,6 +55,7 @@ import { takeSecret } from "./vault/secret";
 import { installEscape } from "./ui/escape";
 import { installHistory } from "./ui/history";
 import { openSavedTabs } from "./ui/tabs/saved";
+import { watchDensity } from "./ui/density";
 import { watchTextSize } from "./ui/textSize";
 import { watchWindowInset } from "./ui/windowInset";
 import "./styles/base.css";
@@ -198,6 +199,7 @@ async function start(): Promise<void> {
      the account's rather than this browser's cache of it, and before the first render, so the
      chrome never paints at the old one. A snapshot reads no preference and gets the default. */
   watchTextSize();
+  watchDensity();
 
   /* The page itself, which `preload()` has been fetching since the session answered: drawn in the
      first render, never behind a `Suspense`. With no session there is no page — `Gate` says so. */

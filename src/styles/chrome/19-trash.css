@@ -136,6 +136,9 @@
 .dag-trash__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-trash__title { min-width: 0; }
 .dag-trash__acts { flex: none; display: flex; align-items: center; gap: 4px; }
+/* No taller than the row they are on, which a Compact one (#1208) would otherwise be held open by. */
+:is(.dag-trash__acts, .dag-trash__ask--row) > .dag-icon { height: min(var(--dag-ui-control-md), var(--chrome-row-list)); }
+.dag-trash__acts > .dag-trash__plain { min-height: min(28px, var(--chrome-row-list)); }
 .dag-trash__forget:hover { color: var(--dag-color-dangerText); }
 @media (max-width: 719px) {
   .dag-trash { padding: 16px 0 96px; }
@@ -146,7 +149,8 @@
   .dag-trash__row .dag-listrow__name { flex: 1 1 0; }
   .dag-trash__row .dag-listrow__facts { order: 1; flex-basis: 100%; padding-inline-start: 22px; }
   .dag-trash__meta { white-space: normal; }
-  .dag-trash__plain { min-height: 36px; }
+  .dag-trash__acts > .dag-trash__plain { min-height: 36px; }
+  :is(.dag-trash__acts, .dag-trash__ask--row) > .dag-icon { height: var(--dag-ui-control-md); }
 }
 
 

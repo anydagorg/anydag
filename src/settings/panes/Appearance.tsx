@@ -4,10 +4,11 @@ import type { AccentPreset } from "@/theme/contract";
 import { DEFAULT_THEME, THEMES } from "@/theme/useTheme";
 import { Swatches } from "@/ui/Palette";
 import { Switch } from "@/ui/controls";
+import { DENSITIES, useDensity, writeDensity, type Density } from "@/ui/density";
 import { PLACES, useAwayPlaces } from "@/ui/places";
 import { TEXT_SIZE_STEPS, readTextSize, writeTextSize, type TextSize } from "@/ui/textSize";
 
-import { ACCENT, PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs, writePref } from "../prefs";
+import { ACCENT, DENSITY, PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs, writePref } from "../prefs";
 import { usePref } from "../usePref";
 
 import { Field, Group, Reset } from "./common";
@@ -74,6 +75,7 @@ export function AppearancePane({
     setTextSize(size);
     writeTextSize(size);
   };
+  const density = useDensity();
   const [away, setAway] = useAwayPlaces();
   const presets = THEMES[themeName]?.accents;
   return (
@@ -110,6 +112,21 @@ export function AppearancePane({
             ))}
           </select>
         </Field>
+        <Field label="Density" save={DENSITY}>
+          <select
+            className="dag-select"
+            data-dag-setting-density=""
+            aria-label="Density"
+            value={density}
+            onChange={(e) => writeDensity(e.target.value as Density)}
+          >
+            {DENSITIES.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </Field>
       </Group>
 
       <Group title="Places in the sidebar">
@@ -124,10 +141,10 @@ export function AppearancePane({
         what="Appearance"
         onReset={() => {
           /* The theme's and the text size's setters repaint, so Undo is the same calls with the values
-             that were showing; the accent and the places are heard as preferences. */
+             that were showing; the accent, the density and the places are heard as preferences. */
           const beforeTheme = themeName;
           const beforeSize = textSize;
-          const undoRest = resetPrefs([ACCENT, PLACES_AWAY]);
+          const undoRest = resetPrefs([ACCENT, DENSITY, PLACES_AWAY]);
           onTheme(DEFAULT_THEME);
           chooseTextSize("default");
           return () => {

@@ -111,7 +111,7 @@
   gap: 6px;
   width: 100%;
   min-height: var(--chrome-row-list);
-  padding: 6px 8px;
+  padding: var(--chrome-row-inset) 8px;
   font: inherit;
   font-family: var(--dag-font-sans);
   font-size: var(--chrome-text-md);
@@ -142,7 +142,7 @@
   background: transparent;
   border: none;
   border-radius: var(--dag-ui-radius-control);
-  padding: 6px 8px;
+  padding: var(--chrome-row-inset) 8px;
   cursor: pointer;
   /* A long name is truncated rather than wrapped: the rows stay one height, and the `title`
      attribute carries the whole path for anyone who needs it. */

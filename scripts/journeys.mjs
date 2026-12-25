@@ -344,6 +344,7 @@ export const JOURNEYS = {
     ],
     specs: [
       "accent.spec.ts",
+      "density.spec.ts",
       "settings.spec.ts",
       "settings-names.spec.ts",
       "settings-phone.spec.ts",

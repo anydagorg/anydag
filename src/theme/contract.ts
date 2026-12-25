@@ -722,9 +722,21 @@ interface ThemeUi {
    * row's and the page header's height (#667, decisions 3.2 and 5.0): the two rows above every page.
    * It is not scaled, because the macOS window's traffic lights are centred on it. `prop` is a
    * property line in Details (#670, decision 5.0): a name on the left and its value on the right,
-   * scaled with the Text size as the list rows are.
+   * scaled with the Text size as the list rows are. `inset` is the air over and under a row's words where
+   * the words are the control themselves (a task's title), so a row is no taller for it. The three
+   * `…Compact` are what the first two and `inset` are at the *Compact* density (#1208); no row is under
+   * `control.sm` at any Text size.
    */
-  row: { list: number; sidebar: number; bar: number; prop: number };
+  row: {
+    list: number;
+    listCompact: number;
+    sidebar: number;
+    sidebarCompact: number;
+    inset: number;
+    insetCompact: number;
+    bar: number;
+    prop: number;
+  };
   /** The focus ring: its width and its gap from the control, px. */
   focus: { width: number; offset: number };
   /** Spacing steps, px, on `metric.grid`'s rhythm. */

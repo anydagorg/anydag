@@ -56,6 +56,8 @@ by being the element directly before it (#1205). Five things about it:
   and `stepAbove` in `src/ui/sidebarRoom.ts` (`test/sidebar-room.test.ts`).
 - **The position is the height of the side above, in px**, `dag:sidebar-split`: this computer's, one
   for every vault, written with `writeLocal` and out of `PREF_KEYS` (`settings.md`). A double click removes it.
+  A change of Density (#1208) or Text size moves the rows and not the line: it stays at its px, both sides show more or
+  fewer rows, and one put at the least of *Compact* is held at the least of *Comfortable* by the floors.
 - **A drag renders the wrapper and the line only.** The position is `SidebarSplit`'s own state and its
   children are the same elements from one move to the next; the tree hears its new height from its
   `ResizeObserver`. The pointer is captured, so a column floating over the page does not leave under it.
@@ -223,8 +225,8 @@ Twenty things are load-bearing:
   - **Every line is `position: absolute` at its offset** inside a `role="tree"` as tall as the whole list,
     so a row's place never depends on the rows before it being drawn, which is what lets a pinned row stay
     put while the rows around it come and go. A row's height is the stylesheet's — `--sidebar-row` on
-    `.dag-sidebar` (the sidebar row, `--chrome-row-sidebar`: 30px at the Default text size, the sheet's
-    `--dag-ui-control-touch` 44px), so the tree and the favourites above it draw the same row, and
+    `.dag-sidebar` (the sidebar row, `--chrome-row-sidebar`: 30px at the Default text size, 24px in Compact (#1208), the
+    sheet's `--dag-ui-control-touch` 44px), so the tree and the favourites above it draw the same row, and
     `--sidebar-empty` on `.dag-sidebar__tree` — **read from the computed style, not repeated
     in the component**, so the phone's rows are CSS's to say. The row scales with the person's Text
     size (#663), so it is a `calc()`, which an unregistered custom property hands to `getComputedStyle`
