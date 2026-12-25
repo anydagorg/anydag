@@ -171,7 +171,7 @@ its hue is depth 7. `e2e/controls.spec.ts` reads the computed fill, border and k
 field is held in `e2e/board-settings.spec.ts` and `test/controls-textfield.test.ts`; the busy
 width in `e2e/feedback.spec.ts`.
 
-The shell is on them: the sidebar's square tools, its close, the top bar's sidebar toggle,
+The shell is on them: the sidebar's square tools, its close, the window row's sidebar toggle,
 Assistant and `⋯`, the home card's *Unlock* and the no-vault card, the dock, the zoom bar, the vault menu's forms and
 *Remove from the list*, the lock's *Unlock*, and every toast's actions and × — the `Toast` takes
 `Button`s as its `actions` and draws its own × as an `IconButton`, so a notice has no button family

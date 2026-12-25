@@ -14,7 +14,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026; F6 in 6.0 **amended** 9 December 2026 by 6.4 (#1150) |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
 | 8 | A monochrome theme | **Agreed** 4 December 2026 |
-| 9 | The sidebar's sections | **Agreed** 9 December 2026 |
+| 9 | The sidebar's sections | **Agreed** 9 December 2026; its head and the Places label **removed** 25 December 2026 (#1206) |
 
 ## Standing rules
 
@@ -783,6 +783,10 @@ with three specifics of their own, written in the issue's last comment. It amend
   head the mark read as a signed-in account's avatar, and the name had about 40px between the toggle
   and the two icons. The head is now the toggle's slot, find and run and New; *Update* sits above the
   vault in the foot. The marks stay on the menu's rows, where they tell vaults apart.
+- **Amended (2026-12-25, #1206): the head is gone.** Hide the sidebar, find and run and New are the
+  first three controls of the window row, before Back and Forward, and stay there while the sidebar is
+  hidden. The Places label went too, and its fold with it, so the column begins with Home. The head and
+  the label took 66px above the first row a person can use, and Files was left a third of the column.
 - **Every section's label folds its section**: Places, Favourites and Files. A folded label keeps how
   many its section holds, and its chevron, which otherwise shows under the pointer and on focus.
   Folded is the person's preference, the same in every vault (`dag:sidebar-folded`), as Tasks' own

@@ -64,50 +64,13 @@
 @keyframes dag-sidebar-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /*
- * The head (#995, decision 9.1): the toggle's slot, the vault's menu, then find and run and New as
- * two icons. Docked, it is on the window row's numbers (16px in, a 30px slot, a 40px band,
- * `ui.row.bar`), so the two read as one row across the window and the toggle does not move when the
- * column goes and the window row takes over its slot (#667). Floating, the window row above has the
- * toggle, so there is no slot and the head starts at the column's own 8px. It is `position:
- * relative` for what hangs from it.
+ * The column begins with its first place (#1206): hide, find and run and New are the window row's
+ * (`.dag-windowrow__tools`, 02-tabs.css). On macOS alone the docked column is the window's top-left
+ * corner, so it keeps the traffic lights' row clear there; `01-base.css` drags the window by it.
+ * Names grepped first: `dag-sidebar__lights`, `dag-sidebar__sheethead` and `dag-windowrow__tools`.
  */
-.dag-sidebar__head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  height: var(--dag-ui-row-bar);
-  padding: 0 8px 0 calc(16px + var(--window-inset));
-}
-.dag-sidebar[data-mode="overlay"] .dag-sidebar__head { padding-left: 8px; }
-/* The space between the toggle's slot and the two icons, which keep the row's end. */
-.dag-sidebar__headgap { flex: 1; }
-.dag-sidebar__headtool { flex: none; }
-
-/*
- * The sidebar's one toggle. `Shell` draws it once, over the top-left corner of the
- * window, and the sidebar's header or the toolbar — whichever is at that corner — keeps an empty
- * slot for it. So it sits at exactly the same place docked, away and peeking, which is Claude.ai's
- * arrangement: it used to jump from the column's right edge to
- * the window's left one and back.
- *
- * `top` centres 30px in the 40px both rows share, and `left` is both rows' 16px of padding; the two
- * rules this is placed against are `.dag-windowrow` and `.dag-sidebar__head`, and moving either one's
- * padding or height moves the slot out from under the button. `z-index: 1` is for the docked
- * column, which is `position: relative` and drawn first; every scrim is 20 and stays over it.
- * Names grepped first: `dag-sidebar-toggle*` and `data-dag-sidebar-toggle` were nobody's.
- */
-.dag-sidebar-toggle {
-  position: absolute;
-  top: calc((var(--dag-ui-row-bar) - var(--dag-ui-control-md)) / 2);
-  left: calc(16px + var(--window-inset));
-  z-index: 1;
-}
-.dag-sidebar-toggle:focus-visible { box-shadow: var(--focus-ring); }
-/* Over the docked column's `paper100`, the usual hover fill is the colour already behind it. */
-.dag-sidebar-toggle[data-dag-sidebar-toggle="docked"]:hover { background: var(--dag-color-paper200); }
-.dag-sidebar-toggle-slot { flex: none; width: 30px; height: 30px; }
+.dag-sidebar__lights { display: none; flex: none; height: var(--dag-ui-row-bar); }
+:root[data-dag-window="inset"] .dag-sidebar__lights { display: block; }
 
 .dag-sidebar__places,
 .dag-sidebar__foot {
@@ -120,18 +83,18 @@
 /* The foot is the vault's menu, the column's last row, with Update above it while one waits; 8px of
    air sets it off from the tree. The switcher is a row's width and a list row's height, its name at
    the rows' own left, and its menu, opening upward, is as wide as the column's rows. */
+.dag-sidebar__places { padding-top: 8px; }
 .dag-sidebar__foot { padding: 8px; }
 .dag-sidebar__foot .dag-vault { padding: 0; }
 .dag-sidebar__foot .dag-vault__button { height: var(--chrome-row-list); }
 .dag-sidebar__foot .dag-vault__menu { left: 0; right: 0; }
-/* **When the column is short, the places give way first** (#854, decisions 3.4 and 5.2). The head keeps
-   its height and the tree keeps four rows (below), so what is left of the window is the places': they
+/* **When the column is short, the places give way first** (#854, decisions 3.4 and 5.2). The tree
+   keeps four rows (below), so what is left of the window is the places': they
    shrink to what remains, never under two rows, and scroll inside their own box (Tasks open adds four
-   more). The label above them stays where it is. */
-.dag-sidebar__places { flex: 0 1 auto; min-height: calc(var(--sidebar-row) * 2 + 8px); overflow-y: auto; scrollbar-width: thin; }
+   more). */
+.dag-sidebar__places { flex: 0 1 auto; min-height: calc(var(--sidebar-row) * 2 + 12px); overflow-y: auto; scrollbar-width: thin; }
 /* A folded section keeps its label and nothing under it (#995): `hidden` on a box the rules above
    give a `display` of its own. */
-.dag-sidebar__places[hidden],
 .dag-sidebar__favs[hidden],
 .dag-sidebar__tree[hidden] { display: none; }
 
@@ -933,14 +896,18 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 /* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
 @keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-/* The sheet's head is the desktop's at a finger's size: find and run and New at 44px, then the way
-   out (#995). It stays at the top of the glass when the sheet scrolls, as the foot — the vault's menu,
+/* The sheet covers the window row, so it keeps a head of its own: find and run and New at 44px, then
+   the way out, at the row's end (#995). It stays at the top of the glass when the sheet scrolls, as the foot — the vault's menu,
    and Settings in it — stays at the bottom. */
-.dag-sidebar[data-sheet] .dag-sidebar__head {
+.dag-sidebar__sheethead {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: none;
   padding: 8px 8px 4px 12px;
   background: var(--dag-color-paper100);
 }
@@ -1146,7 +1113,6 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   .dag-toolbar:has(> .dag-toolbar__views) { flex-wrap: wrap; height: auto; min-height: 52px; }
   .dag-toolbar:has(> .dag-toolbar__views) > * { min-height: 52px; }
   .dag-toolbar > .dag-toolbar__views { order: 1; flex: 1 0 100%; overflow-x: auto; }
-  .dag-sidebar-toggle { top: 4px; left: calc(4px + var(--window-inset)); }
   .dag-toolbar .dag-toolbar__crumbs,
   .dag-toolbar .dag-export { display: none; }
   .dag-toolbar__end { gap: 0; }

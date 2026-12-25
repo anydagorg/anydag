@@ -87,15 +87,18 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 ### Depth 2: what the app holds (information architecture)
 
 - **2.0 · must fix.** The sidebar is two lists that look like two lists: the four places (Home, Tasks,
-  Calendar, Graph) as named rows, then the files. A place drawn like a file, a file under
-  the places' label, or a place with no name (a bare mark) breaks F3.
-- **2.0 · must fix.** Tools (find and run, New) are controls, never a row in the list of places; the
+  Calendar, Graph) as named rows, then the files. The places are the
+  column's first rows, under no heading and with no row of buttons above them; Files has its heading right
+  above the tree (9.1). A place drawn like a file, a file among the places, or a place with no name (a
+  bare mark) breaks F3.
+- **2.0 · must fix.** Tools (hide the sidebar, find and run, New) are controls in the window row (9.1),
+  never a row in the list of places; on a phone find and run and New are the open sheet's first line. The
   vault's switcher, Settings, Trash, Send feedback and sync are the foot, set off by space with no
   visible label.
 - **2.1 · must fix.** Home's sections (Today, Continue, Practise, Start) are each drawn only when they
   have a row: an empty section with its heading, or a heading with a line under it, is wrong.
-- **2.2 · should fix.** The sidebar's find and run field shows its chord beside its name (6.2), and
-  find and run lists files and places, commands and passages under their own labels (5.0).
+- **2.2 · should fix.** Find and run is an icon in the window row whose tooltip shows its chord
+  beside its name (6.2), and it lists files and places, commands and passages under their own labels (5.0).
 - **2.3 · must fix.** Settings has three groups, in this order: *You* (Appearance, AI, Calendar,
   Keyboard shortcuts), *This computer*, *This vault*; each pane's header says its group in
   a badge. A pane for one document's properties (a board's Layout) or a second list of shortcuts is wrong.
@@ -110,7 +113,7 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 - **3.1 · must fix.** One side panel, one tenant: Details or the Assistant, never both side by side,
   never two columns at the right. Docked, it is 360 px by default; switching tenant does not move the page.
 - **3.2 · must fix.** Exactly two rows above every page, 40 px each (52 px under 720 px): the window
-  row (back, forward, tabs, the two panel buttons) and the page header. The tabs are drawn with one tab
+  row (hide the sidebar, find and run, New, back, forward, tabs, the two panel buttons) and the page header. The tabs are drawn with one tab
   open, so the page does not jump at the second. A page that draws a third bar of its own (a filter
   row, a title row, a bar of view options) is wrong, on any page.
 - **3.2 · must fix.** The page header holds, in this order: where you are, the page's views, then
@@ -200,7 +203,7 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 - **6.0 · must fix.** One focus ring, drawn in the accent: 2 px, with a 2 px gap in `card`; inside the
   box for a row, a tab or a menu item. A control with no ring on focus, the browser's own outline, or a
   ring clipped by its parent is wrong.
-- **6.2 · should fix.** The chord for find and run is written beside the sidebar's field in the
+- **6.2 · should fix.** The chord for find and run is in the tooltip of its button in the window row, in the
   platform's words (`Ctrl+K`, `⌘K`).
 
 ### Depth 7: colour, onto the roles
