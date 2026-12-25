@@ -92,6 +92,16 @@ export function SketchInput({ node, box }: Props) {
   );
 }
 
+/** The diagonal cross on its own, for `SketchImg` and for its tile in the library. */
+export function PictureCross() {
+  return (
+    <svg className="dag-sketch__cross" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" y1="0" x2="100%" y2="100%" />
+      <line x1="100%" y1="0" x2="0" y2="100%" />
+    </svg>
+  );
+}
+
 /**
  * A picture that is not there yet: a rectangle with a diagonal cross, and a caption.
  *
@@ -103,12 +113,20 @@ export function SketchImg({ node, box }: Props) {
   const caption = node.meta ?? node.title;
   return (
     <div {...shell(node, box, "img")}>
-      <svg className="dag-sketch__cross" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="0" y1="0" x2="100%" y2="100%" />
-        <line x1="100%" y1="0" x2="0" y2="100%" />
-      </svg>
+      <PictureCross />
       {caption ? <span className="dag-sketch__caption">{caption}</span> : null}
     </div>
+  );
+}
+
+/** A geometric shape's outline at a size, for `SketchShape` and for its tile in the library. */
+export function ShapeOutline({ kind, w, h }: { kind: ShapeKind; w: number; h: number }) {
+  const o = outlineOf(kind, w, h);
+  return (
+    <svg className="dag-sketch__outline" width={w} height={h} aria-hidden="true">
+      <path className="dag-sketch__fill" d={o.d} />
+      {o.detail ? <path className="dag-sketch__rim" d={o.detail} /> : null}
+    </svg>
   );
 }
 
@@ -126,14 +144,10 @@ export function SketchImg({ node, box }: Props) {
  * the dev size assertion measures this `div`, which is exactly the box.
  */
 export function SketchShape({ node, box, kind }: Props & { kind: ShapeKind }) {
-  const o = outlineOf(kind, box.w, box.h);
   const t = textBoxOf(kind, box.w, box.h);
   return (
     <div {...shell(node, box, "shape")} data-dag-shape={kind}>
-      <svg className="dag-sketch__outline" width={box.w} height={box.h} aria-hidden="true">
-        <path className="dag-sketch__fill" d={o.d} />
-        {o.detail ? <path className="dag-sketch__rim" d={o.detail} /> : null}
-      </svg>
+      <ShapeOutline kind={kind} w={box.w} h={box.h} />
       <span className="dag-sketch__inside" style={{ left: t.x, top: t.y, width: t.w, height: t.h }}>
         <span className="dag-sketch__title" data-dag-title="" {...emOf(node)}>
           {node.title}

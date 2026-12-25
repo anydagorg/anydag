@@ -92,14 +92,14 @@ test("the PNG scale is a setting, and the Export caption says which", async ({ p
   const svg = await saved(page, () => exportAs(page, "svg"));
   const size = /width="(\d+)" height="(\d+)"/.exec(svg.bytes.toString("utf8"))!;
   await openExport(page);
-  await expect(page.locator("[data-dag-export-as=png]")).toHaveText("Board as PNG (2×)");
+  await expect(page.locator("[data-dag-export-as=png]")).toHaveText("PNG (2×)");
 
   await openSettings(page, "export");
   await page.locator("[data-dag-setting-export-scale]").selectOption("1");
   await page.keyboard.press("Escape");
   /* A caption stating a constant is a lie the moment the constant is a preference. */
   await openExport(page);
-  await expect(page.locator("[data-dag-export-as=png]")).toHaveText("Board as PNG (1×)");
+  await expect(page.locator("[data-dag-export-as=png]")).toHaveText("PNG (1×)");
 
   const png = await saved(page, () => exportAs(page, "png"));
   expect(png.bytes.readUInt32BE(16)).toBe(Number(size[1]));

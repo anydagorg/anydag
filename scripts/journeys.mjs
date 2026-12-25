@@ -425,7 +425,7 @@ export const JOURNEYS = {
     bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1113 },
   },
   "J-EXPORT": {
-    paths: ["src/export/**", "src/ui/Export.tsx", "src/dsl/from-mermaid.ts", "src/files/exportBundle.ts"],
+    paths: ["src/export/**", "src/ui/{Export.tsx,boardExport.ts}", "src/dsl/from-mermaid.ts", "src/files/exportBundle.ts"],
     specs: ["export.spec.ts", "export-menu.spec.ts", "io.spec.ts"],
     qa: [],
     bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: 1113 },

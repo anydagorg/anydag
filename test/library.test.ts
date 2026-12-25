@@ -20,6 +20,7 @@ import {
 import { TEMPLATES } from "@/board/templates";
 import { isDiagramType } from "@/board/types";
 import { parseChart } from "@/dsl/chart";
+import { SHAPE_KINDS } from "@/dsl/ir";
 import { parseDiagram } from "@/dsl/parse";
 import { parseSequence } from "@/dsl/sequence";
 
@@ -162,7 +163,14 @@ describe("the library's composition", () => {
     const block = /const ICONS: Record<string, [^=]*> = \{([\s\S]*?)\};/.exec(src);
     expect(block, "the ICONS map moved — this check needs its new shape").not.toBeNull();
     const known = new Set(block![1]!.split(/[,\s]+/).filter(Boolean));
-    for (const c of LIBRARY) expect(known, `${c.id} wants ${c.icon}`).toContain(c.icon);
+    for (const c of LIBRARY) if (c.icon) expect(known, `${c.id} wants ${c.icon}`).toContain(c.icon);
+  });
+
+  it("gives a glyph to everything but the shapes and the frame, which the tray draws", () => {
+    const without = LIBRARY.filter((c) => c.icon === undefined);
+    const shapes = LIBRARY.filter((c) => c.type === "sketch" && c.layer < 3 && !c.shelf);
+    expect(without).toEqual(shapes);
+    expect(without.map((c) => c.slot)).toEqual(expect.arrayContaining([...SHAPE_KINDS]));
   });
 
   it("puts a fragment in a section and a whole item in another", () => {

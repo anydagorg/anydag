@@ -4,27 +4,14 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  ArrowBigRight,
   BarChart3,
   Box,
-  Cylinder,
-  Diamond,
-  Egg,
-  Hexagon,
-  MessageCircle,
-  Octagon,
-  Pentagon,
-  Pill,
-  Shapes,
-  Star,
-  Triangle,
   Boxes,
   Braces,
   Brain,
@@ -62,14 +49,12 @@ import {
   PieChart,
   Quote,
   Radio,
-  RectangleHorizontal,
   Repeat,
   Route,
   Rows3,
   Minus,
   Search,
   Server,
-  Smartphone,
   Split,
   Square,
   SquareCheckBig,
@@ -77,14 +62,12 @@ import {
   StickyNote,
   Table,
   Table2,
-  TextCursorInput,
   Type,
   UserRound,
   Users,
   Workflow,
   X,
   type LucideIcon,
-  type LucideProps,
 } from "lucide-react";
 
 import {
@@ -95,18 +78,21 @@ import {
   madeOf,
   matches,
   noteCard,
+  render,
   SHELVES,
   type Component,
 } from "@/board/library";
 import { isItemType, itemName } from "@/board/types";
+import { parseDiagram } from "@/dsl/parse";
+import type { Graph } from "@/dsl/ir";
 import type { Theme } from "@/theme/contract";
 import { Icon, iconFor } from "@/render/Icon";
+import { ShapePicture } from "@/render/ShapePicture";
 import { useIndex } from "@/refs/useIndex";
 import { useAi } from "@/settings/useAi";
 import { escapeFor } from "@/ui/escape";
 
 import { bindingFor, LEADER_CODE } from "./bindings";
-import { Parallelogram, Trapezoid } from "./glyphs";
 import { followPress } from "./trayDrag";
 import { useAppliedTheme } from "./IconPicker";
 import type { Editor } from "./useEditor";
@@ -129,9 +115,10 @@ import type { Editor } from "./useEditor";
  * the paper and the diagrams under it are places to drop too. The gesture is `trayDrag.ts`.
  *
  * Icons are named in the data and resolved here, from an explicit map rather than the whole of
- * Lucide: importing the namespace would put twelve hundred glyphs in the bundle for thirty.
+ * Lucide: importing the namespace would put twelve hundred glyphs in the bundle for thirty. A shape
+ * names none: its tile is the shape (`picture`, below).
  */
-const ICONS: Record<string, LucideIcon | ComponentType<LucideProps>> = {
+const ICONS: Record<string, LucideIcon> = {
   BarChart3,
   Box,
   Boxes,
@@ -171,12 +158,10 @@ const ICONS: Record<string, LucideIcon | ComponentType<LucideProps>> = {
   PieChart,
   Quote,
   Radio,
-  RectangleHorizontal,
   Repeat,
   Route,
   Rows3,
   Server,
-  Smartphone,
   Sparkles,
   Split,
   Square,
@@ -184,26 +169,10 @@ const ICONS: Record<string, LucideIcon | ComponentType<LucideProps>> = {
   StickyNote,
   Table,
   Table2,
-  TextCursorInput,
   Type,
   UserRound,
   Users,
   Workflow,
-  /* The geometric shapes. */
-  ArrowBigRight,
-  Cylinder,
-  Diamond,
-  Egg,
-  Hexagon,
-  MessageCircle,
-  Octagon,
-  Pentagon,
-  Pill,
-  Shapes,
-  Star,
-  Triangle,
-  Parallelogram,
-  Trapezoid,
 };
 
 /** Lucide at one size and weight, stated once. */
@@ -228,6 +197,26 @@ function plainDescription(d: string): string {
   return m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
 }
 
+/** An icon's stroke as it is drawn: Lucide states it on a 24-unit grid, and the dock draws the same size. */
+const LINE = (ICON.strokeWidth * ICON.size) / 24;
+
+/** What each shape writes, parsed. The library is static, so once per shape is enough. */
+const drawn = new Map<string, Graph | null>();
+
+/**
+ * What stands for a component beside its name: its glyph, or — for a shape and the frame, which
+ * have none — the shape itself, drawn from the statement it writes and no bigger than `w` × `h`.
+ */
+function picture(c: Component, theme: Theme, w: number, h: number) {
+  if (c.icon === undefined) {
+    if (!drawn.has(c.id)) drawn.set(c.id, parseDiagram(c.type, render(c)));
+    const graph = drawn.get(c.id);
+    if (graph) return <ShapePicture graph={graph} maxW={w} maxH={h} line={LINE} theme={theme} />;
+  }
+  const Glyph = ICONS[c.icon ?? ""] ?? Box;
+  return <Glyph {...ICON} aria-hidden="true" />;
+}
+
 /** What a button that holds a component does: a press that may become a drag, and a key's click. */
 interface Take {
   press(c: Component): (e: ReactPointerEvent<HTMLButtonElement>) => void;
@@ -238,13 +227,10 @@ interface Take {
 const partTitle = (c: Component) =>
   `Drag onto a ${c.type} diagram, or click to start one. Shift+Enter adds it to the selected one`;
 
-function entry(c: Component, take: Take) {
-  const Glyph = ICONS[c.icon] ?? Box;
+function entry(c: Component, take: Take, theme: Theme) {
   const inside = (
     <>
-      <span className="dag-component__icon">
-        <Glyph {...ICON} aria-hidden="true" />
-      </span>
+      <span className="dag-component__icon">{picture(c, theme, ICON.size, ICON.size)}</span>
       <span className="dag-component__text">
         <span className="dag-component__name">{isItemType(c.name) ? itemName(c.name) : c.name}</span>
         <span className="dag-component__desc">{plainDescription(c.description)}</span>
@@ -306,13 +292,15 @@ function tile(c: Component, take: Take, theme: Theme) {
   );
 }
 
+/** The room a shape has on its tile: wider than tall, because most of them are. */
+const SHAPE_PIC = { w: 44, h: 28 } as const;
+
 /**
- * A shape on the Shapes shelf: its outline, with its name under it — the picture is what tells a
- * hexagon from an octagon, and a sentence about each was the list reading itself aloud. The
+ * A shape on the Shapes shelf: the shape itself, with its name under it — the picture is what tells
+ * a hexagon from an octagon, and a sentence about each was the list reading itself aloud. The
  * sentence is still the tooltip.
  */
-function shapeTile(c: Component, take: Take) {
-  const Glyph = ICONS[c.icon] ?? Box;
+function shapeTile(c: Component, take: Take, theme: Theme) {
   return (
     <button
       key={c.id}
@@ -324,9 +312,7 @@ function shapeTile(c: Component, take: Take) {
       onPointerDown={take.press(c)}
       onClick={take.key(c)}
     >
-      <span className="dag-object__pic">
-        <Glyph size={24} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
-      </span>
+      <span className="dag-object__pic">{picture(c, theme, SHAPE_PIC.w, SHAPE_PIC.h)}</span>
       <span className="dag-object__name">{c.name}</span>
     </button>
   );
@@ -600,7 +586,7 @@ export function Library({
                 <h3 className="dag-panel__folder">{category}</h3>
                 {category === "Shapes" && items.some((c) => !made.has(c.id)) ? (
                   <div className="dag-shelf__grid dag-shapes__grid" data-dag-shapes="">
-                    {items.filter((c) => !made.has(c.id)).map((c) => shapeTile(c, take))}
+                    {items.filter((c) => !made.has(c.id)).map((c) => shapeTile(c, take, theme))}
                   </div>
                 ) : null}
                 {(category === "Shapes" ? items.filter((c) => made.has(c.id)) : items).map((c) => {
@@ -608,7 +594,7 @@ export function Library({
                   return (
                     <div key={c.id} className="dag-component__block">
                       <div className="dag-component__row">
-                        {entry(c, take)}
+                        {entry(c, take, theme)}
                         {parts.length > 0 ? (
                           <button
                             type="button"
@@ -625,7 +611,7 @@ export function Library({
                       </div>
                       {open.has(c.id) ? (
                         <div className="dag-component__parts" data-dag-parts={c.id}>
-                          {parts.map((p) => entry(p, take))}
+                          {parts.map((p) => entry(p, take, theme))}
                         </div>
                       ) : null}
                     </div>

@@ -273,7 +273,7 @@ export interface SvgOptions {
  * One `.dag-item`, frozen: its styles resolved, its images inlined, its editing chrome gone. The
  * XHTML that goes inside a `<foreignObject>`; the caller decides where.
  */
-async function freeze(el: HTMLElement): Promise<string> {
+async function freeze(el: HTMLElement, prune?: (clone: HTMLElement) => void): Promise<string> {
   const clone = el.cloneNode(true) as HTMLElement;
 
   /*
@@ -289,6 +289,7 @@ async function freeze(el: HTMLElement): Promise<string> {
   inlineStyles(el, clone);
   for (const chrome of Array.from(clone.querySelectorAll(".dag-handle, .dag-connect-handle, .dag-export, .dag-code__copy")))
     chrome.remove();
+  prune?.(clone);
   clone.removeAttribute("data-dag-movable");
   clone.removeAttribute("data-dag-selected");
   clone.removeAttribute("data-dag-drop");
@@ -341,6 +342,8 @@ export interface BoardPart {
   y: number;
   width: number;
   height: number;
+  /** Take out of the copy what this export leaves behind. The element on the page is not touched. */
+  prune?(clone: HTMLElement): void;
 }
 
 /**
@@ -390,7 +393,7 @@ export async function boardToSvg(
    * border on every export that happens to contain a link. It is drawn after the items, which is
    * where it sits on the page, and under the texts the links carry.
    */
-  const over = overlay ? await freeze(overlay.el) : null;
+  const over = overlay ? await freeze(overlay.el, overlay.prune) : null;
   const css = await fontFaces();
   const ground = getComputedStyle(document.documentElement).getPropertyValue("--dag-color-paper").trim();
 

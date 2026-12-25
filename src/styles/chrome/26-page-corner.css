@@ -112,11 +112,14 @@
 
 @media (max-width: 719px) {
   :root { --corner-room: 68px; }
-  /* A finger's controls, and Export folded into More as the header had it. */
+  /* A finger's controls, and Export folded into More as the header had it: a board's stays, since it
+     follows the selection and More has no rows for it. */
   .dag-corner { top: 8px; right: 8px; max-width: calc(100% - 16px); }
   .dag-corner:not(:empty):not(:has(> :not(.dag-pagemore--narrow))) { display: flex; }
-  .dag-corner .dag-export,
+  .dag-corner .dag-export:not(.dag-export--scoped),
   .dag-pagehead .dag-export { display: none; }
+  .dag-corner .dag-export__toggle { min-width: 44px; height: 44px; }
+  .dag-export--scoped .dag-export__menu .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
   .dag-corner .dag-backlinks__toggle,
   .dag-pagehead .dag-backlinks__toggle { justify-content: center; min-width: 44px; height: 44px; padding: 0 8px; }
   .dag-corner .dag-pagemore__toggle,

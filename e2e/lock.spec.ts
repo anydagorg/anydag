@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
+import { openExport } from "./export";
 import { expect, test, type Page } from "./fixture";
 import { lead } from "./keys";
 import { openSidebar } from "./sidebar";
@@ -248,11 +249,14 @@ test("a locked board is selected and panned, never moved, deleted, pasted onto o
   await page.mouse.down();
   await page.mouse.move(at.x + 140, at.y + 112, { steps: 8 });
   await page.mouse.up();
-  /* Selected, with no handle to resize or connect, and a bar that only exports. */
+  /* Selected, with no handle to resize or connect, and no bar: Export is the corner's, and reads. */
   await expect(item).toHaveAttribute("data-dag-selected", "");
   await expect(page.locator(".dag-handle, .dag-connect-handle")).toHaveCount(0);
-  await expect(page.locator("[data-dag-selbar] [data-dag-selbar-export]")).toBeVisible();
-  await expect(page.locator("[data-dag-selbar-delete], [data-dag-selbar-duplicate]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-selbar]")).toHaveCount(0);
+  await openExport(page);
+  await expect(page.locator("[data-dag-export-heading]")).toHaveText("Export 1 item");
+  await page.keyboard.press("Escape");
+  await item.click({ position: { x: 40, y: 12 } });
 
   await page.keyboard.press("Delete");
   await expect(pill(page)).toHaveAttribute("data-dag-readonly-shake", "");

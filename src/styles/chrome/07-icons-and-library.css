@@ -552,6 +552,8 @@
   height: 34px;
   color: var(--dag-color-ink);
 }
+/* Wider than a picture's square: the room `SHAPE_PIC` in `Library.tsx` gives a shape, and its border. */
+.dag-shapes__grid .dag-object__pic { width: 46px; }
 .dag-object__name {
   width: 100%;
   font-size: var(--chrome-text-xs);

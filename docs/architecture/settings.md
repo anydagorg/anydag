@@ -242,10 +242,10 @@ Six things are load-bearing:
   *per call*, never cached at module load: `App` rewrites it with `replaceState` as boards and pages
   are opened.
 - **A setting is read at the moment of the gesture, never threaded through `Item`.** `readSettings()`
-  is a plain function called inside `onPaste`, `importFiles`, `exportAs` and the toolbar's per-item PNG.
+  is a plain function called inside `onPaste`, `importFiles` and `exportAs`.
   `useSettings()` — a `useSyncExternalStore` over a `dag:settings` window event — exists for the two
   places that *show* a value: the dialog, and the Export menu's caption, which has to say
-  `Board as PNG (3×)` the moment the scale is three. `Item` is memoised, and a preference reaching it
+  `PNG (3×)` the moment the scale is three. `Item` is memoised, and a preference reaching it
   as a prop would re-render every item on the board when somebody changed the export scale. The hook
   caches its snapshot because `readSettings()` parses a string into a fresh object every call, and
   `useSyncExternalStore` compares by identity — uncached, it re-renders forever.

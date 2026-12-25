@@ -25,15 +25,16 @@ words in it — as the card they opened before #677 did. The field's last row is
 the words, and Back returns to the page.
 
 **Every command the app has is published, not listed** (`src/ui/commands.ts`). There is no command
-table: a board's chords are `BINDINGS`, a page's are its top bar's `⋯` rows (`MoreItem`, Export's
-among them), and what works anywhere is the shell's. Each **publishes** its list while it is up —
+table: a board's chords are `BINDINGS`, a page's are its top bar's `⋯` rows (`MoreItem`), and what
+works anywhere is the shell's. Each **publishes** its list while it is up —
 `useCommands(list, rank, live)` — and the field reads `commandsNow()` when it opens, the page's
 own first, one per id. A command is the callback its control or chord already runs, so nothing here
 is a second copy that could drift:
 
 | Source | Rank | What it lists |
 |---|---|---|
-| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: Export's (as *Export board as SVG*: `MoreItem.phrase`, since the menu's *Board as SVG* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
+| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: a note's or a table's exports (as *Export note as PDF*: `MoreItem.phrase`, since the menu's *Note as PDF* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
+| The board's Export (`useBoardExport`, `src/ui/boardExport.ts`) | 0 | what the corner's button would save, in a sentence: *Export board as SVG*, or *Export 2 items as SVG* with two selected (#1218) |
 | The board page (`leaderCommands`) | 1 | the leader's chords, through `editor.run` — the editor's own switch, so a command does what its chord does — but not `space O` itself, nor `space A` and `space M`, which are the shell's |
 | The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
 

@@ -8,7 +8,7 @@ import { DEFAULTS, EVENT, readSettings, type Settings } from "./store";
  * Everywhere else calls `readSettings()` at the moment of the gesture, which is the whole of
  * decision 4: a paste reads the placement rule when it runs, and nothing about a preference reaches
  * React state where a memoised `Item` could be re-rendered by it. This exists for the dialog's own
- * controls and for the Export menu's caption, which has to say `Board as PNG (3×)` the moment the
+ * controls and for the Export menu's caption, which has to say `PNG (3×)` the moment the
  * scale is three.
  *
  * `useSyncExternalStore` wants a snapshot it can compare by identity, and `readSettings()` parses a

@@ -31,7 +31,7 @@ it together:
   person asked for takes the caret, and never under a coarse pointer, where it would raise a
   keyboard over the tray.
 
-Three more about what is in it:
+Four more about what is in it:
 
 - **A fragment is anything at layer 2 or below**, and it can only join a diagram of its own type:
   the same word means different things to two parsers. Dropped on the paper it starts a new diagram
@@ -46,6 +46,18 @@ Three more about what is in it:
   glyphs for the forty the tray uses, and tree-shaking cannot see through a name looked up at
   runtime. `test/library.test.ts` reads that map back out of the TSX and fails on a blueprint
   naming a glyph it does not hold — without it a typo falls back to a generic box and says nothing.
+- **A shape has no icon; its tile is the shape** (#1213). The geometric shapes, the wireframe's parts
+  and the frame carry no `icon` in the data. `src/render/ShapePicture.tsx` parses the statement the
+  tile would write, asks `sizeNode` for the box the board would give it, scales that box to the tile
+  and draws it with the board's own code: `ShapeOutline` over `outlineOf` for a geometric shape, the
+  `.dag-sketch` rules for the rest. So a shape added later cannot be given a wrong picture. **The line
+  is the chrome's, not the diagram's**: `slate` at the dock icons' weight (`.dag-shapepic` in
+  `nodes.css`), because the theme's `outline` is 1.4:1 on the tray and an outlined tile read as an
+  empty cell; what lands on the board still takes the theme's border. A button and a sticky keep
+  their paint, since their fill is what they are known by. Glyphs from a general set stood in for them
+  before, and Ellipse was an egg. A line of text has no outline, so its tile is two letters in its own
+  type. The picture carries no `data-dag-node`: the tray lies over the board, and a selector after a
+  node must not find a tile.
 
 **The Objects shelves are not in a plain listing**. `libraryList` — and so
 `GET /__board/library`, and the MCP `library` tool — leaves the 1,724 pictures out

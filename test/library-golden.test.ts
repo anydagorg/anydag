@@ -37,7 +37,7 @@ function dump(): string {
       .map(([k, v]) => `${k}=${String(v)}`)
       .join(" ");
     out.push(`## ${c.id}`);
-    out.push(`type: ${c.type}  icon: ${c.icon}${attrs ? `  attrs: ${attrs}` : ""}`);
+    out.push(`type: ${c.type}  icon: ${c.icon ?? "none, the tray draws it"}${attrs ? `  attrs: ${attrs}` : ""}`);
     out.push(`name: ${c.name}`);
     out.push(`desc: ${c.description}`);
     out.push("--- alone");

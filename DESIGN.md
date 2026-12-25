@@ -927,7 +927,11 @@ no page draws a bar of its own under the window row.
   table's head is the end of its facts line (*10 rows*), so its controls take no line of their own.
 - **Every floating control has a name and a tooltip**: Export, More, Display and the backlinks each
   say what they are when hovered and when focused, and keep their names when a phone drops their words.
-- **Under 720px** the corner's controls are 44px and Export folds into More, as the header had it; a
+- **A board has one Export, and it follows the selection** (#1218): the items selected, or the board
+  when none are. Its menu says which, in the label voice, over the formats (*Export 2 items*). No
+  other bar or menu row exports a board under another name.
+- **Under 720px** the corner's controls are 44px and Export folds into More, as the header had it,
+  except a board's, which stays as its mark because More has no rows for it; a
   card hangs from the corner's right edge inside the window's gutters; the head wraps.
 
 The rules for what the controls are hold wherever they are drawn:
@@ -1714,6 +1718,10 @@ board's dock (#673). It is not a side panel and not a popover:
   never wider than the canvas, with a body that scrolls.
 - **It stands clear of the bars.** Its foot is measured from the higher of the dock and the zoom
   cluster (`src/ui/bottomBars.ts`), so it covers neither.
+- **A shape's tile is the shape**, drawn by the board's own outline code
+  (`src/render/ShapePicture.tsx`), never an icon that resembles it. The tile is chrome, so its line
+  is the chrome's: `slate` at the dock icons' weight, not the diagram's `outline`, which is 1.4:1 on
+  the tray. A button and a sticky are known by their fill and keep the board's paint.
 - **It closes when its job is done**: a component placed, Escape, its ×, the dock's button or
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it

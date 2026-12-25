@@ -69,12 +69,12 @@ The things that are load-bearing:
   what was typed, and a task page's *Add a line* and *Add a sub-task* stay drawn, read-only, while
   they hold words.
 - **A lock is heard past `Item`'s memo by a hook, and by a prop where the page draws.** The board page
-  passes `locked` to `useEditor`, `Item` (in its comparator) and `SelectionBar`; a task card on a board
+  passes `locked` to `useEditor` and `Item` (in its comparator), and draws no selection bar; a task card on a board
   sits inside a memoised item and reads `useLocked()` itself, which a URL test like `mayWrite()` could
   not do on a switch.
 - **A locked board keeps what reads.** A click selects and returns before a drag is armed; a finger
   always pans; the arrows pan rather than nudge; select all, copy, Escape, the search, help, Settings,
-  the select and hand tools and a selected item's Export all stay. The chords that make something are
+  the select and hand tools and the corner's Export, of the board or of what is selected, all stay. The chords that make something are
   refused (`READS` in `useEditor` is the four that may run), and a drop is still cancelled — or the
   browser would open the file in place of the app.
 - **The key is ctrl+shift+L, in the capture phase and stopped**, so it works with the caret in a note

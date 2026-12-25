@@ -106,14 +106,13 @@
   padding: 0 5px;
 }
 
-/* The export trigger carries a caret, so it is wider than a glyph; its menu is the dock's `⋯`
-   menu, opening downward from here because the toolbar sits above the thing it acts on. */
-.dag-selbar__export { position: relative; display: flex; }
+/* A menu here is the dock's `⋯` menu, opening downward because the toolbar sits above the thing it
+   acts on. */
+.dag-selbar__drop { position: relative; display: flex; }
 .dag-selbar .dag-selbar__worded { width: auto; gap: 6px; padding: 0 10px 0 8px; font-family: var(--dag-font-sans); font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); }
 .dag-selbar .dag-selbar__menu { min-width: 248px; }
 .dag-selbar .dag-selbar__menu .dag-more__item { white-space: nowrap; }
 .dag-selbar .dag-selbar__key { margin-left: auto; border: 0; background: none; box-shadow: none; padding-left: 16px; font-family: var(--dag-font-sans); font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-selbar .dag-selbar__more { width: auto; gap: 1px; padding: 0 4px 0 6px; }
 .dag-selbar .dag-selbar__menu { top: calc(100% + 6px); bottom: auto; right: auto; left: 50%; transform: translateX(-50%); }
 
 /* A run — a request out with the model, or its answer waiting — takes the toolbar over. The words

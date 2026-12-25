@@ -117,20 +117,19 @@ test("the board exports as a PNG at twice the size, and the file as itself", asy
   expect(opened.id).toMatch(/^[0-9a-z]{10}$/);
 });
 
-test("one item exports as SVG and PNG from the toolbar's export menu", async ({ page }) => {
+test("one selected item exports as SVG and PNG, under its own name", async ({ page }) => {
   await open(page);
   const at = (await page.locator('[data-dag-item="infra"]').boundingBox())!;
   await page.mouse.click(at.x + 30, at.y + 10);
-  await page.locator("[data-dag-selbar-export]").click();
-  const svg = await saved(page, () => page.locator("[data-dag-svg]").click());
+  const svg = await saved(page, () => exportAs(page, "svg"));
   expect(svg.name).toBe(`${name}-infra.svg`);
   expect(svg.bytes.toString("utf8")).toContain("API");
+  expect(svg.bytes.toString("utf8")).toContain("<title>Infra · arch</title>");
   /* The item is selected while it is exported, so its handles are in the DOM: none of them may
      reach the file. The connect dots used to. */
   expect(svg.bytes.toString("utf8")).not.toContain("dag-connect-handle");
   expect(svg.bytes.toString("utf8")).not.toContain("dag-handle");
-  await page.locator("[data-dag-selbar-export]").click();
-  const png = await saved(page, () => page.locator("[data-dag-png]").click());
+  const png = await saved(page, () => exportAs(page, "png"));
   expect(png.name).toBe(`${name}-infra.png`);
   expect(png.bytes.subarray(1, 4).toString()).toBe("PNG");
 });
