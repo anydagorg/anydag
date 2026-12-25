@@ -24,7 +24,7 @@ no heading, since they need no title (#1206; the group is named *Places* for a s
 column's `paper100`) so a pinned file is told from the tree before the label is read; then **Files**,
 the label right above the tree, with the filter beside it. The two labels are the `dag-voice-label`
 (#663), and the space above each divides one section from the next: there is no rule between them
-(decision 5.2). **Each label is also the button that folds its section** (`SectionLabel`,
+(decision 5.2) until somebody moves the line above Files, below. **Each label is also the button that folds its section** (`SectionLabel`,
 `data-dag-sidebar-fold`, `aria-expanded` and `aria-controls` naming the body): folded, the body is
 `hidden` and the label says how many it holds — the favourites, the files — with its
 chevron, which otherwise shows only under the pointer and on focus. Which are folded is

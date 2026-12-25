@@ -358,7 +358,7 @@ There is no lockup in the column; Home is the way home.
 
 **The label and the space are the divider.** Favourites and Files each open with `dag-voice-label` — 11px,
 heavy, `slate`, sentence case — and the space above it is the whole of the separation; there is no
-border between sections. The places have no label: Home, Tasks and Calendar need no title (#1206). The
+border between sections, save the hairline over Files once somebody has moved it (#1209, below). The places have no label: Home, Tasks and Calendar need no title (#1206). The
 label is heavy because it is not a row; inside a list, heavy still
 means current or needs you. **The label is also the button that folds its section**
 (`data-dag-sidebar-fold`, `aria-expanded`): its chevron shows under the pointer and on focus, and
