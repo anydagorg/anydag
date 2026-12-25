@@ -1,6 +1,7 @@
 import type { Edge, Marker } from "@/dsl/ir";
 import type { ThemeMetric } from "@/theme/contract";
 
+import { pieceAt, piecesOf, r1, type Point } from "./path";
 import { onHull, onOutline, type Point as HullPoint, type ShapeKind, type Side as HullSide } from "./shapes";
 import type { Box, MarkerAt, RoutedEdge } from "./types";
 
@@ -106,8 +107,6 @@ function reachOf(n: { x: number; y: number }, dx: number, dy: number, m: ThemeMe
   const across = n.x ? Math.abs(dy) : Math.abs(dx);
   return Math.max(m.edge.reach.min, Math.min(m.edge.reach.max, along * m.edge.reach.along + across * m.edge.reach.across));
 }
-
-const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** How far back from the card a marker starts, so the shape does not poke through the border. */
 function markerInset(kind: Marker, m: ThemeMetric): number {
@@ -588,6 +587,13 @@ export type Reach = { left: number; top: number; right: number; bottom: number }
  */
 const ORIGIN: Reach = { left: 0, top: 0, right: 0, bottom: 0 };
 
+/** The box a routed label's words fill, whichever end of them `x` names. */
+export function labelBox(label: NonNullable<RoutedEdge["label"]>, { w, h }: { w: number; h: number }): Box {
+  const x = label.anchor === "start" ? label.x : label.anchor === "end" ? label.x - w : label.x - w / 2;
+  /* `y` is the baseline of the last line, and a second line stacks above it (`labelFor`'s lift). */
+  return { x, y: label.y - (label.text2 ? h / 4 : 0) - h / 2, w, h };
+}
+
 /**
  * How far the routed labels reach on every side — the part of a drawing no box accounts for.
  *
@@ -604,13 +610,11 @@ export function labelReach(edges: RoutedEdge[], labels: Record<string, { w: numb
     if (!e.label) continue;
     const size = labels[e.id];
     if (!size) continue;
-    const x0 = e.label.anchor === "start" ? e.label.x : e.label.anchor === "end" ? e.label.x - size.w : e.label.x - size.w / 2;
-    /* `y` is the baseline of the last line, and a second line stacks above it (`labelFor`'s lift). */
-    const mid = e.label.y - (e.label.text2 ? size.h / 4 : 0);
-    left = Math.min(left, x0);
-    top = Math.min(top, mid - size.h / 2);
-    right = Math.max(right, x0 + size.w);
-    bottom = Math.max(bottom, mid + size.h / 2);
+    const b = labelBox(e.label, size);
+    left = Math.min(left, b.x);
+    top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.w);
+    bottom = Math.max(bottom, b.y + b.h);
   }
   return { left, top, right, bottom };
 }
@@ -621,8 +625,7 @@ export function labelReach(edges: RoutedEdge[], labels: Record<string, { w: numb
  * A layout that places its boxes and then routes between them knows where the boxes are and not
  * where the lines went: a back edge along a row of a sketch bows above the row, past the top of
  * every box, and a frame sized from the boxes cut the bow off with the label on it. This
- * reads the path the router wrote, whose grammar is its own and closed — absolute `M`, `L`, `C`
- * and `Q`, from `pathOf` and `roundedPolyline` — and samples each curve, since a cubic's control
+ * reads the path the router wrote (`piecesOf`) and samples each curve, since a cubic's control
  * points reach further than the curve does and a frame grown to them would be grown for nothing.
  */
 export function routeReach(edges: RoutedEdge[], within: Reach = ORIGIN): Reach {
@@ -635,28 +638,14 @@ export function routeReach(edges: RoutedEdge[], within: Reach = ORIGIN): Reach {
   };
   const STEPS = 16;
   for (const e of edges) {
-    let cur = { x: 0, y: 0 };
-    for (const m of e.d.matchAll(/([MLCQ])([^MLCQ]*)/g)) {
-      const n = m[2]!
-        .trim()
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map(Number);
-      const end = { x: n[n.length - 2]!, y: n[n.length - 1]! };
-      if (m[1] === "C" || m[1] === "Q") {
-        const ps = [cur];
-        for (let i = 0; i + 1 < n.length; i += 2) ps.push({ x: n[i]!, y: n[i + 1]! });
-        for (let s = 1; s < STEPS; s++) {
-          /* De Casteljau, which is the same arithmetic for a quadratic and a cubic. */
-          let pts = ps;
-          const t = s / STEPS;
-          while (pts.length > 1)
-            pts = pts.slice(1).map((p, i) => ({ x: pts[i]!.x + (p.x - pts[i]!.x) * t, y: pts[i]!.y + (p.y - pts[i]!.y) * t }));
-          take(pts[0]!.x, pts[0]!.y);
-        }
+    for (const piece of piecesOf(e.d)) {
+      take(piece[0]!.x, piece[0]!.y);
+      for (let i = 1; piece.length > 2 && i < STEPS; i++) {
+        const at = pieceAt(piece, i / STEPS);
+        take(at.x, at.y);
       }
+      const end = piece[piece.length - 1]!;
       take(end.x, end.y);
-      cur = end;
     }
   }
   return { left, top, right, bottom };
@@ -1027,7 +1016,6 @@ export function routeEdges(input: RouteInput): RoutedEdge[] {
  * label sat on a curve that was never drawn — sometimes most of the way across the diagram from its
  * own line. `pathOf` and `labelFor` now read the same value.
  */
-type Point = { x: number; y: number };
 type Spine = { kind: "cubic"; p0: Point; p1: Point; p2: Point; p3: Point } | { kind: "polyline"; points: Point[] };
 
 function pathOf(spine: Spine, corner: number): string {

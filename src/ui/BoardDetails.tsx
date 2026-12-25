@@ -157,7 +157,7 @@ export function BoardDetails({
         saidId={said}
         said={bad?.row === "gap" ? <span data-dag-board-flow-problem="gap">{bad.text}</span> : undefined}
       >
-        {field("gap", gap, setGap, "Between items. Tidy up keeps it")}
+        {field("gap", gap, setGap, "Between items you haven't placed")}
       </PropLine>
       {editable && !atDefaults ? (
         <div className="dag-details__acts">

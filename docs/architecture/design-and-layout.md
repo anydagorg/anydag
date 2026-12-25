@@ -101,7 +101,7 @@ Three at most are drawn; an older one waits under them. A name in the line is a 
 gives way in its middle (`Quarterly planning for…data teams`) with the whole name its title, so a
 sixty-character file name is still one line. A toast is declarative: the component that owns the
 state draws one where it drew its notice and it is portalled into `ToastHost`'s stack in `Shell`,
-so the trash notice, the problems dock, a refused upload, the note's states and the logs question
+so the trash notice, the problems dock, a refused upload and the note's states
 kept their own logic and lost their own boxes. A toast with a `timeout` is held while the pointer
 or the focus is on it; one without stays for as long as what it says is true. Every dialog is a
 `Dialog` (`src/ui/Dialog.tsx`), the Settings modal's frame lifted out: a portal on the body on
