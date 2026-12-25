@@ -203,19 +203,148 @@ test("the Export menu is walked with the arrows and put away with Escape", async
 
   await openExport(page);
   const items = page.locator("[data-dag-export-as]");
-  await expect(items).toHaveText(["Board as SVG", "Board as PNG (2×)", "Board file (.board.md)"]);
+  await expect(page.locator("[data-dag-export-heading]")).toHaveText("Export board");
+  await expect(items).toHaveText(["SVG", "PNG (2×)", "Board file (.board.md)", "Copy SVG source"]);
   /* The first choice has the focus the moment the menu opens; the arrows wrap. */
   await expect(items.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(items.nth(2)).toBeFocused();
+  await expect(items.nth(3)).toBeFocused();
 
   /* One Escape shuts the menu and hands the focus back to the button, and the board keeps its own. */
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-export-menu]")).toHaveCount(0);
   await expect(page.locator("[data-dag-export]")).toBeFocused();
+  expect(problems).toEqual([]);
+});
+
+/** Two notes joined by a line that carries a text card, and a third joined to the first by a labelled one. */
+const LINKED = `---
+title: Export scope
+---
+
+\`\`\`md {#one x=0 y=0 w=240}
+The first item.
+\`\`\`
+
+\`\`\`md {#two x=480 y=0 w=240}
+The second item.
+\`\`\`
+
+\`\`\`md {#three x=0 y=320 w=240}
+The third item.
+\`\`\`
+
+\`\`\`md {#why}
+between them
+\`\`\`
+
+\`\`\`edges {#lines}
+one --> two text=why
+one --> three "to the one left out"
+\`\`\`
+`;
+
+async function pick(page: Page, id: string, add = false): Promise<void> {
+  const at = (await page.locator(`[data-dag-item="${id}"]`).boundingBox())!;
+  if (add) await page.keyboard.down("Shift");
+  await page.mouse.click(at.x + 12, at.y + 8);
+  if (add) await page.keyboard.up("Shift");
+  await expect(page.locator(`[data-dag-item="${id}"][data-dag-selected]`)).toHaveCount(1);
+}
+
+test("Export follows the selection, and says what it saves", { tag: ["@smoke", "@J-EXPORT"] }, async ({ page }) => {
+  const name = `${stem}-board`;
+  const file = write(name, "board", LINKED);
+  await ready(page, `board=${name}`);
+  /* The page's `⋯` has no format in it, and there is one Export on the page. */
+  await page.locator("[data-dag-page-more]").click();
+  await expect(page.locator('[data-dag-page-more-item="rename"]')).toBeVisible();
+  await expect(page.locator('[data-dag-page-more-item^="export"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await pick(page, "one");
+  await expect(page.locator("[data-dag-selbar]")).toBeVisible();
+  await expect(page.locator("[data-dag-selbar] [data-dag-selbar-export], [data-dag-export]")).toHaveCount(1);
+  await openExport(page);
+  await expect(page.locator("[data-dag-export-heading]")).toHaveText("Export 1 item");
+  await page.keyboard.press("Escape");
+
+  await pick(page, "two", true);
+  await openExport(page);
+  await expect(page.locator("[data-dag-export-heading]")).toHaveText("Export 2 items");
+  /* A board file is a whole board, so it is the one format items do not have. */
+  await expect(page.locator("[data-dag-export-as]")).toHaveText(["SVG", "PNG (2×)", "Copy SVG source"]);
+  const some = (await saved(page, () => exportAs(page, "svg"))).bytes.toString("utf8");
+  expect(some).toContain("The first item.");
+  expect(some).toContain("The second item.");
+  expect(some).not.toContain("The third item.");
+  /* The line between the two comes with them, and the text it carries; the one to the item left out does not. */
+  expect(some).toContain("between them");
+  expect(some.match(/data-dag-edge="/g)).toHaveLength(1);
+  expect(some).not.toContain("to the one left out");
+  /* Nothing is let go by exporting it. */
+  await expect(page.locator("[data-dag-selected]")).toHaveCount(2);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-selected]")).toHaveCount(0);
+  const all = (await saved(page, () => exportAs(page, "svg"))).bytes.toString("utf8");
+  expect(all).toContain("The third item.");
+  expect(all).toContain("to the one left out");
+  expect(all.match(/data-dag-edge="/g)).toHaveLength(2);
+  /* An export is a read. */
+  expect(fs.readFileSync(file, "utf8")).toBe(LINKED);
+  expect(problems).toEqual([]);
+});
+
+test("the SVG's source is copied, for a board and for an item", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = `${stem}-board`;
+  write(name, "board", LINKED);
+  await ready(page, `board=${name}`);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await exportAs(page, "copy");
+  await expect.poll(copied).toContain("The third item.");
+  await pick(page, "one");
+  await exportAs(page, "copy");
+  await expect.poll(copied).not.toContain("The third item.");
+  expect(await copied()).toContain("The first item.");
+  expect(problems).toEqual([]);
+});
+
+test("find and run exports the selection too", async ({ page }) => {
+  const name = `${stem}-board`;
+  write(name, "board", LINKED);
+  await ready(page, `board=${name}`);
+  await pick(page, "one");
+  await pick(page, "two", true);
+  await page.keyboard.press("Control+k");
+  await page.locator("[data-dag-find-input]").fill("export items svg");
+  const row = page.locator('[data-dag-find-command="export-svg"]');
+  await expect(row).toHaveText("Export 2 items as SVG");
+  const svg = (await saved(page, () => row.click())).bytes.toString("utf8");
+  expect(svg).toContain("The second item.");
+  expect(svg).not.toContain("The third item.");
+  expect(problems).toEqual([]);
+});
+
+test("on a phone a board keeps its Export button, 44px and inside the window", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = `${stem}-board`;
+  write(name, "board", LINKED);
+  await ready(page, `board=${name}`);
+  const button = (await page.locator("[data-dag-export]").boundingBox())!;
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  await openExport(page);
+  const menu = (await page.locator("[data-dag-export-menu]").boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(390);
+  for (const row of await page.locator("[data-dag-export-as]").all())
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(problems).toEqual([]);
 });
 

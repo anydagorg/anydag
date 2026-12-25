@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseBoard } from "@/board/parseBoard";
-import { linkEndChoices } from "@/edit/linkEnds";
+import { linkEndChoices, linksWithin } from "@/edit/linkEnds";
 
 const BOARD = [
   "```usecase {#who x=0 y=0}",
@@ -44,5 +44,36 @@ describe("linkEndChoices", () => {
       const next = BOARD.replace("who --> stack.db", `who --> ${id}`);
       expect(parseBoard("t", next).links, id).toHaveLength(1);
     }
+  });
+});
+
+describe("linksWithin: the lines an export of some items brings", () => {
+  const md = (id: string, attrs = "") => ["```md {#" + id + " x=0 y=0" + attrs + "}", id, "```", ""];
+  const board = parseBoard(
+    "t",
+    [
+      ...md("a"),
+      ...md("b"),
+      ...md("c"),
+      ...md("g1", " group=pair"),
+      ...md("g2", " group=pair"),
+      "```edges {#l}",
+      "a --> b",
+      "b --> c",
+      "a --> pair",
+      "a --> ghost",
+      "```",
+      "",
+    ].join("\n"),
+  );
+  const within = (...ids: string[]) => linksWithin(board.links, board.items, ids).map((l) => `${l.from.item} ${l.to.item}`);
+
+  it("keeps a line with both ends in, and drops one that leaves", () => {
+    expect(within("a", "b")).toEqual(["a b"]);
+    expect(within("a", "c")).toEqual([]);
+  });
+  it("counts a group as in only with every member", () => {
+    expect(within("a", "g1")).toEqual([]);
+    expect(within("a", "g1", "g2")).toEqual(["a pair"]);
   });
 });

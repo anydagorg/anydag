@@ -1,4 +1,4 @@
-import { Download, FileCode, FileDown, FileImage, FileSpreadsheet, FileText, type LucideIcon } from "lucide-react";
+import { Download, FileDown, FileSpreadsheet, FileText, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 
 import type { MoreItem } from "./PageMore";
@@ -13,8 +13,9 @@ import { track } from "@/telemetry/client";
  * is one button, on a board and on a note, and it left the `⋯` rather than being in both places: a
  * control in two places is two places to keep in step, which is the sidebar's rule.
  *
- * What it offers is the caller's — a board saves as SVG, PNG and its own file; a note as a PDF and its
- * own file — and this is only the button, the menu and the wait. **The menu is real buttons,
+ * What it offers is the caller's — a board, or what is selected on it, saves as a picture or its own
+ * file (`boardExport.ts`); a note as a PDF and its own file — and this is only the button, the menu
+ * and the wait. **The menu is real buttons,
  * not a `<select>` laid over a label**, which is what the `⋯` needed for a menu row and what this does
  * not: a button that opens a card, closed the same two ways.
  *
@@ -32,22 +33,6 @@ export interface ExportOption<V extends string> {
 }
 
 const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-/**
- * A board's three, exactly as the `⋯` offered them. The PNG says its scale, because the scale is a
- * setting and a caption stating a constant is a lie the moment the constant is a preference — which is
- * why this takes the scale rather than reading it: the caller holds `useSettings()` already.
- */
-export const boardExports = (scale: number): ExportOption<"svg" | "png" | "md">[] => [
-  { value: "svg", label: "Board as SVG", hint: "A picture that stays sharp at any size, fonts included", icon: FileImage },
-  { value: "png", label: `Board as PNG (${scale}×)`, hint: `A picture at ${scale}× its size on the board`, icon: FileImage },
-  {
-    value: "md",
-    label: "Board file (.board.md)",
-    hint: "The board itself, which imports back with its links intact. With pictures or files, it comes as a .zip",
-    icon: FileCode,
-  },
-];
 
 /**
  * A note's two: a PDF, through the browser's own print — `src/export/print.ts` says why —
@@ -89,7 +74,8 @@ export const TABLE_EXPORTS: ExportOption<"csv" | "md">[] = [
 /**
  * The same choices as rows of the top bar's `⋯`, for a narrow window: the bar folds under 720px and
  * the button is not drawn there, so the menu carries what it would have offered. On a wider window
- * these rows are hidden and the button is the one at the top right.
+ * these rows are hidden and the button is the one at the top right. A board has none (#1218): its
+ * export follows the selection, so its button stays at every width.
  */
 export function exportRows<V extends string>(
   options: ExportOption<V>[],
@@ -111,11 +97,17 @@ export function exportRows<V extends string>(
 
 export function ExportButton<V extends string>({
   what,
+  heading,
   options,
   onExport,
 }: {
   /** "board", "note" or "quiz": the button's tooltip names the thing it saves. */
   what: string;
+  /**
+   * What is saved, said over the formats where it is not always the whole file: *Export 2 items*.
+   * A button with one is drawn at every width, because no `⋯` row stands for it.
+   */
+  heading?: string;
   options: ExportOption<V>[];
   onExport(value: V): void | Promise<void>;
 }) {
@@ -192,7 +184,7 @@ export function ExportButton<V extends string>({
   };
 
   return (
-    <div className="dag-export" ref={box}>
+    <div className={heading ? "dag-export dag-export--scoped" : "dag-export"} ref={box}>
       <button
         ref={toggle}
         type="button"
@@ -202,7 +194,7 @@ export function ExportButton<V extends string>({
         aria-expanded={open}
         aria-busy={busy || undefined}
         disabled={busy}
-        title={`Export: save this ${what} as a file`}
+        title={heading ?? `Export: save this ${what} as a file`}
         onClick={() => setOpen((v) => !v)}
       >
         <Download {...ICON} aria-hidden="true" />
@@ -213,10 +205,16 @@ export function ExportButton<V extends string>({
           className="dag-export__menu"
           data-dag-export-menu=""
           role="menu"
-          aria-label={`Export this ${what}`}
+          aria-label={heading ?? `Export this ${what}`}
           ref={menu}
           onKeyDown={onMenuKey}
         >
+          {heading ? (
+            /* The menu's own name, which a screen reader has said already. */
+            <p className="dag-voice-label dag-export__heading" data-dag-export-heading="" aria-hidden="true">
+              {heading}
+            </p>
+          ) : null}
           {options.map((o) => {
             const Icon = o.icon;
             return (

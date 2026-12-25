@@ -106,6 +106,8 @@ and the renderer read the same list. Five things are load-bearing:
   never a unit `viewBox` stretched with `preserveAspectRatio="none"`: that bends a circle pulled
   wide into an egg with a calligraphic stroke. Arithmetic in `src/layout/` is exempt from
   `check-literals.mjs`, and none of it is a style value.
+  The library's tile for a shape is the same renderer at a smaller box (`ShapeOutline`, *The library*
+  in [`library.md`](library.md)), so a new kind needs no icon.
 - **`onOutline` moves an anchor in along its side's normal and nowhere else.** `route.ts` puts every
   anchor on a box side, fanned; the anchor keeps its place *along* the side, so a fan stays a fan,
   and only its depth changes — to the first place the ray meets the hull. The normal is also the

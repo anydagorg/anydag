@@ -2,11 +2,8 @@ import {
   BringToFront,
   Check,
   ChevronDown,
-  Copy,
   CopyPlus,
-  Download,
   Group,
-  Image,
   LoaderCircle,
   MoreHorizontal,
   PackagePlus,
@@ -23,13 +20,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { isDiagramType, type BoardItem } from "@/board/types";
 import { assertNever } from "@/board/useBoard";
-import { svgToPng } from "@/export/png";
-import { fileStem, saveFile } from "@/export/save";
 import { explainLlmReason, type LlmAction, type LlmReason } from "@/settings/llmReason";
 import { ModelChip } from "@/settings/ModelChip";
-import { readSettings, writeSettings } from "@/settings/store";
+import { writeSettings } from "@/settings/store";
 import { useProviders } from "@/settings/useProviders";
-import { useSettings } from "@/settings/useSettings";
 import { askPage } from "@/ui/chrome";
 import { LlmSentence } from "@/ui/LlmSentence";
 import { desktop } from "@/vault/desktop";
@@ -64,11 +58,7 @@ export type RewriteRun =
 interface Props {
   editor: Editor;
   items: BoardItem[];
-  /** The board's name, which every per-item export file is named after. */
-  boardName: string;
   run: RewriteRun;
-  /** The app is locked: the bar is the one item's Export and nothing that changes it. */
-  locked?: boolean;
   /**
    * Open the dialog a change is described in — `App` holds it, and the text typed into it. Absent
    * with *Change with AI* turned off (#296), and the sparkle and its model chip with it.
@@ -90,7 +80,8 @@ interface Props {
  * second duplicate and delete, and a text field for a model. Two answers to "what can I do with
  * this", in two places, one of which lived inside the zoomed layer and grew and shrank with the
  * board. This is the union, in screen space, and it shows **only what applies**: Group waits for
- * two, Ungroup for something grouped, and Edit, the exports and the model only ever mean one item.
+ * two, Ungroup for something grouped, and Edit and the model only ever mean one item. Export is not
+ * here: the page's corner has the one button, and it follows the selection (#1218).
  *
  * **Icons, and every name in the tooltip with its key.** The labels and the `<kbd>` hints made the
  * bar 944px wide and wrap on any laptop; the tooltip is where every name the bar does not print
@@ -121,12 +112,10 @@ interface Props {
  * style and layout pass forced once per wheel event; and the listeners and the observer were taken
  * down and put back after every render.
  */
-export function SelectionBar({ editor, items, boardName, run, locked = false, onAsk, onRetry, onAccept, onDiscard }: Props) {
+export function SelectionBar({ editor, items, run, onAsk, onRetry, onAccept, onDiscard }: Props) {
   const bar = useRef<HTMLDivElement>(null);
-  /* One menu at a time: Export, or the ⋯ that holds what is used least. */
-  const [menu, setMenu] = useState<null | "export" | "more" | "wrap">(null);
-  const exporting = menu === "export";
-  const scale = useSettings().export.scale;
+  /* One menu at a time: Wrap in, or the ⋯ that holds what is used least. */
+  const [menu, setMenu] = useState<null | "more" | "wrap">(null);
 
   const one = items.length === 1 ? items[0]! : null;
   const many = items.length > 1;
@@ -230,7 +219,7 @@ export function SelectionBar({ editor, items, boardName, run, locked = false, on
   /* After every render, as before: what is selected, or the toolbar's own width, may have changed. */
   useEffect(() => placeRef.current());
 
-  /* The export menu shuts on a press anywhere else, and on Escape — taken here and stopped, for the
+  /* A menu shuts on a press anywhere else, and on Escape — taken here and stopped, for the
      reason the dock's `⋯` gives: `typing()` leaves a focused BUTTON to itself, so nothing else would
      hear the key. A menu that outlived Escape would be the one thing on the board it did not close. */
   useEffect(() => {
@@ -254,29 +243,6 @@ export function SelectionBar({ editor, items, boardName, run, locked = false, on
   /* A different selection is a different question. */
   useEffect(() => setMenu(null), [one?.id]);
 
-  /* One item's export, through the handle every item registers for a headless export — the one
-     that sizes the file from the placement at 1:1 rather than from the zoomed DOM. */
-  const svgOf = async (id: string): Promise<string | null> => {
-    const w = window as unknown as { __anydagSvg?: Record<string, () => Promise<string | null>> };
-    return (await w.__anydagSvg?.[id]?.()) ?? null;
-  };
-  const stem = (id: string) => `${fileStem(boardName)}-${fileStem(id)}`;
-  const exportAs = async (kind: "svg" | "png" | "copy") => {
-    setMenu(null);
-    if (!one) return;
-    const svg = await svgOf(one.id);
-    if (!svg) return;
-    if (kind === "svg") return saveFile(`${stem(one.id)}.svg`, svg, "image/svg+xml");
-    /* Written as text, not as an `image/svg+xml` clipboard item: Chrome will not accept that type,
-       and every editor worth pasting into reads SVG source from the text flavour. */
-    if (kind === "copy") return void (await navigator.clipboard?.writeText(svg));
-    const size = /width="(\d+)" height="(\d+)"/.exec(svg);
-    saveFile(
-      `${stem(one.id)}.png`,
-      await svgToPng(svg, Number(size?.[1] ?? 0), Number(size?.[2] ?? 0), readSettings().export.scale),
-    );
-  };
-
   return (
     <div
       ref={bar}
@@ -298,7 +264,7 @@ export function SelectionBar({ editor, items, boardName, run, locked = false, on
             </span>
           ) : null}
 
-          {one && !locked ? (
+          {one ? (
             <>
               <Tool
                 hook="edit"
@@ -329,167 +295,108 @@ export function SelectionBar({ editor, items, boardName, run, locked = false, on
             </>
           ) : null}
 
-          {locked ? null : (
-            <>
-              {wrap ? (
-                <div className="dag-selbar__export">
-                  <button
-                    type="button"
-                    className={menu === "wrap" ? "dag-icon dag-icon--on dag-selbar__worded" : "dag-icon dag-selbar__worded"}
-                    data-dag-selbar-wrap=""
-                    aria-haspopup="menu"
-                    aria-expanded={menu === "wrap"}
-                    aria-label="Wrap in a fragment"
-                    title="Wrap the picked messages in a fragment: alt, opt, loop or par"
-                    onClick={() => setMenu((m) => (m === "wrap" ? null : "wrap"))}
-                  >
-                    <SquareDashed {...ICON} aria-hidden="true" />
-                    <span>Wrap in</span>
-                    <ChevronDown {...SMALL} aria-hidden="true" />
-                  </button>
-                  {menu === "wrap" ? (
-                    <div className="dag-more__menu dag-selbar__menu" role="menu">
-                      {WRAPS.map(([kind, what]) => (
-                        <button
-                          key={kind}
-                          type="button"
-                          role="menuitem"
-                          className="dag-more__item"
-                          data-dag-wrap={kind}
-                          onClick={() => (setMenu(null), editor.wrapMessages(kind))}
-                        >
-                          <code>{kind}</code>
-                          <span>{what}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-              {many ? (
-                <Tool hook="group" label="Group: select and move these as one" keys="Ctrl+G" onClick={editor.group}>
-                  <Group {...ICON} aria-hidden="true" />
-                </Tool>
-              ) : null}
-              {grouped ? (
-                <Tool hook="ungroup" attr="data-dag-ungroup" label="Ungroup" keys="Ctrl+Shift+G" onClick={editor.ungroup}>
-                  <Ungroup {...ICON} aria-hidden="true" />
-                </Tool>
-              ) : null}
-              {many || grouped ? <span className="dag-dock__rule" /> : null}
-
-              <Tool
-                hook="duplicate"
-                label={inside === "card" ? "Duplicate the picked card" : "Duplicate"}
-                keys="Ctrl+D"
-                onClick={editor.duplicateSelection}
-              >
-                <CopyPlus {...ICON} aria-hidden="true" />
-              </Tool>
-            </>
-          )}
-          {one ? (
-            <div className="dag-selbar__export">
+          {wrap ? (
+            <div className="dag-selbar__drop">
               <button
                 type="button"
-                className={exporting ? "dag-icon dag-icon--on dag-selbar__more" : "dag-icon dag-selbar__more"}
-                data-dag-selbar-export=""
+                className={menu === "wrap" ? "dag-icon dag-icon--on dag-selbar__worded" : "dag-icon dag-selbar__worded"}
+                data-dag-selbar-wrap=""
                 aria-haspopup="menu"
-                aria-expanded={exporting}
-                aria-label="Export this item"
-                title="Export this item: SVG, PNG, or its SVG source"
-                onClick={() => setMenu((m) => (m === "export" ? null : "export"))}
+                aria-expanded={menu === "wrap"}
+                aria-label="Wrap in a fragment"
+                title="Wrap the picked messages in a fragment: alt, opt, loop or par"
+                onClick={() => setMenu((m) => (m === "wrap" ? null : "wrap"))}
               >
-                <Download {...ICON} aria-hidden="true" />
+                <SquareDashed {...ICON} aria-hidden="true" />
+                <span>Wrap in</span>
                 <ChevronDown {...SMALL} aria-hidden="true" />
               </button>
-              {exporting ? (
+              {menu === "wrap" ? (
                 <div className="dag-more__menu dag-selbar__menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dag-more__item"
-                    data-dag-svg=""
-                    onClick={() => void exportAs("svg")}
-                  >
-                    <Download {...SMALL} aria-hidden="true" />
-                    <span>Download as SVG</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dag-more__item"
-                    data-dag-png=""
-                    onClick={() => void exportAs("png")}
-                  >
-                    <Image {...SMALL} aria-hidden="true" />
-                    <span>Download as PNG ({scale}×)</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dag-more__item"
-                    data-dag-copy-svg=""
-                    onClick={() => void exportAs("copy")}
-                  >
-                    <Copy {...SMALL} aria-hidden="true" />
-                    <span>Copy the SVG source</span>
-                  </button>
+                  {WRAPS.map(([kind, what]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      role="menuitem"
+                      className="dag-more__item"
+                      data-dag-wrap={kind}
+                      onClick={() => (setMenu(null), editor.wrapMessages(kind))}
+                    >
+                      <code>{kind}</code>
+                      <span>{what}</span>
+                    </button>
+                  ))}
                 </div>
               ) : null}
             </div>
           ) : null}
-          {locked ? null : (
-            <>
-              {/* What is used least, behind one button: the stacking order, and keeping the
-                  selection as a component. Each still has its key, which the menu says. */}
-              <div className="dag-selbar__export">
-                <button
-                  type="button"
-                  className={menu === "more" ? "dag-icon dag-icon--on" : "dag-icon"}
-                  data-dag-selbar-more=""
-                  aria-haspopup="menu"
-                  aria-expanded={menu === "more"}
-                  aria-label="More"
-                  title="More: order, keep as a component"
-                  onClick={() => setMenu((m) => (m === "more" ? null : "more"))}
+          {many ? (
+            <Tool hook="group" label="Group: select and move these as one" keys="Ctrl+G" onClick={editor.group}>
+              <Group {...ICON} aria-hidden="true" />
+            </Tool>
+          ) : null}
+          {grouped ? (
+            <Tool hook="ungroup" attr="data-dag-ungroup" label="Ungroup" keys="Ctrl+Shift+G" onClick={editor.ungroup}>
+              <Ungroup {...ICON} aria-hidden="true" />
+            </Tool>
+          ) : null}
+          {many || grouped ? <span className="dag-dock__rule" /> : null}
+
+          <Tool
+            hook="duplicate"
+            label={inside === "card" ? "Duplicate the picked card" : "Duplicate"}
+            keys="Ctrl+D"
+            onClick={editor.duplicateSelection}
+          >
+            <CopyPlus {...ICON} aria-hidden="true" />
+          </Tool>
+          {/* What is used least, behind one button: the stacking order, and keeping the
+              selection as a component. Each still has its key, which the menu says. */}
+          <div className="dag-selbar__drop">
+            <button
+              type="button"
+              className={menu === "more" ? "dag-icon dag-icon--on" : "dag-icon"}
+              data-dag-selbar-more=""
+              aria-haspopup="menu"
+              aria-expanded={menu === "more"}
+              aria-label="More"
+              title="More: order, keep as a component"
+              onClick={() => setMenu((m) => (m === "more" ? null : "more"))}
+            >
+              <MoreHorizontal {...ICON} aria-hidden="true" />
+            </button>
+            {menu === "more" ? (
+              <div className="dag-more__menu dag-selbar__menu" role="menu">
+                <MenuItem hook="front" keys="]" onClick={() => (setMenu(null), editor.ctl.bringToFront())}>
+                  <BringToFront {...SMALL} aria-hidden="true" />
+                  <span>Bring to front</span>
+                </MenuItem>
+                <MenuItem hook="back" keys="[" onClick={() => (setMenu(null), editor.ctl.sendToBack())}>
+                  <SendToBack {...SMALL} aria-hidden="true" />
+                  <span>Send to back</span>
+                </MenuItem>
+                <MenuItem
+                  hook="keep"
+                  attr="data-dag-save-component"
+                  keys="Ctrl+Shift+K"
+                  onClick={() => (setMenu(null), void editor.saveAsComponent())}
                 >
-                  <MoreHorizontal {...ICON} aria-hidden="true" />
-                </button>
-                {menu === "more" ? (
-                  <div className="dag-more__menu dag-selbar__menu" role="menu">
-                    <MenuItem hook="front" keys="]" onClick={() => (setMenu(null), editor.ctl.bringToFront())}>
-                      <BringToFront {...SMALL} aria-hidden="true" />
-                      <span>Bring to front</span>
-                    </MenuItem>
-                    <MenuItem hook="back" keys="[" onClick={() => (setMenu(null), editor.ctl.sendToBack())}>
-                      <SendToBack {...SMALL} aria-hidden="true" />
-                      <span>Send to back</span>
-                    </MenuItem>
-                    <MenuItem
-                      hook="keep"
-                      attr="data-dag-save-component"
-                      keys="Ctrl+Shift+K"
-                      onClick={() => (setMenu(null), void editor.saveAsComponent())}
-                    >
-                      <PackagePlus {...SMALL} aria-hidden="true" />
-                      <span>Keep as a component</span>
-                    </MenuItem>
-                  </div>
-                ) : null}
+                  <PackagePlus {...SMALL} aria-hidden="true" />
+                  <span>Keep as a component</span>
+                </MenuItem>
               </div>
-              <span className="dag-dock__rule" />
-              <Tool
-                hook="delete"
-                label={inside ? `Delete the picked ${inside}` : "Delete"}
-                keys="Del"
-                danger
-                onClick={editor.removeSelection}
-              >
-                <Trash2 {...ICON} aria-hidden="true" />
-              </Tool>
-            </>
-          )}
+            ) : null}
+          </div>
+          <span className="dag-dock__rule" />
+          <Tool
+            hook="delete"
+            label={inside ? `Delete the picked ${inside}` : "Delete"}
+            keys="Del"
+            danger
+            onClick={editor.removeSelection}
+          >
+            <Trash2 {...ICON} aria-hidden="true" />
+          </Tool>
         </div>
       )}
     </div>

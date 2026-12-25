@@ -29,8 +29,8 @@ export interface MoreItem {
   /** A row that is a switch, ticked while it is on (*Details*, while the panel is open). Absent: a plain row. */
   checked?: boolean;
   /**
-   * What find and run calls this row, where the label leans on the menu it is in: Export's *Board as
-   * SVG* is *Export board as SVG* in a list of every command (#676). Absent is the label.
+   * What find and run calls this row, where the label leans on the menu it is in: a note's
+   * *Note as PDF* is *Export note as PDF* in a list of every command (#676). Absent is the label.
    */
   phrase?: string;
 }

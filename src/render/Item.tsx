@@ -11,7 +11,6 @@ import type { Placement } from "@/board/flow";
 import { resizeOfItem, type BoardItem } from "@/board/types";
 import type { Side as ConnectSide } from "@/edit/connect";
 import type { Dir, EditorCtl } from "@/edit/useEditor";
-import { itemToSvg } from "@/export/svg";
 import type { InnerBox } from "@/layout/types";
 import type { Theme } from "@/theme/contract";
 
@@ -205,41 +204,6 @@ export const Item = memo(
       e.stopPropagation();
       if (!ctl.rename(item.id, e.target as Element)) ctl.open(item.id);
     };
-
-    /*
-     * Export this item as a standalone SVG.
-     *
-     * Sized from the placement rather than from the DOM, because the DOM box is the item at
-     * whatever the canvas is zoomed to and the file should be the diagram at 1:1. The height comes
-     * from the measured element, since `place.h` is the flow's idea of it.
-     */
-    const exportSvg = async (): Promise<string | null> => {
-      const el = box.current;
-      if (!el) return null;
-      const inner = el.querySelector<HTMLElement>(".dag-item__body");
-      const zoom = Number((el.closest(".dag-viewport") as HTMLElement | null)?.dataset.zoom ?? 1) || 1;
-      return itemToSvg(el, {
-        width: Math.ceil(place.w),
-        height: Math.ceil((inner?.getBoundingClientRect().height ?? place.h) / zoom),
-        title: `${item.title ?? item.id} · ${item.type}`,
-      });
-    };
-
-    /*
-     * `window.__anydagSvg[id]`: this item's export, for everything that is not this component — the
-     * selection toolbar's Export menu, and a headless caller with no toolbar to click, which is what
-     * `anydag board export --format svg` evaluates after the page reports `data-dag-ready`. Re-registered every render so the handle always exports the current diagram,
-     * not the one that existed when the item first mounted; removed on unmount so a deleted item
-     * cannot leave a stale handle behind for a later item that reuses its id.
-     */
-    useEffect(() => {
-      const w = window as unknown as { __anydagSvg?: Record<string, () => Promise<string | null>> };
-      const registry = (w.__anydagSvg ??= {});
-      registry[item.id] = exportSvg;
-      return () => {
-        if (registry[item.id] === exportSvg) delete registry[item.id];
-      };
-    });
 
     const resize = resizeOfItem(item);
 
