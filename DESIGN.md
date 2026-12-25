@@ -1876,6 +1876,9 @@ sheet. A chord is never typed into a label.
   `src/ui/FileMark.tsx`): a task's tab wears its state's ring and follows it when the state changes,
   a project's a briefcase, an event's a calendar clock, a note's a document. Never a second
   `kind → icon` table for files (`e2e/doctab-marks.spec.ts`).
+- **A folder wears a folder's mark, open or shut, but for the one that stores tasks** (#1219): that one
+  wears the Tasks place's list (`FolderMark`, `src/ui/FolderMark.tsx`), in the same ink, so it reads as
+  the place's storage and not as a second Tasks. Its row's name says *the tasks folder*.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

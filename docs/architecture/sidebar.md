@@ -165,6 +165,16 @@ Fifteen things are load-bearing:
 
   `test/project-rows.test.ts` holds the rules, and `e2e/projects.spec.ts` the presses, the keys, the
   rename and the drop.
+- **The folder that stores tasks wears the Tasks mark** (#1219). The sidebar said *Tasks* twice, once as
+  a place and once in *Files* as a folder like any other, and nothing said the second is where the
+  first's notes are saved. `FolderMark` (`src/ui/FolderMark.tsx`) draws the Tasks place's own glyph, read
+  from `PLACES`, on the folder whose path is the list's `taskFolder` (Settings → Files → *Tasks folder*,
+  `Tasks` unless it names another), open or shut; every other folder is a folder. It is a shape in the
+  row's ink, with no hue. `spoken` adds *the tasks folder* to the row's name. The New menu's head draws
+  the same mark; *Move to…* and the header's folders are words, with no mark for any folder. It still
+  opens, folds, renames and takes drops as any folder, and a changed setting moves the mark in every
+  open page: `Session.reconfigure` sends a `tree` event when the folder it names changes. Held by
+  `test/folder-mark.test.ts`, `test/server/tasks-folder.test.ts` and `e2e/folders.spec.ts`.
 - **Only the rows in view, and a margin, are in the DOM** (#281). A folder of 5,000 files was 5,000 rows,
   90,000 elements and 6.7 s to draw (`limits.md`); it is a window of about forty rows now, so what it
   costs is the tree's height, not the folder's size. `src/ui/virtual.ts` is the window with no DOM in it

@@ -102,7 +102,7 @@ removed it, because the places are in the sidebar now.
   vault's tasks folder, `Tasks` unless Settings → Files names another (`dag:tasks-folder`, a vault
   preference the server reads for `task_create`). The folder is made by the first task in it, never
   by opening the vault. A task's folder means nothing: moving the file changes nothing about the
-  task.
+  task. In *Files* that folder wears the Tasks mark (#1219, *The sidebar* in [`sidebar.md`](sidebar.md)).
 - **A task written before #716** — a `status:` and no kind — is a plain note, or an event when its
   `start:` is a moment, until a person converts the vault (*Converting the old lines*, #722). The app
   never rewrites it.
