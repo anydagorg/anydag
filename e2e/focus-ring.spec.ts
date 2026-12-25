@@ -155,6 +155,7 @@ test("every stop in the shell carries the accent ring", async ({ page }) => {
   /* Representative controls, so a region proving itself with one stop is not enough. */
   const where = stops.map((stop) => stop.where).join("\n");
   expect(where, "a sidebar row is a stop").toContain("dag-sidebar__act");
+  expect(where, "the line above Files is a stop").toContain("dag-sidebar__split");
   for (const tool of ["Hide the sidebar", "Find and run", "New"])
     expect(where, `${tool} is a stop in the window row`).toContain(`"${tool}"`);
   expect(where, "a control of the board's corner is a stop").toContain("dag-pagemore__toggle");

@@ -17,6 +17,7 @@ import {
   SECTIONS_FOLDED,
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
+  SIDEBAR_SPLIT,
   STAMP,
   SYNC,
   TASKS_OPEN,
@@ -172,6 +173,8 @@ describe("the preference list", () => {
       SYNC,
       SIDEBAR_FOLDERS,
       SIDEBAR_HIDDEN,
+      /* Where the line above Files is (#1209): a height for this screen. */
+      SIDEBAR_SPLIT,
       TASKS_VIEW,
       /* What each Tasks place remembers (#731): view state of this device, naming this vault's notes by id. */
       TASKS_PLACES,
@@ -227,6 +230,8 @@ describe("the preference list", () => {
     expect(PREF_KEYS as readonly string[]).not.toContain(SIDEBAR_FOLDERS);
     /* Nor which kinds of file its tree hides — the same view state, for the same reason (#360). */
     expect(PREF_KEYS as readonly string[]).not.toContain(SIDEBAR_HIDDEN);
+    /* Nor where the line above Files was put: a height chosen for this screen (#1209). */
+    expect(PREF_KEYS as readonly string[]).not.toContain(SIDEBAR_SPLIT);
     /* Nor is whether the Tasks page is a list or a board. */
     expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_VIEW);
     /* Nor what each Tasks place remembers of its Filter, Order and Display (#731): neither the

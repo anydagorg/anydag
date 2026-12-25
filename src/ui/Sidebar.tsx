@@ -145,6 +145,7 @@ import {
 import { VaultSwitcher } from "./Vaults";
 import { anchorTop, drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 import { useTextSize } from "./textSize";
+import { SidebarSplit } from "./SidebarSplit";
 import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
 import { useSyncWork } from "@/sync/work";
@@ -1543,148 +1544,163 @@ export function Sidebar({
           keeps their 40px clear and the window is dragged by it. Not drawn anywhere else. */}
       {place === "docked" ? <div className="dag-sidebar__lights" aria-hidden="true" /> : null}
 
-      {/* Places: the four named views over the whole vault, in the order the app opens them —
-          Home, Tasks, Calendar, Graph (decisions 2.0 and 2.1 of the design refresh). A
-          row is a place, so it is a `dag-sidebar__act` rather than a file's `dag-sidebar__row`; its
-          own menu puts it away, and Settings brings it back. They are what the column begins with, under
-          no heading (#1206): the group is named for a screen reader alone. */}
-      {places.length ? (
-        <div className="dag-sidebar__places" role="group" aria-label="Places">
-          {places.map((p) => (
-            <Fragment key={p.id}>
-              <PlaceRow
-                place={p}
-                current={currentPlace[p.id]}
-                sheet={sheet}
-                twisty={
-                  p.id === "tasks" && TASK_PLACES_SHOWN.length
-                    ? {
-                        expanded: tasksUnfolded,
-                        onToggle: () => writePref(TASKS_OPEN, tasksUnfolded ? "0" : null),
-                      }
-                    : undefined
-                }
-                aside={
-                  p.id === "tasks" && openTasks ? (
-                    <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
-                      {openTasks}
-                    </span>
-                  ) : null
-                }
-                onOpen={() => {
-                  placeOpen[p.id]?.();
-                  /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
-                       window. A docked column keeps its place. */
-                  if (sheet || place === "overlay") onDismiss();
-                }}
-                onAway={awayPlace}
-              />
-              {p.id === "tasks" && tasksUnfolded && TASK_PLACES_SHOWN.length ? (
-                <div className="dag-sidebar__taskplaces" id="dag-sidebar-task-places" role="group" aria-label="Tasks places">
-                  {TASK_PLACES_SHOWN.map((taskPlaceRow) => (
-                    <TaskPlaceRow
-                      key={taskPlaceRow.id}
-                      place={taskPlaceRow}
-                      current={taskPlace === taskPlaceRow.id}
-                      count={taskPlaceRow.count ? taskPlaceCount(taskPlaceRow.id, tasks, now) : null}
-                      onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
-                    />
-                  ))}
-                  {pinned.map((pin) =>
-                    pin.kind === "view" ? (
-                      <PinnedViewRow
-                        key={`view:${pin.view.id}`}
-                        id={pin.view.id}
-                        title={pin.view.name}
-                        current={taskPlace === keptPlace(pin.view.id)}
-                        locked={locked}
-                        onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
-                        onRename={() => askRename(pin.view)}
-                        onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
-                        onRemove={() => void removeKeptView(pin.view)}
+      {/* What is above the files, and the line under it that gives the tree more of the column (#1209).
+          Directly above the heading and never between it and the list, which are one drop target. */}
+      <SidebarSplit divided={!sheet && !folded.has("files") && places.length + favs.length > 0} files={listRef}>
+        {/* Places: the four named views over the whole vault, in the order the app opens them —
+            Home, Tasks, Calendar, Graph (decisions 2.0 and 2.1 of the design refresh). A
+            row is a place, so it is a `dag-sidebar__act` rather than a file's `dag-sidebar__row`; its
+            own menu puts it away, and Settings brings it back. They are what the column begins with, under
+            no heading (#1206): the group is named for a screen reader alone. */}
+        {places.length ? (
+          <div className="dag-sidebar__places" role="group" aria-label="Places">
+            {places.map((p) => (
+              <Fragment key={p.id}>
+                <PlaceRow
+                  place={p}
+                  current={currentPlace[p.id]}
+                  sheet={sheet}
+                  twisty={
+                    p.id === "tasks" && TASK_PLACES_SHOWN.length
+                      ? {
+                          expanded: tasksUnfolded,
+                          onToggle: () => writePref(TASKS_OPEN, tasksUnfolded ? "0" : null),
+                        }
+                      : undefined
+                  }
+                  aside={
+                    p.id === "tasks" && openTasks ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-tasks-open={openTasks}
+                        aria-label={`${openTasks} open`}
+                      >
+                        {openTasks}
+                      </span>
+                    ) : null
+                  }
+                  onOpen={() => {
+                    placeOpen[p.id]?.();
+                    /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
+                         window. A docked column keeps its place. */
+                    if (sheet || place === "overlay") onDismiss();
+                  }}
+                  onAway={awayPlace}
+                />
+                {p.id === "tasks" && tasksUnfolded && TASK_PLACES_SHOWN.length ? (
+                  <div className="dag-sidebar__taskplaces" id="dag-sidebar-task-places" role="group" aria-label="Tasks places">
+                    {TASK_PLACES_SHOWN.map((taskPlaceRow) => (
+                      <TaskPlaceRow
+                        key={taskPlaceRow.id}
+                        place={taskPlaceRow}
+                        current={taskPlace === taskPlaceRow.id}
+                        count={taskPlaceRow.count ? taskPlaceCount(taskPlaceRow.id, tasks, now) : null}
+                        onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
                       />
-                    ) : (
-                      <PinnedTaskRow
-                        key={pin.name}
-                        name={pin.name}
-                        title={titles[pin.name] ?? leaf(pin.name)}
-                        current={note === pin.name}
-                        onOpen={() => onOpen("note", pin.name)}
-                        onUnpin={() => {
-                          const id = ids[pin.name];
-                          if (id) setTaskPin({ kind: "project", id }, false);
-                        }}
-                      />
-                    ),
-                  )}
-                </div>
-              ) : null}
-            </Fragment>
-          ))}
-        </div>
-      ) : null}
-
-      {/* The column's own rows — the tree's files and folders, the menus' items, the account — stay
-          `<button>`s drawn as rows rather than `Button`s: a row is full width, its name runs out in
-          an ellipsis and its hover is the column's, which a button is not. The small square tools
-          beside them are `IconButton`s. */}
-
-      {/* Favourites: a section of their own above Files, in a raised well (#995, decision 9.1), so a
-          pinned file is told from the tree before its label is read. They are files, so their rows
-          are the tree's rows, drawn on the well's card. */}
-      {favs.length ? (
-        <>
-          <SectionLabel id="favourites" label="Favourites" count={favs.length} folded={folded.has("favourites")} onFold={fold} />
-          <div
-            className="dag-sidebar__favs"
-            id="dag-sidebar-favourites-body"
-            role="list"
-            aria-labelledby="dag-sidebar-favourites"
-            hidden={folded.has("favourites")}
-          >
-            {favs.map((e) => {
-              const key = keyOf(e);
-              const current = key === currentKey;
-              return (
-                <div
-                  key={key}
-                  role="listitem"
-                  className={current ? "dag-sidebar__line dag-sidebar__line--on" : "dag-sidebar__line"}
-                >
-                  <button
-                    type="button"
-                    className={current ? "dag-sidebar__row dag-sidebar__row--on" : "dag-sidebar__row"}
-                    data-dag-sidebar-favourite={e.name}
-                    data-dag-kind={e.kind}
-                    aria-current={current ? "page" : undefined}
-                    title={hintOf(e, sizes)}
-                    onClick={() => onOpen(e.kind, e.name)}
-                    /* A middle click opens it in a new tab, as a browser opens a link. */
-                    onAuxClick={middle(() => onOpen(e.kind, e.name, "behind"))}
-                    {...pressed(ahead(e.kind, e.name, current))}
-                  >
-                    <FileMark entry={e} kinds={kinds} />
-                    <FileName entry={e} tasks={tasks} />
-                  </button>
-                  <span className="dag-sidebar__tools">
-                    <IconButton
-                      tabIndex={-1}
-                      size="sm"
-                      className="dag-sidebar__tool"
-                      data-dag-sidebar-unfavourite={e.name}
-                      aria-label={`Remove ${e.name} from favourites`}
-                      tip="Remove from favourites"
-                      onClick={() => files.favourite(e.kind, e.name, false)}
-                    >
-                      <StarOff {...SMALL} aria-hidden="true" />
-                    </IconButton>
-                  </span>
-                </div>
-              );
-            })}
+                    ))}
+                    {pinned.map((pin) =>
+                      pin.kind === "view" ? (
+                        <PinnedViewRow
+                          key={`view:${pin.view.id}`}
+                          id={pin.view.id}
+                          title={pin.view.name}
+                          current={taskPlace === keptPlace(pin.view.id)}
+                          locked={locked}
+                          onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
+                          onRename={() => askRename(pin.view)}
+                          onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
+                          onRemove={() => void removeKeptView(pin.view)}
+                        />
+                      ) : (
+                        <PinnedTaskRow
+                          key={pin.name}
+                          name={pin.name}
+                          title={titles[pin.name] ?? leaf(pin.name)}
+                          current={note === pin.name}
+                          onOpen={() => onOpen("note", pin.name)}
+                          onUnpin={() => {
+                            const id = ids[pin.name];
+                            if (id) setTaskPin({ kind: "project", id }, false);
+                          }}
+                        />
+                      ),
+                    )}
+                  </div>
+                ) : null}
+              </Fragment>
+            ))}
           </div>
-        </>
-      ) : null}
+        ) : null}
+
+        {/* The column's own rows — the tree's files and folders, the menus' items, the account — stay
+            `<button>`s drawn as rows rather than `Button`s: a row is full width, its name runs out in
+            an ellipsis and its hover is the column's, which a button is not. The small square tools
+            beside them are `IconButton`s. */}
+
+        {/* Favourites: a section of their own above Files, in a raised well (#995, decision 9.1), so a
+            pinned file is told from the tree before its label is read. They are files, so their rows
+            are the tree's rows, drawn on the well's card. */}
+        {favs.length ? (
+          <>
+            <SectionLabel
+              id="favourites"
+              label="Favourites"
+              count={favs.length}
+              folded={folded.has("favourites")}
+              onFold={fold}
+            />
+            <div
+              className="dag-sidebar__favs"
+              id="dag-sidebar-favourites-body"
+              role="list"
+              aria-labelledby="dag-sidebar-favourites"
+              hidden={folded.has("favourites")}
+            >
+              {favs.map((e) => {
+                const key = keyOf(e);
+                const current = key === currentKey;
+                return (
+                  <div
+                    key={key}
+                    role="listitem"
+                    className={current ? "dag-sidebar__line dag-sidebar__line--on" : "dag-sidebar__line"}
+                  >
+                    <button
+                      type="button"
+                      className={current ? "dag-sidebar__row dag-sidebar__row--on" : "dag-sidebar__row"}
+                      data-dag-sidebar-favourite={e.name}
+                      data-dag-kind={e.kind}
+                      aria-current={current ? "page" : undefined}
+                      title={hintOf(e, sizes)}
+                      onClick={() => onOpen(e.kind, e.name)}
+                      /* A middle click opens it in a new tab, as a browser opens a link. */
+                      onAuxClick={middle(() => onOpen(e.kind, e.name, "behind"))}
+                      {...pressed(ahead(e.kind, e.name, current))}
+                    >
+                      <FileMark entry={e} kinds={kinds} />
+                      <FileName entry={e} tasks={tasks} />
+                    </button>
+                    <span className="dag-sidebar__tools">
+                      <IconButton
+                        tabIndex={-1}
+                        size="sm"
+                        className="dag-sidebar__tool"
+                        data-dag-sidebar-unfavourite={e.name}
+                        aria-label={`Remove ${e.name} from favourites`}
+                        tip="Remove from favourites"
+                        onClick={() => files.favourite(e.kind, e.name, false)}
+                      >
+                        <StarOff {...SMALL} aria-hidden="true" />
+                      </IconButton>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+      </SidebarSplit>
+
       {/* What is hidden is said in the heading, so a filtered tree is never read as a vault that
           holds nothing. The filter itself is the button beside the heading, and it wears the accent
           while anything is held back. */}

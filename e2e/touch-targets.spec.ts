@@ -27,6 +27,10 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
  * - **A tick in a read-only table cell** (`.dag-grid__check`) is paint, not a control: the cell is
  *   the target, and it is 34px high. In edit mode the press is a cell gesture too, so the span has
  *   no box of its own to grow.
+ * - **The line above the sidebar's Files** (`.dag-sidebar__split`, #1209) is a strip 12px high and the
+ *   column wide, for a pointer: it is all the air there is between the last row above it and the
+ *   heading, and 24px would lie over the row and over the heading, which is a drop target. The arrow
+ *   keys move it too, and a phone's sheet has none.
  *
  * Everything else is expected to meet the floor. A failure names the element, its classes and the
  * box it got, so the fix is a measurement away.
@@ -35,7 +39,7 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
 const INTERACTIVE = "button, a[href], [role=button], [role=treeitem], input, select, [tabindex]:not([tabindex='-1'])";
 
 /** The exceptions above, as selectors — only those a walk here enters. */
-const EXCEPTIONS: string[] = [".dag-cal-hrs__column > .dag-calendar__item"];
+const EXCEPTIONS: string[] = [".dag-cal-hrs__column > .dag-calendar__item", ".dag-sidebar__split"];
 
 interface Small {
   tag: string;
