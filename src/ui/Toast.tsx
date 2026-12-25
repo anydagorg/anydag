@@ -26,7 +26,7 @@ import { IconButton } from "@/ui/controls";
  * A toast is declarative: the component that owns the state draws one where it always drew its
  * notice, and the toast is portalled into the stack. So the trash notice keeps its Undo, the problems
  * dock its "seen" set and the note its save status, and none of them learned about a store. A state
- * that lasts (a note that could not be saved, the logs question) is a toast with no `timeout`: it
+ * that lasts (a note that could not be saved) is a toast with no `timeout`: it
  * stays until it is answered or the state ends.
  *
  * The stack is `ToastHost`'s, inside `Shell`, so it can sit right of a docked sidebar. A toast drawn
