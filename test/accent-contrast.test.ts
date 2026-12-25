@@ -17,6 +17,9 @@ import paper from "../themes/paper/theme.json";
  * And #684: #2A63E0 was still 4.27:1 on `paper200`, the sidebar's row under the pointer. Paper's
  * accent is #235EDF, so every theme's accent now reads on every ground it is drawn on. In the two
  * Neutrals the accent is ink (#708), so every pair has far more room than the floor.
+ *
+ * And #1207: a person may choose another accent, so every preset of a theme is held to the same pairs,
+ * and its tint to what is read on it: a selected row's `ink`, and the `slate` of its facts.
  */
 
 const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
@@ -44,6 +47,31 @@ describe("the accent as text", () => {
     });
     it(`${theme.name}: a filled button's label reads at AA`, () => {
       expect(contrast(c.card!, c.accent!)).toBeGreaterThanOrEqual(AA);
+    });
+  }
+});
+
+describe("the accents on offer", () => {
+  const offered = THEMES.filter((t) => t.accents);
+
+  it("are the two Paper themes', the same names in both, and the theme's own accent first", () => {
+    expect(offered.map((t) => t.name)).toEqual(["paper", "paper-dark"]);
+    const names = offered.map((t) => t.accents!.map((a) => a.name));
+    expect(names[0]).toEqual(["blue", "teal", "green", "violet", "magenta", "orange"]);
+    expect(names[1]).toEqual(names[0]);
+    for (const { accents, color } of offered)
+      expect(accents![0]).toEqual({ name: "blue", accent: color.accent, accentSoft: color.accentSoft });
+  });
+
+  for (const theme of offered) {
+    const c = theme.color as unknown as Record<string, string>;
+    it.each(theme.accents!)(`${theme.name}: $name reads at AA wherever the accent does`, ({ accent, accentSoft }) => {
+      for (const ground of ["card", "paper", "paper100", "paper200"])
+        expect(contrast(accent, c[ground]!), `on ${ground}`).toBeGreaterThanOrEqual(AA);
+      expect(contrast(c.card!, accent), "a filled button's label").toBeGreaterThanOrEqual(AA);
+      expect(contrast(accent, accentSoft), "on its own tint").toBeGreaterThanOrEqual(AA);
+      for (const text of ["ink", "slate"])
+        expect(contrast(c[text]!, accentSoft), `${text} on its tint`).toBeGreaterThanOrEqual(AA);
     });
   }
 });

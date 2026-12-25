@@ -79,6 +79,14 @@
       "stripRule": 0.55
     }
   },
+  "accents": [
+    { "name": "blue", "accent": "#235EDF", "accentSoft": "#E7EEFE" },
+    { "name": "teal", "accent": "#0A6E75", "accentSoft": "#DDF2F2" },
+    { "name": "green", "accent": "#1B7340", "accentSoft": "#E0F3E6" },
+    { "name": "violet", "accent": "#6B46D0", "accentSoft": "#EFEAFD" },
+    { "name": "magenta", "accent": "#A93290", "accentSoft": "#FBE8F6" },
+    { "name": "orange", "accent": "#A84A10", "accentSoft": "#FCEBDF" }
+  ],
   "type": {
     "base": 1,
 

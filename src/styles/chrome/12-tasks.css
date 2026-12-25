@@ -170,10 +170,11 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-sidebar__project { flex: none; color: var(--dag-color-slate); }
 
 /*
- * The ten hues as swatches — `Palette` (`src/ui/Palette.tsx`), every colour choice in the chrome:
- * a tag's and the strip under *Create tag* (#327). A project has none to choose (T7.2). Each is a 24px hit box round a 16px dot,
- * none overlapping, and a 44px one under 720px, where the strip wraps to two rows of five. Names
- * grepped first: `dag-swatch` is the board panel's.
+ * A strip of swatches — `Swatches` (`src/ui/Palette.tsx`), every colour choice in the chrome: the ten
+ * hues for a tag and under *Create tag* (#327), and the accents in Settings (#1207). A project has
+ * none to choose (T7.2). Each is a 24px hit box round a 16px dot, none overlapping, and a 44px one
+ * under 720px, where the strip wraps to rows of five. Names grepped first: `dag-swatch` is the board
+ * panel's.
  */
 .dag-palette { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0; }
 .dag-palette__hue {

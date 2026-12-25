@@ -131,7 +131,7 @@ import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
 import { Item } from "@/render/Item";
 import type { Theme } from "@/theme/contract";
-import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
+import { THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
 import { useBoardExport } from "@/ui/boardExport";
 import { ExportButton, NOTE_EXPORTS, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
@@ -1380,7 +1380,7 @@ function usePageChrome({
   table?: string | null;
   /** And the attachment. */
   file?: string | null;
-}): { themeName: string; scheme: "light" | "dark"; openField(): void; openBrowser(): void; cards: ReactNode } {
+}): { theme: Theme; themeName: string; scheme: "light" | "dark"; openField(): void; openBrowser(): void; cards: ReactNode } {
   const snapshot = query.get("snapshot") === "1";
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
   const { field, openField, closeField, settings, feedback } = usePageDoors(snapshot);
@@ -1431,7 +1431,7 @@ function usePageChrome({
       {feedback.open ? <FeedbackCard document={null} onClose={feedback.close} /> : null}
     </>
   );
-  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openField, openBrowser, cards };
+  return { theme, themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openField, openBrowser, cards };
 }
 
 /** The props every listing page takes: its address, the listing, and the window's own way of opening a file. */
@@ -1737,8 +1737,7 @@ function HomeApp({
  * following its id (`follow`), as a reference is, so Back comes back here with the graph as it was.
  */
 function GraphApp(props: PageProps) {
-  const { snapshot, themeName, header, cards } = useHeaderPage(props, "Graph", "menu");
-  const theme = THEMES[themeName] ?? THEMES[DEFAULT_THEME]!;
+  const { snapshot, theme, header, cards } = useHeaderPage(props, "Graph", "menu");
   const onOpen = useCallback((id: string) => followRef(hrefFor(id)), []);
   return (
     <div className="dag-app dag-app--graph" data-snapshot={snapshot ? "1" : undefined}>

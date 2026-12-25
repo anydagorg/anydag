@@ -32,6 +32,11 @@ import { markSaved } from "./saved";
  */
 export const THEME = "dag:theme";
 /**
+ * The accent the person chose, by a preset's name (#1207), or absent for the theme's own. The values
+ * are the theme's (`accents` in `theme.json`), so one name is right in every theme that has it.
+ */
+export const ACCENT = "dag:accent";
+/**
  * How big the words a person reads are: `"small"`, `"large"`, or absent for the default step (#325).
  * **The person's, in every vault**, {@link THEME}'s reason: how somebody reads their notes and the
  * app around them is theirs, and opening another vault should not change it. `src/ui/textSize.ts`
@@ -292,6 +297,7 @@ export const SIDE_PANEL_WIDTH = "dag:side-panel-w";
  */
 export const PREF_KEYS = [
   THEME,
+  ACCENT,
   TEXT_SIZE,
   AI,
   LIBRARY,

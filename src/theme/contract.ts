@@ -20,6 +20,15 @@
 /** A key of `color.hues` — never a colour, always a name the theme resolves. */
 type Hue = string;
 
+/** One accent on offer: the same name in every theme that has it, and that theme's two values for it. */
+export interface AccentPreset {
+  name: string;
+  /** Read as text on `card` and every paper, and with `card` text on it: 4.5:1 or better on each. */
+  accent: string;
+  /** The tint under a selected row, which `ink` and `slate` are read on. */
+  accentSoft: string;
+}
+
 interface ThemeColor {
   /**
    * Which way round this theme is, published to the browser as `color-scheme`.
@@ -726,6 +735,13 @@ export interface Theme {
   name: string;
   fonts: { sans: string; mono: string };
   color: ThemeColor;
+  /**
+   * The accents a person may choose instead of `color.accent`, the theme's own first (#1207). Absent
+   * in a theme whose accent is ink by design, the two Neutrals: there is nothing to choose there. Not
+   * under `color`, so no preset is a variable of its own: a chosen one takes the place of
+   * `color.accent` and `color.accentSoft` (`withAccent`, `src/theme/accent.ts`).
+   */
+  accents?: readonly AccentPreset[];
   type: ThemeType;
   metric: ThemeMetric;
   /** The app chrome's scale, apart from the diagram's. */
