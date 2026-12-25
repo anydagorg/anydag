@@ -136,7 +136,7 @@ test("a ranged entry offers its title and none of the words the timeline reads p
     "data-dag-prop-hue",
     "data-dag-prop-em",
     "data-dag-prop-meta",
-    "data-dag-prop-icon",
+    "data-dag-prop-icon-open",
     "data-dag-prop-flag",
   ]) {
     await expect(page.locator(`[${hook}]`)).toHaveCount(0);

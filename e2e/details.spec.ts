@@ -8,9 +8,9 @@ import { suiteVault } from "./vault";
 import { expectDetails, toggleDetails } from "./more";
 
 /**
- * Details is the one home for properties (#670, decisions 3.0, 2.3 and 5.0): the selected item's,
- * then the file's, in the side panel. A property is one line, its name quiet on the left and its
- * value on the right, pressed to change — on a board (item, then file), a note, a task, a project
+ * Details is the one home for properties (#670, decisions 3.0, 2.3 and 5.0): on a board, the selected
+ * item's or, with nothing selected, the board's (#1217); elsewhere the file's, in the side panel. A property is one line, its name quiet on the left and its
+ * value on the right, pressed to change — on a board (the item, or the file), a note, a task, a project
  * and an event. Every value writes through the writer it had before, with the file's `base`, so a
  * write over another writer's change meets the 409 and keeps both.
  *
@@ -23,6 +23,8 @@ const at = (file: string) => path.join(BOARDS, folder, file);
 const read = (file: string) => fs.readFileSync(at(file), "utf8");
 
 const BOARD = "---\ntitle: Launch plan\n---\n\n```md {#why x=0 y=0 w=320}\nWhy now.\n```\n";
+const SHAPES =
+  '```sketch {#sk-a x=0 y=0}\nbox b "Hello"\n```\n\n```sketch {#sk-b x=400 y=0}\nellipse e "World" icon=redis\n```\n';
 const NOTE = "---\ntitle: Field notes\ntags: [research]\n---\nWhat we heard.\n";
 const PROJECT = "---\ntitle: Launch\nkind: project\nstate: active\n---\nThe launch.\n";
 const EVENT = "---\ntitle: Review\nstart: 2026-12-10T14:00:00Z\nend: 2026-12-10T15:00:00Z\n---\nGo through it.\n";
@@ -32,6 +34,7 @@ test.beforeEach(async ({ page }, info) => {
   folder = `e2e-details-${info.testId.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
   fs.mkdirSync(path.join(BOARDS, folder), { recursive: true });
   fs.writeFileSync(at("plan.board.md"), BOARD);
+  fs.writeFileSync(at("shapes.board.md"), SHAPES);
   fs.writeFileSync(at("notes.note.md"), NOTE);
   fs.writeFileSync(at("launch.note.md"), PROJECT);
   fs.writeFileSync(at("review.note.md"), EVENT);
@@ -45,7 +48,8 @@ test.beforeEach(async ({ page }, info) => {
           notes: string[];
         };
         return (
-          body.boards.includes(name("plan")) && ["notes", "launch", "review", "copy"].every((n) => body.notes.includes(name(n)))
+          ["plan", "shapes"].every((n) => body.boards.includes(name(n))) &&
+          ["notes", "launch", "review", "copy"].every((n) => body.notes.includes(name(n)))
         );
       },
       { timeout: 10_000 },
@@ -87,9 +91,7 @@ async function external(page: Page, file: string, text: string): Promise<() => P
   };
 }
 
-test("a board's Details: the item selected first, then the board's own, following the selection", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("a board's Details: the item selected, or the board's own with nothing selected", { tag: "@smoke" }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/?board=${name("plan")}`);
   const card = page.locator('[data-dag-item="why"]');
@@ -103,15 +105,14 @@ test("a board's Details: the item selected first, then the board's own, followin
   await expect(section(page, "file").locator('[data-dag-propline="backlinks"]')).toContainText("None");
   await expect(column(page).locator(".dag-inspector")).toHaveCount(0);
 
-  /* An item picked while it is open is shown above the board's. */
+  /* An item picked while it is open is what it is about: no property of the board's under it (#1217). */
   await card.click();
   const inspector = column(page).locator(".dag-inspector");
   await expect(inspector).toBeVisible();
-  const above = await inspector.boundingBox();
-  const below = await section(page, "file").boundingBox();
-  expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y + 1);
+  await expect(section(page, "file")).toHaveCount(0);
+  await expect(column(page).locator('[data-dag-propline="backlinks"]')).toHaveCount(0);
 
-  /* The paper clicked: the selection is gone, and the board's properties stay. */
+  /* The paper clicked: the selection is gone, and the board's properties are back. */
   await page.locator(".dag-viewport").click({ position: { x: 900, y: 600 } });
   await expect(inspector).toHaveCount(0);
   await expect(section(page, "file")).toBeVisible();
@@ -128,6 +129,100 @@ test("a board's Details: the item selected first, then the board's own, followin
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-dag-board-flow-gap]")).toBeFocused();
   expect(await page.locator("[data-dag-board-flow-gap]").evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+});
+
+async function shapes(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/?board=${name("shapes")}`);
+  await expect(page.locator('[data-dag-item="sk-a"]')).toBeVisible({ timeout: 10_000 });
+}
+
+test("a shape's panel is headed with its name: the words, the size, the colour, and no logos until asked", {
+  tag: "@smoke",
+}, async ({ page }) => {
+  await shapes(page);
+  await page.locator('[data-dag-item="sk-a"]').click();
+  await page.keyboard.press("Enter");
+  const panel = column(page).locator(".dag-inspector");
+  const head = panel.locator(".dag-inspector__head");
+  await expect(head).toHaveText("Box");
+  await expect(panel).not.toContainText("sk-a");
+  await expect(section(page, "file")).toHaveCount(0);
+
+  const top = async (selector: string) => (await panel.locator(selector).first().boundingBox())!.y;
+  const order = [];
+  for (const at of ["[data-dag-prop-title]", "[data-dag-prop-w]", "[data-dag-prop-hue]", "[data-dag-prop-icon-open]"])
+    order.push(await top(at));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+
+  /* The words and the size are the shape's own line. */
+  await panel.locator("[data-dag-prop-title]").fill("Hello there");
+  await panel.locator("[data-dag-prop-title]").press("Enter");
+  await expect.poll(() => read("shapes.board.md"), { timeout: 5_000 }).toContain('box b "Hello there"\n');
+  await panel.locator("[data-dag-prop-w]").fill("240");
+  await panel.locator("[data-dag-prop-w]").press("Enter");
+  await expect.poll(() => read("shapes.board.md"), { timeout: 5_000 }).toContain('box b "Hello there" w=240\n');
+
+  /* The logos wait for *Add icon*, whose press leaves the caret in their search. */
+  await expect(panel.locator("[data-dag-iconpick]")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Add icon" }).click();
+  await expect(panel.locator("[data-dag-prop-icon]")).toBeFocused();
+  await panel.locator("[data-dag-prop-icon]").fill("postgresql");
+  await panel.locator('[data-dag-iconpick-opt="postgresql"]').click();
+  await expect.poll(() => read("shapes.board.md"), { timeout: 5_000 }).toContain("w=240 icon=postgresql\n");
+  await expect(panel.locator('[data-dag-prop-icon-worn="postgresql"]')).toBeVisible();
+
+  /* The id is under *Advanced*, where it is changed. */
+  await panel.locator("[data-dag-advanced-toggle]").click();
+  await expect(panel.locator("[data-dag-item-id]")).toHaveValue("sk-a");
+});
+
+test("a shape with an icon shows it, with a way to change it and to take it off", async ({ page }) => {
+  await shapes(page);
+  await page.locator('[data-dag-item="sk-b"]').click();
+  await page.keyboard.press("Enter");
+  const panel = column(page).locator(".dag-inspector");
+  await expect(panel.locator(".dag-inspector__head")).toHaveText("Ellipse");
+  await expect(panel.locator('[data-dag-prop-icon-worn="redis"]')).toBeVisible();
+  await expect(panel.locator("[data-dag-iconpick]")).toHaveCount(0);
+
+  /* *Change icon* opens the logos and shuts them; half a name typed there is not written by shutting them. */
+  const change = panel.getByRole("button", { name: "Change icon" });
+  await change.click();
+  await panel.locator("[data-dag-prop-icon]").fill("post");
+  await change.click();
+  await expect(panel.locator("[data-dag-iconpick]")).toHaveCount(0);
+  expect(read("shapes.board.md")).toContain("icon=redis");
+
+  await panel.getByRole("button", { name: "Remove icon" }).click();
+  await expect.poll(() => read("shapes.board.md"), { timeout: 5_000 }).toContain('ellipse e "World"\n');
+  await expect(panel.getByRole("button", { name: "Add icon" })).toBeFocused();
+});
+
+test("an open panel follows the selection, and what was typed is written on the shape it was typed for", async ({ page }) => {
+  await shapes(page);
+  await page.locator('[data-dag-item="sk-a"]').click();
+  await page.keyboard.press("Enter");
+  const head = column(page).locator(".dag-inspector__head");
+  await expect(head).toHaveText("Box");
+
+  /* A press on another shape takes the panel with the caret still in the first one's words. */
+  await column(page).locator("[data-dag-prop-title]").fill("Typed");
+  await page.locator('[data-dag-item="sk-b"]').click();
+  await expect(head).toHaveText("Ellipse");
+  await expect.poll(() => read("shapes.board.md"), { timeout: 5_000 }).toContain('box b "Typed"');
+  expect(read("shapes.board.md")).toContain('ellipse e "World" icon=redis');
+
+  /* Two selected is no one shape to change, and not the board either. */
+  await page.locator('[data-dag-item="sk-a"]').click({ modifiers: ["Shift"] });
+  await expect(column(page).locator("[data-dag-details-none]")).toHaveText("2 items selected. Select one to change it.");
+  await expect(section(page, "file")).toHaveCount(0);
+
+  /* Escape lets go of them and leaves the panel docked, on the board now. */
+  await page.locator(".dag-viewport").focus();
+  await page.keyboard.press("Escape");
+  await expect(section(page, "file")).toBeVisible();
+  await expect(column(page).locator(".dag-inspector")).toHaveCount(0);
 });
 
 test("a note's Details are its tags and what links here, and the property line stays under the title", async ({ page }) => {

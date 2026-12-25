@@ -108,7 +108,6 @@ function Page() {
     ? createElement(Inspector, {
         item: editing,
         editor: ed,
-        boardName: board.name,
         pages: board.pages,
         boardLinks: board.links,
         boardItems: board.items,

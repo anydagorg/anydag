@@ -351,7 +351,6 @@ function Page({ name, tab, rig }: { name: string | null; tab: string; rig: Rig }
       ? createElement(Inspector, {
           item: editing,
           editor,
-          boardName: board.name,
           pages: board.pages,
           boardLinks: board.links,
           boardItems: board.items,

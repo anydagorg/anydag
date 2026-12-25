@@ -100,6 +100,7 @@ test("the properties strip writes hue, status and icon onto that one line", asyn
   await page.locator("[data-dag-prop-status]").selectOption("wait");
   await expect.poll(read, { timeout: 5_000 }).toMatch(/service api .*wait/);
 
+  await page.locator("[data-dag-prop-icon-open]").click();
   await page.locator("[data-dag-prop-icon]").fill("database");
   await page.locator("[data-dag-prop-icon]").blur();
   await expect.poll(read, { timeout: 5_000 }).toContain("icon=database");

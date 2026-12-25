@@ -341,14 +341,6 @@
   font-weight: var(--dag-ui-weight-strong);
   color: var(--dag-color-ink);
 }
-.dag-inspector__id {
-  font-family: var(--dag-font-mono);
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .dag-inspector__name {
   min-width: 0;
   font-family: var(--dag-font-sans);
