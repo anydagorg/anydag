@@ -734,7 +734,7 @@ as it was. Before #667 a page had one, two or three rows above it depending on t
   asks again; it never redraws itself to see whether a step worked. A new path or action clears what
   it remembers and draws whole once before paint. It says how far it folded as `data-dag-fold`.
   Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`;
-  the corner and a head drop Export there too, and their buttons are 44px.
+  the corner and a head drop Export there too, but for a board's (#1218), and their buttons are 44px.
 
 ### The side panel
 

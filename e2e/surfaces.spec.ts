@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
+import { openExport } from "./export";
 import { type APIRequestContext, expect, type Locator, type Page, test } from "./fixture";
 import { newFile, openSettings, openSidebar, openVaultMenu, type SettingsTab, settingsTab } from "./sidebar";
 
@@ -316,6 +317,19 @@ const PAGES: PageSurface[] = [
       await withSidebar(page);
       await page.locator("[data-dag-library-toggle]").click();
       await expect(page.locator("[data-dag-library-search]")).toBeFocused();
+    },
+  },
+  {
+    /* The one Export (#1218): open over a selection, saying what it saves. */
+    name: "board-export",
+    open: async (page, theme) => {
+      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+      await boardReady(page);
+      await withSidebar(page);
+      await page.locator('[data-dag-item="why"]').click({ position: { x: 6, y: 6 } });
+      await expect(page.locator("[data-dag-selbar]")).toBeVisible();
+      await openExport(page);
+      await expect(page.locator("[data-dag-export-heading]")).toHaveText("Export 1 item");
     },
   },
   {

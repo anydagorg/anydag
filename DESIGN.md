@@ -927,7 +927,11 @@ no page draws a bar of its own under the window row.
   table's head is the end of its facts line (*10 rows*), so its controls take no line of their own.
 - **Every floating control has a name and a tooltip**: Export, More, Display and the backlinks each
   say what they are when hovered and when focused, and keep their names when a phone drops their words.
-- **Under 720px** the corner's controls are 44px and Export folds into More, as the header had it; a
+- **A board has one Export, and it follows the selection** (#1218): the items selected, or the board
+  when none are. Its menu says which, in the label voice, over the formats (*Export 2 items*). No
+  other bar or menu row exports a board under another name.
+- **Under 720px** the corner's controls are 44px and Export folds into More, as the header had it,
+  except a board's, which stays as its mark because More has no rows for it; a
   card hangs from the corner's right edge inside the window's gutters; the head wraps.
 
 The rules for what the controls are hold wherever they are drawn:
