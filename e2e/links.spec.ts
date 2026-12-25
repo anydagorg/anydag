@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
+import { exportAs } from "./export";
 import { expect, test, type Page } from "./fixture";
 import { lead } from "./keys";
 
@@ -456,6 +457,57 @@ test("a link follows the item it is attached to, while it is being dragged", asy
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 260, { steps: 6 });
   /* Mid-gesture: nothing has been written and the line has already moved. */
   expect(await d()).not.toBe(before);
+  await page.mouse.up();
+});
+
+const CROSSED = `---
+title: Crossed
+---
+
+\`\`\`sketch {#w x=0 y=320}
+box w "West" w=160 h=80
+\`\`\`
+
+\`\`\`sketch {#e x=720 y=320}
+box e "East" w=160 h=80
+\`\`\`
+
+\`\`\`sketch {#n x=360 y=0}
+box n "North" w=160 h=80
+\`\`\`
+
+\`\`\`sketch {#s x=360 y=640}
+box s "South" w=160 h=80
+\`\`\`
+
+\`\`\`edges {#links}
+w --> e
+n --> s
+\`\`\`
+`;
+
+test("where two links cross the later one hops, follows a drag, and is exported as drawn", async ({ page }) => {
+  fs.writeFileSync(file, CROSSED);
+  await open(page);
+  const lines = page.locator(".dag-board-edges path.dag-edge-line");
+  await expect(lines).toHaveCount(2);
+  const drawn = () => lines.evaluateAll((ps) => ps.map((p) => p.getAttribute("d")!));
+  /* One curve is one link; a hop is two more, and cuts the one it is in into two. */
+  const curves = async () => (await drawn()).map((d) => d.match(/C/g)!.length);
+  expect(await curves()).toEqual([1, 4]);
+
+  const [dl] = await Promise.all([page.waitForEvent("download"), exportAs(page, "svg")]);
+  const svg = fs.readFileSync(await dl.path(), "utf8");
+  for (const d of await drawn()) expect(svg).toContain(`d="${d}"`);
+
+  /* Pull East down until the two lines meet somewhere else, and look before the pointer lifts. */
+  const before = (await drawn())[1];
+  const b = (await box(page, '[data-dag-item="e"]'))!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 60, { steps: 6 });
+  await expect.poll(async () => (await drawn())[1]).not.toBe(before);
+  expect(await curves()).toEqual([1, 4]);
   await page.mouse.up();
 });
 
