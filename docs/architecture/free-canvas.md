@@ -75,7 +75,7 @@ Eight things are load-bearing:
   by the same `withHops`: see *Links, and drawing bare* in `links.md`. It runs before the frame is measured,
   so an arc on the topmost line is inside it.
 - **A shape, a group and a frame each take a width and a height from the panel.** The eight handles on
-  a sketch scale the whole drawing, so one shape's own `w=`/`h=` — or a frame's — had only the source;
+  a sketch scale the whole drawing (a side along its axis, a corner in proportion), so one shape's own `w=`/`h=` — or a frame's — had only the source;
   the properties view's Width and Height write them on that one statement (`setExtent`), in a `sketch`
   and in any fence opened `layout=fixed`.
 - **`resizeOf("sketch")` is `box`.** `aspect` would be a lie, since nothing folds, and `none` would
@@ -125,8 +125,11 @@ and the renderer read the same list. Five things are load-bearing:
   triangle, short by a quarter of it. It applies to the one-node atoms as well, which moved the
   arrows on `reference/components` by the 8px of `frame.barePad`.
 - **A lone shape's handles mean the shape.** `loneShape()` in `src/edit/build.ts` is a bare `sketch`
-  with one node and no group; `resize` then writes that node's `w=`/`h=` — by exactly the change in
-  the item's box, read off `data-dag-layout` — and removes any `w=`/`h=` on the fence, in one op. The
+  with one node and no group; `resize` then writes that node's `w=` from a side, `h=` from the top or
+  bottom and both from a corner — by exactly the change in the item's box, read off
+  `data-dag-layout` — and removes the same attribute from the fence, in one op. A circle or a star
+  that is square stays square on a side too, and Shift on a corner is what stretches it: *What a
+  handle does* in [`editing-drag.md`](editing-drag.md). The
   fence's size would otherwise have widened an empty frame around a circle that stayed the size it
   was — the same bigger-empty-box defect, one dialect over.
 

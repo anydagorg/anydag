@@ -1,16 +1,142 @@
 import type { AttrValue } from "@/board/attrs";
 import type { PatchOp } from "@/board/patch";
 import { resizeOfItem, type BoardItem } from "@/board/types";
-import { SHAPE_KINDS } from "@/dsl/ir";
 import { replaceLine, setGeometry } from "@/dsl/restate";
 import { union } from "@/layout/boardRoute";
 
-import { boxesOf, fixedGraph, loneShape, scaleFixed, type LaidOut } from "./build";
-import type { Box } from "./snap";
+import { boxesOf, fixedGraph, isSquareKind, loneShape, oneSideDecides, scaleFixed, type LaidOut } from "./build";
+import { guidesToSvg, snapBox, type Box } from "./snap";
 
 /**
- * Resizing a group as one thing: what the eight handles on a group's dashed box mean,
- * with no pointer in it — the half of the gesture `useEditor.resizeGroup` hands its boxes to.
+ * What a resize handle means, with no pointer in it: `useEditor.resize`, `resizeGroup` and the text
+ * of a link all ask `pullBox`, so there is one rule for all three (#1214).
+ *
+ * - **A side stretches one dimension.** The other is not touched, on the page or in the file.
+ * - **A corner keeps the proportions**: both dimensions by one factor.
+ * - **Shift on a corner frees it**: each dimension follows the pointer.
+ *
+ * The factor is the pointer's place along the box's own diagonal rather than the larger of the two
+ * axes: that one jumps when the pointer crosses from one axis leading to the other, and pulling a
+ * corner straight in along one of them would do nothing at all.
+ */
+interface Pull {
+  /** The handle: `e` for a side, `se` for a corner. */
+  dir: string;
+  /** How far the pointer went, in the board's units. */
+  by: { x: number; y: number };
+  /** Shift is held: a corner stretches both dimensions. */
+  free: boolean;
+  /** This keeps its proportions on a side handle too: `keepsSquare`. */
+  square?: boolean;
+  /** The smallest the box may be. One that is smaller already holds its size instead of jumping to it. */
+  least: { w: number; h: number };
+  /** Where an edge asked for at `at` lands. */
+  land: Land;
+}
+
+/** One edge on one axis: where it lands, whether a neighbour's edge took it, and the guide that says so. */
+export type Land = (axis: "x" | "y", at: number) => { at: number; hit: boolean; svg: string };
+
+/** `1` when the handle pulls the far edge of an axis (`e`, `s`), `-1` the near one, `0` when it pulls neither. */
+const way = (dir: string, far: string, near: string): number => (dir.includes(far) ? 1 : dir.includes(near) ? -1 : 0);
+
+/**
+ * The box a pull asks for, and the guides that say why.
+ *
+ * `inner` is what is scaled, when that is less than the box: a drawing sits in its frame with a
+ * padding that does not scale, so a factor read off the frame would not be the shape's own.
+ */
+export function pullBox(from: Box, inner: { w: number; h: number }, p: Pull): { box: Box; svg: string } {
+  const px = way(p.dir, "e", "w");
+  const py = way(p.dir, "s", "n");
+  const least = { w: Math.min(p.least.w, from.w), h: Math.min(p.least.h, from.h) };
+  /* The far side holds still, whichever way the size was come by. */
+  const sized = (w: number, h: number): Box => ({
+    x: px < 0 ? from.x + from.w - w : from.x,
+    y: py < 0 ? from.y + from.h - h : from.y,
+    w,
+    h,
+  });
+  /** An axis pulled by `d`, as the edge it moves lands: the size's own change, not the edge's. */
+  const landed: Landed = (axis, d) => {
+    const [at, len, sign] = axis === "x" ? [from.x, from.w, px] : [from.y, from.h, py];
+    if (sign === 0) return { d: 0, hit: false, svg: "" };
+    const edge = sign > 0 ? at + len : at;
+    const r = p.land(axis, edge + sign * d);
+    return { d: sign * (r.at - edge), hit: r.hit, svg: r.svg };
+  };
+
+  const corner = px !== 0 && py !== 0;
+  const together = corner ? !p.free : p.square;
+  if (together && inner.w > 0 && inner.h > 0) {
+    const { by, svg } = factorOf(inner, { x: px * p.by.x, y: py * p.by.y }, { x: px !== 0, y: py !== 0 }, landed);
+    /* The floor is on the factor, so it is the same one for both. */
+    const floor = Math.max((least.w - from.w) / inner.w, (least.h - from.h) / inner.h);
+    const grew = Math.max(floor, by);
+    return { box: sized(from.w + inner.w * grew, from.h + inner.h * grew), svg: grew === by ? svg : "" };
+  }
+  const x = landed("x", px * p.by.x);
+  const y = landed("y", py * p.by.y);
+  return { box: sized(Math.max(least.w, from.w + x.d), Math.max(least.h, from.h + y.d)), svg: x.svg + y.svg };
+}
+
+/** How much a size changes on one axis once the edge that was pulled has landed. */
+type Landed = (axis: "x" | "y", d: number) => { d: number; hit: boolean; svg: string };
+
+/**
+ * How much longer both dimensions become, as a share of themselves: how far the pointer went along
+ * the diagonal of what the handle pulls. One edge can then be put somewhere exactly, and the other
+ * follows it: a neighbour's edge before the grid, the nearer of two, and on the grid the longer
+ * side, whose step moves the other by less than one.
+ */
+function factorOf(
+  inner: { w: number; h: number },
+  out: { x: number; y: number },
+  pulls: { x: boolean; y: boolean },
+  landed: Landed,
+): { by: number; svg: string } {
+  const along = pulls.x ? inner.w : 0;
+  const down = pulls.y ? inner.h : 0;
+  const by = (out.x * along + out.y * down) / (along * along + down * down);
+  const end = (axis: "x" | "y", size: number) => {
+    const { d, hit, svg } = landed(axis, by * size);
+    return { by: d / size, off: Math.abs(d / size - by), hit, svg, size };
+  };
+  const ends = [...(pulls.x ? [end("x", inner.w)] : []), ...(pulls.y ? [end("y", inner.h)] : [])];
+  const near = ends.filter((e) => e.hit).sort((a, b) => a.off - b.off)[0];
+  return near ?? ends.sort((a, b) => b.size - a.size)[0]!;
+}
+
+/**
+ * How an edge lands while `box` is pulled: on a neighbour's edge within `threshold`, else on the
+ * grid. It is offered to `snapBox` as a zero-sized box on that edge. `off` is alt held: the grid alone.
+ */
+export const landing =
+  (box: Box, others: Box[], threshold: number, grid: number, off: boolean): Land =>
+  (axis, at) => {
+    const probe: Box = axis === "x" ? { x: at, y: box.y, w: 0, h: box.h } : { x: box.x, y: at, w: box.w, h: 0 };
+    const sn = off ? null : snapBox(probe, others, threshold);
+    const hit = axis === "x" ? sn?.x : sn?.y;
+    if (!sn || hit === null || hit === undefined) return { at: Math.round(at / grid) * grid, hit: false, svg: "" };
+    const guides = sn.guides.filter((q) => q.axis === axis && q.kind === "align");
+    return { at: hit, hit: true, svg: guidesToSvg(guides, 0) };
+  };
+
+/**
+ * Whether this item stays square on a **side** handle: one circle, triangle, pentagon, octagon or
+ * star standing alone, while it is square. Being square wins over "a side stretches one dimension",
+ * as it does in the grammar, where `circle c w=200` is 200 both ways. Shift on a corner is how one is
+ * made an oval on purpose, and from then on its sides stretch it like anything else. In a drawing or
+ * a group the axis wins: there a side makes the whole wider, and nothing in it may get taller.
+ */
+function keepsSquare(item: BoardItem, m: Member): boolean {
+  const lone = loneShape(item);
+  return lone !== null && isSquareKind(lone.kind) && m.inner !== undefined && Math.abs(m.inner.w - m.inner.h) < 1;
+}
+
+/**
+ * Resizing a group as one thing: what the eight handles on a group's dashed box do to each member.
+ * An item on its own is a group of one, so its handles write through here too.
  *
  * A group is a `group=` shared by fence lines and nothing else, so resizing one is resizing every
  * member **by the same factor, about the same corner**: the box around them goes from `g0` to
@@ -46,15 +172,9 @@ export interface Member {
    * padding is whatever the renderer actually drew rather than a theme number restated here.
    */
   inner?: { left: number; top: number; w: number; h: number };
+  /** For a drawing of several shapes: each one's size, which is what a factor may not shrink away. */
+  parts?: readonly { w: number; h: number }[];
 }
-
-/**
- * A kind whose one given side decides the other — every geometric shape (the square ones keep
- * square on one side, and none has a height anything measured decides) and a figure, whose picture
- * follows its width. `SHAPE_KINDS` rather than `layout/shapes.ts`'s square list, because `src/edit/`
- * reads the grammar and not the layout; writing both sides of an ellipse is merely redundant.
- */
-const linked = (kind: string): boolean => kind === "figure" || (SHAPE_KINDS as readonly string[]).includes(kind);
 
 /** What each member follows with, decided once when the gesture begins and read on every move. */
 export function memberOf(item: BoardItem, from: Box, laid: LaidOut | null): Member {
@@ -81,7 +201,7 @@ export function memberOf(item: BoardItem, from: Box, laid: LaidOut | null): Memb
     const pad = (from.w - drawn.w) / 2;
     const head = from.h - drawn.h - pad;
     const inner = { left: pad + content.x, top: head + content.y, w: content.w, h: content.h };
-    return { id: item.id, from, follows: "drawing", inner };
+    return { id: item.id, from, follows: "drawing", inner, parts: [...Object.values(laid.nodes), ...Object.values(laid.groups)] };
   }
   return { id: item.id, from, follows: "box" };
 }
@@ -99,6 +219,79 @@ const contentOf = (m: Member): Box =>
  * held still was eight pixels outside anything drawn. Anchored to the drawing, it does not move.
  */
 export const groupOf = (members: readonly Member[]): Box => union(members.map(contentOf));
+
+/** What an item's own handles pull, decided once when the gesture begins. */
+interface Hold {
+  /** The item as a group of one, when its handles mean what it draws and not its box. */
+  member: Member | null;
+  inner: Box;
+  least: { w: number; h: number };
+  square: boolean;
+}
+
+/** `item` is left out when its box is the layout's: that pull reads the frame and writes no size. */
+export function holdOf(item: BoardItem | undefined, from: Box, laid: LaidOut | null, grid: number): Hold {
+  const member = item ? memberOf(item, from, laid) : null;
+  if (!item || member?.follows !== "drawing") {
+    return { member: null, inner: from, least: { w: grid * 20, h: grid * 4 }, square: false };
+  }
+  const inner = contentOf(member);
+  const least = minimum([member], inner, grid);
+  return {
+    member,
+    inner,
+    least: { w: least.w + from.w - inner.w, h: least.h + from.h - inner.h },
+    square: keepsSquare(item, member),
+  };
+}
+
+/**
+ * The write for a drawing whose frame was pulled from `from` to `box`: what a group writes for such a
+ * member. The padding round it is constant, so the frame's change is the drawing's.
+ */
+export function drawingOp(item: BoardItem, m: Member, from: Box, box: Box, laid: LaidOut | null, grid: number): PatchOp | null {
+  const g0 = contentOf(m);
+  /* The change is worked out first: an axis nobody pulled must come out exactly as it was. */
+  const g1: Box = {
+    x: g0.x + (box.x - from.x),
+    y: g0.y + (box.y - from.y),
+    w: g0.w + (box.w - from.w),
+    h: g0.h + (box.h - from.h),
+  };
+  return memberOps(item, m, g0, g1, laid, grid);
+}
+
+/**
+ * The write for an item whose own box was pulled from `from` to `box`, or none. `aspect` is a diagram
+ * the layout sizes: it is given the shape to fold towards, and `w=` goes with it, since a frame width
+ * left over from before would keep it in its old rectangle however the content folds.
+ */
+export function boxOp(id: string, from: Box, box: Box, aspect: boolean): PatchOp | null {
+  const attrs: Record<string, AttrValue | null> = {};
+  if (box.w !== from.w) {
+    if (aspect) attrs.aspect = Math.round((box.w / Math.max(1, box.h)) * 100) / 100;
+    attrs.w = aspect ? null : Math.round(box.w);
+  }
+  if (!aspect && box.h !== from.h) attrs.h = Math.round(box.h);
+  /* A height is only meaningful with a position to hang it on: an unpinned item that is resized is
+     pinned where it flows, so the box stays the box. */
+  if (attrs.h !== undefined || box.x !== from.x || box.y !== from.y) {
+    attrs.x = Math.round(box.x);
+    attrs.y = Math.round(box.y);
+  }
+  return Object.keys(attrs).length === 0 ? null : { id, attrs };
+}
+
+/** What the page shows of a write until the file comes back: the place and the box it spells, and no size a layout answers. */
+export function shownOf(op: PatchOp): Partial<Box> {
+  const attrs = "attrs" in op ? (op.attrs ?? {}) : {};
+  const shown: Partial<Box> = {};
+  for (const k of ["x", "y", "w", "h"] as const) {
+    const v = attrs[k];
+    if (typeof v === "number") shown[k] = v;
+  }
+  return shown;
+}
 
 /** Where the dashed box goes: around every member's frame as `place` puts it — what `App` draws from the places after. */
 export const framesOf = (members: readonly Member[], g0: Box, g1: Box): Box => union(members.map((m) => place(m, g0, g1)));
@@ -123,10 +316,10 @@ export function minimum(members: readonly Member[], g0: Box, grid: number): { w:
       h = Math.max(h, m.from.h);
       continue;
     }
-    const sw = m.inner?.w ?? m.from.w;
-    const sh = m.inner?.h ?? m.from.h;
-    if (sw > grid) fx = Math.max(fx, grid / sw);
-    if (sh > grid) fy = Math.max(fy, grid / sh);
+    for (const part of m.parts ?? [m.inner ?? m.from]) {
+      if (part.w > grid) fx = Math.max(fx, grid / part.w);
+      if (part.h > grid) fy = Math.max(fy, grid / part.h);
+    }
   }
   return { w: Math.max(w, g0.w * fx), h: Math.max(h, g0.h * fy) };
 }
@@ -210,17 +403,15 @@ export function memberOps(item: BoardItem, m: Member, g0: Box, g1: Box, laid: La
     const fixed = lone ? null : fixedGraph(item);
     if (lone) {
       /* Only the axes that moved: a side pull that wrote the other one would freeze a shape's
-         text-derived height for good — `scaleFixed`'s rule, for the one-shape case. **Except where
-         one side alone is not an answer about one side**: a square shape given only `w=` stays
-         square and a figure's picture follows its width (`size.ts`), so a pull east written as
-         `w=` alone came out taller as well — a circle doubled both ways while the group's height
-         held still and the preview drew it stretched. For those both sides are written, which is
-         what the shape's own handles write (`resizeShape`), and nothing measured decides a
-         geometric shape's height for the second write to freeze. */
-      const both = (sx !== 1 || sy !== 1) && linked(lone.kind);
+         text-derived height for good — `scaleFixed`'s rule, for the one-shape case, and its
+         exception: given one side, a circle is square and a figure's picture follows it, so a pull
+         east written as `w=` alone came out taller as well. */
+      const both = (sx !== 1 || sy !== 1) && oneSideDecides(lone.kind);
+      /* What the axis pulled may shrink to; one nobody pulled is written as it is. */
+      const side = (size: number, by: number) => (by === 1 ? size : Math.max(Math.min(grid, size), size * by));
       const geom = {
-        ...(sx !== 1 || both ? { w: Math.max(grid, m.inner.w * sx) } : {}),
-        ...(sy !== 1 || both ? { h: Math.max(grid, m.inner.h * sy) } : {}),
+        ...(sx !== 1 || both ? { w: side(m.inner.w, sx) } : {}),
+        ...(sy !== 1 || both ? { h: side(m.inner.h, sy) } : {}),
       };
       const line = item.body.split("\n")[lone.line - 1];
       if (line !== undefined && (geom.w !== undefined || geom.h !== undefined))
@@ -241,12 +432,25 @@ export function memberOps(item: BoardItem, m: Member, g0: Box, g1: Box, laid: La
 }
 
 /**
- * The size of a link's text with one of its edges pulled by `by` (#1170). It is centred on its line,
- * so the edge across goes the same way out, and the size changes by twice what the pointer moved.
+ * The size of a link's text with one of its handles pulled by `by` (#1170). It is centred on its
+ * line, so the edge across goes the same way out, and the size changes by twice what the pointer
+ * moved. Otherwise the rule is everything else's: `free` is Shift, on a corner.
  */
-export function sizeOnLine(from: Box, dir: string, by: { x: number; y: number }, grid: number): { w: number; h: number } {
-  const way = (far: string, near: string) => (dir.includes(far) ? 2 : 0) - (dir.includes(near) ? 2 : 0);
-  const pulled = (size: number, d: number, least: number) =>
-    d === 0 ? size : Math.max(grid * least, Math.round((size + d) / grid) * grid);
-  return { w: pulled(from.w, way("e", "w") * by.x, 8), h: pulled(from.h, way("s", "n") * by.y, 4) };
+export function sizeOnLine(
+  from: Box,
+  dir: string,
+  by: { x: number; y: number },
+  grid: number,
+  free: boolean,
+): { w: number; h: number } {
+  const px = way(dir, "e", "w");
+  const py = way(dir, "s", "n");
+  const { box } = pullBox({ x: 0, y: 0, w: from.w, h: from.h }, from, {
+    dir: `${py ? "s" : ""}${px ? "e" : ""}`,
+    by: { x: 2 * px * by.x, y: 2 * py * by.y },
+    free,
+    least: { w: grid * 8, h: grid * 4 },
+    land: (_, at) => ({ at: Math.round(at / grid) * grid, hit: false, svg: "" }),
+  });
+  return { w: box.w, h: box.h };
 }

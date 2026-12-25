@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { TEMPLATES } from "../src/board/templates";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * Resizing from every side and corner.
+ * Resizing from every side and corner: a side stretches one dimension, a corner keeps the
+ * proportions, and Shift frees a corner (#1214).
  *
  * The right edge writes `w=`; the bottom edge writes `h=`, which the item then draws as a minimum
  * height; the left and top edges move the origin too, so the far edge stays put. The board is
@@ -58,6 +60,11 @@ async function open(page: Page) {
 async function pull(page: Page, id: string, dir: string, dx: number, dy: number) {
   const at = (await page.locator(`[data-dag-item="${id}"]`).boundingBox())!;
   await page.mouse.click(at.x + 30, at.y + 10);
+  await drag(page, dir, dx, dy);
+}
+
+/** Pull one handle of what is selected; `held` runs with the pointer still down. */
+async function drag(page: Page, dir: string, dx: number, dy: number, held?: () => Promise<void>) {
   const h = (await page.locator(`[data-dag-handle="${dir}"]`).boundingBox())!;
   const x = h.x + h.width / 2;
   const y = h.y + h.height / 2;
@@ -65,6 +72,7 @@ async function pull(page: Page, id: string, dir: string, dx: number, dy: number)
   await page.mouse.down();
   await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
   await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await held?.();
   await page.mouse.up();
 }
 
@@ -101,8 +109,10 @@ test("every side and corner is a handle, and the far edge stays put", async ({ p
   await expect.poll(() => attrs("one").y, { timeout: 5_000 }).toBe(32);
   expect(attrs("one").h).toBe(h1 - 32);
 
-  /* A corner does both. */
-  await pull(page, "one", "nw", -80, -32);
+  /* A corner with Shift does both, each on its own. */
+  await page.keyboard.down("Shift");
+  await drag(page, "nw", -80, -32);
+  await page.keyboard.up("Shift");
   await expect.poll(() => attrs("one").x, { timeout: 5_000 }).toBe(0);
   expect(attrs("one").y).toBe(0);
   expect(attrs("one").w).toBe(400);
@@ -156,18 +166,11 @@ const nodeAt = (id: string) => {
  * picked card takes the handles away from the item. So the paper is clicked first to let go of
  * whatever the last pull left selected, and only then the item.
  */
-async function pullItem(page: Page, id: string, dir: string, dx: number, dy: number) {
+async function pullItem(page: Page, id: string, dir: string, dx: number, dy: number, held?: () => Promise<void>) {
   await page.mouse.click(1400, 900);
   const at = (await page.locator(`[data-dag-item="${id}"]`).boundingBox())!;
   await page.mouse.click(at.x + 4, at.y + 2);
-  const h = (await page.locator(`[data-dag-handle="${dir}"]`).boundingBox())!;
-  const x = h.x + h.width / 2;
-  const y = h.y + h.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
-  await page.mouse.move(x + dx, y + dy, { steps: 4 });
-  await page.mouse.up();
+  await drag(page, dir, dx, dy, held);
 }
 
 const itemW = async (page: Page, id: string) => Math.round((await page.locator(`[data-dag-item="${id}"]`).boundingBox())!.width);
@@ -235,6 +238,117 @@ test("a fence opened layout=fixed has eight handles, and they scale it", async (
 
   /* And no `aspect=` anywhere: the thing this fence stopped doing is fold. */
   expect(read()).not.toContain("aspect=");
+});
+
+/**
+ * The one rule (#1214): a side stretches one dimension, a corner keeps the proportions, Shift frees
+ * a corner. The arithmetic is `test/resize-rule.test.ts`; this is the pointer, the key and the file.
+ */
+
+const SHAPE = `---
+title: Resize me
+---
+
+\`\`\`sketch {#round x=0 y=0}
+ellipse e "Round" w=160 h=80
+\`\`\`
+`;
+
+test("a shape: a side changes one dimension, a corner keeps the proportions, Shift frees it", async ({ page }) => {
+  fs.writeFileSync(file, SHAPE);
+  await open(page);
+
+  await pullItem(page, "round", "e", 80, 40);
+  await expect.poll(() => nodeAt("e"), { timeout: 5_000 }).toEqual({ w: 240, h: 80 });
+  await expect.poll(() => itemW(page, "round")).toBe(256);
+
+  /* The pointer goes straight right, and the height comes with the width: 240 × 80 to 312 × 104. */
+  const before = read();
+  await pullItem(page, "round", "se", 80, 0);
+  await expect.poll(() => nodeAt("e"), { timeout: 5_000 }).toEqual({ w: 312, h: 104 });
+  await expect.poll(() => itemW(page, "round")).toBe(328);
+
+  /* One gesture is one write and one undo step. */
+  await page.keyboard.press("Control+z");
+  await expect.poll(read, { timeout: 5_000 }).toBe(before);
+  await expect.poll(() => itemW(page, "round")).toBe(256);
+
+  /* Shift pressed in the middle of the drag switches at once, with the pointer standing still, and
+     let go of it switches back. */
+  await pullItem(page, "round", "se", 80, 0, async () => {
+    expect(await itemH(page, "round")).toBe(120);
+    await page.keyboard.down("Shift");
+    expect(await itemH(page, "round")).toBe(96);
+    await page.keyboard.up("Shift");
+    expect(await itemH(page, "round")).toBe(120);
+    await page.keyboard.down("Shift");
+  });
+  await page.keyboard.up("Shift");
+  await expect.poll(() => nodeAt("e"), { timeout: 5_000 }).toEqual({ w: 320, h: 80 });
+});
+
+test("a card: a side changes one dimension, a corner keeps the proportions, Shift frees it", async ({ page }) => {
+  fs.writeFileSync(file, BOARD.replace("w=320}", "w=320 h=160}"));
+  await open(page);
+
+  await pull(page, "one", "e", 80, 40);
+  await expect.poll(() => attrs("one"), { timeout: 5_000 }).toEqual({ x: 0, y: 0, w: 400, h: 160 });
+  await expect.poll(() => itemW(page, "one")).toBe(400);
+
+  await drag(page, "se", 80, 32);
+  await expect.poll(() => attrs("one"), { timeout: 5_000 }).toEqual({ x: 0, y: 0, w: 480, h: 192 });
+  await expect.poll(() => itemH(page, "one")).toBe(192);
+
+  await page.keyboard.down("Shift");
+  await drag(page, "se", 0, 40);
+  await page.keyboard.up("Shift");
+  await expect.poll(() => attrs("one"), { timeout: 5_000 }).toEqual({ x: 0, y: 0, w: 480, h: 232 });
+});
+
+test("a library piece of several shapes: a side widens it, a corner keeps the proportions, Shift frees it", async ({ page }) => {
+  /* The Wireframe starter, as the library's tray drops it, moved to the corner so the numbers read. */
+  fs.writeFileSync(file, `---\ntitle: Resize me\n---\n\n\`\`\`sketch {#wire x=0 y=0}\n${TEMPLATES.sketch.trimEnd()}\n\`\`\`\n`);
+  await open(page);
+  const boxes = () =>
+    page.evaluate(() => {
+      const laid = JSON.parse(document.querySelector<HTMLElement>('[data-dag-item="wire"] .dag-diagram')!.dataset.dagLayout!);
+      return { ...laid.nodes, ...laid.groups } as Record<string, { x: number; y: number; w: number; h: number }>;
+    });
+  const was = await boxes();
+  const ids = Object.keys(was);
+  expect(ids.length).toBeGreaterThan(2);
+  const w0 = (await itemW(page, "wire")) - 16;
+  const h0 = (await itemH(page, "wire")) - 16;
+  const heights = (b: typeof was) => ids.map((id) => Math.round(b[id]!.h));
+
+  await pullItem(page, "wire", "e", w0, 40);
+  await expect.poll(async () => (await boxes())[ids[0]!]!.w, { timeout: 5_000 }).toBeCloseTo(was[ids[0]!]!.w * 2, 0);
+  const wide = await boxes();
+  for (const id of ids) expect(Math.abs(wide[id]!.w - was[id]!.w * 2)).toBeLessThanOrEqual(1);
+  expect(heights(wide)).toEqual(heights(was));
+
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => heights(await boxes())).toEqual(heights(was));
+  await expect.poll(() => itemW(page, "wire")).toBe(w0 + 16);
+
+  await pullItem(page, "wire", "se", w0 / 2, h0 / 2);
+  await expect.poll(async () => (await boxes())[ids[0]!]!.w, { timeout: 5_000 }).toBeGreaterThan(was[ids[0]!]!.w * 1.4);
+  const big = await boxes();
+  const by = big[ids[0]!]!.w / was[ids[0]!]!.w;
+  for (const id of ids) {
+    expect(Math.abs(big[id]!.w - was[id]!.w * by)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(big[id]!.h - was[id]!.h * by)).toBeLessThanOrEqual(1.5);
+  }
+
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => heights(await boxes())).toEqual(heights(was));
+  await expect.poll(() => itemW(page, "wire")).toBe(w0 + 16);
+
+  await page.keyboard.down("Shift");
+  await pullItem(page, "wire", "se", w0, 0);
+  await page.keyboard.up("Shift");
+  await expect.poll(async () => (await boxes())[ids[0]!]!.w, { timeout: 5_000 }).toBeCloseTo(was[ids[0]!]!.w * 2, 0);
+  expect(heights(await boxes())).toEqual(heights(was));
 });
 
 test("a board with a sized item still becomes ready", async ({ page }) => {

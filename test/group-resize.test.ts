@@ -213,11 +213,15 @@ describe("what the release writes", () => {
 describe("the text of a link, resized about its line", () => {
   const from = { x: 100, y: 100, w: 120, h: 60 };
   it("grows by twice the pull, whichever edge is pulled", () => {
-    expect(sizeOnLine(from, "e", { x: 20, y: 9 }, 8)).toEqual({ w: 160, h: 60 });
-    expect(sizeOnLine(from, "w", { x: -20, y: 9 }, 8)).toEqual({ w: 160, h: 60 });
-    expect(sizeOnLine(from, "se", { x: 20, y: 10 }, 8)).toEqual({ w: 160, h: 80 });
+    expect(sizeOnLine(from, "e", { x: 20, y: 9 }, 8, false)).toEqual({ w: 160, h: 60 });
+    expect(sizeOnLine(from, "w", { x: -20, y: 9 }, 8, false)).toEqual({ w: 160, h: 60 });
+    expect(sizeOnLine(from, "se", { x: 20, y: 10 }, 8, true)).toEqual({ w: 160, h: 80 });
+  });
+  it("keeps its proportions from a corner, and Shift frees it", () => {
+    expect(sizeOnLine(from, "se", { x: 30, y: 0 }, 8, false)).toEqual({ w: 168, h: 84 });
+    expect(sizeOnLine(from, "se", { x: 30, y: 0 }, 8, true)).toEqual({ w: 184, h: 64 });
   });
   it("stops at a size that can still be taken hold of", () => {
-    expect(sizeOnLine(from, "nw", { x: 500, y: 500 }, 8)).toEqual({ w: 64, h: 32 });
+    expect(sizeOnLine(from, "nw", { x: 500, y: 500 }, 8, true)).toEqual({ w: 64, h: 32 });
   });
 });

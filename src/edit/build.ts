@@ -1,10 +1,11 @@
 import { framed, resizeOf, type BoardItem, type ItemType } from "@/board/types";
 import { declaredAt } from "@/dsl/declared";
 import { parseItem } from "@/dsl/diagnose";
-import { ownAlign, type Align, type Graph, type Node } from "@/dsl/ir";
+import { ownAlign, type Align, type Graph, type Node, type ShapeKind } from "@/dsl/ir";
 import { containersOf, hasGraph, kindsOf, parseDiagram } from "@/dsl/parse";
 import { addTopic, replaceLine, setAlign, setGeometry, statementSpan, type Geometry } from "@/dsl/restate";
 import { tokenize } from "@/dsl/tokenizer";
+import { SQUARE_SHAPES } from "@/layout/shapes";
 
 import type { Side } from "./connect";
 
@@ -364,6 +365,16 @@ export interface LaidOut {
   rows?: { y: number; line: number; inside: boolean }[];
 }
 
+/** A body as lines, and the write every converter here makes: geometry onto the statement on one of them. */
+function geometryOn(body: string) {
+  const lines = body.split("\n");
+  const write = (line: number, geom: Geometry) => {
+    const cur = lines[line - 1];
+    if (cur !== undefined) lines[line - 1] = setGeometry(cur, geom);
+  };
+  return { lines, write };
+}
+
 /**
  * Every declaration in this body carrying the coordinate the layout gave it.
  *
@@ -389,11 +400,7 @@ export function detach(graph: Graph, laid: LaidOut, body: string): string {
     return { x: box.x - (o?.x ?? 0), y: box.y - (o?.y ?? 0) };
   };
 
-  const lines = body.split("\n");
-  const write = (line: number, geom: Parameters<typeof setGeometry>[1]) => {
-    const cur = lines[line - 1];
-    if (cur !== undefined) lines[line - 1] = setGeometry(cur, geom);
-  };
+  const { lines, write } = geometryOn(body);
 
   /* Groups first, so a nested one is written against a parent whose own box is already known —
      which it is either way, since every offset is read from `laid` rather than from the text. */
@@ -446,12 +453,10 @@ export const detachable = (type: ItemType): boolean =>
  */
 export const growable = (type: string): boolean => hasGraph(type) && type !== "gitgraph";
 
-/** The one node of a body that parses clean into one node and no group. Who may ask is each caller's rule. */
-function onlyNode(item: Parameters<typeof parseItem>[0]): Node | null {
-  const g = parseItem(item);
+/** The one node of a drawing that parses clean and holds that and no group, or `null`. */
+function onlyNode(g: ReturnType<typeof parseItem>): Node | null {
   if (!g || g.kind !== "graph" || g.diagnostics.some((d) => d.severity === "error")) return null;
-  if (g.nodes.length !== 1 || g.groups.length !== 0) return null;
-  return g.nodes[0]!;
+  return g.nodes.length === 1 && g.groups.length === 0 ? g.nodes[0]! : null;
 }
 
 /**
@@ -466,7 +471,8 @@ function onlyNode(item: Parameters<typeof parseItem>[0]): Node | null {
  * frame is what its handles already mean. A body that does not parse is not resized through either.
  */
 export function loneShape(item: Pick<BoardItem, "type" | "body" | "frame" | "title" | "subtitle">): Node | null {
-  return item.type !== "sketch" || framed(item) ? null : onlyNode(item);
+  if (item.type !== "sketch" || framed(item)) return null;
+  return onlyNode(parseItem(item));
 }
 
 /** Where a lone shape's words stand, as it is drawn, or `null` for an item that has none to align. */
@@ -483,12 +489,15 @@ export function alignShape(item: Parameters<typeof loneShape>[0], align: Align):
   return replaceLine(item.body, node.line, setAlign(line, align));
 }
 
-/** The shape's own `w=`/`h=`, on its own line, and nothing else in the body touched. */
-export function resizeShape(body: string, node: Node, w: number, h: number): string {
-  const line = body.split("\n")[node.line - 1];
-  if (line === undefined) return body;
-  return replaceLine(body, node.line, setGeometry(line, { w, h }));
-}
+/** A kind that is square until somebody says otherwise: a circle, a triangle, a pentagon, an octagon, a star. */
+export const isSquareKind = (kind: string): boolean => SQUARE_SHAPES.has(kind as ShapeKind);
+
+/**
+ * A kind whose one given side decides the other (`size.ts`): a square shape follows it, and a
+ * figure's picture follows its width. A pull along one axis writes both sides of these, or the side
+ * nobody pulled would move too.
+ */
+export const oneSideDecides = (kind: string): boolean => kind === "figure" || isSquareKind(kind);
 
 /**
  * The one node of a diagram item that is exactly one node and nothing else.
@@ -508,7 +517,8 @@ export function resizeShape(body: string, node: Node, w: number, h: number): str
  * function down; it is the set whose lines these controls can honestly write.
  */
 export function loneNode(item: Pick<BoardItem, "type" | "body" | "dir" | "aspect" | "layout">): Node | null {
-  return kindsOf(item.type).length === 0 ? null : onlyNode(item);
+  if (kindsOf(item.type).length === 0) return null;
+  return onlyNode(parseItem(item));
 }
 
 /**
@@ -637,11 +647,7 @@ export function fileAt(laid: LaidOut, box: { x: number; y: number }, parent: str
  * op, is what keeps the drawing the drawing. Only the lines missing a coordinate are touched.
  */
 export function pinUnplaced(graph: Graph, laid: LaidOut, body: string): string {
-  const lines = body.split("\n");
-  const write = (line: number, geom: { x: number; y: number }) => {
-    const cur = lines[line - 1];
-    if (cur !== undefined) lines[line - 1] = setGeometry(cur, geom);
-  };
+  const { lines, write } = geometryOn(body);
   for (const g of graph.groups) {
     const box = laid.groups[g.id];
     if (box && (g.x === undefined || g.y === undefined)) write(g.line, fileAt(laid, box, g.parent));
@@ -678,10 +684,9 @@ export function fixedGraph(item: Pick<BoardItem, "type" | "body" | "layout">): G
 /**
  * Every declaration in this body, scaled about the drawing's origin.
  *
- * What a resize handle means on hand-placed content, as draw.io and Excalidraw draw it for a
- * multi-shape selection: a corner pull scales both axes, a side pull one, and the drawing comes
- * out the same picture at the new size. `layoutSketch` is a passthrough that honours each node's
- * own coordinates and never reads the fence's box, so `w=`/`h=` on the fence alone are the frame
+ * What a resize handle means on hand-placed content: a side pull scales one axis, a corner pull both
+ * by one factor, and with Shift by two (`pullBox` in `resize.ts` decides which). `layoutSketch` is a
+ * passthrough that honours each node's own coordinates and never reads the fence's box, so `w=`/`h=` on the fence alone are the frame
  * moving and nothing else — the same claim `detach()` makes about `layout=fixed` on its way in,
  * now read in the other direction: the coordinates in the file are the drawing, so a frame the
  * author pulled wider has to mean the coordinates went with it.
@@ -693,13 +698,15 @@ export function fixedGraph(item: Pick<BoardItem, "type" | "body" | "layout">): G
  *   weight or a size is a theme token, so a shape pulled to twice the width holds its label at
  *   the size it had.
  * - **A per-axis pull makes a square shape non-square.** `size.ts` keeps a circle, a triangle, a
- *   star, a pentagon or an octagon square only while exactly one of `w=`/`h=` is written; writing
- *   both — which is what scaling one axis means — is the pull deciding they are different now.
+ *   star, a pentagon or an octagon square only while exactly one of `w=`/`h=` is written, so both are
+ *   written on it: a drawing made wider is no taller. (Standing alone it stays square instead:
+ *   `keepsSquare` in `resize.ts`.)
  *
  * **The factors are clamped, never the individual child.** Flooring one box at a minimum while
  * its neighbours keep shrinking is a drawing quietly changing shape — spacing that was even stops
  * being even — so the floor applies to the whole drawing: the scale is never so small that the
- * smallest box in it goes under one grid step.
+ * smallest box in it goes under one grid step. A box already that thin, a ruled line's height, has
+ * nothing to lose and is left out, or it would hold its whole axis where it is; it stops at 1.
  *
  * **Coordinates are relative to the container**, because that is how `layoutSketch` reads them,
  * and scaling the whole plane about the origin scales a relative coordinate by the same factor —
@@ -708,36 +715,34 @@ export function fixedGraph(item: Pick<BoardItem, "type" | "body" | "layout">): G
  *
  * **A dimension is written only on the axis that scaled.** `sx === 1` means neither `x` nor `w`
  * goes on any line: a side pull must not pin the other axis, because a node with no `w=` today
- * takes its width from its text and writing one would freeze it for good.
+ * takes its width from its text and writing one would freeze it for good. The one exception is a
+ * kind whose one side decides the other (`oneSideDecides`).
  */
 export function scaleFixed(graph: Graph, laid: LaidOut, body: string, sx: number, sy: number, grid: number): string {
   const boxes = [...Object.values(laid.nodes), ...Object.values(laid.groups)];
   /* Nothing drawn, nothing to scale — and the caller falls back to the plain box write before it
      gets here, so this is only the empty-collection guard rather than the gesture's answer. */
   if (boxes.length === 0) return body;
-  /* A laid box is never smaller than a grid step in practice; the `> 0` guard is what keeps a
-     pathological one from sending the factor to infinity and writing a body that does not parse. */
-  const minW = Math.min(...boxes.map((b) => b.w));
-  const minH = Math.min(...boxes.map((b) => b.h));
-  if (minW > 0) sx = Math.max(sx, grid / minW);
-  if (minH > 0) sy = Math.max(sy, grid / minH);
+  /* Only the axes that scale: a clamp on the other would be a write nobody pulled for. */
+  const least = (sizes: number[]) => Math.max(0, ...sizes.filter((v) => v > grid).map((v) => grid / v));
+  if (sx !== 1) sx = Math.max(sx, least(boxes.map((b) => b.w)));
+  if (sy !== 1) sy = Math.max(sy, least(boxes.map((b) => b.h)));
 
-  const lines = body.split("\n");
-  const write = (line: number, geom: Parameters<typeof setGeometry>[1]) => {
-    const cur = lines[line - 1];
-    if (cur !== undefined) lines[line - 1] = setGeometry(cur, geom);
-  };
+  const { lines, write } = geometryOn(body);
 
   /* Geometry for one box, on the axes that moved. A child's coordinate is relative to its
      container's origin — the same reading `layoutSketch` gives the file on the way back in — so
      scaling about the diagram's origin scales `(box - origin)` by the factor and nothing needs
      re-deriving. A group scales its own box as well as its origin: its children are written
      against the origin it will have when the file is read again, which is this same arithmetic. */
-  const geom = (box: LaidBox, parent: string | undefined): Parameters<typeof setGeometry>[1] => {
+  const geom = (box: LaidBox, parent: string | undefined, both = false): Geometry => {
     const o = parent ? laid.groups[parent] : undefined;
+    const moved = sx !== 1 || sy !== 1;
     return {
-      ...(sx !== 1 ? { x: (box.x - (o?.x ?? 0)) * sx, w: box.w * sx } : {}),
-      ...(sy !== 1 ? { y: (box.y - (o?.y ?? 0)) * sy, h: box.h * sy } : {}),
+      ...(sx !== 1 ? { x: (box.x - (o?.x ?? 0)) * sx } : {}),
+      ...(sy !== 1 ? { y: (box.y - (o?.y ?? 0)) * sy } : {}),
+      ...(sx !== 1 || (both && moved) ? { w: Math.max(1, box.w * sx) } : {}),
+      ...(sy !== 1 || (both && moved) ? { h: Math.max(1, box.h * sy) } : {}),
     };
   };
 
@@ -750,7 +755,7 @@ export function scaleFixed(graph: Graph, laid: LaidOut, body: string, sx: number
      on both axes. */
   for (const n of graph.nodes) {
     const box = laid.nodes[n.id];
-    if (box) write(n.line, geom(box, n.group));
+    if (box) write(n.line, geom(box, n.group, oneSideDecides(n.kind)));
   }
   return lines.join("\n");
 }
