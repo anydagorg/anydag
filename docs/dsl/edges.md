@@ -103,6 +103,12 @@ two of them is a claim the next relayout would make false.
 that ends at the comma. Anything that is not exactly one `x,y` pair is dropped with a `WB_BAD_VIA`
 warning and the line is drawn straight.
 
+## Where two links cross
+
+The one written later steps over the earlier one in a small arc, so it is clear which line goes on where.
+There is nothing to write and nothing to turn off. Two lines that meet at a shallow angle, or too near a
+card or a label for an arc to fit, cross plainly.
+
 ## What it will say when it is wrong
 
 | code | means |

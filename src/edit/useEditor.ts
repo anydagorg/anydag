@@ -4179,9 +4179,7 @@ export function useEditor({
          `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
       if (
         e.target instanceof Element &&
-        e.target.closest(
-          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-sidepanel-grip]",
-        )
+        e.target.closest("[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-feedback],[data-dag-sidepanel-grip]")
       )
         return;
       if (typing(e.target)) {
