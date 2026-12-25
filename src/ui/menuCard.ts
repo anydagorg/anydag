@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 /**
  * A menu that hangs from its button as a card — the top bar's `⋯` (`PageMore`) and a place row's
@@ -35,6 +35,17 @@ export function useMenuCard(capture = false) {
   }, [open, capture]);
 
   return { open, setOpen, box, toggle, menu };
+}
+
+/** Shut a menu placed at the pointer on a press anywhere outside it, before what is under the press hears it. */
+export function usePressAway(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener("pointerdown", down, true);
+    return () => document.removeEventListener("pointerdown", down, true);
+  }, [ref, onClose]);
 }
 
 const WALK = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);

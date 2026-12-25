@@ -100,6 +100,8 @@ interface Props {
   onPaperClick?(): void;
   /** Two presses on the paper — where a new note goes. */
   onPaperDoubleClick?(at: Point): void;
+  /** A right click anywhere in the viewport, items included. Absent, it is the browser's. */
+  onContextMenu?(e: React.MouseEvent): void;
   handleRef?: Ref<ViewportHandle>;
   /**
    * Let a plain wheel scroll whatever the viewport sits in, and keep only ctrl/cmd-wheel and the
@@ -120,6 +122,7 @@ export function Viewport({
   onInk,
   onPaperClick,
   onPaperDoubleClick,
+  onContextMenu,
   handleRef,
   scrollThrough = false,
   keep,
@@ -663,6 +666,13 @@ export function Viewport({
     onPaperDoubleClick?.(toBoard(e.clientX, e.clientY));
   };
 
+  const onMenu = (e: React.MouseEvent) => {
+    /* macOS's ctrl-click is a press first, which armed a pan; its release goes to the menu that opens
+       under the pointer, and a pan still armed would follow the pointer with no button down. */
+    if (e.button === 0 && drag.current && !drag.current.moved) drag.current = null;
+    onContextMenu?.(e);
+  };
+
   const onClickCapture = (e: React.MouseEvent) => {
     if (!swallow.current) return;
     swallow.current = false;
@@ -766,6 +776,7 @@ export function Viewport({
       onPointerCancel={endDrag}
       onClickCapture={onClickCapture}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onMenu}
       onKeyDown={onKeyDown}
     >
       <div ref={layerRef} className="dag-layer">

@@ -40,6 +40,7 @@ import { Library, type TrayEscape } from "@/edit/Library";
 import { GitLanes } from "@/edit/GitLanes";
 import { NodeHandles } from "@/edit/NodeHandles";
 import { topicHandles } from "@/edit/pick";
+import { CanvasMenu } from "@/edit/CanvasMenu";
 import { CardText } from "@/edit/CardText";
 import { Rename } from "@/edit/Rename";
 import { RewriteDialog } from "@/edit/RewriteDialog";
@@ -3463,6 +3464,7 @@ function BoardApp({
           onPaperClick={snapshot ? undefined : editor.onPaperClick}
           /* A double-click on the paper is how a note begins, so a locked one says why it did not. */
           onPaperDoubleClick={snapshot ? undefined : locked ? () => refuseLocked() : editor.onPaperDoubleClick}
+          onContextMenu={editor.onContextMenu}
         >
           {groupBoxes.map((g) => (
             <div
@@ -3632,6 +3634,17 @@ function BoardApp({
             onRetry={onRetry}
             onAccept={onAccept}
             onDiscard={onDiscard}
+          />
+        ) : null}
+        {editor.menu ? (
+          <CanvasMenu
+            editor={editor}
+            menu={editor.menu}
+            items={selectedItems}
+            locked={locked}
+            docId={handle.docId}
+            saves={boardSaves}
+            onLibrary={() => askLibrary(true)}
           />
         ) : null}
         {asking && askFor && ai.rewrite && !snapshot && !locked ? (

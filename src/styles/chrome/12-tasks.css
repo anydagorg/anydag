@@ -925,6 +925,7 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
    keyboard reached it. */
 .dag-dialog ~ .dag-tasks-menu { z-index: var(--dag-ui-layer-modal); }
 .dag-tasks-menu__item { width: 100%; font-size: var(--chrome-text-md); color: var(--dag-color-ink); }
+.dag-tasks-menu .dag-more__item:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-tasks-menu__item[aria-checked="true"] { background: var(--dag-color-paper100); }
 .dag-tasks-menu__item:disabled { cursor: default; opacity: 0.5; }
 .dag-tasks-menu__icon { display: inline-flex; flex: none; color: var(--dag-color-slate); }

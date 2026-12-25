@@ -91,6 +91,8 @@
   color: var(--dag-color-slate);
 }
 .dag-selbar .dag-selbar__danger:hover { color: var(--dag-color-dangerText); background: var(--dag-color-dangerSoft); }
+/* The right-click menu's Delete, as the bar's, in the app's menu (#1222): refused by the lock it has no danger to say. */
+[data-dag-canvas-menu-item="delete"]:hover:not([aria-disabled]) { color: var(--dag-color-dangerText); }
 .dag-rewrite-dialog kbd, .dag-settings-modal .dag-shortcuts__keys kbd {
   font-family: var(--dag-font-mono);
   font-size: var(--chrome-text-xs);

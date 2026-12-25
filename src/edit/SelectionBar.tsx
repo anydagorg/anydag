@@ -32,6 +32,7 @@ import type { FragmentKind } from "@/dsl/sequence";
 
 import { ALIGN_CHOICES } from "./aligns";
 import { alignShown } from "./build";
+import { insideOf } from "./menuRows";
 import type { Draft, DraftDiagnostic } from "./generate";
 import { wrappable } from "./message";
 import type { Editor } from "./useEditor";
@@ -125,18 +126,9 @@ export function SelectionBar({ editor, items, run, onAsk, onRetry, onAccept, onD
   const busy = onAsk !== undefined && run.phase !== "idle";
   const anchor = busy && "id" in run && run.id ? [run.id] : items.map((it) => it.id);
   /* Delete and Duplicate do what their keys do, and the keys act on a pick before the selection. */
-  const seq = one?.type === "sequence";
-  const inside = editor.pickedNode
-    ? "card"
-    : editor.pickedEdge
-      ? seq
-        ? editor.pickedEdge.to
-          ? "messages"
-          : "message"
-        : "line"
-      : null;
+  const inside = insideOf(editor.pickedNode, editor.pickedEdge, one?.type);
   /* A picked message, or a run of them, in one list of a sequence: what a fragment can be wrapped round. */
-  const wrap = seq && editor.pickedEdge?.item === one.id && wrappable(one.body, editor.pickedEdge);
+  const wrap = one?.type === "sequence" && editor.pickedEdge?.item === one.id && wrappable(one.body, editor.pickedEdge);
 
   /* What `place` measures around, as of the last render — read through a ref so the listeners below
      are set up once rather than after every render. */

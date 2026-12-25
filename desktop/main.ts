@@ -570,7 +570,8 @@ function createWindow(vaultId: string, search: string): BrowserWindow {
 /**
  * A deep link is `anydag://open?vault=<id>&<doc param>…` — a window is *a vault*, so the `vault`
  * value names the window; the rest are the page's own query params, carried through untouched
- * (`board=`, `note=`, `quiz=`, `table=`, `file=`, …). `null` when the url is not a deep link, so a
+ * (`board=`, `note=`, `quiz=`, `table=`, `file=`, …), and the `#` after them is the place inside the
+ * document, which the page reads there (`src/refs/target.ts`). `null` when the url is not a deep link, so a
  * navigation that is already the page goes by untouched.
  */
 interface DeepTarget {
@@ -578,6 +579,8 @@ interface DeepTarget {
   rest: URLSearchParams;
   /** The rest names a document: an existing window moves to it, not only forward. */
   doc: boolean;
+  /** `#<part>`, or `""`. */
+  hash: string;
 }
 
 function deepTargetOf(url: string): DeepTarget | null {
@@ -596,7 +599,7 @@ function deepTargetOf(url: string): DeepTarget | null {
     else rest.append(key, value);
   });
   const doc = DOC_PARAMS.some((k) => rest.has(k));
-  return { vault: vault != null && vault !== "" ? vault : null, rest, doc };
+  return { vault: vault != null && vault !== "" ? vault : null, rest, doc, hash: what.hash };
 }
 
 /** A target lands in the window of its vault — an existing one focused, and navigated when the
@@ -608,13 +611,13 @@ function openTarget(target: DeepTarget): void {
     .join("&");
   const win = windows.get(vaultId);
   if (win && !win.isDestroyed()) {
-    if (target.doc && search) void win.loadURL(appUrl(`?${search}`));
+    if (target.doc && search) void win.loadURL(appUrl(`?${search}${target.hash}`));
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
     return;
   }
-  createWindow(vaultId, "?" + search);
+  createWindow(vaultId, `?${search}${target.hash}`);
 }
 
 /** A folder argument — a cold start or a second instance — becomes a vault of the running
@@ -635,7 +638,7 @@ async function openFolder(folder: string): Promise<void> {
       createWindow("", "");
       return;
     }
-    openTarget({ vault: said.vault.id, rest: new URLSearchParams(), doc: false });
+    openTarget({ vault: said.vault.id, rest: new URLSearchParams(), doc: false, hash: "" });
   } catch (e) {
     say(`could not open \`${folder}\`: ${(e as Error).message}`);
   }
@@ -955,7 +958,7 @@ app.on("activate", () => {
     startingWindow?.show();
     return;
   }
-  openTarget({ vault: null, rest: new URLSearchParams(), doc: false });
+  openTarget({ vault: null, rest: new URLSearchParams(), doc: false, hash: "" });
 });
 
 /** Quit: stop the server first, then let the process go. The server's own SIGTERM removes
@@ -1220,7 +1223,7 @@ async function whenReady(): Promise<void> {
     const res = await net.fetch(`http://127.0.0.1:${serverPort}/api/vaults`, { headers: { "x-anydag-token": serverToken } });
     const listed = res.ok ? ((await res.json()) as { vaults: { id: string; path: string; default?: boolean }[] }) : null;
     const mine = listed?.vaults.find((v) => v.path === launchFolder) ?? listed?.vaults.find((v) => v.default) ?? null;
-    openTarget({ vault: mine?.id ?? null, rest: new URLSearchParams(), doc: false });
+    openTarget({ vault: mine?.id ?? null, rest: new URLSearchParams(), doc: false, hash: "" });
   } else createWindow("", "");
 
   say(`${VERSION} ready — ${serverPort}`);

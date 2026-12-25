@@ -34,6 +34,7 @@ there rather than with its own `pointerup` and `pointercancel`.
 | the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together, along one axis from a side and in proportion from a corner; a laid-out diagram only moves |
 | `]`, `[`, or the toolbar's front and back | one `MoveOp` per selected item, one commit — the fence block cut and pasted back at the front or back of its page's stack |
 | the selection bar's Align left, centre, right, on a lone sketch shape · the same three in its panel | `align=` on that shape's line, and nothing else on it |
+| a right click on the paper, or on an item · the menu key, Shift+F10 | nothing by itself: the menu of what is under it, whose rows are the commands above — *The right-click menu* |
 | ⌘⇧H / ctrl+shift+H | `hidden` toggled on every selected fence line |
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |
 | drag a round handle onto another item or a card | one `a --> b` statement appended to that fence |
@@ -280,6 +281,44 @@ the settings card closable in one Escape order, and narrowing a guard that
 five surfaces depend on is its own change with its own risk — not something to fold into the change
 that makes it *possible*. The chord closes itself the moment focus reaches a control, which is the
 half of the benefit that costs nothing.
+
+### The right-click menu
+
+A right click on the canvas opens one of two menus (#1222), drawn by the app's one menu
+(`TasksMenu`) and made only of commands that were already there:
+
+- **On the paper**: Paste, where the pointer was; Add from the library; Select all.
+- **On an item**: what its selection bar offers — Edit, Duplicate, Export, Delete, and the three
+  alignments of a lone shape where the bar shows them (`alignShown`) — and Copy link, the app's link
+  to the board at that item. An item that is not selected is selected first, with its group; one of
+  several selected keeps them all, and then *Edit*, *Copy link* and the alignments, which are about one
+  item, are left out. Its Export is the board's one export (`useBoardExport`), so its heading says what
+  is saved.
+
+The menu key and Shift+F10 open the same two: of what is selected, under it, or of the canvas, where a
+paste would land.
+
+**Three files.** `src/edit/menuRows.ts` says which rows there are for what is selected, picked and
+locked, with no pointer in it (`test/canvas-menu.test.ts`); `useEditor`'s `onContextMenu` and
+`menuFromKeys` say which menu, where, and what it selects; `src/edit/CanvasMenu.tsx` draws it and runs
+the rows. What is load-bearing:
+
+- **A pick inside a diagram stays only when the click is on it.** Delete and Duplicate act on the pick
+  before the selection, as their keys do, so on a picked card the rows say *the picked card*; a click
+  anywhere else on the diagram lets go of the pick, and the menu is the diagram's. There is no menu of
+  a card's own.
+- **In the middle of a gesture it does nothing**, and the gesture goes on: `midGesture` reads the other
+  buttons off the event, and the key asks which buttons are down. Neither lets the browser's menu open
+  over a drag. A finger held down is a pan or a hold, and is left as it was.
+- **Inside a text being edited the menu is the browser's** (`EDITED`): its spelling and its own paste.
+- **Paste reads the clipboard itself** (`pasteAt`, `readClipboard`), because only ctrl+V is handed it by
+  the browser. A browser may refuse, or have nothing, and either is a toast rather than a row that did
+  nothing. Both ways end in `putPasted`. The point is taken when the menu opens, so it does not follow
+  the pointer to the row, or a view that moved since.
+- **Locked, the rows that write are drawn refused** (`refused` on a `MenuRow`), with the lock's sentence
+  on each and under them all; a press on one shakes the pill and leaves the menu open. Select all,
+  Export and Copy link still work, though the selection bar itself is not drawn on a locked board.
+- **It gives the focus back to the canvas** however it shuts, so the next key is the board's.
 
 ### Picking a node
 

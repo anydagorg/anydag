@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 
 import type { AttrValue } from "@/board/attrs";
 import { freshId, itemsToText, textToItems } from "@/board/clipboard";
@@ -33,7 +42,9 @@ import { boardToSvg, itemToSvg, type BoardPart } from "@/export/svg";
 import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
 import { linksWithin } from "@/edit/linkEnds";
-import { copyText } from "@/ui/clipboard";
+import { menuKey, type Spot } from "@/calendar/menu";
+import { sayProblem } from "@/files/problem";
+import { copyText, readClipboard } from "@/ui/clipboard";
 import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
 import { armGesture, armShiftGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
@@ -72,6 +83,7 @@ import {
   setNoteText,
 } from "@/dsl/sequence-write";
 
+import { midGesture } from "./menuRows";
 import { History } from "./history";
 import type { Fix } from "./repair";
 import {
@@ -349,6 +361,25 @@ function nameableUnder(el: Element | null): { id: string; what: Renaming["what"]
   return null;
 }
 
+/** What a right click leaves to the browser: a text being edited, whose menu has the spelling and its own paste. */
+const EDITED = 'input:not([type="checkbox"]), textarea, select, [contenteditable="true"], .dag-card-text';
+
+/**
+ * The item under the pointer — the board's own, not one drawn by a board embedded in a card, which is
+ * why it is the outermost. `null` over the paper.
+ */
+function itemUnder(el: Element): string | null {
+  let hit = el.closest<HTMLElement>("[data-dag-item]");
+  for (let out = hit; out; out = out.parentElement?.closest<HTMLElement>("[data-dag-item]") ?? null) hit = out;
+  return hit?.dataset.dagItem ?? null;
+}
+
+/** Whether the pointer is on what is picked inside a diagram: a card, a line, or the words on a line. */
+function onPicked(el: Element, edge: PickedEdge | null): boolean {
+  if (el.closest("[data-dag-picked]")) return true;
+  return edge !== null && el.closest<HTMLElement>("[data-dag-edge-label]")?.dataset.dagEdgeLabel === edge.id;
+}
+
 /** A line pulled into `.dag-guides` — a connect, a stub, a hanging link — is over: take it down. */
 function dropLine(mark: (el: HTMLElement | null) => void, overlay: SVGElement | null): void {
   delete document.documentElement.dataset.dagConnecting;
@@ -470,6 +501,24 @@ export interface EditorCtl {
    * moved to another, whose item with the same id is not the one the draft was asked about (#585).
    */
   applyRewrite(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
+}
+
+/** The canvas's right-click menu, while it is open (#1222). */
+export interface OpenMenu {
+  /** The empty canvas, or what is selected. */
+  on: "canvas" | "items";
+  /** Its corner, in the window. */
+  at: Spot;
+  /** The point of the board under it when it was opened: where its Paste lands, whatever the view does since. */
+  to: Point;
+}
+
+/** What a paste brings, whoever read it: the clipboard event, or the menu's Paste. */
+interface Pasted {
+  /** A file that is not a picture. */
+  file?: File | null;
+  image?: Blob | null;
+  text: string;
 }
 
 /** What a board saves as: a picture, the SVG's source on the clipboard, or the board file itself. */
@@ -718,6 +767,17 @@ export interface Editor {
   onMarquee(rect: Rect, additive: boolean): void;
   onPaperClick(): void;
   onPaperDoubleClick(at: Point): void;
+  /** The right-click menu, while it is open; `menuRows.ts` says what is in it and `CanvasMenu` draws it. */
+  menu: OpenMenu | null;
+  /**
+   * A right click in the viewport: the menu of the item under it, which it selects first, or of the
+   * empty canvas. Left to the browser inside a text being edited, and nothing in the middle of a gesture.
+   */
+  onContextMenu(e: ReactMouseEvent): void;
+  /** Put the menu away and give the focus back to the board. */
+  closeMenu(): void;
+  /** Paste what the clipboard holds at a board point: the menu's Paste, where ctrl+V is an event of its own. */
+  pasteAt(to: Point): Promise<void>;
   /**
    * A stroke was drawn with the pen: one commit, one new one-node `sketch` item, one undo entry.
    *
@@ -4055,6 +4115,97 @@ export function useEditor({
     setTick((t) => t + 1);
   }, [board?.name, history, clearPick]);
 
+  /* ---- the right-click menu ---- */
+
+  /* Where the pointer last was, so a paste lands under it rather than in a corner. */
+  const pointer = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  /* It is about the page it was opened on. */
+  useEffect(() => setMenu(null), [board?.name, page]);
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    viewport.current?.focus();
+  }, [viewport]);
+
+  /**
+   * What a right click on an item takes: the item, and its group, unless it is already selected. The
+   * pick inside a diagram stays only when the click is on it — the menu's Delete then says it is the
+   * card's — and anywhere else on the diagram the menu is the diagram's.
+   */
+  const takeUnder = useCallback(
+    (id: string, el: Element) => {
+      setPickedLink(null);
+      if (!selectedRef.current.has(id)) {
+        clearPick();
+        setSelected(withGroups([id]));
+      } else if (!onPicked(el, pickedEdgeRef.current)) clearPick();
+    },
+    [clearPick, withGroups],
+  );
+
+  const onContextMenu = useCallback(
+    (e: ReactMouseEvent) => {
+      const el = e.target as Element;
+      /* A finger held down is a pan, or a hold on an item, and stays one. */
+      if (!enabled || !boardRef.current || (e.nativeEvent as PointerEvent).pointerType === "touch" || el.closest(EDITED)) return;
+      e.preventDefault();
+      if (midGesture(e)) return;
+      const id = itemUnder(el);
+      if (id) takeUnder(id, el);
+      /* The handles around what is selected are drawn beside the items, and are the selection's. */
+      const items = id !== null || el.closest("[data-dag-groupbox],[data-dag-node-tools],[data-dag-git-lanes]") !== null;
+      setMenu({ on: items ? "items" : "canvas", at: { x: e.clientX, y: e.clientY }, to: toBoard(e.clientX, e.clientY) });
+    },
+    [enabled, takeUnder, toBoard],
+  );
+
+  /**
+   * The menu key and Shift+F10: the menu of what is selected, under it, or of the canvas — where a
+   * paste would land, at the pointer when it is over the board and in the middle of the view when not.
+   */
+  const menuFromKeys = useCallback(() => {
+    const canvas = document.querySelector(".dag-viewport")?.getBoundingClientRect();
+    if (!canvas) return;
+    const sel = [...selectedRef.current][0];
+    const box = sel && document.querySelector(`[data-dag-item="${CSS.escape(sel)}"]`)?.getBoundingClientRect();
+    const { x, y, over } = pointer.current;
+    const middle = { x: canvas.left + canvas.width / 2, y: canvas.top + canvas.height / 2 };
+    const at = box
+      ? {
+          x: Math.min(Math.max(box.left, canvas.left), canvas.right),
+          y: Math.min(Math.max(box.bottom, canvas.top), canvas.bottom),
+        }
+      : over
+        ? { x, y }
+        : middle;
+    setMenu({ on: box ? "items" : "canvas", at, to: toBoard(at.x, at.y) });
+  }, [toBoard]);
+
+  /* Its own listener beside the board's keys, after them: a chord the key closed has taken it. */
+  useEffect(() => {
+    if (!enabled) return;
+    /* Which buttons are down, for a key that carries none. */
+    let buttons = 0;
+    const onButtons = (e: PointerEvent) => {
+      buttons = e.type === "pointercancel" ? 0 : e.buttons;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (!menuKey(e.key, e.shiftKey) || e.defaultPrevented || !(t instanceof Element) || typing(t)) return;
+      if (t !== document.body && !t.closest(".dag-viewport")) return;
+      if (!boardRef.current) return;
+      e.preventDefault();
+      if (buttons === 0) menuFromKeys();
+    };
+    const kinds = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
+    for (const k of kinds) addEventListener(k, onButtons, true);
+    addEventListener("keydown", onKey, true);
+    return () => {
+      for (const k of kinds) removeEventListener(k, onButtons, true);
+      removeEventListener("keydown", onKey, true);
+    };
+  }, [enabled, menuFromKeys]);
+
   /* ---- the editor panel's writes ---- */
 
   const setBody = useCallback(
@@ -4096,8 +4247,58 @@ export function useEditor({
 
   /* ---- keys and the clipboard ---- */
 
-  /* Where the pointer last was, so a paste lands under it rather than in a corner. */
-  const pointer = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
+  /**
+   * Put down what a paste held, its corner at a board point: an image becomes a file next to the
+   * board plus a fence in it, so the next agent to read the board sees the picture rather than a blob
+   * that lived only in this tab; text that carries fences becomes those items; any other text becomes
+   * a note. False when there was nothing to put down.
+   */
+  const putPasted = (held: Pasted, to: Point): boolean => {
+    const b = boardRef.current;
+    if (!b) return false;
+    const g = gridRef.current;
+    const at = { x: snap(to.x, g), y: snap(to.y, g) };
+    /* A pasted file that is not a picture — a PDF copied in a file manager — is an attachment, as
+       the same file dropped would be. A picture stays the board's own, below. */
+    if (held.file) {
+      void attachFile(held.file, at).then((it) => it && insert([it]));
+      return true;
+    }
+    const { image } = held;
+    if (image) {
+      void (async () => {
+        const staged = await stageImage(image, g);
+        await fetch(`/__board/asset?name=${encodeURIComponent(b.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataUrl: staged.dataUrl, x: at.x, y: at.y, w: staged.w, page: pageRef.current }),
+        });
+      })();
+      return true;
+    }
+    const items = textToItems(held.text);
+    if (items.length === 0) return false;
+    void insert(anchorAt(items, at, g));
+    return true;
+  };
+
+  /* ctrl+V is the browser's own paste event; a menu row has to ask for the clipboard, which a browser
+     may refuse and which may hold nothing, and a row that then did nothing would say neither. */
+  const pasteAt = async (to: Point) => {
+    if (lockedRef.current) return void refuseLocked();
+    const on = boardRef.current?.name;
+    let held: Pasted;
+    try {
+      held = await readClipboard();
+    } catch {
+      return sayProblem("The browser did not allow the paste. Press Ctrl+V instead.");
+    }
+    /* Asked for on this board, and it may have been left, or locked, while the browser asked. */
+    if (boardRef.current?.name !== on) return;
+    if (lockedRef.current) return void refuseLocked();
+    if (!putPasted(held, to)) sayProblem("There is nothing on the clipboard to paste.");
+  };
+
   /* The leader's commands, for find and run (#676): the same switch a chord goes through, held while
      the keys are, so a command run from the field does exactly what its chord does. */
   const runRef = useRef<((command: Command) => void) | null>(null);
@@ -4442,62 +4643,29 @@ export function useEditor({
       remove(items.map((it) => it.id));
     };
 
-    /*
-     * Paste: an image becomes a file next to the board plus a fence in it, so the next agent to
-     * read the board sees the picture rather than a blob that lived only in this tab. Text that
-     * carries fences becomes those items; any other text becomes a note. Everything lands under
-     * the pointer, or in the middle of the view when the pointer is elsewhere.
-     */
+    /* Paste (`putPasted`) lands under the pointer, or in the middle of the view when the pointer is
+       elsewhere. */
     const onPaste = (e: ClipboardEvent) => {
       if (typing(e.target)) return;
       if (performance.now() - middleAt < 500) {
         e.preventDefault();
         return;
       }
-      const b = boardRef.current;
-      if (!b) return;
+      if (!boardRef.current) return;
       if (lockedRef.current) {
         e.preventDefault();
         return void refuseLocked();
       }
-      const g = gridRef.current;
       const target = pointer.current.over
         ? viewport.current?.toBoard(pointer.current.x, pointer.current.y)
         : viewport.current?.center();
-      const at = { x: snap(target?.x ?? 0, g), y: snap(target?.y ?? 0, g) };
-
-      /* A pasted file that is not a picture — a PDF copied in a file manager — is an attachment, as
-         the same file dropped would be. A picture stays the board's own, below. */
-      const other = Array.from(e.clipboardData?.items ?? [])
-        .find((i) => i.kind === "file" && !i.type.startsWith("image/"))
-        ?.getAsFile();
-      if (other) {
-        e.preventDefault();
-        void attachFile(other, at).then((it) => it && insert([it]));
-        return;
-      }
-      const file = Array.from(e.clipboardData?.items ?? [])
-        .find((i) => i.kind === "file" && i.type.startsWith("image/"))
-        ?.getAsFile();
-      if (file) {
-        e.preventDefault();
-        void (async () => {
-          const staged = await stageImage(file, g);
-          await fetch(`/__board/asset?name=${encodeURIComponent(b.name)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ dataUrl: staged.dataUrl, x: at.x, y: at.y, w: staged.w, page: pageRef.current }),
-          });
-        })();
-        return;
-      }
-
-      const text = e.clipboardData?.getData("text/plain") ?? "";
-      const items = textToItems(text);
-      if (items.length === 0) return;
-      e.preventDefault();
-
-      void insert(anchorAt(items, at, g));
+      const files = Array.from(e.clipboardData?.items ?? []).filter((i) => i.kind === "file");
+      const held = {
+        file: files.find((i) => !i.type.startsWith("image/"))?.getAsFile(),
+        image: files.find((i) => i.type.startsWith("image/"))?.getAsFile(),
+        text: e.clipboardData?.getData("text/plain") ?? "",
+      };
+      if (putPasted(held, target ?? { x: 0, y: 0 })) e.preventDefault();
     };
 
     /* Files from the desktop. `dragover` must be cancelled or the browser opens the file itself;
@@ -4651,6 +4819,10 @@ export function useEditor({
     onMarquee,
     onPaperClick,
     onPaperDoubleClick,
+    menu,
+    onContextMenu,
+    closeMenu,
+    pasteAt,
     onInk,
     saveAsComponent,
   };
