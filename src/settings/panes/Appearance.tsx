@@ -7,7 +7,7 @@ import { TEXT_SIZE_STEPS, readTextSize, writeTextSize, type TextSize } from "@/u
 
 import { PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs } from "../prefs";
 
-import { Field, Group, Hint, Reset } from "./common";
+import { Field, Group, Reset } from "./common";
 
 /** What a theme is called for a person; its folder name is what a link and a board say. */
 const THEME_LABEL: Record<string, string> = {
@@ -45,11 +45,7 @@ export function AppearancePane({
   return (
     <>
       <Group>
-        <Field
-          label="Theme"
-          hint="A theme in the page's address still wins, so a shared link shows what it was meant to."
-          save={THEME}
-        >
+        <Field label="Theme" save={THEME}>
           <select
             className="dag-select"
             data-dag-setting-theme=""
@@ -64,11 +60,7 @@ export function AppearancePane({
             ))}
           </select>
         </Field>
-        <Field
-          label="Text size"
-          hint="Sets a note and the app's own words to the same step. A board keeps its own zoom."
-          save={TEXT_SIZE}
-        >
+        <Field label="Text size" hint="A board keeps its own zoom." save={TEXT_SIZE}>
           <select
             className="dag-select"
             data-dag-setting-text-size=""
@@ -85,7 +77,7 @@ export function AppearancePane({
         </Field>
       </Group>
 
-      <Group title="Places in the sidebar" footer={<Hint>A place that is put away still opens from find and run.</Hint>}>
+      <Group title="Places in the sidebar">
         {PLACES.map(({ id, label }) => (
           <Field key={id} label={label} save={`${PLACES_AWAY}:${id}`}>
             <Switch data-dag-setting-place={id} checked={!away.has(id)} onChange={(e) => setAway(id, !e.target.checked)} />

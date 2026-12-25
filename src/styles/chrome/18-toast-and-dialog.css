@@ -128,7 +128,8 @@
    press on the scrim or the card would drag the window. The whole frame is cut out of the region. */
 [data-dag-window] .dag-dialog { -webkit-app-region: no-drag; }
 
-/* The logs question's dialog, behind Home's *What's sent*: the full list, then the answer. */
+/* The logs question's dialog, behind Home's *What's sent*: the full list, then the answer. The list
+   (`WhatLogsHold`) is also what Settings → Privacy's fold holds. */
 .dag-telemetry-dialog { width: 480px; }
 .dag-telemetry-dialog__mark { flex: none; color: var(--dag-color-accent); }
 .dag-telemetry-dialog .dag-settings__foot { gap: var(--dag-ui-space-2); }

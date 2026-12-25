@@ -21,7 +21,7 @@ Settings → Privacy or with `anydag telemetry on|off|ask`.
 |---|---|
 | `api/protocol/logs.ts` | what a log may hold: `EVENTS`, each prop a count, a duration, a boolean or one word of a list; `scrub`; `cleanEvent` and `cleanBatch`, which every hop runs |
 | `src/telemetry/client.ts` | the page's half: the answer (`useTelemetry`), `track`, `fail`, the error listeners, a post every 30 s and on `pagehide`, and the choice an off build holds (`dag:telemetry-pending`) until a build that can send carries it up |
-| `src/telemetry/Prompt.tsx` · `what.ts` | the question, the last section of Home (`src/ui/Home.tsx`), and its *What's sent* dialog · the two lists it and the Privacy tab both say |
+| `src/telemetry/Prompt.tsx` · `what.ts` · `WhatLogsHold.tsx` | the question, the last section of Home (`src/ui/Home.tsx`), and its *What's sent* dialog · the two lists it and the Privacy tab both say · the one component that draws them, in the dialog and in Privacy's *What's sent* fold (#1210) |
 | `server/telemetry.ts` · `server/routes/telemetry.ts` | the answer in the home's `kv`, the install id, what is held, the route summary, where it goes, the send |
 | `api/server/routes/logs.ts` | `POST /v1/logs` on the api server: open, rate-limited, one JSONL file a day in `<data>/logs/` |
 
@@ -41,8 +41,8 @@ pages and of each diagram type), `feature.use` (export, generate, search — one
 Nine things are load-bearing:
 
 - **The switch off is no request and no send, but Privacy is still honest (#326).** It is the one
-  surface #103's rule lets through: Settings → Privacy draws the toggle and one line saying logs are
-  not sent from this version yet, and records the choice in this browser
+  surface #103's rule lets through: Settings → Privacy draws the toggle, says beside *Where they go* that
+  this version does not send logs yet, and records the choice in this browser
   (`dag:telemetry-pending`). With no route registered there is nothing to ask, so it makes no
   request and sends nothing. The first build whose `cloud` switch is on PUTs that held answer to
   `/api/telemetry` before it asks anything — so the choice made in an off build is the one an on

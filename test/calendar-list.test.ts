@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { dayList, emptyWords, notesWords, WEEK_COLUMN_MIN, weekShape, type DayList, type ListAsk } from "../src/calendar/list";
+import { dayList, notesWords, WEEK_COLUMN_MIN, weekShape, type DayList, type ListAsk } from "../src/calendar/list";
 import { CAL_KINDS, type CalKind } from "../src/calendar/model";
 import { calendarDays, type RangeIndex } from "../src/calendar/range";
 import type { NoteEvent } from "../src/note/event";
@@ -100,12 +100,6 @@ describe("what a day holds, in its order", () => {
     expect(names(d.marks)).toEqual(["Site", "Report"]);
     expect([d.events, d.notes]).toEqual([[], []]);
     expect(names(listed(index, TODAY, { project: () => false }).marks)).toEqual(["Fair", "Report"]);
-  });
-
-  it("says an empty day so, and a gone one without a yet", () => {
-    expect(emptyWords(TODAY, TODAY)).toBe("Nothing yet");
-    expect(emptyWords("2026-12-09", TODAY)).toBe("Nothing yet");
-    expect(emptyWords("2026-12-07", TODAY)).toBe("Nothing");
   });
 });
 

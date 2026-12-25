@@ -10,16 +10,7 @@ import {
   type RefObject,
 } from "react";
 
-import {
-  dayList,
-  emptyWords,
-  notesWords,
-  weekShape,
-  type DayList,
-  type Entry,
-  type ListAsk,
-  type WeekShape,
-} from "@/calendar/list";
+import { dayList, notesWords, weekShape, type DayList, type Entry, type ListAsk, type WeekShape } from "@/calendar/list";
 import { calendarDate } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { STATE_LABEL } from "@/note/task";
@@ -266,7 +257,6 @@ function Day({
   onTap(day: string, e: ReactMouseEvent): void;
 }) {
   const typing = useEventRows()?.row?.day === d.day;
-  const empty = !typing && !d.marks.length && !d.events.length && !d.tasks.length && !d.notes.length;
   return (
     <section
       className="dag-cal-list__day"
@@ -287,7 +277,6 @@ function Day({
         {typing ? <EventRow place="list" /> : null}
         {d.events.length && d.tasks.length ? <hr className="dag-cal-list__rule" /> : null}
         <Rows rows={d.tasks} {...props} />
-        {empty ? <p className="dag-cal-list__empty dag-voice-fact">{emptyWords(d.day, today)}</p> : null}
         <Notes rows={d.notes} {...props} />
       </div>
     </section>

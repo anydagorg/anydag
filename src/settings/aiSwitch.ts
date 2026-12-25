@@ -27,11 +27,9 @@ export const AI_SWITCH_LABEL: Readonly<Record<AiSwitch, string>> = {
   assistant: "Assistant",
 };
 
-/** What each switch hides, in a person's words: the row's hint. */
-export const AI_SWITCH_HINT: Readonly<Record<AiSwitch, string>> = {
-  prompts: "Describe a diagram on a card and a model draws it.",
-  rewrite: "Describe a change to a selected diagram and a model rewrites it.",
-  assistant: "The chat in the side panel and on its own page.",
+/** The row's one line, only where the label does not say what the feature is (#1210). */
+export const AI_SWITCH_HINT: Readonly<Partial<Record<AiSwitch, string>>> = {
+  prompts: "A model draws the diagram you describe.",
 };
 
 /**

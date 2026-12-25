@@ -13,7 +13,7 @@ import { Toast } from "@/ui/Toast";
 import { leaf } from "@/ui/tree";
 
 import { useLocked } from "../lock";
-import { Group, ICON } from "./common";
+import { Group, Hint, ICON } from "./common";
 
 /** A count of documents as the row says it. */
 const documents = (n: number) => `${n} ${n === 1 ? "document" : "documents"}`;
@@ -62,27 +62,26 @@ export function TagsPane() {
 
   return (
     <div className="dag-tags__pane" data-dag-setting-tags="">
-      <Group title="Tags in this vault">
-        {list?.length ? (
-          list.map((t) => (
-            <TagRow
-              key={tagKey(t.name)}
-              tag={t}
-              tags={list}
-              locked={locked}
-              onRename={(to) => void rename(t.name, to)}
-              onDelete={() => (t.count === 0 ? void remove(t) : setAsking(t))}
-            />
-          ))
-        ) : (
-          <p className="dag-tags__none">{list ? "No tags yet." : "Loading the tags…"}</p>
-        )}
-      </Group>
-      <p className="dag-settings__hint">
-        Create tags where you use them: type a new name in any document's Tags. A tag made that way stays listed here, even when
-        no document carries it. A tag found only in files, written by hand or in Obsidian, shows its default colour as a ring
-        until someone picks one. A tag marked Unused is on no document.
-      </p>
+      {list?.length === 0 ? null : (
+        <Group title="Tags in this vault">
+          {list ? (
+            list.map((t) => (
+              <TagRow
+                key={tagKey(t.name)}
+                tag={t}
+                tags={list}
+                locked={locked}
+                onRename={(to) => void rename(t.name, to)}
+                onDelete={() => (t.count === 0 ? void remove(t) : setAsking(t))}
+              />
+            ))
+          ) : (
+            <p className="dag-tags__none">Loading the tags…</p>
+          )}
+        </Group>
+      )}
+      {/* The one line: there is no *New tag* here, which a person looking for it would not expect. */}
+      <Hint>Make a tag in any document's Tags.</Hint>
 
       {asking ? (
         <Dialog

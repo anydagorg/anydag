@@ -41,7 +41,7 @@ Five things about the links are load-bearing:
   `src/edit/linkEnds.ts`, which offers exactly what `resolveLinks` accepts: the page's items, each
   diagram's cards as `item.node`, and the board groups), the label and the second one, the line in
   words (`LINK_LINES` in `Props.tsx`, never an arrow spelling), Reverse (`reverseEdge`, one arrow
-  only) and Delete. With nothing picked the fence says how to pick or draw one. It draws nothing and takes no
+  only) and Delete. It draws nothing and takes no
   position, which is why `placeItems` and the paper both skip it — the second is not tidiness.
   `ready` waits for every item on the paper to report a measured size, and one that never renders
   never reports, so `data-dag-ready` would never fire and every Playwright check would hang.

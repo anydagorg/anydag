@@ -209,7 +209,7 @@ function BandSection({ band, count, children }: { band: Band; count: number; chi
   );
 }
 
-/** *5 of 9 done* beside a bar, told by its length; a week with nothing planned says so, with no bar. */
+/** *5 of 9 done* beside a bar, told by its length; a week with nothing planned says nothing (#1210). */
 function WeekCount({ done, planned }: { done: number; planned: number }) {
   const words = goingWords({ done, planned });
   return (
@@ -228,8 +228,12 @@ function WeekCount({ done, planned }: { done: number; planned: number }) {
         </span>
       ) : null}
       <span aria-live="polite">
-        {words.count}
-        <span className="dag-week__done-word">{words.done}</span>
+        {planned ? (
+          <>
+            {words.count}
+            <span className="dag-week__done-word">{words.done}</span>
+          </>
+        ) : null}
       </span>
     </span>
   );

@@ -149,11 +149,8 @@ function SwitchesGroup() {
   const s = useSettings();
   const master = s.features.ai;
   return (
-    <Group
-      title="AI features"
-      footer={<Hint data-dag-setting-features-hint="">Off hides a feature everywhere. Nothing in your files changes.</Hint>}
-    >
-      <Field label="Use AI features" hint="Off hides every AI button, shortcut and page." save="features.ai">
+    <Group title="AI features">
+      <Field label="Use AI features" hint="Off hides them everywhere; your files stay unchanged." save="features.ai">
         <Switch
           data-dag-setting-feature="ai"
           checked={master}
@@ -242,9 +239,6 @@ function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): voi
     chosen && !chosen.ready
       ? (explanation?.sentence ?? `${chosen.label} is not set up: ${chosen.error ?? "it could not answer"}.`)
       : null;
-  /* In the app a key is typed on the Providers tab; anywhere else it is the server's environment,
-     which is worth one line. */
-  const note = problem ?? (keys ? null : "Keys come from the server's environment. This only picks which provider to ask.");
   const act = (a: LlmAction) => {
     switch (a.kind) {
       case "settings":
@@ -268,34 +262,31 @@ function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): voi
       prompt
       title="Diagrams"
       footer={
-        <>
-          <Hint data-dag-setting-llm-scope="">Prompt cards and Rewrite in the panel use this model.</Hint>
-          {note ? (
-            <>
-              <Hint data-dag-setting-llm-hint="">
-                <LlmSentence text={note} />
-              </Hint>
-              {explanation ? (
-                <div className="dag-settings__actions">
-                  {explanation.actions.map((a) => (
-                    <button
-                      key={`${a.kind}:${a.label}`}
-                      type="button"
-                      className="dag-button"
-                      data-dag-setting-llm-act={a.kind}
-                      onClick={() => act(a)}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </>
+        problem ? (
+          <>
+            <Hint data-dag-setting-llm-hint="">
+              <LlmSentence text={problem} />
+            </Hint>
+            {explanation ? (
+              <div className="dag-settings__actions">
+                {explanation.actions.map((a) => (
+                  <button
+                    key={`${a.kind}:${a.label}`}
+                    type="button"
+                    className="dag-button"
+                    data-dag-setting-llm-act={a.kind}
+                    onClick={() => act(a)}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null
       }
     >
-      <Field label="Provider" hint={chosen?.description} save="llm.provider">
+      <Field label="Provider" save="llm.provider">
         <select
           className="dag-select dag-select--wide"
           data-dag-setting-llm-provider=""
@@ -316,7 +307,7 @@ function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): voi
       <Field
         label="Model"
         save="llm.model"
-        hint={s.llm.model ? undefined : `Uses ${chosen?.defaultModel || "the provider's default"} unless you choose another.`}
+        hint={s.llm.model ? undefined : `Automatic uses ${chosen?.defaultModel || "the provider's default"}.`}
       >
         <ModelPicker
           data-dag-setting-llm-model=""
@@ -327,7 +318,7 @@ function DiagramsGroup({ llm, refresh }: { llm: Providers | null; refresh(): voi
           onChange={(choice) => writeSettings({ llm: { provider: choice.provider, model: choice.model } })}
         />
       </Field>
-      <Field label="Thinking" hint="More is slower, and rarely a better diagram. Low is usually enough." save="llm.reasoning">
+      <Field label="Thinking" hint="More is slower, and rarely better." save="llm.reasoning">
         <EffortPicker
           data-dag-setting-llm-reasoning=""
           value={s.llm.reasoning}
@@ -353,17 +344,8 @@ function AssistantGroup({ models }: { models: ProviderModels[] | null }) {
     : undefined;
   const note = chosen && !chosen.available ? `${chosen.label} is not available: ${chosen.why ?? "it did not answer"}.` : null;
   return (
-    <Group
-      prompt
-      title="Assistant"
-      footer={
-        <Hint data-dag-setting-assistant-hint="">
-          {note ??
-            "The chat in the panel and on the Assistant page runs on your own Claude Code, OpenCode or Codex, signed in on this computer. Each message can pick another."}
-        </Hint>
-      }
-    >
-      <Field label="Provider" hint="What a new chat runs on." save="assistant.provider">
+    <Group prompt title="Assistant" footer={note ? <Hint data-dag-setting-assistant-hint="">{note}</Hint> : null}>
+      <Field label="Provider" hint="New chats only; open ones keep theirs." save="assistant.provider">
         <select
           className="dag-select dag-select--wide"
           data-dag-setting-assistant-provider=""

@@ -650,10 +650,6 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-purge .dag-purge__go:hover { color: var(--dag-color-card); background: var(--dag-color-danger); box-shadow: 0 0 0 2px var(--dag-color-dangerSoft); }
 .dag-purge .dag-purge__go:disabled:hover { color: var(--dag-color-card); background: var(--dag-color-danger); box-shadow: none; }
 .dag-purge button:focus-visible { box-shadow: var(--focus-ring); }
-/* The Privacy tab's two lists, which the logs question (`src/telemetry/Prompt.tsx`) says again when
-   *What's sent* is opened. Names grepped first: `dag-telemetry*` and `data-dag-telemetry*` were
-   nobody's. */
-.dag-telemetry__list { margin: 0; padding: 10px 14px 10px 30px; font-size: var(--chrome-text-md); line-height: 1.55; color: var(--dag-color-slate); text-wrap: pretty; }
 .dag-sidebar__menu-who {
   margin: 0;
   padding: 6px 8px;

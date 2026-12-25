@@ -33,7 +33,7 @@ change with their places or labels, so a remembered tab and a request that names
 | for the person, in the app's home, the same in every browser that opens it | Appearance, AI, Calendar's zone, week start and kinds | nowhere: it is what a person expects |
 | on this computer only, never in a vault and never synced | a provider's key, address and model (desktop); another calendar's address, and the copy of one read from a file; the answer about anonymous logs; the update channel | on the setting's own row |
 
-A new setting that never leaves the computer says so in its row's hint. What a browser may show
+A new setting that never leaves the computer says so in its row's hint, in eight words or fewer (*One line or nothing* in `DESIGN.md`; `check:design` holds Settings at none longer). What a browser may show
 (*Reminders*) already names the browser.
 
 | Group | Tab | Holds |
@@ -44,12 +44,12 @@ A new setting that never leaves the computer says so in its row's hint. What a b
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
 | | Other calendars | the person's other calendars (#738): each by its name and how its last read went, with *Read again* and *Remove…*; under them a name and an address to add one, or *Choose a file…* to read a calendar file once. The address is a password field, sent once and never shown again: it is kept in the app's home on this machine (`<home>/calendars.json`), never in a vault, never synced, never in the settings bundle. See *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | | Keyboard shortcuts | every shortcut (`ShortcutList` in `src/edit/Shortcuts.tsx`), whose one home this is: there is no sheet of them over a board |
-| | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle and one line saying logs are not sent from this version yet, and the choice is kept for the first build that can send them (#326) |
+| | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle, with *Where they go* saying this version does not send logs yet, and the choice is kept for the first build that can send them (#326) |
 | | About | the build's `VERSION` and the server's; in the desktop app, also **Updates**: what the check found, when it last got an answer, *Check for updates*, and, when a check failed, a sentence about what to do; and the **Update channel** — Stable, Beta, Nightly, the version's own by default — kept by the shell on this machine (`update-channel.json` in the app's home, never a vault's and never synced), with the confirmation a downgrade asks for (#525; `desktop/updates.ts`, [`desktop.md`](desktop.md)). Not drawn in a browser, or in a desktop run with nothing packaged |
 | This vault | General | the vault's name, location and facts, "When a board has an error", the trash's retention, and Close vault — never deleting the folder |
 | | Files | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), the **tasks folder** (`dag:tasks-folder`, empty is `Tasks`, made by the first task — *Tasks* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
 | | Tags | the vault's tags (#327): each with its colour (the dot opens the swatches), its name, how many documents carry it or *Unused*, and a quiet `⋯` to rename — onto an existing tag, a merge — or delete. No *New tag*: a tag is created where it is used. Kept in `.anydag/tags.json`, written through the tag routes and never through `PUT /api/vault/settings`; see *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
-| | Export | the export's PNG detail, paper and margin, where importing is, and the largest attachment and its types this server takes (read-only) |
+| | Export | the export's PNG detail, paper and margin, and the largest attachment and its types this server takes (read-only) |
 | | Sync | the vault's link to a sync server — only when the build's `cloud` switch is on. Linking is long work (*A link outlives Settings* below) |
 | | Agent access | the command that connects Claude Code, Claude Desktop or another MCP client to this vault, with a **Read only** switch that adds the server's own `--read-only` |
 

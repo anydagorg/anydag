@@ -11,7 +11,7 @@ import {
 } from "@/calendar/outside";
 import { Button, TextField } from "@/ui/controls";
 
-import { Field, Group, Hint } from "./common";
+import { Field, Group } from "./common";
 
 /** How a calendar's last read went, in a line under its name. */
 function statusOf(c: OutsideCalendar): string {
@@ -76,69 +76,65 @@ export function CalendarsPane() {
 
   return (
     <div data-dag-setting-calendars="">
-      <Group title="Other calendars">
-        {list?.length ? (
-          list.map((c) => (
-            <Field key={c.id} label={c.name} hint={statusOf(c)} plain data-dag-calendars-row={c.id}>
-              {asking === c.id ? (
-                <>
-                  <Button size="sm" data-dag-calendars-keep="" onClick={() => setAsking(null)}>
-                    Keep
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    data-dag-calendars-remove-confirm=""
-                    autoFocus
-                    onClick={() => {
-                      setAsking(null);
-                      void removeCalendar(c.id).then(setList, (e: Error) => setProblem(e.message));
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {c.from === "address" ? (
+      {list?.length === 0 ? null : (
+        <Group title="Other calendars">
+          {list ? (
+            list.map((c) => (
+              <Field key={c.id} label={c.name} hint={statusOf(c)} plain data-dag-calendars-row={c.id}>
+                {asking === c.id ? (
+                  <>
+                    <Button size="sm" data-dag-calendars-keep="" onClick={() => setAsking(null)}>
+                      Keep
+                    </Button>
                     <Button
                       size="sm"
-                      variant="quiet"
-                      data-dag-calendars-read={c.id}
-                      disabled={reading === c.id}
+                      variant="danger"
+                      data-dag-calendars-remove-confirm=""
+                      autoFocus
                       onClick={() => {
-                        setReading(c.id);
-                        void readCalendars(c.id)
-                          .then(setList, (e: Error) => setProblem(e.message))
-                          .finally(() => setReading(null));
+                        setAsking(null);
+                        void removeCalendar(c.id).then(setList, (e: Error) => setProblem(e.message));
                       }}
                     >
-                      {reading === c.id ? "Reading…" : "Read again"}
+                      Remove
                     </Button>
-                  ) : null}
-                  <Button size="sm" variant="quiet" data-dag-calendars-remove={c.id} onClick={() => setAsking(c.id)}>
-                    Remove…
-                  </Button>
-                </>
-              )}
-            </Field>
-          ))
-        ) : (
-          <p className="dag-tags__none" data-dag-calendars-none="">
-            {list ? "No other calendars yet." : "Loading the calendars…"}
-          </p>
-        )}
-      </Group>
+                  </>
+                ) : (
+                  <>
+                    {c.from === "address" ? (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        data-dag-calendars-read={c.id}
+                        disabled={reading === c.id}
+                        onClick={() => {
+                          setReading(c.id);
+                          void readCalendars(c.id)
+                            .then(setList, (e: Error) => setProblem(e.message))
+                            .finally(() => setReading(null));
+                        }}
+                      >
+                        {reading === c.id ? "Reading…" : "Read again"}
+                      </Button>
+                    ) : null}
+                    <Button size="sm" variant="quiet" data-dag-calendars-remove={c.id} onClick={() => setAsking(c.id)}>
+                      Remove…
+                    </Button>
+                  </>
+                )}
+              </Field>
+            ))
+          ) : (
+            <p className="dag-tags__none">Loading the calendars…</p>
+          )}
+        </Group>
+      )}
 
       <Group title="Add a calendar">
-        <Field label="Name" hint="What the calendar is called here. Left empty, the name the calendar gives itself." plain>
+        <Field label="Name" hint="Empty uses the calendar's own name." plain>
           <TextField wide data-dag-calendars-name="" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field
-          label="Address"
-          hint="The address your calendar app publishes for it, https:// or webcal://. Kept on this computer only and not shown again."
-          plain
-        >
+        <Field label="Address" hint="https:// or webcal://. Kept on this computer only." plain>
           <TextField
             wide
             type="password"
@@ -161,7 +157,7 @@ export function CalendarsPane() {
             {busy ? "Reading…" : "Add"}
           </Button>
         </Field>
-        <Field label="Or a calendar file" hint="An .ics file, read once. The copy is kept on this computer only." plain>
+        <Field label="Or a calendar file" hint="Read once, and kept on this computer only." plain>
           <Button size="sm" data-dag-calendars-file="" disabled={busy} onClick={() => file.current?.click()}>
             Choose a file…
           </Button>
@@ -180,12 +176,6 @@ export function CalendarsPane() {
           </p>
         ) : null}
       </Group>
-
-      <Hint>
-        A calendar's events are drawn on the calendar among the vault's, dashed, and cannot be changed here. It is read when the
-        calendar opens and when you ask, only at the addresses you add, and an address on this computer or its own network is not
-        read. Addresses are never in a vault, never synced and never logged.
-      </Hint>
     </div>
   );
 }

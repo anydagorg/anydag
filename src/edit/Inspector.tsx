@@ -371,12 +371,6 @@ export function Inspector({
         linkEnds={linkEnds}
       />
 
-      {links && !subject ? (
-        <p className="dag-inspector__hint" data-dag-links-hint="">
-          Click a link on the canvas to change it, or drag from the edge of a card to draw one.
-        </p>
-      ) : null}
-
       {prose ? (
         <button type="button" className="dag-button" data-dag-write-card="" onClick={() => editor.write(item.id)}>
           Edit the text
@@ -402,6 +396,8 @@ export function Inspector({
                     : `${item.type} source`
           }
           aria-label={`${item.type} source`}
+          /* Tab writes here, so the way out is said to somebody who cannot see that it does. */
+          aria-description="Tab indents. Escape or Ctrl+Enter closes."
           onChange={(e) => onChange(e.target.value)}
           onBlur={flush}
           onKeyDown={onKeyDown}
@@ -413,10 +409,6 @@ export function Inspector({
           {sheet === null ? <p>Loading…</p> : <ReactMarkdown components={SHEET}>{sheet}</ReactMarkdown>}
         </div>
       ) : null}
-
-      <footer className="dag-inspector__foot">
-        {showSource ? "Esc or Ctrl+Enter to close · Tab indents" : "Esc to close · click a card to pick it"}
-      </footer>
     </aside>
   );
 }

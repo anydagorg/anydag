@@ -131,7 +131,8 @@ test("a task picked for today is not on today in the month; it is in the week's 
   await expect(week).toHaveAttribute("data-when", "this");
   await expect(week).toContainText("This week");
   await expect(week).toContainText("1 of 2 done");
-  await expect(page.locator('[data-dag-cal-week="2001-03-19"]')).toContainText("No tasks yet");
+  /* A week with no tasks is its days' name and no more (#1210). */
+  await expect(page.locator('[data-dag-cal-week="2001-03-19"]')).toHaveText("19 Mar to 25 Mar");
   /* A week's cell is the first of its row. */
   const cell = (await week.boundingBox())!;
   const monday = (await page.locator('[data-dag-cal-day="2001-03-12"]').boundingBox())!;
@@ -296,7 +297,8 @@ test("at 390px a dot is an event and a square a mark, the chosen day's names all
   await other.focus();
   await page.keyboard.press("Enter");
   await expect(other).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator('[data-dag-cal-dots-list="2001-05-10"]')).toContainText("Nothing on this day.");
+  await expect(page.locator('[data-dag-cal-dots-list="2001-05-10"]')).toBeVisible();
+  await expect(page.locator('[data-dag-cal-dots-list="2001-05-10"]')).not.toContainText("Nothing");
   const heading = page.locator('[data-dag-cal-day-open="2001-05-10"]');
   expect((await heading.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await tabTo(page, heading, 40);

@@ -89,7 +89,7 @@ export const PROVIDERS: ProviderSpec[] = [
   {
     id: "claude",
     label: PROVIDER_NAMES.claude,
-    description: "Uses your Claude plan, through the Claude Code signed in on this computer.",
+    description: "Uses your Claude plan.",
     kind: "cli",
     keyEnv: [],
     /* Claude Code's aliases for the latest of each, so the row does not go stale with a release. */
@@ -99,7 +99,7 @@ export const PROVIDERS: ProviderSpec[] = [
   {
     id: "opencode",
     label: PROVIDER_NAMES.opencode,
-    description: "Uses your OpenCode login and whatever it is signed in to. No key here.",
+    description: "Uses your OpenCode login.",
     kind: "cli",
     keyEnv: [],
     defaultModel: OPENCODE_DEFAULT_MODEL,
@@ -108,7 +108,7 @@ export const PROVIDERS: ProviderSpec[] = [
   {
     id: "codex",
     label: PROVIDER_NAMES.codex,
-    description: "Uses your Codex login, on your ChatGPT plan or the key Codex holds. No key here.",
+    description: "Uses your Codex login.",
     kind: "cli",
     keyEnv: [],
     /* Empty: the default and the list are what Codex's own catalog offers this login (`codexModels`),
@@ -119,7 +119,7 @@ export const PROVIDERS: ProviderSpec[] = [
   {
     id: "custom",
     label: PROVIDER_NAMES.custom,
-    description: "Any endpoint that speaks the OpenAI chat-completions dialect.",
+    description: "Any endpoint that speaks OpenAI's chat format.",
     kind: "http",
     keyEnv: ["ANYDAG_LLM_API_KEY"],
     defaultModel: "",

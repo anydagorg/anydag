@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { TextField } from "@/ui/controls";
 import { LlmSentence } from "@/ui/LlmSentence";
@@ -38,22 +38,14 @@ export function ProvidersPane() {
     return () => clearInterval(timer);
   }, []);
   const host = desktop()?.keys ? "desktop" : "browser";
-  /* The pane's title already says Providers, so the group has none; the line about what is kept
-     where sits above the list, and the note about keys once under it. */
+  /* The pane's title already says Providers, so the group has none, and where a key is kept is said
+     on the row that takes one. */
   return (
     <>
-      <p className="dag-providers__scope" data-dag-providers-scope="">
-        Sign-ins and keys stay on this computer. Which model each feature uses is yours, in every vault.
-      </p>
       <Group
         footer={
           <>
-            {host === "desktop" ? (
-              <Hint>
-                Keys are kept on this computer, encrypted where the system allows, and never shown again. Saving restarts the
-                server.
-              </Hint>
-            ) : null}
+            {host === "desktop" ? <Hint>Encrypted where possible. Saving restarts the server.</Hint> : null}
             <Hint data-dag-providers-checked="">
               Checked {checkedAgo(at, now)} ·{" "}
               <button type="button" className="dag-providers__check" data-dag-providers-check="" onClick={refresh}>
@@ -118,39 +110,28 @@ function ProviderRow({
   );
 }
 
-/** In a browser a key is the server's environment: say which variable, and nothing to type. */
+/** In a browser a key is the server's environment: say which variables, and nothing to type. */
 function FromEnvironment({ p }: { p: ProviderInfo }) {
-  const vars = p.keyEnv ?? [];
-  const address = p.id === "custom";
+  const names = [...(p.keyEnv ?? []), ...(p.id === "custom" ? ["ANYDAG_LLM_BASE_URL", "ANYDAG_LLM_MODEL"] : [])];
+  if (!names.length) return null;
   return (
     <p className="dag-providers__why" data-dag-provider-env="">
-      {vars.length ? (
-        <>
-          Its key comes from the server&rsquo;s environment: <code>{vars[0]}</code>
-          {vars.length > 1 ? (
-            <>
-              {" "}
-              or <code>{vars[1]}</code>
-            </>
-          ) : null}
-          .
-        </>
-      ) : null}
-      {address ? (
-        <>
-          {" "}
-          Its address is <code>ANYDAG_LLM_BASE_URL</code> and its model <code>ANYDAG_LLM_MODEL</code>.
-        </>
-      ) : null}
+      {names.map((name, i) => (
+        <Fragment key={name}>
+          {i ? ", " : null}
+          <code>{name}</code>
+        </Fragment>
+      ))}
+      , in the server&rsquo;s environment.
     </p>
   );
 }
 
 /** What is typed under it never leaves this machine, said on the provider's own row (#1220). */
-function Kept({ custom }: { custom: boolean }) {
+function Kept() {
   return (
     <p className="dag-providers__desc" data-dag-provider-kept="">
-      {custom ? "The address, the model and the key are kept on this computer only." : "The key is kept on this computer only."}
+      Kept on this computer only.
     </p>
   );
 }
@@ -233,7 +214,7 @@ function KeyedSetup({ p, onChange }: { p: ProviderInfo; onChange(): void }) {
 
   return (
     <div className="dag-providers__setup">
-      <Kept custom={custom} />
+      <Kept />
       {custom ? (
         <>
           <label className="dag-providers__field">

@@ -6,7 +6,7 @@ import { Button, IconButton } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 
 import { setConsent, useTelemetry } from "./client";
-import { NEVER, SENT } from "./what";
+import { WhatLogsHold } from "./WhatLogsHold";
 
 /**
  * The question asked once per install: may the app send logs. Nothing is sent before it is answered,
@@ -83,18 +83,7 @@ export function TelemetryQuestion() {
             </IconButton>
           </header>
           <div id="dag-telemetry-ask-what">
-            <p className="dag-telemetry-dialog__label">What is sent</p>
-            <ul className="dag-telemetry-dialog__list">
-              {SENT.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-            <p className="dag-telemetry-dialog__label">Never sent</p>
-            <ul className="dag-telemetry-dialog__list">
-              {NEVER.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            <WhatLogsHold />
             <p className="dag-telemetry-dialog__hint">You can change this at any time in Settings → Privacy.</p>
           </div>
           {failed ? <Failed /> : null}

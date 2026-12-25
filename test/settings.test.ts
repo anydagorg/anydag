@@ -290,7 +290,7 @@ describe("the model a surface says will answer", () => {
       {
         id: "custom",
         label: "OpenAI-compatible",
-        description: "Any endpoint that speaks the OpenAI chat-completions dialect.",
+        description: "Any endpoint that speaks OpenAI's chat format.",
         kind: "http",
         defaultModel: "qwen3:32b",
         models: [],

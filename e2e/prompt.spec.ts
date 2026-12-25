@@ -137,8 +137,7 @@ test("the model chip names who would answer, and opens the AI settings", async (
      not only in a placeholder that disappears as soon as somebody types. */
   await expect(page.locator("[data-dag-setting-llm-provider] option").first()).toHaveText("Automatic · Claude Code");
   await expect(page.locator("[data-dag-setting-llm-model]")).toContainText("Automatic");
-  await expect(page.getByText("Uses sonnet unless you choose another.")).toBeVisible();
-  await expect(page.getByText("Prompt cards and Rewrite in the panel use this model.")).toBeVisible();
+  await expect(page.getByText("Automatic uses sonnet.")).toBeVisible();
 });
 
 test("the model picker searches the list, picks with the keyboard, and the choice rides with the request", async ({ page }) => {

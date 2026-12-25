@@ -764,7 +764,7 @@ export function CalendarView({
             <Stale calendars={outside.calendars} />
             <Dropped said={dropped.said} />
             {!list.loaded && failed ? (
-              /* Days that say *Nothing yet* when the listing was never read read as an empty vault (#851). */
+              /* Empty days when the listing was never read would read as an empty vault (#851). */
               <ListNotRead title="Can't read your calendar" data={{ "data-dag-calendar-failed": "" }} />
             ) : view === "month" ? (
               <MonthRange

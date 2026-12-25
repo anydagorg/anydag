@@ -179,13 +179,13 @@ function WeekCell({ plan, now, onWeek }: { plan: WeekPlan; now: PlanNow; onWeek(
         className="dag-cal-weekof"
         data-dag-cal-week={week.first}
         data-when={week.when}
-        aria-label={`${name}: ${holds}. Open the week`}
+        aria-label={`${name}${holds ? `: ${holds}` : ""}. Open the week`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onWeek(week.first)}
       >
         <span className="dag-cal-weekof__name">{name}</span>
         {week.done !== undefined && week.planned ? <GoingBar done={week.done} planned={week.planned} /> : null}
-        <span className="dag-cal-weekof__holds dag-voice-fact">{holds}</span>
+        {holds ? <span className="dag-cal-weekof__holds dag-voice-fact">{holds}</span> : null}
       </button>
     </div>
   );
@@ -419,7 +419,6 @@ export function DotMonth({
             ))}
           </details>
         ) : null}
-        {!list.length && !made.length && typing !== on ? <p className="dag-cal-dots__none">Nothing on this day.</p> : null}
         <button
           type="button"
           className="dag-cal-dots__week"
@@ -429,8 +428,9 @@ export function DotMonth({
         >
           <span>{weekName(plan, week.when, p.now.today)}</span>
           <span className="dag-voice-fact">
-            {weekHolds(week)}
-            {week.when !== "past" && plan.noDay.length ? `, ${plan.noDay.length} with no day` : ""}
+            {[weekHolds(week), week.when !== "past" && plan.noDay.length ? `${plan.noDay.length} with no day` : ""]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         </button>
       </section>

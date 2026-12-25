@@ -53,7 +53,7 @@ test("the Calendar says its listing could not be read instead of drawing empty d
   const failed = page.locator("[data-dag-calendar-failed]");
   await expect(failed).toBeVisible({ timeout: 15_000 });
   await expect(failed).toContainText("Can't read your calendar");
-  await expect(page.getByText("Nothing yet")).toHaveCount(0);
+  await expect(page.locator("[data-dag-cal-day]")).toHaveCount(0);
 
   reading = true;
   await goneAfterTryAgain(failed);

@@ -511,7 +511,8 @@ stylesheet. `npm run site:colours` rewrites them; *Colours* in `site/README.md` 
 and fails when a committed copy in `docs/api/` is not those bytes: an API change is a diff in review,
 and a spec nobody regenerated cannot land. *The OpenAPI document* in [`api.md`](api.md) has the rest.
 
-`check:design` holds `DESIGN.md`, the chrome's design system, to the code in the same way. Every
+`check:design` holds `DESIGN.md`, the chrome's design system, to the code in the same way, and counts the
+descriptions longer than eight words against `scripts/chrome-descriptions.json`, a number that only goes down (#1210). Every
 `--dag-*` variable it names exists in every theme. Every theme path it puts in backticks
 (`ui.layer.toast`) resolves in every theme. Every class or `data-dag-*` attribute it puts in
 backticks occurs under `src/` as a whole name, and every repository path exists. A trailing `*` or

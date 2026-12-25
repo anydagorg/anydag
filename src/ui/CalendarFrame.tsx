@@ -310,9 +310,10 @@ type Next = NonNullable<RangeAnswer["next"]>;
 /**
  * How the week is going (T5.4): *5 of 9 done* and its bar, the week's `planned` and `done` — what
  * `weekPlan` counts, which *This week* in Tasks counts with too. The bar is for the eye; the words
- * say it to a screen reader. A week with nothing planned says so.
+ * say it to a screen reader. A week with nothing planned draws neither (#1210).
  */
 export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
+  if (!side.planned) return null;
   const week = weekWords(side.week, now);
   const words = goingWords(side);
   return (
@@ -321,7 +322,7 @@ export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
       data-dag-cal-going={`${side.done}/${side.planned}`}
       title={`${week}: ${side.done} of ${side.planned} planned tasks done`}
     >
-      {side.planned ? <GoingBar done={side.done} planned={side.planned} /> : null}
+      <GoingBar done={side.done} planned={side.planned} />
       <span className="dag-cal-going__words dag-voice-fact">{words.count + words.done}</span>
     </span>
   );
@@ -384,7 +385,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
       <section className="dag-calside__part" data-dag-cal-side-noday={rows.length} aria-labelledby={`${side.week}-noday`}>
         <h2 id={`${side.week}-noday`} className="dag-calside__head dag-voice-label">
           {thisWeek}, no day yet
-          <span className="dag-calside__count">{rows.length}</span>
+          {rows.length ? <span className="dag-calside__count">{rows.length}</span> : null}
         </h2>
         {rows.length ? (
           <ul className="dag-calside__list">
@@ -408,14 +409,12 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="dag-calside__none dag-voice-fact">Every task planned for it has a day.</p>
-        )}
+        ) : null}
       </section>
       <button type="button" className="dag-calside__row" data-dag-cal-side-pull={side.waiting} onClick={() => onTasks()}>
         <ListTodo size={14} strokeWidth={2} aria-hidden="true" />
         <span className="dag-calside__name">Pull from Todo</span>
-        <span className="dag-voice-fact">{side.waiting} waiting</span>
+        {side.waiting ? <span className="dag-voice-fact">{side.waiting} waiting</span> : null}
       </button>
       <button
         type="button"
@@ -425,9 +424,11 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
         onClick={() => onGo({ view: "week", day: next.first })}
       >
         <span className="dag-calside__head dag-voice-label">{weekWords(next.week, now)}</span>
-        <span className="dag-calside__fact dag-voice-fact" data-dag-cal-side-next-tasks={next.tasks}>
-          {next.tasks} {next.tasks === 1 ? "task" : "tasks"}
-        </span>
+        {next.tasks ? (
+          <span className="dag-calside__fact dag-voice-fact" data-dag-cal-side-next-tasks={next.tasks}>
+            {next.tasks} {next.tasks === 1 ? "task" : "tasks"}
+          </span>
+        ) : null}
         {next.marks.map((m) => (
           <span key={`${m.kind}:${m.name}:${m.first}`} className="dag-calside__mark" data-dag-cal-side-mark={m.kind}>
             <span className="dag-calside__when dag-voice-fact">{markDays(m.first, m.last)}</span>
@@ -534,7 +535,7 @@ function PickedPart({
     <section className="dag-calside__part" data-dag-cal-side-day={picked.day} aria-labelledby={id}>
       <h2 id={id} className="dag-calside__head dag-voice-label">
         {title}
-        <span className="dag-calside__count">{picked.tasks.length}</span>
+        {picked.tasks.length ? <span className="dag-calside__count">{picked.tasks.length}</span> : null}
       </h2>
       {picked.tasks.length ? (
         <ul className="dag-calside__list">
@@ -557,9 +558,7 @@ function PickedPart({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="dag-calside__none dag-voice-fact">Nothing picked for it.</p>
-      )}
+      ) : null}
       {count ? (
         <>
           <button
@@ -636,7 +635,7 @@ export function PlanSheet(props: PlanProps) {
         aria-label={`The plan: ${waiting} with no day yet`}
         onClick={() => setOpen(true)}
       >
-        Plan {waiting}
+        {waiting ? `Plan ${waiting}` : "Plan"}
       </Button>
       {open ? (
         <Dialog

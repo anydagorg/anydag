@@ -28,6 +28,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { root } from "./lib/change.mjs";
+import { MOST_WORDS, overCount, tooLong } from "./lib/descriptions.mjs";
 
 const at = (...p) => path.join(root, ...p);
 
@@ -1255,6 +1256,26 @@ const keptProblems = [];
     if (!page.includes(words)) keptProblems.push(`a kept view's page does not say “${words}”`);
 }
 
+/* ---- One line or nothing: the descriptions that are longer than the rule allows (#1210) ---- */
+
+/*
+ * DESIGN.md's *One line or nothing*: a description is one line of at most eight words, or it is not
+ * there. What a description is, and how its words are counted, is `lib/descriptions.mjs`; the ones
+ * the chrome still has over that are held as two numbers in `chrome-descriptions.json`, the way
+ * `chrome-literals.json` holds the typed lengths: a count may only go down. The diagram's own
+ * components (`src/render/`) are not the chrome.
+ */
+const DESCRIPTIONS = "scripts/chrome-descriptions.json";
+const descriptionsHeld = JSON.parse(fs.readFileSync(at(DESCRIPTIONS), "utf8"));
+const chromeSources = fs
+  .readdirSync(at("src"), { recursive: true })
+  .map((f) => `src/${String(f).split(path.sep).join("/")}`)
+  .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("src/render/"))
+  .sort()
+  .map((file) => ({ file, source: fs.readFileSync(at(file), "utf8") }));
+const longDescriptions = tooLong(chromeSources);
+const descriptionProblems = overCount(descriptionsHeld, longDescriptions);
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -1485,6 +1506,13 @@ if (calendarColourProblems.length) {
   console.error("\nOn the calendar only *Overdue* has a hue beside the accent (DESIGN.md, *The calendar's surfaces*).");
   process.exit(1);
 }
+if (descriptionProblems.length) {
+  for (const p of descriptionProblems) console.error(p);
+  console.error(
+    `\nA description is one line of at most ${MOST_WORDS} words, or it is not there (DESIGN.md, *One line or nothing*). Cut it; the count in ${DESCRIPTIONS} only goes down.`,
+  );
+  process.exit(1);
+}
 if (makingProblems.length) {
   console.error(`${makingProblems.length} problem(s) with how an event is made:\n`);
   for (const p of makingProblems) console.error(`  ${p}`);
@@ -1492,5 +1520,5 @@ if (makingProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* and the seven state marks and two priorities have a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* and the seven state marks and two priorities have a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour; ${longDescriptions.settings.length} description(s) in Settings and ${longDescriptions.elsewhere.length} elsewhere are over ${MOST_WORDS} words`,
 );

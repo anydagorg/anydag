@@ -597,8 +597,8 @@ strip of days.
   (`data-dag-week-band`), and none folds.
 - **The header says *5 of 9 done* beside a bar** (`data-dag-week-count`), after the days of the week.
   The bar is a `progressbar` told by its length, filled in `slate`; the words carry the count, and
-  under 720px they are *5 of 9* alone. A week with nothing planned says *Nothing planned*, as the
-  calendar does (`goingWords`), with no bar. A header short of room drops the days before it cuts its title.
+  under 720px they are *5 of 9* alone. A week with nothing planned draws neither, as on the
+  calendar (*One line or nothing*). A header short of room drops the days before it cuts its title.
 - **A carried row asks, where its project and priority are**: *Keep*, *Backlog*, *Cancel*
   (`data-dag-week-answer`), always shown, never only under the pointer, and on a narrow list on a line
   of their own. How long it has been carried is said after its title.
@@ -1001,11 +1001,12 @@ month draws inside it is each range's own.
   dialog like a popover: the range's days marked in `paper200`, today ringed in `ink`, the arrow keys
   walk the days and Enter takes the page there. There is no small month anywhere else.
 - **How the week is going** comes after the switch (`dag-cal-going`): *5 of 9 done* in words, and a
-  bar that only repeats them. The count is `weekPlan`'s, the one *This week* in Tasks counts, so the
+  bar that only repeats them; nothing at all in a week with nothing planned. The count is `weekPlan`'s, the one *This week* in Tasks counts, so the
   two never disagree. It is the header's `others` part, so it folds into Display before New event goes.
 - **The plan's side** (`dag-calside`, 240px, at the left of a day or a week, none beside a month): this
   week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
-  at its foot, with its count of tasks and what is fixed in it, which opens next week. It is a
+  at its foot, with its count of tasks and what is fixed in it, which opens next week. A count of none
+  is not drawn: an empty side is the two controls. It is a
   `paper100` strip, a row under the pointer on it `paper200`, and its rows take the focus ring inside
   their edge.
 - **Display holds each range's layout and what is shown**: for a week and for a day a switch, *List*
@@ -1033,8 +1034,8 @@ Calendar hands the header `where` and draws the side and its sheet, and no small
   phone. **A day is one reading column** (`--chrome-column`): a row is one line of time, name, and one
   fact at the right.
 - **A day's order is fixed**: its marks, its events by time, a hairline, its tasks, and last the
-  notes' count (*3 notes made*), which unfolds them. A day with nothing says *Nothing yet*, or
-  *Nothing* once it has gone.
+  notes' count (*3 notes made*), which unfolds them. A day with nothing is its
+  heading and its room, where a press types a row (*One line or nothing*).
 - **A row is told by its shape, never by a hue** but *Overdue*'s. It leads with its time or its state mark. **A mark
   is outlined** — the whole row in a column, its word (*Due*, *Starts*, *Milestone*, *Target*,
   *All day*) in a line. **Another calendar's event is dashed and quiet**, a rule down its side, a
@@ -1143,8 +1144,8 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
   which opens that day; so does the day's number. **No task is drawn on the day it is picked for**: it
   is in its week's count. No note is a line of a day.
 - **Each week's row begins with the week itself** (`dag-cal-weekof`): *This week* or its days, then how
-  it is going — the bar and *5 of 9 done* for this week and the past, *4 tasks* or *No tasks yet* for
-  one to come. The count is `weekPlan`'s, over the whole vault, as the header's is. The whole cell is
+  it is going — the bar and *5 of 9 done* for this week and the past, *4 tasks* for
+  one to come, and nothing more than its name for a week with no tasks. The count is `weekPlan`'s, over the whole vault, as the header's is. The whole cell is
   one button, which opens the week; its background is `paper100`.
 - **A thing that covers more than one day is one band**, and one that crosses a week's end goes on in
   the next row, square where it is cut.
@@ -1323,7 +1324,7 @@ has no tab for one file (the board's *Layout* left it for here).
 - **On a board, one thing at a time** (#1217): the item selected (its panel, `dag-inspector`) or, with
   nothing selected, the board's own properties under the board's title. The two are never drawn
   together: under a box, *Row width* read as the box's. Details follows the selection while it is
-  open; with several items selected, or one on a locked board, it says so in a sentence.
+  open; with several items selected, or one on a locked board, it says so in a few words (*2 items selected.*).
 - **An item's panel is headed with what the thing is**, in the library's word — *Box*, *Ellipse*,
   *Text*, *Service* — then its title if it has one; never the fence's name for a lone shape, and
   never an id, which is under *Advanced*. **The words come first, then the size, then the colour**, then
@@ -1433,7 +1434,13 @@ tab take turns.
   pane's badge says its group. **A heading has no caption under it.**
 - **Where a value is kept is said on its row, and only where it matters**: a setting that never
   leaves this computer (a provider's key, another calendar's address, the logs, the update channel)
-  says so in its own hint. Nobody has to know where a setting is stored to find it.
+  says so in its own hint, in *One line or nothing*'s eight words. Nobody has to know where a setting is stored
+  to find it.
+- **A row is its label and its control** (#1210). It has a line under it only where the result would
+  surprise, and a pane has no opening paragraph and no footer that explains it. **What the anonymous
+  logs hold is the one thing here longer than that**, for a person must be able to read it before
+  agreeing: it is behind *What's sent* (`data-dag-setting-telemetry-what`), the lists Home's question
+  opens too (`src/telemetry/WhatLogsHold.tsx`).
 - **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
 - **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
   *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
@@ -1508,12 +1515,17 @@ sentence, and at most two actions, at the top of the page's reading column where
 begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.tsx`: `dag-state`,
 `dag-state__title` (the `dag-voice-title` voice), `dag-state__sentence` (body text in `slate`) and
 `dag-state__acts` (the chrome's `Button`s, the first filled). A failed file is a page that keeps its
-tab; a lost server takes the page; a list with nothing in it says so where its rows would begin; a listing that
+tab; a lost server takes the page; a listing that
 could not be read says so in the same place in the alert role, with *Try again* (#851), and the sidebar's column says it
 the same way at its own width. A single file's move the server refused is said in it under the sidebar's tree (#631),
 with *Try again* and *Dismiss*. So is an open or a create of a vault that did not land, under what
 asked for it (`dag-vault__refused`, #1116), and a recent list that could not be read. A read that fails before the app mounts — the saved settings — is one toast, told once. A
 state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
+
+**A list with nothing in it is not a state to announce** (#1210, *One line or nothing*): it is its frame
+and the control that adds something. The Calendar draws its empty days so. The task pages, This week,
+Projects, the trash and an empty vault still say it in the form above, with their first action under
+it; one that is reworked drops the sentence and keeps the action.
 
 **The desktop app starting slowly** says it in the same form, in a window of its own before there is
 a page to say it in (`desktop/starting.ts`): the heading and one sentence in the Paper theme the
@@ -1927,6 +1939,30 @@ There is no `VOICE.md` or `PRODUCT.md`. These rules are what the shipped copy do
 - **British spelling**: colour, favourites.
 - **Plain words over product words**: "the trash", "read only", "a vault", "a board". The app calls
   itself AnyDag.
+
+### One line or nothing
+
+(#1210, decided in the friction review of 2026-12-25.) A screen of words nobody reads hides the one
+line that matters, so:
+
+1. **A label that explains itself has no description.** *Theme* is a label; so is *Weeks start on*.
+2. **Where the result would surprise, one line of at most eight words**: *A board keeps its own zoom.*
+   *Shown only while AnyDag is open.* It says the surprise, not what the control is.
+3. **An empty screen is empty**: its frame and the control that adds something, and no sentence about
+   the absence. An empty week is seven days, not seven times *Nothing*.
+
+What a person must be able to read before they agree to it stays, folded behind its own words
+(*What's sent*). A refusal or a failure is not a description and is as long as it needs to be, and what
+a screen reader needs is kept where only it reads: a name on the control, an `aria-description` for the
+keys of a field. When unsure, cut.
+
+**`npm run check:design` counts the descriptions longer than eight words**, in Settings and in the rest
+of the chrome, against `scripts/chrome-descriptions.json`, and fails when either number goes up, naming
+each one with its file and line. **Settings has none and stays at 0**; *elsewhere* is what is left to
+cut. A commit that cuts one lowers the number in that file: one line, as `chrome-literals.json` is. What
+counts as a description — a row's hint, a `Hint`, an element whose class ends in `__hint`, `__desc`,
+`__none`, `__empty` and the like — is written in `scripts/lib/descriptions.mjs`. The one state form's
+sentence (*States*) is not counted, since the same form says failures.
 
 ## Open decisions for the owner
 

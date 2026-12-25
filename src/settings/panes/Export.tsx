@@ -14,16 +14,16 @@ import { Fact, Facts, Field, Group, Reset } from "./common";
 const GRID = 8;
 
 /**
- * How this workspace's files leave and arrive: the old card's *Export* section, a line
- * saying where importing is, because importing is a gesture on a board rather than a setting, and
- * what this server takes as an attachment.
+ * How this workspace's files leave — the old card's *Export* section — and what this server takes as
+ * an attachment. Importing is a gesture on a board and an entry of its menu, not a setting, so the
+ * pane does not explain it.
  */
 export function ExportPane() {
   const s = useSettings();
   return (
     <>
       <Group title="Export">
-        <Field label="PNG resolution" hint="How many image pixels per board pixel." save="export.scale">
+        <Field label="PNG resolution" save="export.scale">
           <select
             className="dag-select dag-select--narrow"
             data-dag-setting-export-scale=""
@@ -37,19 +37,14 @@ export function ExportPane() {
             ))}
           </select>
         </Field>
-        <Field label="Background" hint="Off exports the board on nothing, which suits a dark slide." save="export.paper">
+        <Field label="Background" hint="Off leaves it transparent." save="export.paper">
           <Switch
             data-dag-setting-export-paper=""
             checked={s.export.paper}
             onChange={(e) => writeSettings({ export: { paper: e.target.checked } })}
           />
         </Field>
-        <Field
-          label="Margin"
-          hint="Space around the board. A single item exports without either."
-          save="export.margin"
-          settle={SETTLE}
-        >
+        <Field label="Margin" hint="A single item exports without background or margin." save="export.margin" settle={SETTLE}>
           <ScaledNumber
             data-dag-setting-export-margin=""
             value={s.export.margin}
@@ -60,13 +55,6 @@ export function ExportPane() {
             onValue={(margin) => writeSettings({ export: { margin } })}
           />
         </Field>
-      </Group>
-
-      <Group title="Import">
-        <p className="dag-settings__prose">
-          Drop files on a board, or use Import in a board&rsquo;s ⋯ menu. Images land as images and text as notes. An exported
-          board, note or table comes back as its own file, and anything else becomes an attachment.
-        </p>
       </Group>
 
       <UploadLimits />

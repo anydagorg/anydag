@@ -243,6 +243,3 @@ export function dayList(d: DayHolds, ask: ListAsk): DayList {
 
 /** The notes' count, a day's last line (C2.3). */
 export const notesWords = (count: number): string => `${count} ${count === 1 ? "note" : "notes"} made`;
-
-/** What an empty day says: *Nothing yet* from today on, *Nothing* once it has gone. */
-export const emptyWords = (day: string, today: string): string => (day < today ? "Nothing" : "Nothing yet");

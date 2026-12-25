@@ -99,7 +99,7 @@ const READY: Record<SettingsTab, string> = {
   "vault-files": "[data-dag-setting-attachments]",
   tags: "[data-dag-setting-tags]",
   export: "[data-dag-setting-export-scale]",
-  sync: "[data-dag-sync-intro], [data-dag-sync-server-input], [data-dag-sync-state]",
+  sync: "[data-dag-sync-server-input], [data-dag-sync-state]",
   "agent-access": "[data-dag-setting-copy-value]",
   privacy: "[data-dag-setting-telemetry]",
   shortcuts: ".dag-shortcuts__grid",
