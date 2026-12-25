@@ -42,7 +42,6 @@ export const GROUPS: Group[] = [
   { name: "files", title: "files", blurb: "what there is" },
   { name: "board", title: "board", blurb: "a board as a file" },
   { name: "note", title: "note", blurb: "a note as a file" },
-  { name: "quiz", title: "quiz", blurb: "a quiz as a file" },
   { name: "table", title: "table", blurb: "a table as a file" },
   { name: "file", title: "file", blurb: "attachments: any file, kept beside the boards and notes and referred to by id" },
   { name: "folder", title: "folder", blurb: "folders of boards, notes, tables and files" },

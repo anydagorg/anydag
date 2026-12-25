@@ -39,7 +39,7 @@ afterEach(() => {
 
 describe("the AI switches", () => {
   it("are off by default through the master, each feature's own switch on", () => {
-    expect(DEFAULTS.features).toEqual({ ai: false, prompts: true, rewrite: true, flashcards: true, assistant: true });
+    expect(DEFAULTS.features).toEqual({ ai: false, prompts: true, rewrite: true, assistant: true });
     for (const f of AI_SWITCHES) expect(aiOn(readSettings(), f)).toBe(false);
     expect(anyAiOn(readSettings())).toBe(false);
   });
@@ -64,24 +64,24 @@ describe("the AI switches", () => {
 
   it("read a missing or junk value as the default, and keep a boolean", () => {
     const s = normalise({ features: { ai: "yes", prompts: false, rewrite: 0, assistant: null } });
-    expect(s.features).toEqual({ ai: false, prompts: false, rewrite: true, flashcards: true, assistant: true });
+    expect(s.features).toEqual({ ai: false, prompts: false, rewrite: true, assistant: true });
   });
 
   it("turn one feature off without touching the others", () => {
     writeSettings({ features: { ai: true } });
     const s = writeSettings({ features: { rewrite: false } });
-    expect(AI_SWITCHES.filter((f) => aiOn(s, f))).toEqual(["prompts", "flashcards", "assistant"]);
+    expect(AI_SWITCHES.filter((f) => aiOn(s, f))).toEqual(["prompts", "assistant"]);
   });
 
   it("turn every feature off with the master, and restore each as it was when it comes back", () => {
-    writeSettings({ features: { flashcards: false } });
+    writeSettings({ features: { rewrite: false } });
     const off = writeSettings({ features: { ai: false } });
     for (const f of AI_SWITCHES) expect(aiOn(off, f)).toBe(false);
     expect(anyAiOn(off)).toBe(false);
     /* The master leaves each feature's own switch alone. */
     expect(off.features.prompts).toBe(true);
     const on = writeSettings({ features: { ai: true } });
-    expect(AI_SWITCHES.filter((f) => aiOn(on, f))).toEqual(["prompts", "rewrite", "assistant"]);
+    expect(AI_SWITCHES.filter((f) => aiOn(on, f))).toEqual(["prompts", "assistant"]);
   });
 
   it("are the person's: kept in `dag:ai`, never in the vault's settings", () => {

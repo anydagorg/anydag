@@ -54,16 +54,16 @@ fn lists_reads_and_keeps() {
     let files: Vec<&str> = first.walked.docs.iter().map(|d| d.file.as_str()).collect();
     assert_eq!(files, ["a/drill.quiz.md", "a/plain.md", "a/plan.board.md", "b.md", "spec.pdf"]);
     assert_eq!(first.walked.folders, ["a"]);
-    assert_eq!(first.walked.docs[0].kind, Kind::Quiz);
-    assert_eq!(first.walked.docs[0].name(), "a/drill");
+    assert_eq!(first.walked.docs[0].kind, Kind::Note);
+    assert_eq!(first.walked.docs[0].name(), "a/drill.quiz");
     assert!(matches!(first.found[4], Found::File { size, .. } if size == 4.0));
     assert!(first.found[..4].iter().all(|f| matches!(f, Found::Stale { .. })));
 
-    // In the order asked; a quiz crosses whole even without a frontmatter, a plain note does not.
-    let reads = l.read(&[("a/drill.quiz.md", Kind::Quiz), ("a/plain.md", Kind::Note), ("a/plan.board.md", Kind::Board)]);
-    assert_eq!(reads[..2], [Read::Text("## One? {#q1}\n- [x] y\n".into()), Read::Bare]);
+    // In the order asked; a text with no frontmatter does not cross.
+    let reads = l.read(&["b.md", "a/drill.quiz.md", "a/plan.board.md"]);
+    assert_eq!(reads[..2], [Read::Text("---\ntitle: B\n---\nbody\n".into()), Read::Bare]);
     assert!(matches!(&reads[2], Read::Text(s) if s.starts_with("---\ntitle: Plan")));
-    assert_eq!(l.read(&[("gone.md", Kind::Note)]), [Read::Unread]);
+    assert_eq!(l.read(&["gone.md"]), [Read::Unread]);
 
     // Nothing moved: every text is kept. One rewritten: that one is stale again.
     let second = l.list(&types());
@@ -72,7 +72,7 @@ fn lists_reads_and_keeps() {
     let third = l.list(&types());
     assert!(matches!(third.found[3], Found::Stale { .. }));
     assert!(third.found[..3].iter().all(|f| matches!(f, Found::Kept { .. })));
-    assert!(matches!(&l.read(&[("b.md", Kind::Note)])[..], [Read::Text(s)] if s.contains("longer")));
+    assert!(matches!(&l.read(&["b.md"])[..], [Read::Text(s)] if s.contains("longer")));
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn a_text_that_could_not_be_read_is_stale_again_next_time() {
     let mut l = Lister::new(t.root());
     l.list(&types());
     fs::remove_file(t.0.join("a.md")).unwrap();
-    assert_eq!(l.read(&[("a.md", Kind::Note)]), [Read::Unread]);
+    assert_eq!(l.read(&["a.md"]), [Read::Unread]);
     t.write("a.md", "---\ntitle: A\n---\n");
     let again = l.list(&types());
     assert!(matches!(again.found[0], Found::Stale { .. }));

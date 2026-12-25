@@ -36,8 +36,8 @@
  * traced to specs: they drive a browser, and `--only-changed` cannot follow a page.
  *
  * **And the journeys a change reaches** (#828). `scripts/journeys.mjs` maps paths to the QA
- * baseline's journeys, and each journey names its specs: a change to `src/quiz/` also runs the five
- * quiz specs and the failure-state matrix, J-QUIZZES'. A path that map does not know reaches every
+ * baseline's journeys, and each journey names its specs: a change to `src/table/` also runs
+ * `tables.spec.ts` and the failure-state matrix, J-TABLES'. A path that map does not know reaches every
  * journey, so it runs the whole suite. The same answer names the `qa/` tests the change reaches
  * (`qa`, all of them or a list), which CI's `unit` job hands the unit suite as `QA_SELECT`.
  *

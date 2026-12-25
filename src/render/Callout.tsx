@@ -1,7 +1,7 @@
 /**
  * What a callout looks like: its kind's hue and icon, and the `aside` every read-only page draws one
  * as — a board's text card, a note at `?view=1` or behind a share link, a snapshot, the PDF, a note
- * embedded in a note, a quiz, the Assistant's words. The grammar is `src/note/callout.ts`'s; the note
+ * embedded in a note, the Assistant's words. The grammar is `src/note/callout.ts`'s; the note
  * editor draws the same head from the same table (`src/blocks/callout.tsx`).
  *
  * **The colours are the theme's ten hues**, a kind mapped onto the nearest, and `quote` onto none —

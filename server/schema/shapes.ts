@@ -13,7 +13,7 @@ import { PRIORITIES, STATES } from "../../src/note/task";
 import { KINDS, TEXT_KINDS } from "../names";
 import { about, named } from "./fields";
 
-export const TextKind = named("TextKind", "A document with text: a board, a note, a quiz or a table.", z.enum(TEXT_KINDS));
+export const TextKind = named("TextKind", "A document with text: a board, a note or a table.", z.enum(TEXT_KINDS));
 export const AnyKind = named("Kind", "Any document: a text, or an attachment (`file`).", z.enum(KINDS));
 export const Hue = named("Hue", "One of the ten hues a tag is drawn in.", z.enum(HUE_ORDER));
 
@@ -90,7 +90,6 @@ export const Removed = named(
   z.object({
     boards: z.array(z.string()),
     notes: z.array(z.string()),
-    quizzes: z.array(z.string()),
     tables: z.array(z.string()),
     files: z.array(z.string()),
     folders: z.array(z.string()),

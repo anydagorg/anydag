@@ -1,4 +1,4 @@
-import { Briefcase, CalendarClock, FileText, GraduationCap, Table2, Workflow } from "lucide-react";
+import { Briefcase, CalendarClock, FileText, Table2, Workflow } from "lucide-react";
 
 import { assertNever } from "@/board/useBoard";
 import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
@@ -14,7 +14,7 @@ const SMALL = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin
  * window row's tabs call this one function, so a thing is told by one mark in both (decisions 2.0
  * and 5.0, *Icons* in `DESIGN.md`).
  *
- * A board wears a board's, a note a note's, a quiz a graduation cap, a table a grid, an attachment its
+ * A board wears a board's, a note a note's, a table a grid, an attachment its
  * type's — and a note that is something more wears that: a task its status ring (the one thing about
  * a task worth seeing without opening it, so it follows the status when that changes), a project a
  * briefcase (a project has no colour, T7.2), an event a calendar with a clock on it.
@@ -38,8 +38,6 @@ export function FileMark({ entry, kinds }: { entry: Pick<Entry, "kind" | "name">
       return <FileText {...SMALL} aria-hidden="true" />;
     case "board":
       return <Workflow {...SMALL} aria-hidden="true" />;
-    case "quiz":
-      return <GraduationCap {...SMALL} aria-hidden="true" />;
     case "table":
       return <Table2 {...SMALL} aria-hidden="true" />;
     case "attachment":

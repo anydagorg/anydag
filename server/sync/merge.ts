@@ -4,7 +4,7 @@
  * no disk, no network — every case is a unit test.
  *
  * Load-bearing:
- * - **A merge that breaks the grammar is not a merge.** A board, quiz or table whose line merge has
+ * - **A merge that breaks the grammar is not a merge.** A board or table whose line merge has
  *   errors where neither side had any becomes a conflict copy, like a merge that failed outright.
  * - **Settings and an attachment's id file merge by key** (`mergeKeys`), the favourites as a set,
  *   and are written back in one canonical form so two devices write the same bytes.
@@ -17,7 +17,6 @@
 import { diagnoseBoard } from "../../src/dsl/diagnose";
 import { parseBoard } from "../../src/board/parseBoard";
 import { merge3 } from "../../src/note/merge";
-import { parseQuiz } from "../../src/quiz/parse";
 import { mergeKeys, SETTINGS_SETS } from "../../src/settings/merge";
 import { parseTable } from "../../src/table/parse";
 import { frontId, mint, withId } from "../ids";
@@ -35,7 +34,7 @@ const VIEWS = ".anydag/views.json";
  * two tasks minted apart may share one, which no merge of a count can prevent (#716).
  */
 const TASKS = ".anydag/tasks.json";
-const DOC_SUFFIXES = [".board.md", ".quiz.md", ".table.md", ".note.md", ".md"] as const;
+const DOC_SUFFIXES = [".board.md", ".table.md", ".note.md", ".md"] as const;
 
 const isDocument = (rel: string): boolean => {
   const lower = rel.toLowerCase();
@@ -87,7 +86,6 @@ function errorsIn(rel: string, text: string): number {
     const name = classify(rel)?.name ?? "board";
     return diagnoseBoard(parseBoard(name, text)).errors;
   }
-  if (lower.endsWith(".quiz.md")) return parseQuiz(text).diagnostics.filter((d) => d.severity === "error").length;
   if (lower.endsWith(".table.md")) return parseTable(text).diagnostics.filter((d) => d.severity === "error").length;
   return 0;
 }

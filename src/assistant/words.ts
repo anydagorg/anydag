@@ -12,7 +12,6 @@ const toolName = (name: string): string => name.replace(/^mcp__anydag__/, "").re
 const KINDS: Record<string, [one: string, many: string]> = {
   note: ["a note", "notes"],
   board: ["a board", "boards"],
-  quiz: ["a quiz", "quizzes"],
   table: ["a table", "tables"],
   task: ["a task", "tasks"],
   project: ["a project", "projects"],
@@ -55,8 +54,6 @@ const VERBS: Record<string, string> = {
   check: "Checked",
   diagnose: "Checked",
   fences: "Read the diagrams in",
-  questions: "Read the questions of",
-  mistakes: "Read the mistakes of",
 };
 
 /** What a tool call was about, if its input says: a name, a title, a query. */
@@ -115,9 +112,8 @@ export function touched(block: Block): string[] {
 /** Whether every op of a block can be undone; one that cannot says so, and the button is not offered. */
 export const undoable = (block: Block): boolean => block.ops.length > 0 && block.ops.some((o) => o.undoable);
 
-const OPENABLE: [suffix: string, kind: "board" | "note" | "quiz" | "table"][] = [
+const OPENABLE: [suffix: string, kind: "board" | "note" | "table"][] = [
   [".board.md", "board"],
-  [".quiz.md", "quiz"],
   [".table.md", "table"],
   [".note.md", "note"],
   /* A note is a plain `.md` in a vault (`server/names.ts`), so this is last: every other kind's suffix ends in it. */
@@ -125,7 +121,7 @@ const OPENABLE: [suffix: string, kind: "board" | "note" | "quiz" | "table"][] = 
 ];
 
 /** A path the page can open, as the kind and name `open` takes; `null` for anything else. */
-export function openable(rel: string): { kind: "board" | "note" | "quiz" | "table"; name: string } | null {
+export function openable(rel: string): { kind: "board" | "note" | "table"; name: string } | null {
   for (const [suffix, kind] of OPENABLE) if (rel.endsWith(suffix)) return { kind, name: rel.slice(0, -suffix.length) };
   return null;
 }

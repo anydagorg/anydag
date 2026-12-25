@@ -23,7 +23,7 @@
  * each page made.
  */
 
-import { concerns, onBoard, onNote, onQuiz, onTable, type BoardChange } from "./events";
+import { concerns, onBoard, onNote, onTable, type BoardChange } from "./events";
 import type { TextKind } from "./useBoard";
 
 /** How long an answer asked for ahead of time is good for. */
@@ -54,7 +54,6 @@ export const docUrl = (kind: TextKind, name: string) =>
 const LISTEN: Record<TextKind, (listen: (c: BoardChange) => void) => () => void> = {
   board: onBoard,
   note: onNote,
-  quiz: onQuiz,
   table: onTable,
 };
 

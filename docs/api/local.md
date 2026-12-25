@@ -36,10 +36,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `GET` | [`/__board/dsl`](#op-dsl) | The grammar's cheat sheets |
 | `GET` | [`/__board/llm`](#op-llm) | The model providers, and which are ready |
 | `POST` | [`/__board/llm/test`](#op-llmtest) | Try a provider with one short call |
-| `POST` | [`/__board/generate`](#op-generate) | Ask the model for a diagram or flashcards |
-| `GET` | [`/api/practice`](#op-practice) | What Mistakes asks |
-| `POST` | [`/api/practice`](#op-recordpractice) | Record answers |
-| `PUT` | [`/api/practice`](#op-putgraduate) | Set how many right in a row graduate a question |
+| `POST` | [`/__board/generate`](#op-generate) | Ask the model for a diagram |
 | `GET` | [`/api/vaults`](#op-vaults) | The recent vaults |
 | `POST` | [`/api/vaults/open`](#op-openvault) | Open a folder as a vault |
 | `POST` | [`/api/vaults/create`](#op-createvault) | Make a folder and open it as a vault |
@@ -71,7 +68,6 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
-| `POST` | [`/__board/quiz`](#op-editquiz) | Edit a quiz's questions |
 | `GET` | [`/__board/diagnostics`](#op-diagnostics) | What the grammar says about a document |
 | `POST` | [`/__board/diagnostics`](#op-diagnosedraft) | What the grammar says about a draft |
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
@@ -292,7 +288,7 @@ Body (`application/json`): [`TransferBody`](#schema-transferbody).
 
 | Status | Body | Description |
 |---|---|---|
-| 200 | { name: string; kind: [`Kind`](#schema-kind); id: string, or `null`; to: string } or { folder: string; boards: list of string; notes: list of string; quizzes: list of string; tables: list of string; files: list of string; folders: list of string; to: string } | Where it landed: a document's name, kind and id, or a folder's every folder and document. |
+| 200 | { name: string; kind: [`Kind`](#schema-kind); id: string, or `null`; to: string } or { folder: string; boards: list of string; notes: list of string; tables: list of string; files: list of string; folders: list of string; to: string } | Where it landed: a document's name, kind and id, or a folder's every folder and document. |
 | 400 | [`Refusal`](#schema-refusal) | No vault to move to, the vault it is in already, a `kind` that is not one, or no folder. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
@@ -302,7 +298,7 @@ Body (`application/json`): [`TransferBody`](#schema-transferbody).
 
 ## documents
 
-Boards, notes, quizzes and tables: listing, reading, writing, naming, linking and searching them.
+Boards, notes and tables: listing, reading, writing, naming, linking and searching them.
 
 <a id="op-list"></a>
 
@@ -770,26 +766,6 @@ Body (`application/json`): [`TableBody`](#schema-tablebody).
 | 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
-<a id="op-editquiz"></a>
-
-### `POST /__board/quiz`
-
-**Edit a quiz's questions.**
-
-Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `editQuiz`.
-
-Body (`application/json`): [`QuizBody`](#schema-quizbody).
-
-| Status | Body | Description |
-|---|---|---|
-| 200 | [`QuizEdited`](#schema-quizedited) | The quiz after the edits. |
-| 400 | [`Refusal`](#schema-refusal) | No ops, an op the quiz refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
-| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
-| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
-| 404 | [`Refusal`](#schema-refusal) | No such quiz. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
-
 <a id="op-diagnostics"></a>
 
 ### `GET /__board/diagnostics`
@@ -801,7 +777,7 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
 | `name` | query | string | yes | The document's name: its path in the vault without the suffix. |
-| `kind` | query | `"board"` or `"quiz"` or `"table"` | no | Which kind; left out, a board. A note has none. |
+| `kind` | query | `"board"` or `"table"` | no | Which kind; left out, a board. A note has none. |
 
 | Status | Body | Description |
 |---|---|---|
@@ -1126,7 +1102,7 @@ Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
 
 ### `GET /__board/events`
 
-**The vault's change feed.** Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:quiz`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, `dag:resume` when the watcher may have missed changes (any file may have moved: ask again for what the page holds), and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.
+**The vault's change feed.** Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, `dag:resume` when the watcher may have missed changes (any file may have moved: ask again for what the page holds), and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `events`.
 
@@ -1175,7 +1151,7 @@ Body (`application/json`): [`RmdirBody`](#schema-rmdirbody).
 
 | Status | Body | Description |
 |---|---|---|
-| 200 | { folder: string; boards: list of string; notes: list of string; quizzes: list of string; tables: list of string; files: list of string; folders: list of string; trash: [`TrashEntry`](#schema-trashentry) } | What it held, and the trash entry. |
+| 200 | { folder: string; boards: list of string; notes: list of string; tables: list of string; files: list of string; folders: list of string; trash: [`TrashEntry`](#schema-trashentry) } | What it held, and the trash entry. |
 | 400 | [`Refusal`](#schema-refusal) | No name. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
@@ -2216,7 +2192,7 @@ Body (`application/json`): [`LlmTestBody`](#schema-llmtestbody).
 
 ### `POST /__board/generate`
 
-**Ask the model for a diagram or flashcards.** The grammar checks what comes back before it is answered, and asks again with what it found, up to `ANYDAG_LLM_ATTEMPTS` times. At most four at once.
+**Ask the model for a diagram.** The grammar checks what comes back before it is answered, and asks again with what it found, up to `ANYDAG_LLM_ATTEMPTS` times. At most four at once.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `generate`.
 
@@ -2225,82 +2201,16 @@ Body (`application/json`): [`GenerateBody`](#schema-generatebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Generated`](#schema-generated) | The best answer and what is wrong with it. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
+| 400 | [`Refusal`](#schema-refusal) | No prompt; a source that is not a string. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 413 | [`Refusal`](#schema-refusal) | A prompt, a source or a note over its limit. |
+| 413 | [`Refusal`](#schema-refusal) | A prompt or a source over its limit. |
 | 429 | [`Refusal`](#schema-refusal) | Four answers are being written already: `reason.code` is `busy`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 | 502 | [`Refusal`](#schema-refusal) | The provider failed: `reason.code` is `provider-error`. |
 | 504 | [`Refusal`](#schema-refusal) | The model did not answer in time: `reason.code` is `timeout`. |
-
-## practice
-
-Quiz practice: answers, and the questions a person keeps getting wrong.
-
-<a id="op-practice"></a>
-
-### `GET /api/practice`
-
-**What Mistakes asks.** With `quiz`, that quiz's record of each question instead.
-
-Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `practice`.
-
-| Parameter | In | Type | Required | Description |
-|---|---|---|---|---|
-| `quiz` | query | string | no | A quiz's id. |
-
-| Status | Body | Description |
-|---|---|---|
-| 200 | { graduate: integer; stats: object } or { graduate: integer; pool: list of { wrong, right, streak, at, quiz, question }; counts: object } | How many right in a row graduate a question, and the pool with how many each quiz has in it; or one quiz's stats. |
-| 400 | [`Refusal`](#schema-refusal) | A `quiz` that is not an id. |
-| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
-| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
-| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
-
-<a id="op-recordpractice"></a>
-
-### `POST /api/practice`
-
-**Record answers.**
-
-Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `recordPractice`.
-
-Body (`application/json`): [`PracticeBody`](#schema-practicebody).
-
-| Status | Body | Description |
-|---|---|---|
-| 200 | { stats: {  } } or { graduate: integer; stats: object; gone: list of string } | Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded. |
-| 400 | [`Refusal`](#schema-refusal) | An answer that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
-| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
-| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
-| 404 | [`Refusal`](#schema-refusal) | No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
-
-<a id="op-putgraduate"></a>
-
-### `PUT /api/practice`
-
-**Set how many right in a row graduate a question.**
-
-Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `putGraduate`.
-
-Body (`application/json`): [`GraduateBody`](#schema-graduatebody).
-
-| Status | Body | Description |
-|---|---|---|
-| 200 | { graduate: integer } | As set. |
-| 400 | [`Refusal`](#schema-refusal) | Not a whole number from 1 to 10. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
-| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
-| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
-| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 ## assistant
 
@@ -3011,16 +2921,14 @@ A provider to try, with one short call.
 
 ### `GenerateBody`
 
-What to ask the model for: a diagram, drawn or rewritten, or flashcards for a quiz. Nothing is written — the page shows the answer and writes what is kept.
+What to ask the model for: a diagram, drawn or rewritten. Nothing is written — the page shows the answer and writes what is kept.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `"diagram"` or `"flashcards"` | no | Which; left out, a diagram. |
-| `prompt` | string | no | A diagram: what to draw (at most 4000 characters). Flashcards: the topic, or what to focus on in the note. |
-| `source` | string | no | A diagram: the DSL being rewritten (at most 16000 characters). Flashcards: the note's text (at most 60000). |
-| `as` | string | no | A diagram: the type to draw it as. |
-| `from` | string | no | A diagram: the type it is now. |
-| `count` | integer, ≥ 1, ≤ 30 | no | Flashcards: how many, 1 to 30. |
+| `prompt` | string | no | What to draw (at most 4000 characters). |
+| `source` | string | no | The DSL being rewritten (at most 16000 characters). |
+| `as` | string | no | The type to draw it as. |
+| `from` | string | no | The type it is now. |
 | `provider` | string, or `null` | no | The provider; left out or `null`, the default. |
 | `model` | string, or `null` | no | The model; left out or `null`, the provider's. |
 | `reasoning` | string, or `null` | no | How hard the model thinks, where it can be told; left out or `null`, the model's own. |
@@ -3029,7 +2937,7 @@ What to ask the model for: a diagram, drawn or rewritten, or flashcards for a qu
 
 ### `Generated`
 
-A diagram's best draft and what the grammar says of it, or the flashcards that came back and the problems with the ones left out.
+A diagram's best draft and what the grammar says of it.
 
 One of:
 
@@ -3046,30 +2954,6 @@ One of:
 | `cards` | list of {  } | yes |  |
 | `problems` | list of {  } | yes |  |
 | `attempts` | integer | yes |  |
-
-<a id="schema-practicebody"></a>
-
-### `PracticeBody`
-
-Answers given in a quiz or in Mistakes, folded into each question's record.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `events` | list of { quiz, question, correct, run }, at most 100 | yes | The answers, at most 100: send them as they happen. |
-| `events[].quiz` | string | yes |  |
-| `events[].question` | string | yes |  |
-| `events[].correct` | boolean | yes |  |
-| `events[].run` | `"quiz"` or `"mistakes"` | yes |  |
-
-<a id="schema-graduatebody"></a>
-
-### `GraduateBody`
-
-How many right answers in a row take a question out of Mistakes.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `graduate` | integer, ≥ 1, ≤ 10 | yes | A whole number from 1 to 10. |
 
 <a id="schema-recentvault"></a>
 
@@ -3142,7 +3026,7 @@ A document `{name, kind, to}`, or a folder with everything in it `{folder, to}`,
 | `to` | string, 1 to any number of characters | yes | The open vault to move it to, by id. |
 | `folder` | string, or `null` | no | A folder to move whole; left out or `null`, a document. |
 | `name` | string | no | The document's name. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
+| `kind` | `"board"` or `"note"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
 
 <a id="schema-kind"></a>
 
@@ -3150,7 +3034,7 @@ A document `{name, kind, to}`, or a folder with everything in it `{folder, to}`,
 
 Any document: a text, or an attachment (`file`).
 
-`"board"` or `"note"` or `"quiz"` or `"table"` or `"file"`
+`"board"` or `"note"` or `"table"` or `"file"`
 
 <a id="schema-fromtemplatebody"></a>
 
@@ -3186,8 +3070,6 @@ Every document in the vault, by kind, with what the listing knows of each — ke
 | `templates` | string, or `null` | yes | The templates folder, `null` when there is none. |
 | `taskFolder` | string | yes | The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`. |
 | `created` | object | yes |  |
-| `quizzes` | list of string | yes |  |
-| `questions` | object | yes | Each quiz's number of questions. |
 | `tables` | list of string | yes |  |
 | `files` | list of string | yes |  |
 | `sizes` | object | yes | Each attachment's size in bytes. |
@@ -3274,9 +3156,9 @@ A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) 
 
 ### `TextKind`
 
-A document with text: a board, a note, a quiz or a table.
+A document with text: a board, a note or a table.
 
-`"board"` or `"note"` or `"quiz"` or `"table"`
+`"board"` or `"note"` or `"table"`
 
 <a id="schema-text"></a>
 
@@ -3299,7 +3181,7 @@ Every document with what it says about itself and its references, each `[[wikili
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `docs` | list of { id, name, kind, title, task, project, joins, event, tags, questions, refs } or { id, name, kind, title, bytes, refs } | yes |  |
+| `docs` | list of { id, name, kind, title, task, project, joins, event, tags, refs } or { id, name, kind, title, bytes, refs } | yes |  |
 
 <a id="schema-ref"></a>
 
@@ -3490,7 +3372,7 @@ A new document. A text with a `title:` is filed under that title in `name`'s fol
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `text` | string | yes | The whole text. A board's items and a table's tabs, columns and rows are given ids. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` | no | Which kind; left out, a board. |
+| `kind` | `"board"` or `"note"` or `"table"` | no | Which kind; left out, a board. |
 | `name` | string | no | Where to file it; left out, the kind's name. Only a board lives under `components/`. |
 | `id` | string | no | The id to give it, when it is free. |
 
@@ -3516,7 +3398,7 @@ A document and the name it is to have.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The document's name: its path in the vault without the suffix. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
+| `kind` | `"board"` or `"note"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
 | `to` | string, or `null` | no | The new name; left out or `null`, the same name (a copy is numbered). Only a board lives under `components/`. |
 
 <a id="schema-renamed"></a>
@@ -3585,7 +3467,7 @@ A document to move to the trash.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The document's name: its path in the vault without the suffix. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
+| `kind` | `"board"` or `"note"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
 
 <a id="schema-trashentry"></a>
 
@@ -3597,7 +3479,7 @@ One thing in the trash: a document or a folder, kept until `expires`.
 |---|---|---|---|
 | `id` | string | yes | The entry's own id: what restore and delete name. |
 | `name` | string | yes |  |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` or `"folder"` | yes |  |
+| `kind` | `"board"` or `"note"` or `"table"` or `"file"` or `"folder"` | yes |  |
 | `title` | string, or `null` | yes |  |
 | `deleted` | string | yes |  |
 | `expires` | string | yes |  |
@@ -3614,7 +3496,6 @@ What a folder held when it went, by kind, and every folder, itself included.
 |---|---|---|---|
 | `boards` | list of string | yes |  |
 | `notes` | list of string | yes |  |
-| `quizzes` | list of string | yes |  |
 | `tables` | list of string | yes |  |
 | `files` | list of string | yes |  |
 | `folders` | list of string | yes |  |
@@ -3628,7 +3509,7 @@ A document's new title.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The document's name: its path in the vault without the suffix. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
+| `kind` | `"board"` or `"note"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
 | `title` | string | yes | The title; blanks are folded, and it must keep a character. |
 | `follow` | boolean | no | `true` renames the file to the title too, when no other file has it. |
 
@@ -3758,39 +3639,11 @@ The table after the edits: whether it moved, the ids made for new tabs, columns 
 | `base` | string | yes | The sha1 of the text, which a write sends back as `base`. |
 | `text` | string | yes |  |
 
-<a id="schema-quizbody"></a>
-
-### `QuizBody`
-
-Edits to a quiz, one question at a time by its `{#id}` (`src/quiz/ops.ts`); every other byte is left alone. With no `base`, a write that meets a moved text is made again on the text that beat it.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `name` | string | yes | The quiz's name. |
-| `ops` | list of { op }, at least 1 | yes | The edits, each `{op, …}`: at least one. |
-| `ops[].op` | string | yes |  |
-| `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
-
-<a id="schema-quizedited"></a>
-
-### `QuizEdited`
-
-The quiz after the edits: whether it moved, the ids of the questions each op made or touched, its diagnostics, and its text.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `name` | string | yes |  |
-| `changed` | boolean | yes | Whether the quiz moved; when it did not, `text` and `base` are the file's as it was. |
-| `ids` | list of string | yes |  |
-| `diagnostics` | list of [`Diagnostic`](#schema-diagnostic) | yes |  |
-| `base` | string | yes | The sha1 of the text, which a write sends back as `base`. |
-| `text` | string | yes |  |
-
 <a id="schema-diagnosis"></a>
 
 ### `Diagnosis`
 
-What the grammar says about one text, by kind: a board's per item, a table's and a quiz's with their counts.
+What the grammar says about one text, by kind: a board's per item, a table's with its counts.
 
 One of:
 
@@ -3810,11 +3663,6 @@ One of:
 | `rows` | integer | yes |  |
 | `diagnostics` | list of [`Diagnostic`](#schema-diagnostic) | yes |  |
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `questions` | integer | yes |  |
-| `diagnostics` | list of [`Diagnostic`](#schema-diagnostic) | yes |  |
-
 <a id="schema-draftbody"></a>
 
 ### `DraftBody`
@@ -3824,7 +3672,7 @@ A text that is not a file yet, checked as a file of its kind would be; nothing i
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `text` | string, 0 to 4194304 characters | yes | The draft itself: at most 4 MiB. |
-| `kind` | `"board"` or `"quiz"` or `"table"` | no | Which kind; left out, a board. A note has no diagnostics. |
+| `kind` | `"board"` or `"table"` | no | Which kind; left out, a board. A note has no diagnostics. |
 | `name` | string | no | Only labels the answer; left out, `draft`. |
 
 <a id="schema-fences"></a>
@@ -4300,7 +4148,7 @@ One document's tags, added and taken off. A tag the vault has never seen is crea
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The document's name. |
-| `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` | no | Which kind; left out, a note. |
+| `kind` | `"board"` or `"note"` or `"table"` | no | Which kind; left out, a note. |
 | `add` | list of string, matching `[\p{L}]`, or `null` | no | Tags to add; left out, none. |
 | `remove` | list of string, matching `[\p{L}]`, or `null` | no | Tags to take off; left out, none. |
 | `hue` | `"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`, or `null` | no | The colour of a tag this creates; `null` or left out, its default. |
@@ -4604,7 +4452,7 @@ A message to a chat; the answer streams on `/__board/chat/events`.
 | `subject` | { name, kind }, or `null` | no | The document the chat works on: left out keeps the chat's, `null` drops it. |
 | `mentions` | list of { name, kind }, at most 20 | no | Documents the message names with `@`, at most 20. |
 | `mentions[].name` | string, 1 to any number of characters | yes |  |
-| `mentions[].kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | yes |  |
+| `mentions[].kind` | `"board"` or `"note"` or `"table"` or `"file"` | yes |  |
 
 <a id="schema-approvebody"></a>
 

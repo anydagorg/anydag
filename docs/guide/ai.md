@@ -5,7 +5,7 @@ are already signed in to on this computer, or an API key you provide. AnyDag has
 own and sends nothing anywhere unless you ask it to.
 
 **The AI features are off until you turn them on**, with **Use AI features** in **Settings → AI**.
-Until then the app shows no Assistant, prompt cards, *Change with AI* or *Generate flashcards*. The
+Until then the app shows no Assistant, prompt cards or *Change with AI*. The
 same tab is where you choose the provider and model.
 
 ## The Assistant
@@ -15,7 +15,7 @@ icon in the top bar), or full-window from **Assistant** in the sidebar.
 
 It answers questions from your notes and cites the documents it used, as links you can click. It can
 also make and reorganise documents in the vault the chat belongs to: "turn my notes on chapter 3 into
-a quiz", "make a reading-list table from these links", "draw a mind map of this note". Every change it
+a study plan", "make a reading-list table from these links", "draw a mind map of this note". Every change it
 makes is listed and can be undone, and a delete still waits for your yes.
 
 Other vaults are closed to it until you grant them from the chat's vault menu, either **Read** or
@@ -34,10 +34,10 @@ dialect at `https://generativelanguage.googleapis.com/v1beta/openai` and
 ## Let an AI agent work in your folder
 
 Because everything is a plain file, any AI agent that can edit files can write notes, boards and
-quizzes in your vault, and the app shows each change as it happens.
+tables in your vault, and the app shows each change as it happens.
 
 For a richer connection, AnyDag includes an **MCP server**, so an agent such as Claude Code can use
-every feature of the app: search, notes, boards, tables, quizzes, tasks, the trash. On first launch
+every feature of the app: search, notes, boards, tables, tasks, the trash. On first launch
 the desktop app installs an `anydag` command (Settings → This vault → Agent access shows where). Then, for
 Claude Code:
 

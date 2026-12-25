@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * `useDocFile`, the quiz's and the table's save loop, on the answers that used to leave it stuck:
+ * `useDocFile`, the table's save loop, on the answers that used to leave it stuck:
  * a save refused 404 or 400, the feed's delete while a save is out, the file back (#583), and typing while the page
  * asks *Keep mine* or *Use theirs* (#584). The model test (`qa/props/save-model.test.ts`) drives the
  * controller alone; this mounts the hook, whose `text` is what the form builds its next edit from.
@@ -13,7 +13,6 @@ type Change = { name: string; sha1: string | null };
 const feed: { table?: (c: Change) => void } = {};
 vi.mock("@/board/events", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  onQuiz: () => () => undefined,
   onTable: (l: (c: Change) => void) => {
     feed.table = l;
     return () => undefined;

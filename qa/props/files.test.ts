@@ -18,12 +18,12 @@ import { applyPatch, type PatchOp } from "../../src/board/patch";
 import { isItemType } from "../../src/board/types";
 import { parseTable } from "../../src/table/parse";
 import { stampItems } from "../../src/board/stamp";
-import { type Json, readBoard, readNote, readQuiz, writeBoard, writeNote, writeQuiz, writeTable } from "../../test/spec-model";
+import { type Json, readBoard, readNote, writeBoard, writeNote, writeTable } from "../../test/spec-model";
 import { LIMIT, runs } from "../runs";
 import { plain, READ } from "./reading";
 import { docText } from "./vault-gen";
 
-const KINDS = ["note", "board", "quiz", "table"] as const;
+const KINDS = ["note", "board", "table"] as const;
 type Kind = (typeof KINDS)[number];
 
 const kind = fc.constantFrom<Kind>(...KINDS);
@@ -59,8 +59,6 @@ function asRead(k: Kind, text: string): { edit: object; write: (t: string, e: ne
       const title = (readNote(text) as { title: string | null }).title;
       return title ? { edit: { title }, write: writeNote as never } : null;
     }
-    case "quiz":
-      return null;
   }
 }
 
@@ -118,26 +116,6 @@ describe("every kind round trips (PR12)", () => {
           const model = (t: string) =>
             (readBoard(t).items as { id: string; type: string; body: string }[]).map((i) => [i.id, i.type, i.body]);
           expect(model(once)).toEqual(model(text));
-        }),
-        { numRuns: runs() },
-      );
-    },
-    LIMIT,
-  );
-
-  /* The quiz writer has no "set it to what it is": a question moved to the end it is already at. */
-  it(
-    "a question moved to where it already is leaves the quiz as it was",
-    () => {
-      fc.assert(
-        fc.property(docText("quiz"), (text) => {
-          const last = (readQuiz(text).questions as { id?: string }[]).filter((q) => q.id).at(-1);
-          fc.pre(last !== undefined);
-          const questions = readQuiz(text).questions as { id?: string }[];
-          fc.pre(questions[questions.length - 1]?.id === last!.id);
-          const out = writeQuiz(text, { ops: [{ op: "move", id: last!.id }] });
-          expect(out).not.toBeNull();
-          expect(canonical(out!)).toBe(canonical(text));
         }),
         { numRuns: runs() },
       );

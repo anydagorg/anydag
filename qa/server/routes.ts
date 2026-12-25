@@ -100,7 +100,7 @@ const VIEWS = '{\n  "v1": {\n    "name": "Mine",\n    "layout": "list"\n  }\n}\n
 
 /**
  * A document of every kind and what refers to them: two tasks (one in a project), a series and an
- * event, a board, a quiz, a table, a component, a template, an attachment and a kept view.
+ * event, a board, a table, an old quiz file, a component, a template, an attachment and a kept view.
  */
 export const SEED: Record<string, string | Buffer> = {
   "Notes/a.md": NOTE,

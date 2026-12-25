@@ -87,7 +87,7 @@ const PROVIDER_ENV_NAMES: readonly string[] = ["ANYDAG_LLM_BASE_URL", "ANYDAG_LL
 
 /** What the doc params of a deep link — `anydag://open?vault=<id>&…` — may name. The `view` and
  *  `snapshot` params of the page's own OPENS list are not documents a link opens. */
-const DOC_PARAMS: readonly string[] = ["board", "note", "quiz", "table", "file", "tasks", "quizzes", "calendar", "ref"];
+const DOC_PARAMS: readonly string[] = ["board", "note", "quiz", "table", "file", "tasks", "calendar", "ref"];
 
 const SMOKE = process.env.ANYDAG_DESKTOP_SMOKE === "1";
 

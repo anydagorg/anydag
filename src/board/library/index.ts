@@ -93,7 +93,7 @@ export { SHELVES } from "./objects";
 /** The id prefix of a library entry that places one of the account's notes as a card. */
 export const NOTE_CARD = "note-card:";
 
-/** How wide a placed card lands: one width for a note, a task, a board and a quiz. */
+/** How wide a placed card lands: one width for a note, a task and a board. */
 const PLACED_CARD_W = 360;
 /**
  * And a table's, which is a live view of its rows rather than
@@ -110,23 +110,14 @@ const TABLE_CARD_W = 560;
  */
 export function noteCard(note: { id: string; name: string; title?: string; task?: unknown; kind?: string }): Blueprint {
   const title = note.title ?? note.name.slice(note.name.lastIndexOf("/") + 1);
-  /* A quiz lands the same way: a card with its count and Practice, the width of a task's. */
-  const quiz = note.kind === "quiz";
-  /* And a table, as the rows of its first tab. */
+  /* A table lands as the rows of its first tab. */
   const table = note.kind === "table";
   return {
     id: `${NOTE_CARD}${note.id}`,
     name: title,
-    /* A task is a note too, and lands the same way, as the same card with its status on it;
-       a quiz lands as its own card, with a way into its run. All three are one width. */
-    description: quiz
-      ? `a quiz — ${note.name}`
-      : table
-        ? `a table — ${note.name}`
-        : note.task
-          ? `a task — ${note.name}`
-          : note.name,
-    icon: quiz ? "GraduationCap" : table ? "Table2" : note.task ? "SquareCheckBig" : "FileText",
+    /* A task is a note too, and lands the same way, as the same card with its status on it, at one width. */
+    description: table ? `a table — ${note.name}` : note.task ? `a task — ${note.name}` : note.name,
+    icon: table ? "Table2" : note.task ? "SquareCheckBig" : "FileText",
     layer: 3,
     type: "md",
     source: `![${title.replace(/[[\]]/g, "")}](dag:${note.id})`,

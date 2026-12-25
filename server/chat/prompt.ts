@@ -17,7 +17,7 @@ export interface Reach {
 }
 
 /** What a subject is called in a sentence. */
-const KIND_WORD: Record<Subject["kind"], string> = { board: "board", note: "note", quiz: "quiz", table: "table", file: "file" };
+const KIND_WORD: Record<Subject["kind"], string> = { board: "board", note: "note", table: "table", file: "file" };
 
 /**
  * The chat's subject (#323), said once: the document the person started the chat on, by its title,
@@ -81,7 +81,7 @@ export function systemPrompt(o: {
 }): string {
   const home = o.reach.find((r) => r.home);
   const lines = [
-    "You are the Assistant inside AnyDag, a local app that keeps a person's notes, boards (diagrams drawn from a DSL), tables, quizzes, tasks and attachments as plain files in vaults — folders on their machine.",
+    "You are the Assistant inside AnyDag, a local app that keeps a person's notes, boards (diagrams drawn from a DSL), tables, tasks and attachments as plain files in vaults — folders on their machine.",
     "You reach the vaults only through the `anydag` tools. You have no shell and no other file access.",
     "",
     "## Vaults in reach",

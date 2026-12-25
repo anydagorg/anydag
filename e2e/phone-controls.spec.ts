@@ -7,7 +7,7 @@ import { suiteVault } from "./vault";
 
 /**
  * The controls pressed most, on a phone (#857, J-SHELL, decisions 3.4 and 5.1 of the design refresh):
- * under 720px the page header's main action — *New*, *New row*, *Practice*, *New chat* — and the
+ * under 720px the page header's main action — *New*, *New row*, *New chat* — and the
  * capture row of the task pages (*Status*, *Priority*, *Project*, *Due date*), and Search's kind
  * switches, are 44px tall, a finger's. They were 24px, `sm` in a header and in a row nobody lifted.
  * At 1440px they stay the size they were: `sm` is a choice, and a desktop header is 40px.
@@ -31,10 +31,6 @@ test.beforeEach(async ({ page }, info) => {
     "---\ntitle: Stock\n---\n\n## Stock {#stock}\n\n| Item {#item} |\n| --- |\n| Nails {#r1aaaa} |\n",
   );
   fs.writeFileSync(path.join(BOARDS, folder, "bare.table.md"), "---\ntitle: Bare\n---\n\n## Bare {#bare}\n");
-  fs.writeFileSync(
-    path.join(BOARDS, folder, "drill.quiz.md"),
-    "---\ntitle: Drill\n---\n\n## Which is the default? {#qdef}\n\n- [x] Read committed\n- [ ] Serializable\n",
-  );
   fs.writeFileSync(path.join(BOARDS, folder, "a task.md"), "---\ntitle: A task\nstatus: todo\n---\n");
   const vault = await suiteVault(page.request);
   await expect
@@ -83,8 +79,6 @@ const PLACES: Place[] = [
     here: ".dag-grid-wrap--empty",
     controls: [ACTION, ".dag-grid__add"],
   },
-  { what: "a quiz", url: () => `/?quiz=${name("drill")}`, here: "[data-dag-quiz-editor]", controls: [ACTION] },
-  { what: "Quizzes", url: () => "/?quizzes=1", here: "[data-dag-quizzes]", controls: [ACTION] },
   {
     what: "Search",
     url: () => "/?search=",

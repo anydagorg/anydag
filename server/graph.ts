@@ -69,7 +69,7 @@ const byLabel = (values: GraphValue[]): GraphValue[] => {
 /* -------------------------------------------------------------------------------------------- kind */
 
 /** What the graph calls a document's kind: the sidebar's mark (`shownKind` in `src/ui/filter.ts`). */
-type GraphKind = "note" | "task" | "project" | "event" | "board" | "quiz" | "table" | "attachment";
+type GraphKind = "note" | "task" | "project" | "event" | "board" | "table" | "attachment";
 
 /**
  * In the order the sidebar's *Show in Files* lists them, each with the hue the graph draws it in: a
@@ -82,7 +82,6 @@ const KINDS: readonly (GraphValue & { key: GraphKind })[] = [
   { key: "project", label: "Projects", hue: "coral" },
   { key: "event", label: "Events", hue: "ochre" },
   { key: "board", label: "Boards", hue: "indigo" },
-  { key: "quiz", label: "Quizzes", hue: "violet" },
   { key: "table", label: "Tables", hue: "teal" },
   { key: "attachment", label: "Attachments", hue: "bronze" },
 ];
@@ -92,7 +91,6 @@ function kindOf(d: GraphDoc): GraphKind {
   const kind = d.kind as Kind;
   switch (kind) {
     case "board":
-    case "quiz":
     case "table":
       return kind;
     case "file":

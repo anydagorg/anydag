@@ -101,16 +101,15 @@ export function shown(stamp: number): void {
   if (any) told();
 }
 
-const LISTS: Record<FileKind, "boards" | "notes" | "quizzes" | "tables" | "files"> = {
+const LISTS: Record<FileKind, "boards" | "notes" | "tables" | "files"> = {
   board: "boards",
   note: "notes",
-  quiz: "quizzes",
   table: "tables",
   file: "files",
 };
 
 /* Every by-name map on the list, which a guess has to carry along with the name. */
-const MAPS = ["titles", "tasks", "projects", "events", "created", "ids", "questions", "sizes"] as const;
+const MAPS = ["titles", "tasks", "projects", "events", "created", "ids", "sizes"] as const;
 
 type Mutable = { -readonly [K in keyof BoardTree]: BoardTree[K] };
 

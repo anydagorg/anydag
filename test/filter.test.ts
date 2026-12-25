@@ -10,7 +10,6 @@ const entries: Entry[] = [
   { kind: "note", name: "errand" },
   { kind: "note", name: "client" },
   { kind: "note", name: "standup" },
-  { kind: "quiz", name: "trivia" },
   { kind: "table", name: "deals" },
   { kind: "file", name: "spec.pdf" },
 ];
@@ -32,16 +31,7 @@ function draw(node: Tree, depth = 0): string[] {
 
 describe("shownKind", () => {
   it("names every kind the menu has a row for", () => {
-    expect(entries.map((e) => shownKind(e, kinds))).toEqual([
-      "board",
-      "note",
-      "task",
-      "project",
-      "event",
-      "quiz",
-      "table",
-      "attachment",
-    ]);
+    expect(entries.map((e) => shownKind(e, kinds))).toEqual(["board", "note", "task", "project", "event", "table", "attachment"]);
   });
 
   it("wears the mark the row wears: a project before a task, and a task before an event", () => {
@@ -66,7 +56,6 @@ describe("filterByKind", () => {
       "plan",
       "spec.pdf",
       "standup (note)",
-      "trivia",
     ]);
   });
 
@@ -103,7 +92,6 @@ describe("filterByKind", () => {
       "errand (note)",
       "spec.pdf",
       "standup (note)",
-      "trivia",
     ]);
     expect(draw(filterByKind(t, new Set(SHOWN_KINDS), kinds))).toEqual(["empty/", "work/"]);
   });
@@ -121,7 +109,6 @@ describe("kindCounts", () => {
       project: 1,
       event: 1,
       board: 1,
-      quiz: 1,
       table: 1,
       attachment: 1,
     });

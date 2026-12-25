@@ -19,7 +19,7 @@ at the bottom.
 | a text card | double-click the empty canvas, or `space N` |
 | a diagram, chart or shape | open the **library** (`space L`) and click or drag one onto the board |
 | a picture or file | drop it on the board, or paste it |
-| a note, table, quiz or task you already have | drag it from the sidebar onto the board |
+| a note, table or task you already have | drag it from the sidebar onto the board |
 | a diagram described in words | a **prompt card** (`space P`), with AI turned on: see [AI and agents](ai.md) |
 
 Double-click any card to edit its text where it is drawn. `space T` tidies the board so nothing
@@ -68,4 +68,4 @@ diagram first to export just that one.
 
 ---
 
-[← Notes](notes.md) · [Guide](README.md) · [Quizzes →](quizzes.md)
+[← Notes](notes.md) · [Guide](README.md) · [Tables →](tables.md)

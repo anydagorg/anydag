@@ -23,8 +23,6 @@ const tree = (over: Partial<BoardTree> = {}): BoardTree => ({
   tags: {},
   created: {},
   ids: { plan: "id-plan", renamed: "id-plan", "notes/idea": "id-note" },
-  quizzes: [],
-  questions: {},
   tables: [],
   files: [],
   sizes: {},

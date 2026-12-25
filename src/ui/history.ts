@@ -7,7 +7,7 @@ import { desktop } from "@/vault/desktop";
  * The window's own history: the documents and pages Back and Forward walk.
  *
  * **The entry is the address the app already uses.** Opening a file from the sidebar, the search
- * or a reference is a `pushState` of `?board=`, `?note=`, `?quiz=`, `?table=` or `?file=`, and a
+ * or a reference is a `pushState` of `?board=`, `?note=`, `?table=` or `?file=`, and a
  * listing page is its own key (`?tasks=`, `?calendar=`, …) — so in `anydag serve` the browser's
  * own Back, Forward, Alt+Left, ⌘[ and mouse buttons work with no help from us, and a reload lands
  * on the page the address names.

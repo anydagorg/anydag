@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { concerns, onQuiz, onTable } from "@/board/events";
+import { concerns, onTable } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
 import type { LoadProblem } from "@/board/useBoard";
 import { merge3 } from "@/note/merge";
@@ -9,7 +9,7 @@ import { registerPendingWrites } from "./pendingWrites";
 import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
 
 /**
- * A quiz's or a table's text as its page holds it, and the writes that keep the file in step
+ * A table's text as its page holds it, and the writes that keep the file in step
  * (one controller for both kinds whose page is a form over
  * the text rather than an editor holding blocks).
  *
@@ -47,7 +47,7 @@ import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved
  */
 
 /** The kinds whose page edits the whole text through this — a note has its own, with an editor in it. */
-export type DocFileKind = "quiz" | "table";
+export type DocFileKind = "table";
 
 export type DocFileState =
   | { status: "loading" }
@@ -91,7 +91,7 @@ async function putDoc(kind: DocFileKind, name: string, text: string, base: strin
 }
 
 /**
- * Exported for `qa/props/save-model.test.ts` (#834) only: the controller is the part of a quiz's or a
+ * Exported for `qa/props/save-model.test.ts` (#834) only: the controller is the part of a
  * table's page that runs in Node, so the model of SM-SAVE drives it without a DOM. Pages use the hook.
  */
 export class DocFileController {
@@ -443,7 +443,7 @@ export function useDocFile(kind: DocFileKind, name: string): DocFile {
     file.live = true;
     setState({ status: "loading" });
     void file.load(true);
-    const off = (kind === "quiz" ? onQuiz : onTable)((c) => {
+    const off = onTable((c) => {
       if (concerns(c, file.name)) file.outside(c.sha1);
     });
     const leave = () => file.leave();

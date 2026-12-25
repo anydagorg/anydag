@@ -11,7 +11,7 @@ import { useBeforeLock } from "@/settings/lock";
  * A board's `md` card, edited as rich text where it is drawn (#145).
  *
  * **The same bargain as a note: BlockNote never reads or writes a byte of the card.** The body goes
- * in and comes out through `src/note/markdown.ts`, inside `FieldEditor`'s `card` variant, so a block
+ * in and comes out through `src/note/markdown.ts`, inside `FieldEditor`, so a block
  * the person did not touch keeps the bytes it was written with — an agent's table padding, its
  * wrapping, its `*` bullets — and a card opened and left writes nothing at all.
  *
@@ -184,7 +184,6 @@ export function CardText({
     >
       <CardFieldEditor
         md={start}
-        variant="card"
         label={`Text of ${item.title ?? item.id}`}
         scheme={scheme}
         upload={upload}

@@ -1,5 +1,5 @@
 /**
- * SM-SAVE's fake server (#834): one file — a note, a quiz or a table — behind a `fetch` whose every
+ * SM-SAVE's fake server (#834): one file — a note or a table — behind a `fetch` whose every
  * answer is released when fast-check's scheduler says, so the order in which writes, reads, outside
  * writes and the change feed reach the page is the scheduler's to choose.
  *

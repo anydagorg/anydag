@@ -193,9 +193,9 @@ describe("relinkText", () => {
     expect(got).toEqual({ text: `\uFEFF${want.replace(/\n/g, "\r\n")}`, links: 2 });
   });
 
-  it("reads a quiz the way the index does", () => {
+  it("reads an old quiz file, which is a note, the way the index does", () => {
     const text = "---\ntitle: Drill\n---\n\n## Which is [[Plan]]? {#q1}\n\n- [x] [[Plan]]\n- [ ] no\n\n> See [[Plan]].\n";
-    expect(relink(text, before, renamed, "quiz").text).toBe(text.split("[[Plan]]").join("[[Budget plan]]"));
+    expect(relink(text, before, renamed, "note").text).toBe(text.split("[[Plan]]").join("[[Budget plan]]"));
   });
 
   it("finds nothing changed when only an unrelated document moved", () => {

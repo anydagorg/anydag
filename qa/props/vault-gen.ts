@@ -1,6 +1,6 @@
 /**
  * Generators for the file properties (PR11–PR21, #836): a **vault** — a folder of notes, boards,
- * quizzes, tables and attachments, written the way a person, Obsidian, a Windows editor or an agent
+ * tables and attachments, and the `.quiz.md` files an older version made (#1211), written the way a person, Obsidian, a Windows editor or an agent
  * left them: a byte-order mark or not, LF, CRLF or both, emptied properties, an `id:` or none, links
  * between them by name (`[[…]]`, `![[…]]`) and by id (`dag:…`), a board with a fence of every type.
  *
@@ -16,7 +16,7 @@ import fc from "fast-check";
 import { frontId } from "../../server/ids";
 import { noteText } from "./gen";
 
-export type DocKind = "note" | "board" | "quiz" | "table" | "file";
+export type DocKind = "note" | "board" | "table" | "file";
 
 /** A file of the vault: `path` relative to its root, `/`-separated. */
 export interface VFile {
@@ -41,7 +41,6 @@ export interface Vault {
 const SUFFIX: Record<Exclude<DocKind, "file">, string> = {
   note: ".md",
   board: ".board.md",
-  quiz: ".quiz.md",
   table: ".table.md",
 };
 
@@ -289,8 +288,9 @@ function boardFile(own: string | null, targets: Target[]): fc.Arbitrary<string> 
     });
 }
 
-/* -- quizzes and tables ------------------------------------------------------------------------ */
+/* -- old quiz files and tables ------------------------------------------------------------------------ */
 
+/** A `.quiz.md` an older version made, which is a note named `<name>.quiz` (#1211): opened, listed, never rewritten. */
 function quizFile(own: string | null, targets: Target[]): fc.Arbitrary<string> {
   const option = fc.tuple(
     fc.boolean(),
@@ -376,6 +376,28 @@ const bytes = fc.uint8Array({ minLength: 0, maxLength: 64 }).map((a) => Buffer.f
 
 /* -- the vault --------------------------------------------------------------------------------- */
 
+/** What a file called `base` is named and stored as: an old quiz is the note `<base>.quiz`. */
+function named(base: string, made: DocKind | "quiz", ext: string): Omit<Doc, "id"> {
+  if (made === "file") return { name: `${base}.${ext}`, kind: made, path: `${base}.${ext}` };
+  const kind = made === "quiz" ? "note" : made;
+  const name = made === "quiz" ? `${base}.quiz` : base;
+  return { name, kind, path: name + SUFFIX[kind] };
+}
+
+/** What a file of the vault holds; an old quiz's text is a quiz's, though the file is a note. */
+function contentOf(d: Doc, quiz: boolean, others: Target[], number: number): fc.Arbitrary<string> {
+  switch (d.kind) {
+    case "note":
+      return quiz ? quizFile(d.id, others) : noteFile(d.id, others, number);
+    case "board":
+      return boardFile(d.id, others);
+    case "table":
+      return tableFile(d.id, others);
+    case "file":
+      return bytes.map((b) => b.toString("latin1"));
+  }
+}
+
 /**
  * A vault of two to `max` documents, every kind among them. A document may carry an id of its own in
  * its file (the app minted one, or it was synced from another machine) or none (an Obsidian vault the
@@ -395,36 +417,30 @@ export function vault(max = 7, opts: { copies?: boolean } = {}): fc.Arbitrary<Va
     .chain(([names, ids]) =>
       fc
         .tuple(
-          fc.tuple(...names.map(() => fc.constantFrom<DocKind>("note", "note", "board", "board", "quiz", "table", "file"))),
+          fc.tuple(
+            ...names.map(() => fc.constantFrom<DocKind | "quiz">("note", "note", "board", "board", "quiz", "table", "file")),
+          ),
           fc.tuple(...names.map(() => fc.boolean())),
           fc.tuple(...names.map(() => fc.constantFrom(...ATTACH_TYPES))),
           /* A copy made in a file manager carries the id of the original. */
           fc.tuple(...names.map(() => fc.integer({ min: 0, max: 9 }))),
         )
         .chain(([kinds, ided, exts, copied]) => {
-          const docs: Doc[] = names.map((n, i) => {
-            const kind = kinds[i]!;
-            const stored = kind === "file" ? `${n}.${exts[i]}` : `${n}${SUFFIX[kind]}`;
+          const docs: Doc[] = names.map((base, i) => {
+            const { name, kind, path: stored } = named(base, kinds[i]!, exts[i]!);
             const first = kinds.findIndex((k, j) => j < i && k !== "file" && ided[j]);
             const dup = opts.copies === true && kind !== "file" && copied[i] === 0 && first >= 0;
-            return { name: kind === "file" ? stored : n, kind, path: stored, id: ided[i] ? (dup ? ids[first]! : ids[i]!) : null };
+            return { name, kind, path: stored, id: ided[i] ? (dup ? ids[first]! : ids[i]!) : null };
           });
           const targets: Target[] = docs.map((d) => ({ name: d.name, id: d.id, kind: d.kind }));
-          const content = docs.map((d, at) => {
-            const others = targets.filter((t) => t.name !== d.name);
-            switch (d.kind) {
-              case "note":
-                return noteFile(d.id, others, at + 1);
-              case "board":
-                return boardFile(d.id, others);
-              case "quiz":
-                return quizFile(d.id, others);
-              case "table":
-                return tableFile(d.id, others);
-              case "file":
-                return bytes.map((b) => b.toString("latin1"));
-            }
-          });
+          const content = docs.map((d, at) =>
+            contentOf(
+              d,
+              kinds[at] === "quiz",
+              targets.filter((t) => t.name !== d.name),
+              at + 1,
+            ),
+          );
           return fc.tuple(...content).map((texts) => {
             /* A document's id is the one its file carries: a text that has no frontmatter to hold one has none. */
             docs.forEach((d, i) => {
@@ -471,8 +487,6 @@ export function docText(kind: Exclude<DocKind, "file">, own: string | null = nul
       return noteFile(own, targets);
     case "board":
       return boardFile(own, targets);
-    case "quiz":
-      return quizFile(own, targets);
     case "table":
       return tableFile(own, targets);
   }

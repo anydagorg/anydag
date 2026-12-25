@@ -3,7 +3,6 @@ import {
   Briefcase,
   CalendarDays,
   CalendarRange,
-  GraduationCap,
   Images,
   Info,
   KeyRound,
@@ -38,7 +37,6 @@ import { ExportPane } from "./panes/Export";
 import { FilesPane } from "./panes/Files";
 import { GeneralPane } from "./panes/General";
 import { ProvidersPane } from "./panes/Providers";
-import { QuizzesPane } from "./panes/Quizzes";
 import { CalendarsPane } from "./panes/Calendars";
 import { SettingsFeedback } from "./feedback";
 import { narrow } from "./narrow";
@@ -65,7 +63,6 @@ import {
 const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   appearance: Palette,
   calendar: CalendarDays,
-  quizzes: GraduationCap,
   providers: KeyRound,
   calendars: CalendarRange,
   "vault-general": Briefcase,
@@ -88,7 +85,7 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
  * document's own properties are not settings (#670): a board's layout is in the board's Details.
  *
  * It replaced a single card that had grown a section per milestone until the theme, the export
- * scale, the model a prompt card asks and the quiz threshold were one scroll apart. The split is
+ * scale and the model a prompt card asks were one scroll apart. The split is
  * the tab list now (`tabs.ts`), and every setting there was is in exactly one tab under the group
  * that matches where it is stored today. Moving a setting to another scope is a storage change,
  * and its own issue.
@@ -280,8 +277,6 @@ export function Settings({
         return <AiPane />;
       case "calendar":
         return <CalendarPane />;
-      case "quizzes":
-        return <QuizzesPane />;
       case "providers":
         return <ProvidersPane />;
       case "calendars":

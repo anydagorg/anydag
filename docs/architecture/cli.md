@@ -8,11 +8,11 @@
 it; `anydag help` is the table and `anydag help --json` the same as data.
 
 **It is the admin CLI**, for a person or an agent that administers a vault. It does not mirror the
-app: everything finer than a whole file — an item, a card, an edge, a quiz question, a table cell, a
+app: everything finer than a whole file — an item, a card, an edge, a table cell, a
 task's status, search, the library, the Assistant — is the page's and MCP's, and MCP (`anydag mcp`,
 `server/mcp/`) is the interface in full parity with the app. What stays: `mcp`, `serve`, `whoami`;
-`vault ls|open|create|close|transfer`; `ls`; for `board`, `note`, `quiz` and `table` `new|cat|write|mv|rm`;
-`board diagnose`, `quiz check`, `table check`; `folder new|mv|rm`; `file upload|ls|get|mv|rm`; `trash`;
+`vault ls|open|create|close|transfer`; `ls`; for `board`, `note` and `table` `new|cat|write|mv|rm`;
+`board diagnose`, `table check`; `folder new|mv|rm`; `file upload|ls|get|mv|rm`; `trash`;
 `sync`; `snapshot`, `board export`, `note export` (the things only a laid-out page can answer,
 which MCP cannot); `tasks convert` (#722, below); `telemetry`; `settings`. The `sync` group and `telemetry` are behind the build's
 `cloud` switch (`server/features.ts` — see *Feature switches* in [`server.md`](server.md)): a build
@@ -36,7 +36,7 @@ Six things are load-bearing:
   an id the CLI mints is the one the app will read. A write goes through the store, its sha1 base and
   its watcher, which is why it never writes a vault's file with `fs` even though it could.
 - **The bundle is the grammar of the checkout it was built from**, which is why the launcher checks
-  `meta.json`'s inputs on every run. `src/board/`, `src/note/`, `src/quiz/` and `src/table/` come in
+  `meta.json`'s inputs on every run. `src/board/`, `src/note/` and `src/table/` come in
   through the server's own modules.
 - **A whole-text write carries its base and is never re-sent.** `<kind> write` wants `--base` (what
   `cat --json` printed) or `--force`, which leaves the base out; an empty `--base` is refused, and the
@@ -141,7 +141,7 @@ Five things are load-bearing:
 - **A gesture inside a diagram is an MCP tool, and not a CLI command.** An agent writes the DSL itself
   through `board_patch` and `board_write`; the CLI has neither. The manifest marks the CLI column
   `{"admin": false}`.
-- **Notes and quizzes have tools of their own** — `note_*`, `quiz_*` — over a `kind` on the board tools.
+- **Notes and tables have tools of their own** — `note_*`, `table_*` — over a `kind` on the board tools.
   Renaming a tool breaks every client connected, so names stay.
 - **What stays refused is what cannot work or must not be an agent's**: a snapshot and an export
   need a browser (the CLI has them); a change feed is a stream. Everything else is a tool, with a

@@ -16,6 +16,7 @@ import path from "node:path";
 import type { Context, Next } from "hono";
 
 import { effortFor } from "../../plugins/generate/llm";
+import { quizAsNote } from "../../src/board/oldQuiz";
 import { ASSISTANT, reportOf, stoppedWords } from "../../src/note/handoff";
 import { logParts } from "../../src/note/log";
 import { numberText, taskOf } from "../../src/note/task";
@@ -84,7 +85,6 @@ const WRITES = new Set([
   "/__board/task",
   "/__board/task/plan",
   "/__board/task/log",
-  "/__board/quiz",
   "/__board/table",
   "/__board/transfer",
   "/__board/trash/restore",
@@ -136,7 +136,6 @@ const ONE_DOC: Record<
   "/__board/project": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
   "/__board/event": async (_q, body) => ({ name: nameIn((await body()).name), kind: "note" }),
   "/__board/table": async (_q, body) => ({ name: nameIn((await body()).name), kind: "table" }),
-  "/__board/quiz": async (_q, body) => ({ name: nameIn((await body()).name), kind: "quiz" }),
 };
 
 /** What a write outside a chat's subject would do, as the first word of its approval card's line. */
@@ -152,7 +151,6 @@ const VERB: Record<string, string> = {
   "/__board/upload": "Add a picture for",
   "/__board/file": "Upload",
   "/__board/table": "Edit",
-  "/__board/quiz": "Edit",
   "/__board/trash/restore": "Restore",
 };
 
@@ -328,6 +326,11 @@ export class Assistant {
     for (const [vault, g] of Object.entries(this.store.grants(file.id))) if (vault !== home) meta[`grant:${vault}`] = g;
     /* A subject only ever narrows what a turn writes unasked, so the file's word is taken for it —
        but one without a subject's shape is not a subject, and is not handed on. */
+    const about = meta.subject as { kind?: unknown; name?: unknown } | null | undefined;
+    if (about?.kind === "quiz" && typeof about.name === "string") {
+      const asNote: unknown = { ...about, kind: "note", name: quizAsNote(about.name) };
+      if (isSubject(asNote)) meta.subject = asNote;
+    }
     if (meta.subject !== undefined && meta.subject !== null && !isSubject(meta.subject)) delete meta.subject;
     return meta;
   }

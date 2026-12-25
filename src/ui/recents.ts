@@ -1,3 +1,4 @@
+import { quizAsNote } from "@/board/oldQuiz";
 import { FILE_KINDS, type FileKind } from "@/board/useBoard";
 import { RECENT_FILES, readPref, writeLocal } from "@/settings/prefs";
 
@@ -43,7 +44,11 @@ export function parseRecent(raw: string | null): RecentFile[] {
     if (!Array.isArray(data)) return kept;
     for (const item of data) {
       if (!item || typeof item !== "object") continue;
-      const { kind, name } = item as { kind?: unknown; name?: unknown };
+      const { kind: was, name: called } = item as { kind?: unknown; name?: unknown };
+      /* A quiz an older version opened is a note now (#1211). */
+      const quiz = was === "quiz" && typeof called === "string" && called !== "";
+      const kind = quiz ? "note" : was;
+      const name = quiz ? quizAsNote(called) : called;
       if (!isKind(kind) || typeof name !== "string" || name === "") continue;
       if (kept.some((entry) => entry.kind === kind && entry.name === name)) continue;
       kept.push({ kind, name });

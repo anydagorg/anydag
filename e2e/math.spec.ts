@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./fixture";
 
 /**
  * Equations, everywhere Markdown is drawn: a note read-only and in the editor, a board's text
- * card, a quiz. What is held: KaTeX has drawn every equation before the page says it is ready, a price
+ * card. What is held: KaTeX has drawn every equation before the page says it is ready, a price
  * stays a price, an equation that does not parse shows its TeX, and the editor's gestures write the
  * file the way an agent would have written it — and nothing else in it.
  */
@@ -38,29 +38,16 @@ $$
 \`\`\`
 `;
 
-const QUIZ = `---
-title: Equations quiz
----
-
-## What is $\\sqrt{4}$? {#q1}
-
-- [x] $2$
-- [ ] $4$
-`;
-
 let note = "";
 let board = "";
-let quiz = "";
 let problems: string[] = [];
 
 test.beforeEach(async ({ page }, info) => {
-  /* Three stems: a board, a note and a quiz may never share a name. */
+  /* Two stems: a board and a note may never share a name. */
   note = `e2e-math-${info.testId}`;
   board = `e2e-mathb-${info.testId}`;
-  quiz = `e2e-mathq-${info.testId}`;
   fs.writeFileSync(path.join(BOARDS, `${note}.note.md`), NOTE);
   fs.writeFileSync(path.join(BOARDS, `${board}.board.md`), BOARD);
-  fs.writeFileSync(path.join(BOARDS, `${quiz}.quiz.md`), QUIZ);
   problems = [];
   page.on("console", (msg) => {
     if (msg.type() === "error" || msg.type() === "warning") problems.push(msg.text());
@@ -71,7 +58,6 @@ test.beforeEach(async ({ page }, info) => {
 test.afterEach(() => {
   if (note) fs.rmSync(path.join(BOARDS, `${note}.note.md`), { force: true });
   if (board) fs.rmSync(path.join(BOARDS, `${board}.board.md`), { force: true });
-  if (quiz) fs.rmSync(path.join(BOARDS, `${quiz}.quiz.md`), { force: true });
   expect(problems, "console output").toEqual([]);
 });
 
@@ -165,9 +151,4 @@ test("a board's text card is ready only once its equations are drawn", async ({ 
   );
   expect(svg).toContain("font-family:'KaTeX_Main'");
   expect(svg).toMatch(/class="frac-line" style="[^"]*border-bottom:[^"]*solid/);
-});
-
-test("a quiz draws the equations in its question and its options", async ({ page }) => {
-  await ready(page, `/?quiz=${quiz}&view=1`);
-  expect(await drawn(page)).toEqual({ tex: ["\\sqrt{4}", "2", "4"], pending: 0 });
 });

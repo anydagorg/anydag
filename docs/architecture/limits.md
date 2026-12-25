@@ -413,7 +413,7 @@ it imports statically, then with the chunks each page draws through. Gzip is lev
 | a `?view=1` page (the entry and `ViewApp`) | 1,066 kB · 335 kB gzip | 1,069 kB · 339 kB gzip |
 
 The entry held the whole read-only view, because `Gate` imported `ViewApp` statically, and `App`
-held every page: the Calendar, Tasks, quizzes, tables, the Trash, the Assistant and its panel,
+held every page: the Calendar, Tasks, tables, the Trash, the Assistant and its panel,
 Settings, the search card, the feedback card and the export zip (`fflate`). Each of these is now a
 chunk that is fetched once the first page reports `data-dag-ready`.
 

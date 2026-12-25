@@ -23,11 +23,19 @@ Open roles for the quarter.
 
 ### The file
 
-The frontmatter, line, fence and description rules are the quiz's ([`quiz.md`](quiz.md),
-*The file*), the frontmatter's included: the rule every kind shares, behind a mark (#460, #643).
-Cases: `bom`, `crlf`, `open-fence`.
-
-- **Tabs.** A tab starts at a `##` heading, as in a quiz. The heading's text is trimmed and loses a
+- **Frontmatter.** The frontmatter is found by the rule every kind shares ([`note.md`](note.md),
+  *Frontmatter*): behind a byte-order mark if there is one (#460), and only when the `---` pair holds
+  a mapping, nothing, or broken YAML that opens with a `key:` line (#643). A pair that holds
+  anything else is description text. The model's `frontmatter` is the whole block without the
+  mark. Case: `bom`.
+- **Lines.** Lines end at LF, a CR before the LF belongs to the break, and every text below is
+  joined with LF. Case: `crlf`.
+- **Description.** Everything before the first tab's heading, trimmed of blank lines at both ends.
+- **Code fences** (`` ``` `` or `~~~`, three or more, indented up to three spaces) are opaque. A
+  heading or a grid inside one is text. A backtick fence whose info string holds a backtick is not a
+  fence. A fence closes at a line of at least as many of the same character. Case: `open-fence`.
+- **Tabs.** A tab starts at a `##` heading: a line of up to three spaces, `##`, then a space, a tab or
+  the end of the line. `###` and `#` start none. The heading's text is trimmed and loses a
   closing `#` run. If it ends in `{…}` preceded by white space (or at the start), and the text inside
   reads as a **board attribute list** ([`board.md`](board.md), *The attribute list*) with no errors and
   at least one key, those are the tab's attributes and the name is what comes before. When

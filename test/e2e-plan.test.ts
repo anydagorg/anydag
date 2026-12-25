@@ -68,14 +68,16 @@ describe("plan", () => {
 
   it("runs the smoke tier and the specs of the journeys application code reaches (#828)", () => {
     const p = plan(
-      ["src/quiz/parse.ts", "README.md"],
+      ["src/table/parse.ts", "README.md"],
       () => [],
       () => true,
     );
-    expect(p).toMatchObject({ run: true, journeys: ["J-QUIZZES"], qa: ["qa/props/save-model.test.ts"] });
-    expect(p.grep).toBe(
-      "@smoke|failure-states\\.spec\\.ts|quiz-builder\\.spec\\.ts|quiz-flashcards\\.spec\\.ts|quiz-generate\\.spec\\.ts|quiz-runs\\.spec\\.ts|quizzes\\.spec\\.ts",
-    );
+    expect(p).toMatchObject({
+      run: true,
+      journeys: ["J-TABLES"],
+      qa: ["qa/props/save-model.test.ts", "qa/props/table-model.test.ts"],
+    });
+    expect(p.grep).toBe("@smoke|failure-states\\.spec\\.ts|tables\\.spec\\.ts");
   });
 
   it("runs the whole suite, and every qa/ test, for application code the journey map does not know", () => {
@@ -150,7 +152,7 @@ describe("plan", () => {
   it("leaves out a journey's qa/ test that has not landed yet", () => {
     expect(
       plan(
-        ["src/quiz/parse.ts"],
+        ["src/table/parse.ts"],
         () => [],
         () => false,
       ).qa,

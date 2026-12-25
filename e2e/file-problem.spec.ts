@@ -91,13 +91,8 @@ test("a missing note draws the same page, with the same two actions", async ({ p
   await expect(page.locator("[data-dag-search-page]")).toBeVisible();
 });
 
-test("a missing quiz and a missing table are the same card", async ({ page }, info) => {
+test("a missing table is the same card", async ({ page }, info) => {
   const stem = `e2e-file-problem-kind-${info.testId}`;
-  await page.goto(`/?quiz=${stem}`);
-  await expect(card(page, "missing")).toContainText(`There's no quiz called \u201c${stem}\u201d`, { timeout: 20_000 });
-  for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
-  await asksFor(page, stem);
-
   await page.goto(`/?table=${stem}`);
   await expect(card(page, "missing")).toContainText(`There's no table called \u201c${stem}\u201d`, { timeout: 20_000 });
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();

@@ -40,4 +40,4 @@ double-click.
 
 ---
 
-[← Quizzes](quizzes.md) · [Guide](README.md) · [Tasks, projects and the calendar →](tasks-and-calendar.md)
+[← Boards and diagrams](boards.md) · [Guide](README.md) · [Tasks, projects and the calendar →](tasks-and-calendar.md)

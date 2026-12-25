@@ -2,7 +2,7 @@
  * What find and run matches in the page's memory, and in what order (#676, decision 2.2).
  *
  * The field has three groups. **Files and places, and commands, are matched here**, against what the
- * page already holds — the listing's names and titles, the five places, the published commands —
+ * page already holds — the listing's names and titles, the four places, the published commands —
  * so they answer on the key that was pressed. **Passages are the server's** (`useSearch`): the page
  * never holds the vault's text (`docs/architecture/search.md`).
  *

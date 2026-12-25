@@ -1,7 +1,7 @@
 //! The file-format spec's conformance cases (`spec/conformance/`), run against what the core decides
 //! about a vault (#703): which path is which kind of document (`vault/paths.json`), which name a
-//! vault refuses (`vault/names.json`), and whether a text opens with a frontmatter block (every note,
-//! quiz and table read case). The spec was written to be run by a second implementation, and this is
+//! vault refuses (`vault/names.json`), and whether a text opens with a frontmatter block (every note
+//! and table read case). The spec was written to be run by a second implementation, and this is
 //! the first. `core-listing.test.ts` holds the core equal to the TypeScript over its own fixtures;
 //! this holds it to the format.
 
@@ -61,7 +61,7 @@ fn refuses_names() {
 #[test]
 fn sees_every_frontmatter_the_spec_reads() {
     let mut seen = 0;
-    for kind in ["note", "quiz", "table"] {
+    for kind in ["note", "table"] {
         let dir = spec().join(kind).join("read");
         let mut names: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
         names.sort();

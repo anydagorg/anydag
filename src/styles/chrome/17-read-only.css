@@ -14,7 +14,7 @@
 
 /*
  * A code block's copy button — on a board's text card, a note in the editor or drawn
- * read-only, a quiz, the cheat sheet. Over the block's top right, in the row its language label
+ * read-only, the cheat sheet. Over the block's top right, in the row its language label
  * makes, so it changes no box: a snapshot draws the label and not this, and the two must measure the
  * same. Shown while the block is hovered or the button has the keyboard, and always where nothing
  * hovers. Names claimed, grepped first: `dag-code*`, `data-dag-code*`, `dag-offscreen`.

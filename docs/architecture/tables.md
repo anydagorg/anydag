@@ -5,7 +5,7 @@
 ## Tables
 
 A **table** is a file of its own: `<vault>/<name>.table.md`, listed and foldered beside the
-boards, notes and quizzes, opened at `?table=<name>`, and `&tab=<id>` for a tab. The format is GFM
+boards and notes, opened at `?table=<name>`, and `&tab=<id>` for a tab. The format is GFM
 under a `##` heading per tab, there are no formulas, sort and filter live in the file on the tab,
 and a link cell holds a URL or a `dag:` reference.
 
@@ -60,7 +60,7 @@ Ten things are load-bearing:
   added, moved or removed is the tab's grid. An author's aligned table survives every write that
   does not reach its rows, and two people's edits to two rows are two lines `merge3` can merge. A
   write that means nothing — a cell set to what it holds — is not a write.
-- **Ids are minted by whatever first needs one**, the quiz's rule: a tab's and a column's is the slug
+- **Ids are minted by whatever first needs one**: a tab's and a column's is the slug
   of its name (`amount`, `amount-2`) and a row's `r` and five characters. The page runs `stampTable`
   before any write it makes, the server on a table it creates; an agent writing a table by hand gets
   `WT_NO_ID` and a table that works. Renaming a column or a tab keeps its id, which is why a sort or
@@ -81,8 +81,7 @@ Ten things are load-bearing:
   rewrote the heading and hid rows (#404). `src/ui/table/filters.ts` holds Display's rules as
   drafts, writes the complete ones and nothing else, and `test/table-filter.test.ts` holds each
   choice: "is" on a fresh line keeps the value field, and an unfinished line writes no byte.
-- **The file is kept by `useDocFile`, the quiz's controller** (`src/ui/docFile.ts`, which both pages
-  share): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
+- **The file is kept by `useDocFile`** (`src/ui/docFile.ts`): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
   mine* or *Use theirs* when both touched one line, a retry on a backoff. **Both are said as the note's
   toasts, in the alert role** (`DocSaveToasts`, #849: `data-dag-doc-failed`, `data-dag-doc-conflict` with
   `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **A save
@@ -157,6 +156,6 @@ the namespace hazard this file records. And since a card draws its grid inside `
 **Out, and why:** formulas and computed columns, charts from a table and views on one; a
 multi-select, a person, a relation to another table's
 row and a rich-text cell (each a decision about what a cell means); merged cells, frozen columns and
-colour in a cell (the colour is the theme's); a Tables page like the Quizzes one (the sidebar and the
+colour in a cell (the colour is the theme's); a Tables page (the sidebar and the
 search find one); two people in one cell at once (the store is an optimistic sha1, as for every
 kind); and a table's own version history.

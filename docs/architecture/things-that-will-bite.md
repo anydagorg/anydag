@@ -128,7 +128,7 @@
   each face by name (`FACES`) before the first render, on every page; a face added to the imports
   there wants a line in that list.
 - **`src/board/` and `src/dsl/` are bundled into the server and the CLI**, plain Node outside Vite
-  entirely, as are `src/note/`, `src/quiz/` and `src/table/`. Keep them free of browser APIs **and
+  entirely, as are `src/note/` and `src/table/`. Keep them free of browser APIs **and
   of `@/` aliases**: that property is the whole reason the grammar is a function call in the
   server rather than a second implementation, and nothing checks it but this sentence. The *Vite
   plugin* is what first required it — `vite.config.ts` is loaded by Node before Vite's aliases
@@ -528,8 +528,7 @@
   took 40 ms. `useBlockEditor` keeps the loaded module and renders it in the same pass (#120).
   The first load paid it too: `App` was `lazy`, so every page came up as much as 300 ms after its
   chunk had arrived, until `main.tsx` awaited the chunk beside the fonts and drew it in the first
-  render (#303). Nothing the person waits on belongs behind a `lazy`; a quiz form's rich field is
-  the one still there (`notes.md`). A chunk a page asks for as it mounts goes through
+  render (#303). Nothing the person waits on belongs behind a `lazy`. A chunk a page asks for as it mounts goes through
   `src/ui/chunk.ts` (`chunk()` and `useChunk`), which is `useBlockEditor` made general.
 - **A cold BlockNote chunk is not a lost focus, and a 5 s assertion cannot tell them apart.** The
   library click test failed with `element(s) not found` on a loaded machine: `CardText` had mounted
@@ -737,7 +736,7 @@
   and a quiz sent through any of them was a board — opened as one, listed as one, made as one by
   `anydag quiz new` (whose `kindQuery` sent no kind for anything but a note), and left out of the
   files store's `texts()`, so **Unused images** would have deleted a picture only a quiz named.
-  `FileKind` is three now, and a site that picks between kinds is a `switch` ending in
+  Quizzes are gone (#1211) and the rule stayed: a site that picks between kinds is a `switch` ending in
   `assertNever` or a `Record<FileKind, …>`, so a fourth is a type error wherever it is not handled;
   the files store walks `KINDS` rather than naming kinds. Grep for `=== "note"` before trusting that
   a kind is handled.
@@ -879,7 +878,7 @@
   event at the root, which is before `window`).
 - **The server is a bundle, and a bundle is as old as its last build.** `npm run dev` runs
   `server/dist/anydag-server.mjs`, which `node server/build.mjs` makes from `server/`, `src/board/`,
-  `src/dsl/`, `src/note/`, `src/quiz/` and `src/table/` — so a change to any of those is not served
+  `src/dsl/`, `src/note/` and `src/table/` — so a change to any of those is not served
   until the bundle is rebuilt and the server restarted. `scripts/dev.sh` builds only when nothing
   answers on its port: a server left running from an earlier `npm run dev` goes on answering with
   last hour's grammar, and the e2e suite then fails on behaviour the source no longer has. Kill it
@@ -1011,8 +1010,8 @@
   `create` reads a spec's `experimental_keyboard` and writes `keyboard` in its place, and the second
   time there is nothing to read. The editors built `BlockNoteSchema.create({ blockSpecs:
   { ...noteSchema.blockSpecs, … } })`, so Enter in a bullet made a paragraph, a numbered list never
-  went on to 2., and an empty item did not end its list — in a note, on a board's `md` card and in a
-  quiz's field alike, with nothing failing (#385). Every schema is made from `noteBlockSpecs()`,
+  went on to 2., and an empty item did not end its list — in a note and on a board's `md` card
+  alike, with nothing failing (#385). Every schema is made from `noteBlockSpecs()`,
   which returns specs nothing has built, each call fresh; `test/note-keyboard.test.ts` holds it.
 
 - **BlockNote registers the extensions a *block* spec carries, and drops an inline spec's without a
@@ -1059,14 +1058,13 @@
   and `defaultPrevented` — so the page's own `space O`, which takes both of its keys, is not mistaken
   for typing.
 
-- **A quiz's snapshot had never said it was ready.** A quiz page under `?snapshot=1` drew
+- **A page's snapshot had never said it was ready.** The quiz page of the time under `?snapshot=1` drew
   the sheet with `data-dag-ready=""` on a `<div>`, while everything that waits — `snapshot.mjs`, the
   CLI's pictures, the suite — waits on `document.documentElement.dataset.dagReady === "1"`, so a
   picture of a quiz could only time out. Nothing failed because nothing had taken one; the first
-  picture taken of a quiz holding embeds found it. `usePublishDrawn` in `src/view/drawn.ts` is the
+  picture taken of a quiz holding embeds found it. `drawn` in `src/view/drawn.ts` is the
   one wait now —
-  fonts, the index, every embed's `data-dag-embed-ready`, equations, pictures — for the quiz sheet,
-  the read-only quiz and, through `drawn`, a note's PDF.
+  fonts, the index, every embed's `data-dag-embed-ready`, equations, pictures — for a note's PDF.
 
 - **In the skill's *Through MCP* section, any backticked word with an underscore is a tool name.**
   `check-skill.mjs` reads them all as the closed set, so `next_cursor` written there as a field name
@@ -1162,8 +1160,8 @@
   one must not grow its own pattern. **An empty block is `---\n---`, with nothing between the lines**
   (#816): Obsidian writes it when every property of a note is removed, and a pattern that waits for
   a line between the two ran on to the next `---` rule in the body and hid the text above it. The
-  closing line may be the line directly under the opening one, so the group between them is empty. Boards (`locateItems`), quizzes and tables (`leadingFront`) ask it too since #643: each
-  had its own pattern that took any leading pair, and a quiz's and a table's did not look behind a
+  closing line may be the line directly under the opening one, so the group between them is empty. Boards (`locateItems`) and tables (`leadingFront`) ask it too since #643: each
+  had its own pattern that took any leading pair, and a table's did not look behind a
   byte-order mark (#460).
 - **A template's `{{…}}` is not YAML, and `yaml` says so on every parse.** `due: {{date}}` is a flow map
   inside a flow map: it parses, and warns ("Keys with collection values will be stringified") through

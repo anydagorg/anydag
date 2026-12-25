@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { REFUSED } from "../auth/lost";
 import { CODES } from "../dsl/codes";
-import { concerns, onBoard, onBoards, onFile, onNote, onQuiz, onTable, type BoardChange } from "./events";
+import { concerns, onBoard, onBoards, onFile, onNote, onTable, type BoardChange } from "./events";
 import { GUESSED, guessed, shown, tick } from "./guess";
 import { refresher } from "./refresher";
 import type { SavedComponent } from "./library/saved";
@@ -870,11 +870,7 @@ export interface BoardTree {
   created: Readonly<Record<string, string>>;
   /** Every listed file's permanent id, by name — what a row dropped on a board embeds. */
   ids: Readonly<Record<string, string>>;
-  /** A quiz is the third kind of file, listed and foldered with the other two. */
-  quizzes: string[];
-  /** How many questions each quiz asks, by name — the gallery's and a row's count. */
-  questions: Readonly<Record<string, number>>;
-  /** A table is the fourth text kind, listed and foldered with the rest. */
+  /** A table is the third text kind, listed and foldered with the rest. */
   tables: string[];
   /**
    * Every attachment — the one kind that is not a text, whose name
@@ -900,15 +896,13 @@ const NO_BOARDS: BoardTree = namedListing<BoardTree>({
   templates: null,
   created: {},
   ids: {},
-  quizzes: [],
-  questions: {},
   tables: [],
   files: [],
   sizes: {},
 });
 
 /** The lists of names a tree holds, one per kind — what `namesOf` and `everyFile` read. */
-export type KindLists = Pick<BoardTree, "boards" | "notes" | "quizzes" | "tables" | "files">;
+export type KindLists = Pick<BoardTree, "boards" | "notes" | "tables" | "files">;
 
 /** The names of one kind of file in a tree. The one place a kind picks its list. */
 export function namesOf(tree: KindLists, kind: FileKind): string[] {
@@ -917,8 +911,6 @@ export function namesOf(tree: KindLists, kind: FileKind): string[] {
       return tree.boards;
     case "note":
       return tree.notes;
-    case "quiz":
-      return tree.quizzes;
     case "table":
       return tree.tables;
     case "file":
@@ -1010,8 +1002,6 @@ export function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
     ...(typeof d.taskFolder === "string" ? { taskFolder: d.taskFolder } : {}),
     created: named.created,
     ids: named.ids,
-    quizzes: d.quizzes ?? [],
-    questions: named.questions,
     tables: d.tables ?? [],
     files: d.files ?? [],
     sizes: named.sizes,
@@ -1158,15 +1148,12 @@ export function useBoardList(who: string | null = null): BoardList {
       if (kind === "note" && change.project === undefined) return load();
       /* And whether it is an event, for the same reason. */
       if (kind === "note" && change.event === undefined) return load();
-      /* And a quiz's how many questions it asks, for the same reason. */
-      if (kind === "quiz" && typeof change.questions !== "number") return load();
       /* And every text's tags, for the same reason. */
       if (kind !== "file" && change.tags === undefined) return load();
       const title = change.title ?? undefined;
       const task = kind === "note" ? (change.task ?? undefined) : undefined;
       const project = kind === "note" ? (change.project ?? undefined) : undefined;
       const event = kind === "note" ? (change.event ?? undefined) : undefined;
-      const asks = kind === "quiz" ? (change.questions as number) : undefined;
       const tags = kind !== "file" && change.tags?.length ? change.tags : undefined;
       if (
         t.titles[change.name] === title &&
@@ -1174,7 +1161,6 @@ export function useBoardList(who: string | null = null): BoardList {
         sameProject(t.projects[change.name], project) &&
         sameJoin(t.joins[change.name], joined) &&
         sameEvent(t.events[change.name], event) &&
-        t.questions[change.name] === asks &&
         sameTags(t.tags[change.name], tags)
       )
         return;
@@ -1192,20 +1178,16 @@ export function useBoardList(who: string | null = null): BoardList {
         const events = nameMap(was.events);
         if (event === undefined) delete events[change.name];
         else events[change.name] = event;
-        const questions = nameMap(was.questions);
-        if (asks === undefined) delete questions[change.name];
-        else questions[change.name] = asks;
         const tagged = nameMap(was.tags);
         if (tags === undefined) delete tagged[change.name];
         else tagged[change.name] = tags;
-        return { ...was, titles, tasks, projects, joins, events, questions, tags: tagged };
+        return { ...was, titles, tasks, projects, joins, events, tags: tagged };
       });
       /* A list already on its way was asked before this change, and would put the old title back. */
       lister.stale();
     };
     const offBoard = onBoard(changed("board"));
     const offNote = onNote(changed("note"));
-    const offQuiz = onQuiz(changed("quiz"));
     const offTable = onTable(changed("table"));
     /* An attachment's change is its bytes or its title; its size is only in a listing. */
     const offFile = onFile((change) => (change.sha1 === null ? load() : changed("file")(change)));
@@ -1215,7 +1197,6 @@ export function useBoardList(who: string | null = null): BoardList {
       lister.cancel();
       offBoard();
       offNote();
-      offQuiz();
       offTable();
       offFile();
       offTree();
@@ -1393,14 +1374,12 @@ export const createBoard = async (name: string, text?: string): Promise<Made> =>
  * none is said — which is every caller written before notes existed.
  *
  * **Four kinds, and a site that picks between them switches on all four** — ending in
- * `assertNever`, so a fifth fails the typecheck wherever it is not handled — which is how the table
- * found every one of them. The quiz found about
- * forty places written as `kind === "note" ? … : board`, each of which would have opened a quiz as
- * a board and said nothing.
+ * `assertNever`, so a fifth fails the typecheck wherever it is not handled. A pick written as
+ * `kind === "note" ? … : board` opens a file of any later kind as a board and says nothing.
  */
-export type FileKind = "board" | "note" | "quiz" | "table" | "file";
+export type FileKind = "board" | "note" | "table" | "file";
 
-export const FILE_KINDS: readonly FileKind[] = ["board", "note", "quiz", "table", "file"];
+export const FILE_KINDS: readonly FileKind[] = ["board", "note", "table", "file"];
 
 /**
  * The kinds that are a text — everything but an attachment, which is bytes somebody
@@ -1435,12 +1414,6 @@ export const createTask = async (name: string, text: string): Promise<MadeTask> 
   return { name: done.data.name, ...(number === undefined ? {} : { number }) };
 };
 
-/** What a quiz made from the sidebar or the Quizzes page starts as: a title and no questions yet. */
-export const blankQuizText = (title: string = UNTITLED): string => `---\ntitle: ${titleScalar(title)}\n---\n`;
-
-export const createQuiz = async (name: string, text?: string): Promise<Made> =>
-  made("create", { name, text: text ?? blankQuizText(), kind: "quiz" });
-
 /**
  * What a table made from the sidebar starts as: titled *Untitled*, one tab with two text
  * columns and three empty rows — somewhere to click and type. `src/table/write.ts` says so, where
@@ -1458,8 +1431,6 @@ export function createFile(kind: TextKind, name: string, text?: string): Promise
       return createBoard(name, text);
     case "note":
       return createNote(name, text);
-    case "quiz":
-      return createQuiz(name, text);
     case "table":
       return createTable(name, text);
     default:
@@ -1623,7 +1594,7 @@ export interface TrashEntry {
   /** The document's own id, for a file — what a reference to it names. */
   doc: string | null;
   /** For a folder, every file and folder that went with it, the folder itself included. */
-  holds: { boards: string[]; notes: string[]; quizzes: string[]; tables: string[]; files: string[]; folders: string[] } | null;
+  holds: { boards: string[]; notes: string[]; tables: string[]; files: string[]; folders: string[] } | null;
 }
 
 /**
@@ -1673,8 +1644,6 @@ export interface RemovedFolder {
   folder: string;
   boards: string[];
   notes: string[];
-  /** Absent from a server that predates quizzes. */
-  quizzes?: string[];
   /** Absent from a server that predates tables. */
   tables?: string[];
   /** And attachments, absent from a server that predates them. */

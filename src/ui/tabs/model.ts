@@ -23,15 +23,12 @@ import { leaf } from "@/ui/tree";
 export const PAGE_KEYS = [
   "board",
   "note",
-  "quiz",
   "table",
   "tab",
   "file",
   "tasks",
   "project",
   "tag",
-  "quizzes",
-  "run",
   "page",
   "calendar",
   "date",
@@ -93,12 +90,12 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
   return next;
 }
 
-/** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
-export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
+/** What a tab shows: a file of one of the four kinds, one of the listing pages, or Home. */
+export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "trash" | "assistant" | "search" | "home";
 
 /**
  * The page a place draws, by the rule `App` reads the address with: a listing page before a file,
- * and among the files a quiz, a table, an attachment, a note, then a board. The Assistant's page is
+ * and among the files a table, an attachment, a note, then a board. The Assistant's page is
  * named whether or not the Assistant is on; `App` draws Home for it when it is off.
  */
 export function kindOf(place: string): TabKind {
@@ -106,11 +103,10 @@ export function kindOf(place: string): TabKind {
   if (tasksPlaceOf(q)) return "tasks";
   if (q.get("calendar")) return "calendar";
   if (q.get("graph") === "1") return "graph";
-  if (q.get("quizzes") === "1") return "quizzes";
   if (q.get("trash") === "1") return "trash";
   if (q.get("chat")) return "assistant";
   if (q.has("search")) return "search";
-  for (const kind of ["quiz", "table", "file", "note", "board"] as const) if (q.get(kind)) return kind;
+  for (const kind of ["table", "file", "note", "board"] as const) if (q.get(kind)) return kind;
   return "home";
 }
 
@@ -120,7 +116,6 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
   switch (kind) {
     case "board":
     case "note":
-    case "quiz":
     case "table":
     case "file": {
       const name = fileOf(place)?.name ?? "";
@@ -132,8 +127,6 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return "Calendar";
     case "graph":
       return "Graph";
-    case "quizzes":
-      return "Quizzes";
     case "trash":
       return "Trash";
     case "assistant":
@@ -169,7 +162,6 @@ export function identity(place: string): string | null {
   switch (kind) {
     case "board":
     case "note":
-    case "quiz":
     case "table":
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
@@ -177,7 +169,6 @@ export function identity(place: string): string | null {
       return `tasks:${tasksPlaceOf(place)}`;
     case "calendar":
     case "graph":
-    case "quizzes":
     case "trash":
     case "assistant":
       return kind;

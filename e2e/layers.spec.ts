@@ -105,7 +105,7 @@ test("shadows come in three heights, and a menu is the overlay one", async ({ pa
   expect(d.shadow["dag-welcome"]).toBe(modal);
 });
 
-test("the dialog and the flashcards scrim paint color.scrim, not the shadow", async ({ page }) => {
+test("the dialog paints color.scrim, not the shadow", async ({ page }) => {
   await home(page);
   const painted = await page.evaluate(() => {
     /* The two roles hold one value in every theme (#684), so the scrim is told from the shadow by
@@ -113,16 +113,13 @@ test("the dialog and the flashcards scrim paint color.scrim, not the shadow", as
     const root = document.documentElement;
     const was = root.style.getPropertyValue("--dag-color-scrim");
     root.style.setProperty("--dag-color-scrim", "rgba(1, 2, 3, 0.5)");
-    const out = ["dag-dialog", "dag-settings__scrim dag-flashcards__scrim"].map((name) => {
-      const el = document.createElement("div");
-      el.className = name;
-      document.body.append(el);
-      const value = getComputedStyle(el).backgroundColor;
-      el.remove();
-      return value;
-    });
+    const el = document.createElement("div");
+    el.className = "dag-dialog";
+    document.body.append(el);
+    const out = getComputedStyle(el).backgroundColor;
+    el.remove();
     root.style.setProperty("--dag-color-scrim", was);
     return out;
   });
-  expect(painted).toEqual(["rgba(1, 2, 3, 0.5)", "rgba(1, 2, 3, 0.5)"]);
+  expect(painted).toBe("rgba(1, 2, 3, 0.5)");
 });

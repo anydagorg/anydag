@@ -7,7 +7,7 @@ import { Toast, ToastName, ToastWords } from "./Toast";
 import { dropUnsaved, useUnsaved } from "./unsaved";
 
 /**
- * A note, a quiz or a table left with text no file has (#923): its save had failed, it was asking
+ * A note or a table left with text no file has (#923): its save had failed, it was asking
  * *Keep mine* or *Use theirs*, or the write it sent as it went did not land. The text is kept
  * (`unsaved.ts`), and this says where: in the file, once it is opened again — *Open* does that, and
  * the page puts the text back and saves it. *Discard* gives it up. In the app's one toast form, in

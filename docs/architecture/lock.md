@@ -17,8 +17,7 @@ lock is shown; a refusal shakes that pill rather than opening a second notice.
 The things that are load-bearing:
 
 - **Two layers, and both are needed.** Each page draws its read-only half — a dock whose writing
-  controls are greyed, no handles, an editor not `editable`, a grid `readOnly`, a quiz drawn as its
-  sheet, the sidebar's menus without the rows that write, a Trash page with nothing to restore or
+  controls are greyed, no handles, an editor not `editable`, a grid `readOnly`, the sidebar's menus without the rows that write, a Trash page with nothing to restore or
   delete — and each write asks `isLocked()` again where it happens: `useEditor`'s `commit`,
   `put`, every `/create` and the paste's `/asset`, the methods on `ctl` (wrapped by `held`), the
   note's title and bars, the table's `write` and `restore`, the Shell's `files` (wrapped the same
@@ -54,13 +53,13 @@ The things that are load-bearing:
   `useLocked` subscribes to both `dag:lock` and `storage`. A snapshot reads none of it, as it reads no
   preference.
 - **What was being typed when the lock arrives is written, not dropped** (#848). A card's text, a
-  panel field, a table cell, a quiz field and a sidebar name close or turn read-only on the lock, and
+  panel field, a table cell and a sidebar name close or turn read-only on the lock, and
   each used to drop what it held: its write came after the page had redrawn locked, and the floor
   refused it. Now each registers how to finish with `useBeforeLock` (`beforeLock` in
   `src/settings/lock.ts`), and the lock calls them **before any page hears it**, with `isLocked()`
   still `false` — so the write goes the way leaving the field would have sent it, through the same
   code: `CardText` flushes, the panel writes its draft and blurs the field with the caret, the grid's
-  cell ends with its draft, a quiz field hands on the letters its editor had not taken yet, and the
+  cell ends with its draft, and the
   name box puts the name Enter would have. A note needed nothing: its save asks no lock. The order
   is the module's, not each editor's own listener: a lock from another tab is a `storage` event,
   and the browser renders React between two of its listeners, so every listener in `lock.ts`
@@ -78,9 +77,6 @@ The things that are load-bearing:
   the select and hand tools and the corner's Export, of the board or of what is selected, all stay. The chords that make something are
   refused (`READS` in `useEditor` is the four that may run), and a drop is still cancelled — or the
   browser would open the file in place of the app.
-- **A locked quiz is practised, and records only what has an id.** Starting a run stamps ids into a
-  quiz that lacks them, which is a write; locked, the stamp is skipped, so such a question is asked
-  and not recorded.
 - **The key is ctrl+shift+L, in the capture phase and stopped**, so it works with the caret in a note
   and with the table's grid focused, which stops every key it handles. Nothing in BlockNote or TipTap
   binds it; Obsidian's own ctrl+E is the note editor's inline code.
@@ -90,7 +86,7 @@ Names claimed, grepped first: `dag-readonly*` (not `dag-lock*`: the logo owns `d
 `data-dag-readonly-unlock`, `data-dag-readonly-blocked`, `dag-dock__locked`, `data-dag-dock-locked`,
 `data-dag-locked`, `data-dag-welcome-locked`,
 `data-dag-welcome-unlock`, `data-dag-empty-board-unlock`, `data-dag-trash-unlock`, `dag-sidebar__menu-locked`,
-`data-dag-sidebar-menu-locked`, `data-dag-quiz-locked`, `data-dag-trash-locked`, the storage key
+`data-dag-sidebar-menu-locked`, `data-dag-trash-locked`, the storage key
 `dag:locked`, and the events `dag:lock` and `dag:lock-refused` (in `test/prefs.test.ts`'s list).
 
 **Out, and why:** a lock that follows the vault (it would lock every machine that opens the

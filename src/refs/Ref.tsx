@@ -21,9 +21,7 @@ import {
   File as FileGlyph,
   FileQuestion,
   FileText,
-  GraduationCap,
   LayoutDashboard,
-  Play,
   Table2,
   type LucideIcon,
 } from "lucide-react";
@@ -49,8 +47,6 @@ import { TableCard } from "@/view/TableRead";
 import { useTableText } from "@/view/tableText";
 import { ProjectGlyph } from "@/ui/ProjectBar";
 import { DueLabel, StatusButton, TaskGlyph } from "@/ui/TaskGlyph";
-import { usePractice } from "@/ui/quiz/practice";
-import { withVault } from "@/vault/current";
 
 import { parseDagUrl, isRefUrl } from "./extract";
 import { RefLink, TaskNumberLink, WikiLink } from "./RefLink";
@@ -62,7 +58,7 @@ import { hrefFor, titleOf, useIndex, useSeek } from "./useIndex";
 const OnItsOwn = createContext(false);
 
 /** What each kind of document wears on a card. A `Record`, so a sixth kind is a type error here. */
-const DOC_ICON = { board: LayoutDashboard, note: FileText, quiz: GraduationCap, table: Table2, file: FileGlyph } satisfies Record<
+const DOC_ICON = { board: LayoutDashboard, note: FileText, table: Table2, file: FileGlyph } satisfies Record<
   FileKind,
   LucideIcon
 >;
@@ -233,9 +229,6 @@ function useLiveTask<T extends Task | undefined>(name: string, task: T): [T, (ne
  * button is the one way out, and it stops the press before the item sees it, as a task's status
  * button does, so leaving does not select anything on the way. It is a real link, so a
  * modifier-click opens it in a tab of its own.
- *
- * A quiz is not one of these: its own card (`QuizCard`) is already one line and carries
- * Practice, which is the thing a quiz on a board is there for.
  */
 function PlacedCard({
   id,
@@ -323,52 +316,6 @@ function PlacedCard({
         onDoubleClick={stop}
       >
         <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
-      </a>
-    </div>
-  );
-}
-
-/**
- * A quiz, embedded — on a board as the card a sidebar row or the library places, or in a note.
- * Its title, how many questions it asks, how many of them are in the person's
- * Mistakes, and **Practice**, which opens its run.
- *
- * `live` is false wherever there is no person to practise as — `?view=1`, a snapshot —
- * where the count is left out and Practice opens what the link opens, which is the run with nothing
- * recorded. The count is the page's one copy of Mistakes (`usePractice`), so ten cards on a board are
- * one request, and nothing else on the canvas re-renders when an answer lands.
- */
-function QuizCard({
-  id,
-  title,
-  questions,
-  href,
-  practice,
-  live,
-}: {
-  id: string;
-  title: string;
-  questions?: number | null;
-  href: string;
-  practice: string;
-  live: boolean;
-}) {
-  const mistakes = usePractice(live)?.counts[id] ?? 0;
-  return (
-    <div className="dag-embed dag-embed--quiz" data-dag-embed={id} data-dag-embed-kind="quiz" data-dag-embed-ready="">
-      <GraduationCap size={16} strokeWidth={2} aria-hidden="true" className="dag-embed__quiz-mark" />
-      <div className="dag-embed__quiz">
-        <a className="dag-embed__title" href={href}>
-          {title}
-        </a>
-        <span className="dag-embed__quiz-meta">
-          {typeof questions === "number" ? `${questions} ${questions === 1 ? "question" : "questions"}` : "Quiz"}
-          {live && mistakes ? <span className="dag-embed__quiz-mistakes"> · {mistakes} in Mistakes</span> : null}
-        </span>
-      </div>
-      <a className="dag-embed__quiz-practice" href={practice} data-dag-embed-practice="">
-        <Play size={12} strokeWidth={2} aria-hidden="true" />
-        {live ? "Practice" : "Take the quiz"}
       </a>
     </div>
   );
@@ -532,9 +479,6 @@ function FileEmbed({
   );
 }
 
-/** Where a quiz's own run is, for the person who owns it. */
-const runHref = (name: string): string => withVault(`/?quiz=${encodeURIComponent(name)}&run=1`);
-
 /** Whether this page may change a file from inside an embed: not the read-only view, and not a picture. */
 function mayWrite(): boolean {
   const q = new URLSearchParams(location.search);
@@ -634,19 +578,6 @@ function RefEmbedBody({ id, part, fallback, depth, boards, placed }: EmbedProps)
       if (doc.task)
         return <TaskCard id={id} name={doc.name} title={titleOf(doc)} task={doc.task} href={hrefFor(id)} live={mayWrite()} />;
       return <EmbeddedNote id={id} name={doc.name} />;
-    case "quiz": {
-      const live = mayWrite();
-      return (
-        <QuizCard
-          id={id}
-          title={titleOf(doc)}
-          questions={doc.questions}
-          href={hrefFor(id)}
-          practice={live ? runHref(doc.name) : withVault(`/?quiz=${encodeURIComponent(doc.name)}&view=1`)}
-          live={live}
-        />
-      );
-    }
     case "board":
       if (placed) return <PlacedCard id={id} kind="board" name={doc.name} title={titleOf(doc)} href={hrefFor(id)} live={false} />;
       return boards ? <EmbeddedBoard id={id} name={doc.name} /> : <RefCard id={id} fallback={fallback} />;

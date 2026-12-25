@@ -40,9 +40,7 @@ function said(gone: readonly Gone[], titles: Readonly<Record<string, string>>): 
   if (gone.length > 1) return plain(`Moved ${counted(gone.length, ["item", "items"])} to the trash.`);
   const e = gone[0]!.entry;
   if (e.kind === "folder") {
-    const inside = e.holds
-      ? [e.holds.boards, e.holds.notes, e.holds.quizzes, e.holds.tables, e.holds.files].reduce((n, l) => n + l.length, 0)
-      : 0;
+    const inside = e.holds ? [e.holds.boards, e.holds.notes, e.holds.tables, e.holds.files].reduce((n, l) => n + l.length, 0) : 0;
     const what = inside === 1 ? "the file" : `the ${counted(inside, ["file", "files"])}`;
     return named("Moved the folder “", leaf(e.name), `”${inside ? ` and ${what} in it` : ""} to the trash.`);
   }

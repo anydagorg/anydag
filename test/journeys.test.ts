@@ -138,8 +138,7 @@ describe("the coverage check", () => {
 
 describe("what a path reaches", () => {
   it.each([
-    ["src/quiz/parse.ts", ["J-QUIZZES"]],
-    ["src/ui/quiz/Runner.tsx", ["J-QUIZZES"]],
+    ["src/ui/table/Grid.tsx", ["J-TABLES"]],
     ["src/table/ops.ts", ["J-TABLES"]],
     ["src/note/series.ts", ["J-NOTES", "J-EVENTS"]],
     ["src/ui/TaskBoard.tsx", ["J-TASKS"]],
@@ -179,24 +178,17 @@ describe("what a path reaches", () => {
     expect(reachOf("qa/browser/survey.mjs").qa).toEqual([]);
   });
 
-  it("selects J-QUIZZES' specs and tests for a change to src/quiz/ only", () => {
-    expect(select(["src/quiz/parse.ts"], () => true)).toEqual({
-      journeys: ["J-QUIZZES"],
-      specs: [
-        "failure-states.spec.ts",
-        "quiz-builder.spec.ts",
-        "quiz-flashcards.spec.ts",
-        "quiz-generate.spec.ts",
-        "quiz-runs.spec.ts",
-        "quizzes.spec.ts",
-      ],
-      qa: ["qa/props/save-model.test.ts"],
+  it("selects J-TABLES' specs and tests for a change to src/table/ only", () => {
+    expect(select(["src/table/parse.ts"], () => true)).toEqual({
+      journeys: ["J-TABLES"],
+      specs: ["failure-states.spec.ts", "tables.spec.ts"],
+      qa: ["qa/props/save-model.test.ts", "qa/props/table-model.test.ts"],
       unknown: [],
     });
   });
 
   it("selects everything when one path is unknown, and says which", () => {
-    expect(select(["src/quiz/parse.ts", "server/vault.ts"])).toEqual({
+    expect(select(["src/table/parse.ts", "server/vault.ts"])).toEqual({
       journeys: "all",
       specs: "all",
       qa: "all",
@@ -207,7 +199,7 @@ describe("what a path reaches", () => {
   it("reads a glob as the map means it", () => {
     expect(globRe("src/ui/{Task,task}*").test("src/ui/TaskBoard.tsx")).toBe(true);
     expect(globRe("src/ui/{Task,task}*").test("src/ui/tabs/Task.tsx")).toBe(false);
-    expect(globRe("src/quiz/**").test("src/quiz/a/b.ts")).toBe(true);
+    expect(globRe("src/table/**").test("src/table/a/b.ts")).toBe(true);
     expect(globRe("core/**").test("core/Cargo.toml")).toBe(true);
     expect(globRe("src/styles/{base,chrome}.css").test("src/styles/basexcss")).toBe(false);
   });
@@ -230,8 +222,8 @@ describe("the baseline", () => {
     });
   });
 
-  it("is the twenty-six journeys of phase 1 today", () => {
-    expect(baseline().total).toBe(26);
-    expect(Object.keys(JOURNEYS)).toHaveLength(27);
+  it("is the twenty-five journeys of phase 1 today", () => {
+    expect(baseline().total).toBe(25);
+    expect(Object.keys(JOURNEYS)).toHaveLength(26);
   });
 });

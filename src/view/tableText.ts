@@ -8,8 +8,7 @@ import { concerns, onTable } from "@/board/events";
  *
  * **One fetch per table, however many show it**, and one listener on the change feed per table
  * while anything is showing it: ten cards of one table on a board are one request, and a change to
- * that table re-renders its cards and nothing else on the canvas. `usePractice`'s shape for the
- * quiz's Mistakes, one kind over.
+ * that table re-renders its cards and nothing else on the canvas.
  *
  * `undefined` while it is being asked for, `null` when the answer is that there is no such table.
  */

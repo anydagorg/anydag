@@ -16,7 +16,7 @@ import { expect, test, type Page } from "./fixture";
  * editor that tidies what it reads, a board that stamps what it draws, a list that mints a number.
  *
  * The vault is generated, not typed: notes with a BOM, CRLF or emptied properties, a board with a
- * fence of every type, a quiz, a table, an attachment, links between them, `.obsidian/` beside them.
+ * fence of every type, an old quiz file, a table, an attachment, links between them, `.obsidian/` beside them.
  * A fixed seed picks the first one that holds a document of every kind, so the run is the same each
  * time. It is written to a folder of its own and opened by the server; **what opening adds is
  * `.anydag/vault.json`, and nothing after that may change a file or add one**.
@@ -26,10 +26,10 @@ const HOME = fs.realpathSync(BOARDS);
 
 /** A generated vault with a document of every kind, the same one every run. */
 function generated(): Vault {
-  const kinds = ["note", "board", "quiz", "table", "file"];
+  const kinds = ["note", "board", "table", "file"];
   const found = fc
     .sample(vault(7), { seed: 836, numRuns: 200 })
-    .find((v) => kinds.every((k) => v.docs.some((d) => d.kind === k)));
+    .find((v) => kinds.every((k) => v.docs.some((d) => d.kind === k)) && v.docs.some((d) => d.name.endsWith(".quiz")));
   if (!found) throw new Error("no generated vault holds a document of every kind: the generator moved");
   return found;
 }
@@ -57,7 +57,7 @@ function folder(root: string): Map<string, string> {
   return out;
 }
 
-const param: Record<Doc["kind"], string> = { note: "note", board: "board", quiz: "quiz", table: "table", file: "file" };
+const param: Record<Doc["kind"], string> = { note: "note", board: "board", table: "table", file: "file" };
 
 /** The address of every page a person lands on first: each document, then the places in the sidebar. */
 function pages(id: string, v: Vault): string[] {

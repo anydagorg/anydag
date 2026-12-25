@@ -17,7 +17,6 @@ import { changeOf, relinkText } from "@/refs/relink";
 import { noteCorpus } from "@/search/corpus";
 import { locateItems } from "@/board/locate";
 import { isItemType } from "@/board/types";
-import { parseQuiz } from "@/quiz/parse";
 import { parseTable } from "@/table/parse";
 
 import { frontId, withId } from "../server/ids";
@@ -190,11 +189,7 @@ describe("an empty frontmatter block", () => {
     expect(frontId(writes[5]!)).toBe("0123456789");
   });
 
-  it("is read as one by a quiz, a table and a board", () => {
-    const quiz = parseQuiz("---\n---\n\n## What does VACUUM reclaim? {#qvac}\n\n- [x] Dead tuples\n- [ ] Index pages\n");
-    expect(quiz.front).toBe("---\n---\n");
-    expect(quiz.questions.map((q) => q.id)).toEqual(["qvac"]);
-
+  it("is read as one by a table and a board", () => {
     const table = parseTable("---\n---\n\n## Deals {#deals}\n\n| Name {#name} |\n| --- |\n| Acme {#racme} |\n");
     expect(table.front).toBe("---\n---\n");
     expect(table.tabs.map((tab) => tab.name)).toEqual(["Deals"]);
@@ -265,16 +260,9 @@ describe("behind a byte-order mark (#394 with #397)", () => {
  * (#816) — not only a note.
  */
 describe("an empty frontmatter block in every kind", () => {
-  const QUIZ = "---\n---\n\n## What does VACUUM reclaim? {#qvac}\n\n- [x] Dead tuples\n- [ ] Index pages\n";
   const TABLE =
     "---\n---\n\n## Deals {#deals}\n\n| Name {#name} | Amount {#amount number} |\n| --- | --- |\n| Acme {#racme} | 1,200 |\n";
   const BOARD = "---\n---\n\n```md {#a}\nHello.\n```\n";
-
-  it("is a quiz's own", () => {
-    const quiz = parseQuiz(QUIZ);
-    expect(quiz.front).toBe("---\n---\n");
-    expect(quiz.questions.map((q) => q.id)).toEqual(["qvac"]);
-  });
 
   it("is a table's own", () => {
     const table = parseTable(TABLE);

@@ -84,7 +84,7 @@ Never edit it by hand, and never read it to quote it in a message to anyone.
    ```
 
    - **`title`** is `fix(<area>): <what is wrong>`, one line, in the words of the page. **`area`** is an
-     `area:` label's name (`design`, `notes`, `tasks-calendar`, `tables`, `quizzes`, `canvas`, `dsl`,
+     `area:` label's name (`design`, `notes`, `tasks-calendar`, `tables`, `canvas`, `dsl`,
      `sync`, `cli-mcp`, `desktop`, `assistant`, `core`, `ci`, `api`); a chrome flag is `design`.
    - **`severity`** (the labels of the repository): `critical` data loss, a corrupted file, a crash,
      the app unusable · `major` a feature is broken or gives a wrong result · `minor` works but

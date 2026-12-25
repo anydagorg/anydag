@@ -182,7 +182,7 @@ Eight things about that are load-bearing:
   board it was asked on (#586). The same file read again is the same `Doc`, and so is the same id read under a new name
   (a rename): what was queued on it goes to the name it has now.
 - **A rename or move of the open board from the sidebar carries its `Doc`** (#1068, the note's #607,
-  the quiz's and table's #1065; `src/ui/carry.ts`). A row's Rename or Move to…, or its folder renamed
+  the table's #1065; `src/ui/carry.ts`). A row's Rename or Move to…, or its folder renamed
   or moved, used to move the file under a write still on its way: the `patch` reached the server
   after the move, under the old name, which answered 404, and `gone` let it go without a word — the
   page was about to follow — so the edit was taken back. `BoardApp` says it holds the board

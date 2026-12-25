@@ -30,7 +30,7 @@ const matches = (name: string, terms: string[]): boolean => {
 };
 
 /**
- * One file in the list: a board, a note, a quiz or an attachment, by name. Two
+ * One file in the list: a board, a note, a table or an attachment, by name. Two
  * files of different kinds never share a name, but the list does not rely on it.
  */
 export interface Entry {
@@ -48,20 +48,13 @@ export function entriesOf(
   lists: {
     boards: readonly string[];
     notes: readonly string[];
-    quizzes: readonly string[];
     tables: readonly string[];
     files: readonly string[];
   },
   titles: Readonly<Record<string, string>>,
 ): Entry[] {
   const of = (kind: FileKind, names: readonly string[]) => names.map((name) => ({ kind, name, title: titles[name] }));
-  return [
-    ...of("board", lists.boards),
-    ...of("note", lists.notes),
-    ...of("quiz", lists.quizzes),
-    ...of("table", lists.tables),
-    ...of("file", lists.files),
-  ];
+  return [...of("board", lists.boards), ...of("note", lists.notes), ...of("table", lists.tables), ...of("file", lists.files)];
 }
 
 /** What a row says: the file's title, or the last part of its name for a file nobody titled. */
@@ -80,7 +73,7 @@ export interface Tree {
   /** The last segment, which is all the heading says — its parents are drawn above it. */
   name: string;
   folders: Tree[];
-  /** Boards, notes and quizzes together, sorted by what they are called: they are all files in this folder. */
+  /** Boards, notes and tables together, sorted by what they are called: they are all files in this folder. */
   files: Entry[];
 }
 
@@ -216,22 +209,21 @@ export function contents(root: Tree, path: string): Contents | null {
 /**
  * What one file of each kind is called, and more than one. Keyed on `FileKind`, so a fourth kind is
  * a type error here rather than a count that calls it a note — which is what `files − boards` did to
- * a quiz in the delete-folder modal once.
+ * a table in the delete-folder modal once.
  */
 export const KIND_WORDS: Readonly<Record<FileKind, readonly [one: string, many: string]>> = {
   board: ["board", "boards"],
   note: ["note", "notes"],
-  quiz: ["quiz", "quizzes"],
   table: ["table", "tables"],
   file: ["file", "files"],
 };
 
-/** "3 boards", "1 quiz": a count and the word it counts, agreeing. */
+/** "3 boards", "1 table": a count and the word it counts, agreeing. */
 export const counted = (n: number, [one, many]: readonly [string, string]): string => `${n} ${n === 1 ? one : many}`;
 
 /** How many files of each kind a list holds. */
 export function tally(files: readonly Entry[]): Record<FileKind, number> {
-  const out: Record<FileKind, number> = { board: 0, note: 0, quiz: 0, table: 0, file: 0 };
+  const out: Record<FileKind, number> = { board: 0, note: 0, table: 0, file: 0 };
   for (const f of files) out[f.kind] += 1;
   return out;
 }
@@ -239,7 +231,7 @@ export function tally(files: readonly Entry[]): Record<FileKind, number> {
 /**
  * What a folder holds, as the parts of the sentence the delete-folder modal says — each
  * kind of file counted on its own, boards first, then the folders, and nothing it holds none of:
- * `["2 boards", "1 quiz", "3 folders"]`.
+ * `["2 boards", "1 table", "3 folders"]`.
  */
 export function holds(inside: Contents): string[] {
   const n = tally(inside.files);

@@ -12,7 +12,7 @@
  * folder* show a name, under the row, because then it is the one thing that tells them apart.
  */
 import { createReactBlockSpec, createReactInlineContentSpec, type DefaultReactSuggestionItem } from "@blocknote/react";
-import { File as FileGlyph, FileText, FolderKanban, GraduationCap, LayoutDashboard, Table2, type LucideIcon } from "lucide-react";
+import { File as FileGlyph, FileText, FolderKanban, LayoutDashboard, Table2, type LucideIcon } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
 import { FileIcon } from "@/files/FileIcon";
@@ -90,17 +90,13 @@ export function refItems(
 }
 
 /**
- * What the picker says each kind of document is, and its mark. Keyed on the kind, so a quiz is
- * labelled a quiz rather than the board `kind === "note" ? … : "Board"` made of it.
+ * What the picker says each kind of document is, and its mark. Keyed on the kind, so a table is
+ * labelled a table rather than the board `kind === "note" ? … : "Board"` made of it.
  */
-const KIND_LABEL = { board: "Board", note: "Note", quiz: "Quiz", table: "Table", file: "File" } satisfies Record<
-  FileKind,
-  string
->;
+const KIND_LABEL = { board: "Board", note: "Note", table: "Table", file: "File" } satisfies Record<FileKind, string>;
 const KIND_ICON = {
   board: LayoutDashboard,
   note: FileText,
-  quiz: GraduationCap,
   table: Table2,
   file: FileGlyph,
 } satisfies Record<FileKind, LucideIcon>;

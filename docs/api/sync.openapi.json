@@ -3090,12 +3090,10 @@
                           "enum": [
                             "board",
                             "note",
-                            "quiz",
                             "table",
                             "file",
                             "tasks",
                             "calendar",
-                            "quizzes",
                             "trash",
                             "chat",
                             "home",
@@ -3137,12 +3135,10 @@
                           "enum": [
                             "board",
                             "note",
-                            "quiz",
                             "table",
                             "file",
                             "tasks",
                             "calendar",
-                            "quizzes",
                             "trash",
                             "chat",
                             "home",
@@ -3301,7 +3297,6 @@
                             "convert",
                             "lock",
                             "sync.now",
-                            "quiz.run",
                             "upload"
                           ]
                         }

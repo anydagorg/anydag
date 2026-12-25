@@ -77,11 +77,11 @@
       }
     },
     {
-      "about": "a quiz",
+      "about": "a quiz from before 0.14.0, a note named with its suffix",
       "path": "deck.quiz.md",
       "expected": {
-        "kind": "quiz",
-        "name": "deck"
+        "kind": "note",
+        "name": "deck.quiz"
       }
     },
     {

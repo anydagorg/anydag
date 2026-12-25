@@ -54,6 +54,12 @@ describe("unsaved", () => {
     expect(stored()).toEqual([]);
   });
 
+  it("gives what an older version kept of a quiz to its note", () => {
+    store[scopedKey("dag:unsaved")] = JSON.stringify([{ ...entry(true), kind: "quiz", name: "Learning/deck" }]);
+    forgetUnsaved();
+    expect(takeUnsaved("note", "Learning/deck.quiz")).toEqual({ ...entry(true), name: "Learning/deck.quiz" });
+  });
+
   it("reads back nothing it cannot read", () => {
     store[scopedKey("dag:unsaved")] = "{not json";
     forgetUnsaved();

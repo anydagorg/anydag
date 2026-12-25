@@ -4,7 +4,7 @@ import type { BoardTree } from "@/board/useBoard";
 import { setLocale } from "@/locale";
 import type { Task } from "@/note/task";
 import { setZone } from "@/note/zone";
-import { continueOf, dateWords, eventWords, kindWord, practiseOf, todayOf, vaultEmpty } from "@/ui/homeLists";
+import { continueOf, dateWords, eventWords, kindWord, todayOf, vaultEmpty } from "@/ui/homeLists";
 
 /**
  * What Home shows (#675): each section is worked out from the listing the page already has, so it is
@@ -30,8 +30,6 @@ function tree(over: Partial<BoardTree> = {}): BoardTree {
     templates: null,
     created: {},
     ids: {},
-    quizzes: [],
-    questions: {},
     tables: [],
     files: [],
     sizes: {},
@@ -110,7 +108,7 @@ describe("Continue", () => {
   const list = tree({
     boards: ["plan", "map"],
     notes: ["idea", "Templates/daily", "agent-wrote"],
-    quizzes: ["drill"],
+    tables: ["drill"],
     templates: "Templates",
     tasks: {},
     created: {
@@ -127,14 +125,14 @@ describe("Continue", () => {
     const rows = continueOf(
       list,
       [
-        { kind: "quiz", name: "drill" },
+        { kind: "table", name: "drill" },
         { kind: "board", name: "gone" },
         { kind: "board", name: "plan" },
       ],
       2,
     );
     expect(rows).toEqual([
-      { kind: "quiz", name: "drill", title: "drill", opened: true },
+      { kind: "table", name: "drill", title: "drill", opened: true },
       { kind: "board", name: "plan", title: "plan", opened: true },
     ]);
   });
@@ -158,21 +156,6 @@ describe("Continue", () => {
     expect(kindWord(named, "note", "e")).toBe("event");
     expect(kindWord(named, "note", "n")).toBe("note");
     expect(kindWord(named, "board", "b")).toBe("board");
-  });
-});
-
-describe("Practise", () => {
-  it("is the quizzes with questions in Mistakes, the most first, by the record's quiz ids", () => {
-    const list = tree({
-      quizzes: ["sql", "rust", "go"],
-      titles: { sql: "Postgres basics" },
-      ids: { sql: "q1", rust: "q2", go: "q3" },
-    });
-    expect(practiseOf(list, { q1: 2, q2: 5, q3: 0 })).toEqual([
-      { name: "rust", title: "rust", count: 5 },
-      { name: "sql", title: "Postgres basics", count: 2 },
-    ]);
-    expect(practiseOf(list, {})).toEqual([]);
   });
 });
 

@@ -100,7 +100,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P5, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed), F-101 (fixed), F-102 (fixed), #984 (fixed) | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note and table save loops and the event row against one model, P1–P5, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed), F-101 (fixed), F-102 (fixed), #984 (fixed) | J-NOTES, J-TABLES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27, F-90, F-91 | J-DIAGRAM |
@@ -114,7 +114,7 @@ the same workers, which have already imported what it imports — the server, th
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark), and a move lands where its ids said; F-32 | J-FILES, J-CANVAS |
-| `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
+| `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, old quiz files, tables, attachments, links, ids) and the ops the properties apply | — |
 | `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte, copies with their original's id among them; F-31, fixed | J-VAULT |
 | `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
 | `server/history.test.ts` | PR17 N ops then N undos give the original; trash then restore gives path, bytes, id and number; F-30 | J-FILES |
@@ -225,7 +225,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-13 | #885 | `props/save-model.test.ts` | `it.fails` |
 | F-14 | #886 | `props/save-model.test.ts` | `it.fails` |
 | F-15 | #887 | `props/save-model.test.ts` | fixed (#887): a plain test, an outside write after a refused save |
-| F-16 | #888 | `props/save-model.test.ts` | `it.fails`, two (quiz, table); the note's is a plain test, fixed by #588 |
+| F-16 | #888 | `props/save-model.test.ts` | `it.fails` (table); the note's is a plain test, fixed by #588 |
 | F-17 | #889 | `props/save-model.test.ts` | the note's loop and the event row run as pinned copies (`PINS`) |
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), #588 by #588's PR and #583 and #584 by #583's PR, their replays plain `it`s |
 | F-60 | #923 | `props/save-model.test.ts` | fixed (#923): three plain tests a kind, the page left after a refused save, mid-conflict and with a write that gets no answer |
@@ -300,9 +300,9 @@ F-22 (#585, #586, #587, #589, #882), all fixed, and for machines A, SM-TABS and 
 ## SM-SAVE — the save loop (#834)
 
 `qa/state-machines.md` will hold it once #826 writes the agreed machines in; until then, the states as
-`props/save-model.test.ts` has them. One machine for the note, the quiz and the table (decision Q7):
+`props/save-model.test.ts` has them. One machine for the note and the table (decision Q7):
 
-| State | Quiz and table (`DocFileController`) | Note (`NoteView`) | Left by |
+| State | Table (`DocFileController`) | Note (`NoteView`) | Left by |
 |---|---|---|---|
 | `loading` | `loading` | `loading` | the first read's answer |
 | `saved` | `ready`, not saving, not failed | `ready`, the editor equal to `held` | an edit, an outside write |

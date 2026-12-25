@@ -57,7 +57,7 @@
  *
  * **What is measured, and how.**
  * - *vault.<n>*: the server started on a vault of n files (90% notes, 4% tasks among them, boards,
- *   tables, quizzes and small attachments, in folders of 50 plus a flat `inbox/` holding a tenth):
+ *   tables and small attachments, in folders of 50 plus a flat `inbox/` holding a tenth):
  *   time to listen, the first and a warm `GET /__board/list`, a cold and a warm `/index` with the
  *   slowest `/api/health` asked back to back while each ran (#287), a cold and a warm `/search`, a
  *   warm `/corpus` with the same probe, the server's RSS (with its grammar worker, a process of its

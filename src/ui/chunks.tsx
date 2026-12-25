@@ -43,8 +43,6 @@ const trash = chunk(() => import("./Trash"));
 const assistant = chunk(() => import("@/assistant/Page"));
 const assistantPanel = chunk(() => import("@/assistant/Panel"));
 const table = chunk(() => import("./table/TablePage"));
-const quizEditor = chunk(() => import("./quiz/Editor"));
-const quizzes = chunk(() => import("./quiz/Gallery"));
 
 export const Settings = part(settings, (m) => m.Settings, "Settings");
 export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard");
@@ -61,5 +59,3 @@ export const TrashView = part(trash, (m) => m.TrashView, "TrashView");
 export const AssistantView = part(assistant, (m) => m.AssistantView, "AssistantView");
 export const AssistantPanel = part(assistantPanel, (m) => m.AssistantPanel, "AssistantPanel");
 export const TablePage = part(table, (m) => m.TablePage, "TablePage");
-export const QuizEditor = part(quizEditor, (m) => m.QuizEditor, "QuizEditor");
-export const QuizzesView = part(quizzes, (m) => m.QuizzesView, "QuizzesView");

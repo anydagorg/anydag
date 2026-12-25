@@ -83,7 +83,7 @@ a move since is followed; one that cannot be found is kept as it was. Three thin
 - **The guard holds every other write for the person**, on the approval card the deletes already
   use (*Change something other than "…"?*, with what it would change under it). The only writes made
   without asking are the ones in `ONE_DOC` (`server/chat/live.ts`) — `/put`, `/patch`, `/task`,
-  `/project`, `/event`, `/table`, `/quiz`, which each change the one document they name — aimed at
+  `/project`, `/event`, `/table`, which each change the one document they name — aimed at
   the subject, read exactly as the route reads its name and compared by the file `fileOf` gives
   both. A new document, a rename, a retitle (which relinks others), a copy, a folder, a picture (an
   attachment), another vault: all ask. A delete of the subject still asks as a delete. An approved
@@ -234,7 +234,7 @@ Eleven things are load-bearing:
 - **Chat mode lists only the tools a chat may use**, rather than listing everything and refusing at
   call time: a listed schema is ~300 input tokens a request, and a tool the model can see is a tool it
   tries. `NEVER_IN_CHAT` leaves out opening, making or closing a vault, settings, sync, a second model,
-  the quiz record, emptying the trash and uploads. **A chat fetches nothing by URL** (#9):
+  emptying the trash and uploads. **A chat fetches nothing by URL** (#9):
   `image_add`'s `url` had the MCP process fetch any public address itself, so the request never
   passed the guard and nobody approved it, while the address could carry what the chat had read.
   `chatTools` takes every `url` argument out of the schemas, at any depth, and the chat's kit

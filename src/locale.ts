@@ -9,8 +9,8 @@
  * month-first dates. The shell reads the system's locale without a pack (`app.getSystemLocale()`)
  * and the page hands it here at boot (`src/main.tsx`), before anything is drawn.
  *
- * Plain on purpose: no browser API and no `@/` alias, because `src/table/` and `src/quiz/`, which
- * the server and the CLI bundle verbatim, sort by it. Neither sets it, so both keep their own.
+ * Plain on purpose: no browser API and no `@/` alias, because `src/table/`, which the
+ * server and the CLI bundle verbatim, sorts by it. Neither sets it, so both keep their own.
  *
  * Every site that formats a date or compares words for a person passes `locale()` (or uses
  * `collation()`) where it would pass `undefined`. A site that names `"en"` does so on purpose: the

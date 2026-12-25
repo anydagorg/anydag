@@ -143,10 +143,9 @@ describe("documents", () => {
     const fresh: Record<string, string> = {
       board: '```sketch {#s}\nbox a "A"\n```\n',
       note: "# Fresh\n",
-      quiz: "## Three? {#q3}\n- [x] y\n- [ ] n\n",
       table: "## Deals {#deals}\n\n| Name {#name} |\n| --- |\n| Beta {#rbeta} |\n",
     };
-    for (const kind of ["board", "note", "quiz", "table"]) {
+    for (const kind of ["board", "note", "table"]) {
       const made = (await call(c, `${kind}_create`, { name: `doc-${kind}` })).data;
       expect(made.id).toMatch(/^[0-9a-z]{10}$/);
       const read = (await call(c, `${kind}_read`, { name: made.name })).data;

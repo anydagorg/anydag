@@ -116,8 +116,8 @@ function trap(e: KeyboardEvent<HTMLElement>, card: HTMLElement): void {
   }
 }
 
-/* Which elements a dialog made inert, and how many dialogs hold each: two open at once (Settings
-   asked for from inside the flashcards dialog) let go in either order without waking the page. */
+/* Which elements a dialog made inert, and how many dialogs hold each: two open at once (one
+   asked for from inside another) let go in either order without waking the page. */
 const held = new Map<HTMLElement, number>();
 
 /**

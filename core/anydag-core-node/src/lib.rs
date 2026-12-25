@@ -20,24 +20,12 @@ fn kind_code(k: Kind) -> u8 {
     match k {
         Kind::Board => 0,
         Kind::Note => 1,
-        Kind::Quiz => 2,
-        Kind::Table => 3,
-        Kind::File => 4,
+        Kind::Table => 2,
+        Kind::File => 3,
     }
 }
 
 const FOLDER: u8 = 255;
-
-/// `kind_code` read back; only whether a text is a quiz matters to a read.
-fn kind_of(code: u8) -> Kind {
-    match code {
-        0 => Kind::Board,
-        2 => Kind::Quiz,
-        3 => Kind::Table,
-        4 => Kind::File,
-        _ => Kind::Note,
-    }
-}
 
 /// What a document's `found` is, and what reading a stale text found, as one byte each
 /// (`server/core.ts`' `FOUND`).
@@ -103,7 +91,7 @@ pub struct RawRead {
 }
 
 fn suffix_byte(d: &Listed) -> u8 {
-    // A suffix is one of `.board.md`, `.quiz.md`, `.table.md`, `.note.md`, `.md`, or none.
+    // A suffix is one of `.board.md`, `.table.md`, `.note.md`, `.md`, or none.
     u8::try_from(d.suffix).unwrap_or(0)
 }
 
@@ -181,10 +169,10 @@ impl JsLister {
         RawListing { walk: raw_walk(l.walked), found: found.into(), numbers: numbers.into() }
     }
 
-    /// Stale texts of the last listing, read in the order named: each one's file and kind code.
+    /// Stale texts of the last listing, read in the order named: by file.
     #[napi]
-    pub fn read(&mut self, files: Vec<String>, kinds: Uint8Array) -> RawRead {
-        let texts: Vec<(&str, Kind)> = files.iter().zip(kinds.iter()).map(|(f, k)| (f.as_str(), kind_of(*k))).collect();
+    pub fn read(&mut self, files: Vec<String>) -> RawRead {
+        let texts: Vec<&str> = files.iter().map(String::as_str).collect();
         let reads = self.inner.read(&texts);
         let found = reads.iter().map(read_code).collect::<Vec<_>>();
         let texts = reads

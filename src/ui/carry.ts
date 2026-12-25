@@ -8,7 +8,7 @@
  * here, and whatever moves files asks it to **carry** the move: it writes what it holds first, holds
  * its own queue of writes while the file moves, and then takes the new name and keeps its editor,
  * as a title written on the page itself already does. The old name receives nothing after the move.
- * A note's page (`NoteView`) holds its file this way, a quiz's or a table's (`useDocFile`), and a
+ * A note's page (`NoteView`) holds its file this way, a table's (`useDocFile`), and a
  * board's (`BoardApp`, through `useBoard`'s `hold`): its writes are patches, queued one at a time.
  */
 

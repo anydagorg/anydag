@@ -25,7 +25,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-import { onBoard, onBoards, onNote, onQuiz, onTable } from "@/board/events";
+import { onBoard, onBoards, onNote, onTable } from "@/board/events";
 
 import { asker, type Asker } from "./ask";
 import type { Found, FoundDoc } from "./wire";
@@ -65,8 +65,8 @@ export function useSearch(query: string, tag?: string | null): Answer {
         setChanged((n) => n + 1);
       }, SETTLE);
     };
-    /* A quiz's questions and a table's rows are search results too. */
-    const off = [onBoard(soon), onNote(soon), onQuiz(soon), onTable(soon), onBoards(soon)];
+    /* A table's rows are search results too. */
+    const off = [onBoard(soon), onNote(soon), onTable(soon), onBoards(soon)];
     return () => {
       for (const f of off) f();
       if (timer) clearTimeout(timer);

@@ -60,7 +60,6 @@
  */
 :root { --corner-room: 56px; }
 .dag-app:has(> .dag-corner) > .dag-note-view > .dag-note-view__page,
-.dag-app:has(> .dag-corner) > .dag-quiz,
 .dag-app:has(> .dag-corner) > .dag-file,
 .dag-app:has(> .dag-corner) > .dag-assistant { padding-top: var(--corner-room); }
 
@@ -111,16 +110,6 @@
 .dag-search > .dag-pagehead { flex-wrap: nowrap; align-items: flex-start; }
 .dag-search > .dag-pagehead > .dag-search__views { flex: 1 1 0; min-width: 0; }
 
-/* A run's head is its column's first line: the count, About and the way out, above the question. */
-.dag-app--quiz > .dag-pagehead,
-.dag-app--quizzes > .dag-pagehead {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: calc(var(--chrome-column) + 64px);
-  margin: 0 auto;
-  padding: var(--dag-ui-space-4) 32px 0;
-}
-
 @media (max-width: 719px) {
   :root { --corner-room: 68px; }
   /* A finger's controls, and Export folded into More as the header had it: a board's stays, since it
@@ -140,6 +129,4 @@
   .dag-corner .dag-headerpop__card { left: auto; right: 0; width: calc(100vw - 32px); max-width: 360px; }
   .dag-corner--menu .dag-headerpop__card { width: calc(100vw - 32px); }
   .dag-pagehead .dag-pagemore__toggle { min-width: 44px; height: 44px; }
-  .dag-app--quiz > .dag-pagehead,
-  .dag-app--quizzes > .dag-pagehead { padding: var(--dag-ui-space-3) var(--dag-ui-space-4) 0; }
 }

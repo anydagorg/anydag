@@ -33,19 +33,7 @@ import { resolveWiki, type WikiCandidate } from "../src/refs/wikilinks";
 import { frontId, validId } from "../server/ids";
 import { classify, refusal } from "../server/names";
 import { DEFAULT_TYPES } from "../server/uploads";
-import {
-  type Json,
-  type Obj,
-  readBoard,
-  readNote,
-  readQuiz,
-  readRefs,
-  readTable,
-  writeBoard,
-  writeNote,
-  writeQuiz,
-  writeTable,
-} from "./spec-model";
+import { type Json, type Obj, readBoard, readNote, readRefs, readTable, writeBoard, writeNote, writeTable } from "./spec-model";
 
 const ROOT = path.resolve(__dirname, "../spec/conformance");
 const UPDATE = process.env.SPEC_UPDATE === "1";
@@ -103,7 +91,6 @@ function writeCase(dir: string, write: (text: string, edit: never) => string | n
 const KINDS = {
   board: { read: readBoard, write: writeBoard },
   note: { read: readNote, write: writeNote },
-  quiz: { read: readQuiz, write: writeQuiz },
   table: { read: readTable, write: writeTable },
   references: { read: readRefs, write: undefined },
 } as const;

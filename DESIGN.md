@@ -340,7 +340,7 @@ told by its form rather than by a rule between them:
 |---|---|---|
 | Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, the column's last row (`dag-sidebar__foot`); its last rows are `dag-sidebar__housekeeping` |
 | Tools | find and run, New, the Assistant | two `IconButton`s at the head's end (`dag-sidebar__headtool`), never a row of places |
-| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
+| Places | Home, Tasks, Calendar, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
 | Files | the favourites, then the tree | Favourites in a raised well (`dag-sidebar__favs`) under their own label, then the Files label and `dag-sidebar__tree` |
 
 **The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, then *Find and
@@ -443,8 +443,8 @@ Projects each draw the page header, and the module opens on This week.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`), a row on Home (`dag-home__row`)
-and a quiz on the Quizzes page (`dag-quizzes__row`) are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
+are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -771,7 +771,7 @@ finds controls by those attributes.
   `IconButton size="sm"` (`.dag-sidebar__tool`).
 - **Two things are `sm` on a desktop and a finger's on a phone, by their place and not by the
   page** (#857): a page's main action (`dag-toolbar__action`, in the header, the corner or the head: *New*, *New row*,
-  *Practice*, *New chat*) and the capture row's pills (`dag-tasks-pill`: *Status*, *Priority*,
+  *New chat*) and the capture row's pills (`dag-tasks-pill`: *Status*, *Priority*,
   *Project*, *Due date*). Under 720px each is `touch` (44px) whatever size its page drew it in, so a
   new page's action has the size without remembering it. Search's kind switches
   (`dag-search__kind`) and a table with no column's *Add a column* (`dag-grid__add`) follow. A
@@ -817,8 +817,8 @@ tooltip with the native one: use that when a control has to say a sentence rathe
 
 - **`Switch`** (`dag-switch`): an on/off **setting** that takes effect at once. It is a checkbox with
   `role="switch"`, drawn as a track and a knob.
-- **`Check`** (`dag-check`): a box ticked **in a list**, such as the calendar's kinds or a quiz's
-  right answers, where a row of switches would be loud.
+- **`Check`** (`dag-check`): a box ticked **in a list**, such as the calendar's kinds,
+  where a row of switches would be loud.
 - **`TextField`** (`dag-textfield`): a text or number field. Its unit goes **inside** the box
   (`suffix=`, "32 px"), where it reads as part of the value. `wide` makes it 240px. `ScaledNumber`
   is a `TextField` that stores one unit and shows another.
@@ -852,8 +852,8 @@ These keep a plain `<button>`, and the code says why at each one:
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
-The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
-`dag-run__button` fold into `Button` one screen at a time.
+The buttons inside the diagram belong to the diagram. A local family such as `dag-prompt__btn`
+folds into `Button` one screen at a time.
 
 ## The rows above the page
 
@@ -897,9 +897,9 @@ no page draws a bar of its own under the window row.
 | Place | Pages | What it is |
 |---|---|---|
 | **The page header** (`bar`) | the Calendar, the Tasks pages | the row above, unchanged |
-| **The corner** (`corner`, `dag-corner`) | a board, a note (a task, an event, a project), a quiz, an attachment, a chat | floating buttons at the page's top right, over it |
+| **The corner** (`corner`, `dag-corner`) | a board, a note (a task, an event, a project), an attachment, a chat | floating buttons at the page's top right, over it |
 | **The corner as one button** (`menu`) | the Graph | *Display*, whose card holds everything else |
-| **The head** (`head`, `dag-pagehead`) | Quizzes, a practice run, the Trash, Search, a table | the first line of the page's own column |
+| **The head** (`head`, `dag-pagehead`) | the Trash, Search, a table | the first line of the page's own column |
 | nowhere | Home | its header said *Home* and held only *Lock: read only*, which find and run and the lock's chord have |
 
 - **The corner** is one card for the group, on the zoom bar's surface: `card`, an `outline` border,
@@ -909,12 +909,12 @@ no page draws a bar of its own under the window row.
   task's place in its list, Export, Display, the main action, More. While one of its cards is open the
   whole corner is on the popover layer, the dock's rule. A corner with nothing to draw at the window's
   width draws no empty card.
-- **A reading page starts its first line under the corner** (a note's, a quiz's, an attachment's, a
+- **A reading page starts its first line under the corner** (a note's, an attachment's, a
   chat's): its top padding is the corner's inset, its height and a 6px gap, so at rest the corner
   covers nothing. What scrolls then passes under it, as it passes under any floating control. A board
   and the Graph draw under it.
-- **The title leaves the page.** The tab says it. A note's title is in its text; a board, a table and
-  a quiz are named in their tab, and **renamed in a box at the head of their controls**
+- **The title leaves the page.** The tab says it. A note's title is in its text; a board and a table
+  are named in their tab, and **renamed in a box at the head of their controls**
   (`data-dag-toolbar-name`): More's *Rename*, and a file just made from the sidebar arrives with it
   open (`nameInBar`). **The folders leave the page**: the sidebar marks the open file in its tree.
 - **The Graph's corner is one button, *Display*** (`data-dag-graph-display`), and its card
@@ -951,18 +951,18 @@ The rules for what the controls are hold wherever they are drawn:
   header inside the 16px gutters, since a button in the middle of a phone's line would put half of it
   off the screen.
 - **A field the page filters by is the page's own control, at the start of its head** (the Trash's
-  and Quizzes' filters), or the first thing in the Graph's card (*Find a file*), except on Tasks,
+  filter), or the first thing in the Graph's card (*Find a file*), except on Tasks,
   where the field, the tag and the fields in use are behind **Filter** (`FilterPopover`,
   `data-dag-tasks-filters`): decision 3.2's accepted cost.
 - **A page's other actions keep their place in the order**, before Display: the Calendar's range,
-  its two steps and Today (in the title's place, *The Calendar's frame*); the Trash's *Empty trash*; a run's count, *About* and way out.
+  its two steps and Today (in the title's place, *The Calendar's frame*); the Trash's *Empty trash*.
 - **Details is a row of More** (`data-dag-details-toggle`) on every page that has Details, ticked
   while it is open (`menuitemcheckbox`), with its chord in its tooltip, and refused with the reason
   where the page has nothing to open it on.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
-*Colour and filter*, every page above passes its controls a `PageHeader`, none of them (a quiz's form
-among them) draws the bar it had, and every run in the app is handed the page's controls.
+*Colour and filter*, every page above passes its controls a `PageHeader`, and none of them draws the
+bar it had.
 
 ### The Calendar's frame
 
@@ -1407,7 +1407,7 @@ row, #995), `ctrl+,`, find and run and a board's `space ?` all open it. It is 90
 tab take turns.
 
 - **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
-  Calendar, Quizzes, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
+  Calendar, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
   About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
   `src/settings/tabs.ts`, and each pane's badge says its group.
 - **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
@@ -1496,7 +1496,7 @@ a page to say it in (`desktop/starting.ts`): the heading and one sentence in the
 system asks for, no actions and no spinner. A start that fails is the system's own dialog, with *Try
 again* and *Quit*.
 
-**A failed file's controls are not a file's** (#860). A board, note, quiz or table that could not be
+**A failed file's controls are not a file's** (#860). A board, note or table that could not be
 opened keeps its corner or its head with the `⋯`, and the state form names the file as it was asked
 for — its path as the page's query gave it. Because the file is not there, the `⋯` is not a file's:
 no *Rename*, *Copy link* or *Tags…*. Each page passes the name as `title` with `boardName` `null`.
@@ -1519,9 +1519,9 @@ for a narrow window and no second column for a wide one.
 
 - **Headed by the date** (`dag-home__date`, the title voice), the day in the vault's time zone, said
   in the person's locale. Home has no controls of its own (#1150): the tab says *Home*.
-- **Four sections of files, in this order, each drawn only when it has a row**: Today (what is overdue and
-  due, and today's events), Continue (what this browser opened last, then what was made since),
-  Practise (the quizzes with questions in Mistakes) and Start. A section is a label in the label
+- **Three sections of files, in this order, each drawn only when it has a row**: Today (what is overdue and
+  due, and today's events), Continue (what this browser opened last, then what was made since)
+  and Start. A section is a label in the label
   voice (`dag-home__label`) over `ListRow`s (`dag-home__row`). **An empty section is never drawn**,
   not even as a heading with a line under it: a vault of boards and nothing else is Continue and
   Start.
@@ -1541,8 +1541,7 @@ for a narrow window and no second column for a wide one.
   saved answer lands, so it is last, where it moves nothing. **A question about the app is asked here, in the page**,
   never in a bar over a document.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and every page named here, under *Quizzes, a quiz and a practice run* and under *A note's
-  page* reads it.
+  own, and every page named here, under *A note's page* reads it.
 
 ## A note's page
 
@@ -1585,28 +1584,6 @@ decisions T4.0 and T5.3 of the design refresh).
 - `npm run check:design` holds the colour: no rule for a part of a project reads a theme colour that
   is not ink, slate, paper, card or an outline.
 
-## Quizzes, a quiz and a practice run
-
-**Each is a list or a text in the reading column, with its controls at its head or its corner**
-(#680, decision 5.0; #1150, decision 3.5): nothing new, the parts above put together.
-
-- **Quizzes** (`dag-quizzes`, `src/ui/quiz/Gallery.tsx`): its head, the column's first line, holds the filter field at its start and, at its end, *New
-  quiz*, its main action, which asks the title in a dialog (`NewQuizDialog`) and writes nothing until
-  there is one. The folder is a view option, so it is in **Display**. The body is `ListRow`s
-  (`dag-quizzes__row`) in the column (`dag-quizzes__column`): Mistakes first, the chosen folder's run
-  under it, then each quiz, its title the row's one control and covering it (`dag-quizzes__open`),
-  its folder and counts the facts, *Practice* a quiet `Button` at its end. A vault with no quiz says
-  *No quizzes yet* in the state form, with *New quiz*.
-- **A quiz**: *Practice* is the page's main action, in its corner, and the form, a question a block, is in the
-  column. A quiz with no question says *No questions yet* in the state form, over the four kinds as
-  tiles; choosing one writes the first question, its prompt ready to type.
-- **A practice run** (`dag-run--page`) is one question in the column and nothing else. Its head
-  holds where it is (*Question 2 of 5*, `dag-run__where`), **About** (`AboutPopover`, the quiz's
-  description) and the one way out (`dag-run__leave`); the quiz's exports are in More, not on a button.
-  A question from one of several quizzes, and a
-  flashcard, are said above it in the fact voice (`dag-run__source`). A read-only page (`?view=1`)
-  has no app controls and keeps the run's own head and the description beside the question.
-
 ## Overlays and layers
 
 Every layer above the page is a `ui.layer.*` token. A component's own stacking (1 to 9: a selected
@@ -1616,7 +1593,7 @@ item over its siblings, a grip over its column) stays local and literal.
 |---|---|---|---|
 | Chrome | `--dag-ui-layer-chrome` | 10 | Bars and docks over the canvas |
 | Popover | `--dag-ui-layer-popover` | 20 | Menus and popovers |
-| Modal | `--dag-ui-layer-modal` | 30 | Every `Dialog` and its scrim (`color.scrim`); the sidebar sheet; the flashcards scrim |
+| Modal | `--dag-ui-layer-modal` | 30 | Every `Dialog` and its scrim (`color.scrim`); the sidebar sheet |
 | Toast | `--dag-ui-layer-toast` | 40 | The toast stack, **above a dialog** |
 | Tooltip | `--dag-ui-layer-tooltip` | 50 | Tooltips, above everything |
 
@@ -1661,8 +1638,7 @@ toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-Two surfaces predate the frame. The flashcards dialog has its own scrim, painted in
-`color.scrim`. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
+One surface predates the frame. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
 outside and dims nothing.
 
 ### Find and run
@@ -1911,7 +1887,7 @@ There is no `VOICE.md` or `PRODUCT.md`. These rules are what the shipped copy do
 - **Work in flight ends in an ellipsis character**, not three dots: "Sending…", "Putting it back…",
   "Asking the model for one word…".
 - **A failure says what did not happen, then what to do**: "That did not save. Try again in a
-  moment." "The model's answer held no flashcard. Nothing was added." There is no "Error:", no
+  moment." "The model's answer held no diagram. Nothing was added." There is no "Error:", no
   "Oops", no "Sorry", no "please" and no exclamation mark.
 - **A refusal says why, in the words of the thing that refused**: "This vault refuses new boards."
   "Read only: unlock to change this."

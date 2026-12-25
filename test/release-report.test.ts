@@ -163,7 +163,7 @@ describe("the rendered report", () => {
       total: 2,
       journeys: {
         "J-NOTES": { missing: [], exceptions: { B5: 912 } },
-        "J-QUIZZES": { missing: ["B1", "B2", "B4"], exceptions: {} },
+        "J-TABLES": { missing: ["B1", "B2", "B4"], exceptions: {} },
       },
     };
     history[1].metrics["journeys-baselined"] = { value, rolling: { baselined: 1, total: 2 }, reason: null, rollingReason: null };
@@ -172,7 +172,7 @@ describe("the rendered report", () => {
     expect(line).toContain("1 of 2 journeys clear the six checks of the bar");
     expect(markdown).toContain("### The journeys against the bar");
     expect(markdown).toContain("| J-NOTES | none — baselined | B5 #912 |");
-    expect(markdown).toContain("| J-QUIZZES | B1 B2 B4 | — |");
+    expect(markdown).toContain("| J-TABLES | B1 B2 B4 | — |");
     expect(renderReport(history[0], history)).not.toContain("### The journeys against the bar");
   });
 

@@ -27,7 +27,7 @@ export function AssistantPanel({
   onPage,
   beside,
 }: {
-  onOpen(kind: "board" | "note" | "quiz" | "table", name: string): void;
+  onOpen(kind: "board" | "note" | "table", name: string): void;
   onPage(chat: string): void;
   /** The document open beside the panel, which a chat started here works on (#323); `null` on a page that is not one. */
   beside: ChipDoc | null;
