@@ -910,14 +910,25 @@
 
 /*
  * A shape's picture: the board's own drawing at a tile's size (`src/render/ShapePicture.tsx`). The
- * fill, the border and its weight are the rules above, read as they are; what is here is only
- * what being small changes. A corner and a letter shrink with the shape, the words' padding goes,
- * and the pointer passes through to the button, so a shape on a tile never lights on its own.
+ * fill is the rules above, read as they are. A corner and a letter shrink with the shape, the words'
+ * padding goes, and the pointer passes through to the button, so a shape on a tile never lights on
+ * its own.
+ *
+ * The outline is the chrome's: `slate`, every icon's colour at rest, at the dock icons' weight. In
+ * the diagram's `outline` it was 1.4:1 on the tray, and a circle read as an empty cell. A button and
+ * a sticky are known by their fill, so they keep the paint they have on the board.
  */
 .dag-shapepic { position: relative; flex: none; pointer-events: none; }
 .dag-shapepic > .dag-sketch,
 .dag-shapepic > .dag-group { inset: 0; padding: 0; border-radius: calc(var(--dag-metric-radius-card) * var(--pic-scale)); }
 .dag-shapepic > .dag-group { border-radius: calc(var(--dag-metric-radius-group) * var(--pic-scale)); }
+.dag-shapepic .dag-sketch__fill,
+.dag-shapepic .dag-sketch__rim,
+.dag-shapepic .dag-sketch__cross line { stroke: var(--dag-color-slate); stroke-width: var(--pic-line); }
+.dag-shapepic > .dag-sketch--box,
+.dag-shapepic > .dag-sketch--input,
+.dag-shapepic > .dag-sketch--img,
+.dag-shapepic > .dag-group { border: var(--pic-line) solid var(--dag-color-slate); }
 .dag-shapepic > .dag-sketch--button { border-radius: var(--dag-metric-radius-pill); }
 .dag-shapepic > .dag-sketch--text { justify-content: center; }
 .dag-shapepic .dag-sketch__title { font-size: calc(var(--dag-type-nodeTitle) * var(--pic-scale)); }

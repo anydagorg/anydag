@@ -21,7 +21,7 @@ const theme = THEMES.paper!;
 const draw = (id: string) => {
   const component = LIBRARY.find((c) => c.id === `part-sketch-${id}`)!;
   const graph = parseDiagram("sketch", render(component))!;
-  return renderToStaticMarkup(createElement(ShapePicture, { graph, maxW: MAX.w, maxH: MAX.h, theme }));
+  return renderToStaticMarkup(createElement(ShapePicture, { graph, maxW: MAX.w, maxH: MAX.h, line: 1, theme }));
 };
 const sizeOf = (markup: string) => {
   const [, w, h] = /width:([\d.]+)px;height:([\d.]+)px/.exec(markup)!;

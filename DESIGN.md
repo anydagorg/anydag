@@ -1734,8 +1734,10 @@ board's dock (#673). It is not a side panel and not a popover:
   never wider than the canvas, with a body that scrolls.
 - **It stands clear of the bars.** Its foot is measured from the higher of the dock and the zoom
   cluster (`src/ui/bottomBars.ts`), so it covers neither.
-- **A shape's tile is the shape**, drawn by the board's own outline code in the theme's fill and
-  border (`src/render/ShapePicture.tsx`), never an icon that resembles it.
+- **A shape's tile is the shape**, drawn by the board's own outline code
+  (`src/render/ShapePicture.tsx`), never an icon that resembles it. The tile is chrome, so its line
+  is the chrome's: `slate` at the dock icons' weight, not the diagram's `outline`, which is 1.4:1 on
+  the tray. A button and a sticky are known by their fill and keep the board's paint.
 - **It closes when its job is done**: a component placed, Escape, its ×, the dock's button or
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it

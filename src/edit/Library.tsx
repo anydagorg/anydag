@@ -197,6 +197,9 @@ function plainDescription(d: string): string {
   return m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
 }
 
+/** An icon's stroke as it is drawn: Lucide states it on a 24-unit grid, and the dock draws the same size. */
+const LINE = (ICON.strokeWidth * ICON.size) / 24;
+
 /** What each shape writes, parsed. The library is static, so once per shape is enough. */
 const drawn = new Map<string, Graph | null>();
 
@@ -208,7 +211,7 @@ function picture(c: Component, theme: Theme, w: number, h: number) {
   if (c.icon === undefined) {
     if (!drawn.has(c.id)) drawn.set(c.id, parseDiagram(c.type, render(c)));
     const graph = drawn.get(c.id);
-    if (graph) return <ShapePicture graph={graph} maxW={w} maxH={h} theme={theme} />;
+    if (graph) return <ShapePicture graph={graph} maxW={w} maxH={h} line={LINE} theme={theme} />;
   }
   const Glyph = ICONS[c.icon ?? ""] ?? Box;
   return <Glyph {...ICON} aria-hidden="true" />;
