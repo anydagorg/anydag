@@ -5,23 +5,22 @@ import { fileURLToPath } from "node:url";
 import { sealId } from "../../src/board/envelope";
 
 import { ApiError, EXIT } from "../api";
-import { UsageError, bool, list, num, str } from "../args";
+import { UsageError, list, num, str } from "../args";
 import { diagnosticLines, type Diagnosed } from "../board";
 import { emit, type Command, type Ctx } from "../context";
 import { exportZip } from "./files";
 
 /**
- * The three things only a laid-out page can answer — what a board looks like, whether it is tidy,
- * and what its export is.
+ * The things only a laid-out page can answer — what a board looks like, and what its export is.
  *
- * The first three open the page in Playwright against the server this command reaches (the
- * running app's, or one this process listens with), carrying its token — which is what closes the
- * loop MCP had to leave open. They need a built page (`npm run build`).
+ * They open the page in Playwright against the server this command reaches (the running app's, or
+ * one this process listens with), carrying its token — which is what closes the loop MCP had to
+ * leave open. They need a built page (`npm run build`).
  * Playwright is loaded only here, so every other command works on a machine without it.
  *
- * The page is driven the way `scripts/snapshot.mjs` and `scripts/tidy.mjs` drive it: `?snapshot=1`
- * strips the chrome and reads no preference, `data-dag-ready` says every item has its size, and a
- * document event asks for a tidy or an export.
+ * The page is driven the way `scripts/snapshot.mjs` drives it: `?snapshot=1` strips the chrome and
+ * reads no preference, `data-dag-ready` says every item has its size, and a document event asks for
+ * an export.
  */
 
 interface Browser {
@@ -147,20 +146,6 @@ async function openPage(
   return { browser, page, problems };
 }
 
-/** Tidy the page the way `T` does, and wait for its answer. */
-async function tidyIn(page: Page, dry: boolean): Promise<{ moved: number; of: number; ids?: string[] }> {
-  await page.evaluate((d: boolean) => {
-    delete document.documentElement.dataset.dagTidy;
-    document.dispatchEvent(new CustomEvent("dag:tidy", { detail: { dry: d } }));
-  }, dry);
-  await page.waitForFunction("document.documentElement.dataset.dagTidy !== undefined", null, { timeout: 30_000 });
-  const out = await page.evaluate<{ moved: number; of: number; ids?: string[] }>(
-    "JSON.parse(document.documentElement.dataset.dagTidy ?? '{}')",
-  );
-  await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
-  return out;
-}
-
 const QUALITY = `Array.from(document.querySelectorAll("[data-dag-quality]")).map((el) => ({
   item: el.closest("[data-dag-item]")?.dataset.dagItem ?? "?",
   ...JSON.parse(el.dataset.dagQuality ?? "{}"),
@@ -184,15 +169,13 @@ export const PICTURE: Command[] = [
     help:
       "The agent's eyes: the page is opened as you, laid out in the real webfonts, and photographed. Printed after: " +
       "each diagnostic (`CODE item line:col message`), each quality finding the drawing measured of itself (`Q_*`), " +
-      "and anything the page logged. Exit 4 when the board has an error; `Q_` findings are advisory and never fail it. " +
-      "--tidy straightens the board first and writes that, so the picture is of the board as it will be read.",
+      "and anything the page logged. Exit 4 when the board has an error; `Q_` findings are advisory and never fail it.",
     flags: [
       { name: "item", type: "string", value: "<id>", help: "one item, at full size" },
       { name: "page", type: "string", value: "<page>", help: "which page of the board" },
       { name: "theme", type: "string", value: "<theme>", help: "paper (default) · paper-dark · neutral · neutral-dark" },
       { name: "scale", type: "string", value: "<n>", help: "device scale factor (default 2)" },
       { name: "out", short: "o", type: "string", value: "<file.png>", help: "where to write it (default ./<board>.png)" },
-      { name: "tidy", type: "boolean", help: "tidy the board first — a write" },
     ],
     routes: ["GET /__board/get", "GET /__board/diagnostics"],
     async run(ctx, p) {
@@ -203,14 +186,6 @@ export const PICTURE: Command[] = [
       if (typeof opened === "number") return opened;
       const { browser, page, problems } = opened;
       try {
-        if (bool(p, "tidy")) {
-          const t = await tidyIn(page, false);
-          ctx.io.err(
-            t.moved === 0
-              ? `tidy  already tidy (${t.of} items)`
-              : `tidy  moved ${t.moved} of ${t.of}: ${(t.ids ?? []).join(", ")}`,
-          );
-        }
         const pad = 48;
         if (item) {
           /* One item: park the layer at 1:1 with the item at the origin, the viewport its size. */
@@ -286,39 +261,6 @@ export const PICTURE: Command[] = [
         return (diag.errors ?? 0) > 0 ? EXIT.errors : EXIT.ok;
       } finally {
         await browser.close();
-      }
-    },
-  },
-  {
-    name: ["tidy"],
-    group: "picture",
-    args: "<board>",
-    min: 1,
-    summary: "straighten a board — rows exact, gaps even, nothing overlapping — and write it; --check only says",
-    help:
-      "The page's own tidy (`space T`), run over every item on the page with the sizes the browser measured, and " +
-      "written as one edit. --check writes nothing and exits 3 when the board is not tidy, which makes it the " +
-      "end-of-draw check. A tidy board tidies to itself.",
-    flags: [
-      { name: "check", type: "boolean", help: "say whether it is tidy; write nothing" },
-      { name: "page", type: "string", value: "<page>", help: "which page" },
-      { name: "theme", type: "string", value: "<theme>", help: "the theme sizes are measured in" },
-    ],
-    routes: ["GET /__board/get"],
-    async run(ctx, p) {
-      const board = p.pos[0]!;
-      const opened = await openBoard(ctx, board, { theme: str(p, "theme"), page: str(p, "page"), scale: 1 });
-      if (typeof opened === "number") return opened;
-      try {
-        const check = bool(p, "check");
-        const t = await tidyIn(opened.page, check);
-        emit(ctx, t, () => {
-          if (t.moved === 0) ctx.io.out(`${board}: already tidy (${t.of} item${t.of === 1 ? "" : "s"})`);
-          else ctx.io.out(`${board}: ${check ? "would move" : "moved"} ${t.moved} of ${t.of} — ${(t.ids ?? []).join(", ")}`);
-        });
-        return check && t.moved > 0 ? EXIT.conflict : EXIT.ok;
-      } finally {
-        await opened.browser.close();
       }
     },
   },

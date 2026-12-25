@@ -60,10 +60,10 @@ describe("scrub", () => {
 
 describe("cleanEvent", () => {
   it("keeps the props an event names, of the kind it names, and drops the rest", () => {
-    expect(cleanEvent({ name: "feature.use", at, props: { what: "tidy", title: "Secret", board: "plan" } })).toEqual({
+    expect(cleanEvent({ name: "feature.use", at, props: { what: "search", title: "Secret", board: "plan" } })).toEqual({
       name: "feature.use",
       at: "2026-11-07T10:00:00Z",
-      props: { what: "tidy" },
+      props: { what: "search" },
     });
   });
 
@@ -74,7 +74,7 @@ describe("cleanEvent", () => {
 
   it("refuses an unknown event, a bad time, a negative count", () => {
     expect(cleanEvent({ name: "document.text", at, props: { text: "hi" } })).toBeNull();
-    expect(cleanEvent({ name: "feature.use", at: "yesterday", props: { what: "tidy" } })).toBeNull();
+    expect(cleanEvent({ name: "feature.use", at: "yesterday", props: { what: "search" } })).toBeNull();
     expect(cleanEvent({ name: "board.open", at, props: { items: -1 } })).toBeNull();
     expect(cleanEvent({ name: "board.open", at, props: { items: 3, arch: 2, notes: 5 } })?.props).toEqual({ items: 3, arch: 2 });
   });

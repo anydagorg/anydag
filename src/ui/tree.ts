@@ -343,6 +343,9 @@ export type Row =
 /** A row of a folder or a file, which is every row but the line that opens a project. */
 export type FileRow = Exclude<Row, { type: "more" }>;
 
+/** The folder a file let go on a row is filed in, `""` for the top level: the folder the row is in, where it is *drawn*. */
+export const dropOf = (r: FileRow): string => (r.type === "folder" ? r.path : parentOf(r.project ?? r.entry.name));
+
 /** What `rows` draws beyond the tree itself: the tasks under each project, and the folders that held only tasks. */
 export interface RowsExtra {
   under: ReadonlyMap<string, Under>;

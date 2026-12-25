@@ -7,6 +7,7 @@ import {
   cardLines,
   contents,
   counted,
+  dropOf,
   emptyFolders,
   flatten,
   folderOf,
@@ -387,6 +388,25 @@ describe("what a folder holds", () => {
     expect(Object.keys(KIND_WORDS).sort()).toEqual([...FILE_KINDS].sort());
     expect(counted(1, KIND_WORDS.quiz)).toBe("1 quiz");
     expect(counted(0, KIND_WORDS.quiz)).toBe("0 quizzes");
+  });
+});
+
+describe("where a drop on a row lands", () => {
+  const at = { depth: 0, size: 1, pos: 1 };
+  const file = (name: string, project?: string) => dropOf({ type: "file", entry: { kind: "note", name }, project, ...at });
+
+  it("is the folder itself, and for a file the folder it is in", () => {
+    expect(dropOf({ type: "folder", path: "work/deep", name: "deep", open: false, empty: true, ...at })).toBe("work/deep");
+    expect(file("work/deep/map")).toBe("work/deep");
+  });
+
+  it("is the top level for a file that is in no folder, which is what the whole tree is marked for", () => {
+    expect(file("plan")).toBe("");
+  });
+
+  it("is the project's folder for a task drawn under it, wherever the task's own file is", () => {
+    expect(file("work/tasks/ask", "work/launch")).toBe("work");
+    expect(file("work/tasks/ask", "launch")).toBe("");
   });
 });
 

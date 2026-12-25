@@ -442,7 +442,9 @@
   -webkit-user-select: none;
   user-select: none;
 }
-/* Where a dragged row would land: the folder row, or the whole tree for the top level. */
+/* Where a drop would land: the folder's row, or the whole tree for the top level — which the heading
+   above the tree then says in words, in place of what the filter holds back (#1205). Read off the
+   tree's one mark, so nothing re-renders on a move and nothing else has to be cleared. */
 .dag-sidebar__row[data-dag-sidebar-over],
 .dag-sidebar__empty[data-dag-sidebar-over] {
   background: var(--dag-color-accentSoft);
@@ -450,6 +452,11 @@
   outline-offset: -2px;
 }
 .dag-sidebar__tree[data-dag-sidebar-over] { box-shadow: inset 0 0 0 2px var(--dag-color-accent); }
+.dag-sidebar__section:has(+ .dag-sidebar__tree[data-dag-sidebar-over]) .dag-sidebar__fold > span:first-child::after {
+  font-weight: var(--dag-ui-weight-regular);
+  content: " · top level";
+}
+.dag-sidebar__section:has(+ .dag-sidebar__tree[data-dag-sidebar-over]) .dag-sidebar__filtered { display: none; }
 html[data-dag-sidebar-drag],
 html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 /* What is being dragged: a chip that rides beside the pointer, as a file manager's does,
@@ -625,7 +632,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-purge .dag-purge__go:hover { color: var(--dag-color-card); background: var(--dag-color-danger); box-shadow: 0 0 0 2px var(--dag-color-dangerSoft); }
 .dag-purge .dag-purge__go:disabled:hover { color: var(--dag-color-card); background: var(--dag-color-danger); box-shadow: none; }
 .dag-purge button:focus-visible { box-shadow: var(--focus-ring); }
-/* The Privacy tab's two lists, which the logs toast (`src/telemetry/Prompt.tsx`) says again when
+/* The Privacy tab's two lists, which the logs question (`src/telemetry/Prompt.tsx`) says again when
    *What's sent* is opened. Names grepped first: `dag-telemetry*` and `data-dag-telemetry*` were
    nobody's. */
 .dag-telemetry__list { margin: 0; padding: 10px 14px 10px 30px; font-size: var(--chrome-text-md); line-height: 1.55; color: var(--dag-color-slate); text-wrap: pretty; }

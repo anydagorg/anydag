@@ -206,7 +206,7 @@ Fifteen things are load-bearing:
   - **A drag is painted, and the rows it fades are read at render.** `data-dag-sidebar-lifted` is put on the
     rows that are in the DOM when it lifts, and `liftedKeys` is read by every row that is drawn afterwards,
     so one the glide scrolls into view is as faded as the rest; the drop mark (`data-dag-sidebar-over`) is
-    on whichever row is under the pointer, and `OVERSCAN` (12 rows, 360px) is what makes that row exist
+    on the row under the pointer, or on the tree when that row means the top level, and `OVERSCAN` (12 rows, 360px) is what makes that row exist
     when the glide has scrolled the list under a still pointer: the scroll event that draws more rows is a
     frame later than `aim()`. `GLIDE_SPEED` is 16px a frame.
   - **`aria-setsize` and `aria-posinset` were already said on every row**, which is the half of a
@@ -589,11 +589,16 @@ Six things are load-bearing:
   time the segment is cleaned, `book.assets` has become `book assets`, no longer refusable, and one
   character from a board's legacy image store. `components` at the top is the saved-component
   directory, which the listing deliberately does not look in.
-- **The whole `<section>` is the drop target, not the folder heading.** The root has no heading,
-  so a heading-based target would give the top level nowhere to be dropped; `data-dag-folder-drop`
-  carries `""` for the root, which is why every read of it tests `=== undefined` rather than
-  truthiness. An empty folder draws an "empty" line partly to say so and partly to be a target
-  taller than four pixels.
+- **The top level's target is the list itself, and the *Files* heading above it (#1205).**
+  `data-dag-sidebar-drop` carries the folder a drop means and `""` for the top level, which is why every
+  read of it tests `=== undefined` rather than truthiness. Three things carry `""`: the tree (its empty
+  space), a top-level file's row (`dropOf` in `tree.ts`), and the heading, which does not scroll, so one
+  is always in view. **Over any of them the tree is marked and no row is** (`markOver`): a file's row
+  outlined said the file would take the drop. While the tree is marked the heading reads *Files · top
+  level*, in place of what the filter holds back; the stylesheet reads that off the tree's own mark, so
+  there is one mark to clear. Files dragged in from the computer take the same path and the same marks.
+  An empty folder draws an "empty" line partly to say so and partly to be a target taller than four
+  pixels.
 - **A folder with anything in it is deleted only after a modal that says what goes**.
   Until then it could not be deleted at all — `/rmdir` refused, and a button the server would refuse
   is a lie, so none was drawn — because one click that takes N boards and their assets with them is
@@ -612,7 +617,7 @@ Six things are load-bearing:
 as it follows a rename. The gesture is a drag, and the keyboard's way in — and the pointer's second
 — is Move to… in a row's menu, a `<select>` of every folder plus "(top level)", asked in the row
 like every other question. Both live in the sidebar, where a drop target is a row's
-`data-dag-sidebar-drop` rather than a section, and a folder moves too — see *The sidebar*.
+`data-dag-sidebar-drop`, and a folder moves too — see *The sidebar*.
 
 ## The page foot
 

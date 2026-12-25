@@ -34,7 +34,6 @@ there rather than with its own `pointerup` and `pointercancel`.
 | the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together; a laid-out diagram only moves |
 | `]`, `[`, or the toolbar's front and back | one `MoveOp` per selected item, one commit — the fence block cut and pasted back at the front or back of its page's stack |
 | ⌘⇧H / ctrl+shift+H | `hidden` toggled on every selected fence line |
-| `space T`, the dock's Tidy, the selection toolbar's (two or more selected) | `x=`/`y=` on every item the tidy moved — the board's, or the selection's — as one undoable write |
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |
 | drag a round handle onto another item or a card | one `a --> b` statement appended to that fence |
 | click a link, then Delete · or Enter | that statement's line gone · the `edges` fence it lives in, opened in the panel |
@@ -232,7 +231,7 @@ Eight things about that are load-bearing:
 
 ### The leader key
 
-Every command used to be a **bare letter** — `n` for a note, `t` for tidy, `l` for the library —
+Every command used to be a **bare letter** — `n` for a note, `k` for the links, `l` for the library —
 while everything else on the board was already modifier-prefixed. The bare letters were the
 inconsistent half, not the rule, and they had already cost a defect this file records under
 *Problems*: `K` and Enter open a fence with the source focused and its caret at offset zero, so the
@@ -242,7 +241,7 @@ chord cannot be mistaken for typing.
 `src/edit/bindings.ts` is the table, and the leader is **Space**:
 
     space n  a note        space p  a prompt card    space l  the library
-    space k  the links     space t  tidy up          space v  select · space h  hand
+    space k  the links     space v  select · space h  hand
     space m  a note from a template      space ?  every shortcut, in Settings
 
 Seven things are load-bearing:

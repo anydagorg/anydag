@@ -31,7 +31,7 @@ export const EXIT = {
   /** The server refused: a 4xx or 5xx that is not one of the ones below. */
   failed: 1,
   usage: 2,
-  /** The board moved underneath the edit (a 409), or `tidy --check` found it untidy. */
+  /** The board moved underneath the edit (a 409). */
   conflict: 3,
   /** The board, or a model's draft, has errors in it. */
   errors: 4,
