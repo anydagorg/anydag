@@ -83,6 +83,8 @@ const EXPECTED: Record<string, QualityTotals> = {
      inside them to route. What the links between them do is measured in board space by
      `board-route.test.ts`, which is a different plane and a different router input. */
   "components.board.md": { crossings: 0, bends: 0, throughNode: 0, labelOverlaps: 0, labelOverNode: 0, nodeOverlaps: 0 },
+  /* Nine lone boxes, for the same reason: what crosses there is the links, and `hops.test.ts` has them. */
+  "crossings.board.md": { crossings: 0, bends: 0, throughNode: 0, labelOverlaps: 0, labelOverNode: 0, nodeOverlaps: 0 },
   "class.board.md": { crossings: 0, bends: 8, throughNode: 0, labelOverlaps: 0, labelOverNode: 0, nodeOverlaps: 0 },
   "erd.board.md": { crossings: 2, bends: 4, throughNode: 0, labelOverlaps: 0, labelOverNode: 0, nodeOverlaps: 0 },
   "gitgraph.board.md": { crossings: 0, bends: 0, throughNode: 0, labelOverlaps: 0, labelOverNode: 0, nodeOverlaps: 0 },

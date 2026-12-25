@@ -74,6 +74,33 @@ Five things about the links are load-bearing:
   and then covered. Over the top is safe here in a way it would not be inside a diagram, because
   the board router already has every item as an obstacle.
 
+**Where two links cross, the one drawn later hops the other** (#1216): a half-circle of
+`theme.metric.edge.hop` in its line. It is drawing only, so nothing is in the file and every board gets
+it. `withHops` (`src/layout/hops.ts`) runs last in `routeLinks`, over the routed paths, and answers with
+the same edges and a longer `d` in the same `M L C Q`; so the hit stroke follows it, a drag places the
+hops again on every frame with the routes, and the export, which freezes the page, has them. A `sketch`
+and any `layout=fixed` fence get it from `layoutSketch`; a diagram ELK or another layout places does not,
+its crossings being that layout's to avoid. Three things about it:
+
+- **A crossing with no room stays plain**: within a hop's width of either line's end, of a label (or the
+  text card on a line) or of another hop; where the lines meet at less than 20 degrees; and where the
+  hopping line turns by more than that under the arc, a dogleg's corner. Three lines through one point are
+  one hop.
+- **The arc stands above a line that runs across and right of one that runs down**, whichever way the
+  arrow points — `labelFor`'s side — so two lines in one direction hop the same way.
+- **It is a half-circle on the line itself.** The line is cut a radius either side of the crossing, along
+  the line, and the half-circle's diameter is the chord between the cuts; both sides stay the curve the
+  router drew. It meets the line at a right angle, so on a slanted line one foot stands nearly upright and
+  can be taken for a step, though the two sides are in line to a tenth of a pixel. Size is what tells them
+  apart: a radius of 6 read as a notch, 9 reads as an arc. Rounding the feet, or a flatter arc, was drawn and
+  read worse. `reference/crossings` is the board it was judged on, and its baseline is held to a
+  hundred pixels, since a dozen hops are fewer than the suite's one per cent.
+- **It looks for crossings by square of paper**, not by pair: `Squares` files each line's steps as it goes,
+  because this runs on every frame of a drag. Comparing every pair took as long as the routing did.
+
+`BoardEdges` measures the labels (`sizeLabels`) for this alone; the router still places a board link's
+label by its own estimate.
+
 `routeLinks` returns coordinates relative to an origin it chose and `BoardEdges` moves the layer
 there; the board is infinite in all four directions and a `viewBox` starting at a negative number
 is a fight nobody needs. Routing is translation-invariant, which is what makes that free.
