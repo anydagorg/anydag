@@ -44,7 +44,7 @@ import { repairFrontmatter, retypeFence } from "@/board/repair";
 import { parseChart } from "@/dsl/chart";
 import { declaredAt, declaredOn } from "@/dsl/declared";
 import { gitBranch, gitCommit, gitRenameBranch } from "@/dsl/graph/gitgraph";
-import type { DiagnosticTarget } from "@/dsl/ir";
+import type { Align, DiagnosticTarget } from "@/dsl/ir";
 import { hasGraph, parseDiagram } from "@/dsl/parse";
 import {
   linkTextsOf,
@@ -97,6 +97,7 @@ import {
   appendEdge,
   clearSpot,
   boxesOf,
+  alignShape,
   cornerOf,
   frameShift,
   detach as detachBody,
@@ -430,6 +431,9 @@ export interface EditorCtl {
   /** Bring to front / send to back (`]` / `[`, and the chip): one `MoveOp` per item, one commit. */
   bringToFront(ids?: string[]): void;
   sendToBack(ids?: string[]): void;
+  /** Put a lone shape's words on the left, in the centre or on the right: `align=` on its own line, one
+      commit. Does nothing to an item `alignShown` has no answer for. */
+  align(id: string, to: Align): void;
   /**
    * A prompt card's own edits: its text under the key the panel types under, so a burst of typing on
    * the card is one thing to undo, and the type it asks for.
@@ -1630,6 +1634,16 @@ export function useEditor({
   );
   const bringToFront = useCallback((ids?: string[]) => restack("front", ids), [restack]);
   const sendToBack = useCallback((ids?: string[]) => restack("back", ids), [restack]);
+
+  const align = useCallback(
+    (id: string, to: Align) => {
+      const it = bodyOf(id);
+      const body = it && alignShape(it, to);
+      /* No undo key: each press is a choice of its own, and one ctrl+Z takes back one. */
+      if (it && body && body !== it.body) void commit([{ id, body }]);
+    },
+    [bodyOf, commit],
+  );
 
   /** ⌘⇧H / ctrl+shift+H: hide the selection, or show it again — off the canvas, still in the file. */
   const toggleHidden = useCallback(() => {
@@ -3598,6 +3612,7 @@ export function useEditor({
       duplicate: held(duplicate, undefined),
       bringToFront: held(bringToFront, undefined),
       sendToBack: held(sendToBack, undefined),
+      align: held(align, undefined),
       pickEdge,
       write: held(writePrompt, Promise.resolve()),
       doc: () => handleRef.current.doc(),
@@ -3614,6 +3629,7 @@ export function useEditor({
     duplicate,
     bringToFront,
     sendToBack,
+    align,
     withGroups,
     pins,
     addLink,

@@ -67,6 +67,7 @@ const line = fc.oneof(
   fc.tuple(id, arrow, id).map((p) => p.join(" ")),
   fc.tuple(id, arrow, id, quoted).map((p) => p.join(" ")),
   fc.tuple(word, id, quoted, fc.constant("{")).map((p) => p.join(" ")),
+  fc.tuple(word, id, quoted, fc.constantFrom("align=right", "align=middle", "align=", 'align="')).map((p) => p.join(" ")),
   fc.constant("}"),
   fc.constantFrom("", "  ", "% comment", "x=10 y=20", "hue=teal", "  indented child", "dir LR", "2026-01 : launch"),
   fc.string({ maxLength: 12 }),

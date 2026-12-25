@@ -1,0 +1,104 @@
+{
+  "about": "An `align=` that places nothing: a word that is not one of the three, one on a shape with a single place for its words, on a container and on a line, and one with no value. Each is reported at its column, and the shape is drawn as if it said nothing.",
+  "model": "graph",
+  "type": "sketch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "box",
+      "title": "A",
+      "line": 1
+    },
+    {
+      "id": "b",
+      "kind": "circle",
+      "title": "B",
+      "hue": "teal",
+      "line": 2
+    },
+    {
+      "id": "c",
+      "kind": "button",
+      "title": "C",
+      "line": 3
+    },
+    {
+      "id": "d",
+      "kind": "box",
+      "title": "D",
+      "group": "g",
+      "align": "right",
+      "line": 5
+    },
+    {
+      "id": "e",
+      "kind": "box",
+      "title": "E",
+      "line": 8
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "calls",
+      "line": 7
+    }
+  ],
+  "groups": [
+    {
+      "id": "g",
+      "label": "G",
+      "level": 0,
+      "shape": "group",
+      "line": 4
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 17,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 2,
+      "col": 29,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 3,
+      "col": 14,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 4,
+      "col": 13,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 7,
+      "col": 17,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 8,
+      "col": 17,
+      "code": "E_EXPECTED_VALUE",
+      "severity": "error"
+    }
+  ]
+}

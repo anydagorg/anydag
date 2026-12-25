@@ -92,6 +92,22 @@ export const SHAPE_KINDS = [
 
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
+/** Where a sketch shape's words stand across it, `align=` in the DSL. */
+export const ALIGNS = ["left", "center", "right"] as const;
+export type Align = (typeof ALIGNS)[number];
+
+/**
+ * Where a kind's words stand when its line says nothing, or `null` for a kind whose words `align=` does
+ * not place: a box, a line of text and a sticky start on the left, and a geometric shape is centred.
+ *
+ * A button, a field, a placeholder and a picture each have one place for their words, and a stroke has
+ * no words. Every reader of "may this be aligned" asks here: the parser, the panel and the bar.
+ */
+export function ownAlign(kind: string): Align | null {
+  if (kind === "box" || kind === "text" || kind === "sticky") return "left";
+  return (SHAPE_KINDS as readonly string[]).includes(kind) ? "center" : null;
+}
+
 export type NodeKind =
   // structural
   | "entity"
@@ -192,6 +208,8 @@ export interface Node {
   /** Emphasis on the node's own title, written as the bare flags `bold` / `italic`. */
   bold?: boolean;
   italic?: boolean;
+  /** Where the words stand, only when the line says so: a node without it draws as `ownAlign` says. */
+  align?: Align;
   icon?: string;
   hue?: Hue;
   group?: string;

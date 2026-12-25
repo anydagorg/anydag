@@ -33,6 +33,7 @@ there rather than with its own `pointerup` and `pointercancel`.
 | ctrl+G, ctrl+shift+G | `group=<name>` on every selected fence line, or off it |
 | the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together; a laid-out diagram only moves |
 | `]`, `[`, or the toolbar's front and back | one `MoveOp` per selected item, one commit — the fence block cut and pasted back at the front or back of its page's stack |
+| the selection bar's Align left, centre, right, on a lone sketch shape · the same three in its panel | `align=` on that shape's line, and nothing else on it |
 | ⌘⇧H / ctrl+shift+H | `hidden` toggled on every selected fence line |
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |
 | drag a round handle onto another item or a card | one `a --> b` statement appended to that fence |
