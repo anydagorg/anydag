@@ -91,7 +91,6 @@ const CHAT = {
 /** What each tab waits for before it is measured: the slow ones ask the server when they open. */
 const READY: Record<SettingsTab, string> = {
   calendar: "[data-dag-setting-time-zone]",
-  quizzes: "[data-dag-setting-graduate]",
   providers: "[data-dag-providers]",
   calendars: "[data-dag-calendars-address]",
   appearance: "[data-dag-setting-theme]",
@@ -331,7 +330,7 @@ test("the AI tab is two summary rows that open their own page", async ({ page })
   const assistant = page.locator('[data-dag-setting-ai-feature="assistant"]');
   await expect(diagrams).toBeVisible();
   await expect(assistant).toBeVisible();
-  await expect(diagrams).toContainText("Diagrams and flashcards");
+  await expect(diagrams).toContainText("Diagrams");
   await expect(diagrams).toContainText("Claude Code · sonnet");
   /* The provider's own mark, not a letter badge. */
   await expect(diagrams.locator("[data-dag-provider-mark]")).toHaveCount(1);

@@ -195,14 +195,6 @@ describe("the routes no other test asks", () => {
     expect(await status("POST", `/__board/components/delete?${v}`, { name: "nothing-here" })).toBe(404);
     expect(await status("GET", `/__board/library?${v}`)).toBe(200);
     expect(await status("GET", `/__board/icons?${v}&q=aws`)).toBe(200);
-    expect(await status("GET", `/api/practice?${v}`)).toBe(200);
-    expect(await status("POST", `/api/practice?${v}`, { events: [] })).toBe(200);
-    expect(
-      await status("POST", `/api/practice?${v}`, {
-        events: [{ quiz: "zzzzzzzzzz", question: "q1", correct: true, run: "quiz" }],
-      }),
-    ).toBe(404);
-    expect(await status("PUT", `/api/practice?${v}`, { graduate: 3 })).toBe(200);
 
     const made = await call("POST", `/__board/chat?${v}`, { provider: "claude", model: "sonnet" });
     expect(made.status).toBe(200);

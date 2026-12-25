@@ -303,10 +303,6 @@
 .dag-check:checked { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
 .dag-check:checked::before { opacity: 1; }
 .dag-check:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* A quiz's ticks are a finger's or a pointer's target, and 16px is neither (#209). The box is 24
-   and the glyph inside it is unchanged; Settings is out of this issue's scope (#188). */
-.dag-quiz .dag-check,
-.dag-flashcards .dag-check { width: 24px; height: 24px; }
 
 .dag-textfield {
   display: inline-flex;

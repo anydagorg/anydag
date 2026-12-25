@@ -85,9 +85,7 @@ export function templateRoutes(app: Hono, s: Session): void {
     const folder = s.vault.templatesFolder() ?? TEMPLATES_DEFAULT;
     /* One namespace for every kind: a `Meeting.board.md` already answers to `Meeting`. */
     const tree = await s.vault.tree();
-    const taken = new Set(
-      [...tree.boards, ...tree.notes, ...tree.quizzes, ...tree.tables, ...tree.files].map((n) => n.toLowerCase()),
-    );
+    const taken = new Set([...tree.boards, ...tree.notes, ...tree.tables, ...tree.files].map((n) => n.toLowerCase()));
     const created: string[] = [];
     const skipped: string[] = [];
     for (const starter of STARTERS) {

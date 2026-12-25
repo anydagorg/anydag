@@ -14,7 +14,7 @@ import { IMAGE_BY_URL, listTools, NOTE_VAULT, TOOLS, ToolError, type Tool } from
 /**
  * Never in a chat. Opening or making a vault reaches any folder the person can write to; a chat
  * reaches another vault by `vault_request` and the person's grant. The rest are the app's own
- * settings, a second model, sync, and the person's quiz record.
+ * settings, a second model and sync.
  */
 export const NEVER_IN_CHAT = new Set([
   "vault_open",
@@ -25,8 +25,6 @@ export const NEVER_IN_CHAT = new Set([
   "generate",
   "sync_now",
   "sync_status",
-  "quiz_answer",
-  "quiz_threshold",
   "trash_empty",
   "file_upload",
   /* A task is handed to the Assistant by the person, and the turn's end hands it back (#733): a chat
@@ -63,9 +61,9 @@ const vaultRequest: Tool = {
 
 /* -- one tool per operation, with a kind ------------------------------------------------------ */
 
-type DocKind = "board" | "note" | "quiz" | "table" | "file";
-const ALL: DocKind[] = ["board", "note", "quiz", "table", "file"];
-const TEXT: DocKind[] = ["board", "note", "quiz", "table"];
+type DocKind = "board" | "note" | "table" | "file";
+const ALL: DocKind[] = ["board", "note", "table", "file"];
+const TEXT: DocKind[] = ["board", "note", "table"];
 
 /**
  * The eight things every kind of document can have done to it, each one tool taking a `kind` rather
@@ -79,7 +77,7 @@ const DOC_OPS: { op: string; kinds: DocKind[]; description: string }[] = [
     op: "list",
     kinds: ALL,
     description:
-      "Every document of one `kind` in a vault, with its title and id, and every folder. For notes it also says which are tasks, projects and events. For quizzes, how many questions each asks. For files, each attachment's type and size, and what this vault accepts. `folder` narrows it to what is under that folder. It comes `limit` at a time (100, at most 500); `next_cursor` is the next page's `cursor`, and `total` says how many there are.",
+      "Every document of one `kind` in a vault, with its title and id, and every folder. For notes it also says which are tasks, projects and events. For files, each attachment's type and size, and what this vault accepts. `folder` narrows it to what is under that folder. It comes `limit` at a time (100, at most 500); `next_cursor` is the next page's `cursor`, and `total` says how many there are.",
   },
   {
     op: "read",
@@ -87,7 +85,6 @@ const DOC_OPS: { op: string; kinds: DocKind[]; description: string }[] = [
     description:
       "One document's whole text, and the `base` (a sha1) a write of it must carry. An attachment is `file_get`.\n\n" +
       "- note: Markdown with optional frontmatter. A reference is `[Title](dag:<id>)`, an embed `![Title](dag:<id>)`; a `[[wikilink]]` is followed by name.\n" +
-      "- quiz: a `##` heading per question, its options one checklist (`- [x]` right, `- [ ]` wrong), one `>` quote explaining. An option's indented lines, a code block included, are its own. A question with no checklist and a final `>` quote is answered in words.\n" +
       '- table: a `## Tab {#id}` heading per tab over a GFM pipe table; a header cell is `Name {#id type}` (text, number, date, checkbox, select `options="a,b"`, link), a row\'s first cell ends `{#id}`. `table_get` and `table_edit` work on cells.\n' +
       "- board: fenced diagrams; `board_fences` lists its items without the text.",
   },
@@ -95,13 +92,13 @@ const DOC_OPS: { op: string; kinds: DocKind[]; description: string }[] = [
     op: "create",
     kinds: TEXT,
     description:
-      "Make a document. The name is settled by the server and numbered if taken (`plan` becomes `plan-2`), so open the `name` that comes back. A `/` in `name` is its folder, made if missing. With a `title` (not for a board) the file is named after it; with neither text nor title it starts *Untitled*. Check a board with `board_diagnose` and a quiz with `quiz_check`.",
+      "Make a document. The name is settled by the server and numbered if taken (`plan` becomes `plan-2`), so open the `name` that comes back. A `/` in `name` is its folder, made if missing. With a `title` (not for a board) the file is named after it; with neither text nor title it starts *Untitled*. Check a board with `board_diagnose`.",
   },
   {
     op: "write",
     kinds: TEXT,
     description:
-      "Replace a document's whole text, under the `base` from `doc_read`. Without one the write wins and throws away whatever a person changed meanwhile. With one, a document that moved answers a conflict carrying its new text: read it, redo the change, write again. Keep every `{#id}` and every fence's `#id`, because references, answers and cards name them. A board fence without one is given one, so take `base` from the answer. For part of a document the smaller writes are `board_patch`, `quiz_question_set` and `table_edit`.",
+      "Replace a document's whole text, under the `base` from `doc_read`. Without one the write wins and throws away whatever a person changed meanwhile. With one, a document that moved answers a conflict carrying its new text: read it, redo the change, write again. Keep every `{#id}` and every fence's `#id`, because references and cards name them. A board fence without one is given one, so take `base` from the answer. For part of a document the smaller writes are `board_patch` and `table_edit`.",
   },
   {
     op: "rename",
@@ -113,7 +110,7 @@ const DOC_OPS: { op: string; kinds: DocKind[]; description: string }[] = [
     op: "duplicate",
     kinds: ALL,
     description:
-      "Copy a document: a new one with an id of its own, numbered if `to` is taken. A file's copy is called what the original is and takes no `to`. Nothing answered in a quiz comes with its copy.",
+      "Copy a document: a new one with an id of its own, numbered if `to` is taken. A file's copy is called what the original is and takes no `to`.",
   },
   {
     op: "delete",

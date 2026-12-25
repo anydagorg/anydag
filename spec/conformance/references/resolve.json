@@ -47,6 +47,11 @@
       "id": "a000000009",
       "name": "a/x",
       "kind": "note"
+    },
+    {
+      "id": "a00000000a",
+      "name": "Learning/deck.quiz",
+      "kind": "note"
     }
   ],
   "cases": [
@@ -105,6 +110,18 @@
     {
       "target": "./Plan",
       "expected": "Plan"
+    },
+    {
+      "target": "deck.quiz",
+      "expected": "Learning/deck.quiz"
+    },
+    {
+      "target": "deck",
+      "expected": "Learning/deck.quiz"
+    },
+    {
+      "target": "Learning/deck",
+      "expected": "Learning/deck.quiz"
     },
     {
       "target": "Nothing",

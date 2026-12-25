@@ -29,7 +29,7 @@ it but its first line is a `key:` line. A body that opens with a rule, a sentenc
 is all body: drawn, searched and linked as such. Every reader and writer of a note's frontmatter asks `frontBlock` — `splitNote`, the
 task, project, event, tag, title and id readers and their writers, `fillTemplate`, the index and a
 rename's relink — so a writer never puts a `kind:` line into text the page draws as the body; it
-grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
+grows a frontmatter above the rule instead. A board and a table find theirs the same way
 (#643): the format has one frontmatter rule.
 
 Twelve things are load-bearing:
@@ -99,7 +99,7 @@ Twelve things are load-bearing:
   page says it is gone is not adopted (it would replace the text on screen), and a write that meets
   the file gone is the deleted notice's to say, not a failed save's. A note that left the trash for
   good, or went inside a folder, is not found by *Restore*: the toast says so and offers the other.
-- **Leaving a page that is not saved keeps what is on it** (#923, F-60). A note, a quiz or a table whose
+- **Leaving a page that is not saved keeps what is on it** (#923, F-60). A note or a table whose
   save failed, that is asking *Keep mine* or *Use theirs*, or whose file was deleted under it, holds text
   no file has; opening another file in its tab, closing the tab, a note pushed out of the few kept
   mounted, or closing the window used to take it away after one `keepalive` try. Now the page hands it
@@ -117,8 +117,9 @@ Twelve things are load-bearing:
   and keeping the text loses nothing a question would have saved. The model test drives *leave* and
   *back* from every state (`qa/props/save-model.test.ts`, P1 counts what is kept).
 - **One namespace, a `kind` beside the name.** A vault is a folder, so a name is one file:
-  `server/names.ts` classifies a path by its suffix (`.board.md`, `.quiz.md`, `.table.md`, `.md` or
-  `.note.md` for a note) and refuses a second file that would give a name two kinds. The
+  `server/names.ts` classifies a path by its suffix (`.board.md`, `.table.md`, `.md` or
+  `.note.md` for a note) and refuses a second file that would give a name two kinds. A `.quiz.md` file is
+  a note named with its `.quiz` (*An old quiz file is a note*, below). The
   routes take `kind=note` under `/__board`, and the four that are grammar never ask for a note, so
   they 404 one without a line of their own. `POST /__board/upload` stores an image and writes
   nothing. The feed says `dag:note`, so no board listener learned to ignore anything. `texts` keys a
@@ -138,10 +139,9 @@ Twelve things are load-bearing:
   means the editor is up. The contenteditable carries the note's title as its `aria-label`, set on
   ProseMirror's own element rather than on a wrapper that would name the wrapper and leave the
   field unnamed. Mantine is **8**, not 9: 9 wants React 19.
-  Beside it is `FieldEditor`, the one-field editor a quiz's form mounts (see *Quizzes*): the note's
-  bridge, paste (`src/blocks/paste.ts`), references and equations, on a schema cut to
-  `FIELD_BLOCKS`. A quiz's field is still a `React.lazy`, so the throttle above applies to it; a
-  board card's text uses `CardFieldEditor`, which keeps the module and hands it over in the render
+  Beside it is `FieldEditor`, the editor a board card's text opens in place: the note's
+  bridge, paste (`src/blocks/paste.ts`), references and equations. A card mounts it through
+  `CardFieldEditor`, which keeps the module and hands it over in the render
   that asks for it once it has come (#120, #557).
 - **The colours are the theme's.** `className="dag-blocks"` lands on the editor and on every menu
   BlockNote portals out of it, and `src/styles/blocks.css` sets each `--bn-*` from a `--dag-*` there,
@@ -235,8 +235,8 @@ Five things about it:
   rename or move run inside `carried`: the page writes what it holds, holds its queue while the file
   moves (so the change feed's word about the old name is its own doing), then takes the new name
   through `rebind` — the step the title's rename uses — and calls `onRenamed`, so the key is kept
-  before the sidebar opens the new name. The old name receives no write after the move. A quiz's and
-  a table's page are carried the same way (#1065, `useDocFile` in `tables.md`). The tab in front
+  before the sidebar opens the new name. The old name receives no write after the move. A table's page
+  is carried the same way (#1065, `useDocFile` in `tables.md`). The tab in front
   does not follow the sidebar's guess of the move while a carry runs (`carrying()`, *Where the tabs
   are kept, and their files* in `sidebar.md`). A board is not carried yet (#1068).
 - **The rename is one more write in the note's queue** (`serial`): what was typed goes first, and
@@ -251,7 +251,7 @@ Five things about it:
   with a title all show that name on their own page. A file still in the `Untitled` family — the
   word, or the number `unique()` gave it — has no name to show yet and keeps the placeholder.
 - **A new note is named here, not in its sidebar row.** `nameWhenOpened` marks the name before the
-  page opens and the page focuses its title once, when it does. A board and a quiz have no page
+  page opens and the page focuses its title once, when it does. A board and a table have no page
   title and are still named in their rows.
 
 The read-only note — `?view=1`, `?snapshot=1` — draws the title as the page's `<h1>`
@@ -282,6 +282,30 @@ refusal the boards make); a diagram inside a note (a fenced
 packages; a note's saved version history (undo is the editor's, for the session). A board's own `md` cards
 are edited in the same block editor, on the card, under the same rule — see *An md card's text, in
 place* in `editing.md`.
+
+## An old quiz file is a note
+
+Until 0.14 a `.quiz.md` file was a kind of its own: a deck of questions with its own page, practised
+there. The kind is gone (#1211), and a vault that holds such files keeps them. **The file is a note,
+named with its suffix**, `Learning/deck.quiz` for `Learning/deck.quiz.md`, so nothing about it is
+converted, renamed or written: it is listed, opened, edited, linked, moved and trashed by the rules
+every note has, and its `{#id}` and `- [x]` are text.
+
+What an older version kept named it `Learning/deck`, of kind `quiz`. `src/board/oldQuiz.ts` is the one
+place that turns such a name into the note's, and it is asked where a stored thing is read:
+
+- a `[[deck]]` or `[[Learning/deck]]` still resolves to it (`wikiIndexer`, and `relink` when it is
+  renamed), unless a document is really called `deck`, which wins;
+- a `?quiz=` link opens the note, and `?quizzes=1` opens Home (`settleVault`); a kept tab, a recent
+  file, a favourite, text left unsaved and a chat's subject are read the same way;
+- an entry in the trash comes back as the file it was, with the `deck.assets/` that went with it;
+- a row of the home's index is a note's from the next start (`Home`). The `practice` table, what was
+  answered, is left in the home as it is, and nothing reads it.
+
+A `deck.assets/` folder beside the file is not the note's own folder (`deck.quiz.assets/` would be), so
+renaming or deleting the note leaves it where it is, and the pictures its text names go on being
+drawn until the note moves to another folder. `test/server/old-quiz.test.ts` and `e2e/old-quiz.spec.ts`
+hold all of it.
 
 ## Note templates
 
@@ -370,7 +394,7 @@ Names claimed, grepped first: `dag-templates`, `dag-templates__where`, `dag-temp
 `data-dag-sidebar-new-template`, `data-dag-hits-new-from-template`, `data-dag-setting-templates`,
 `data-dag-setting-templates-problem`, the preference `dag:templates`, and the leader chord `space m`.
 
-**Out, and why:** templates for boards, quizzes and tables (a board already has `src/board/templates.ts`
+**Out, and why:** templates for boards and tables (a board already has `src/board/templates.ts`
 for items — a later issue); logic or scripting; applying a template to a note that exists; and a
 templates folder the app makes unasked.
 
@@ -378,7 +402,7 @@ templates folder the app makes unasked.
 
 A quote whose first line names a kind is a **callout**, as GitHub and Obsidian write one, and it is
 drawn as one everywhere Markdown is drawn — the note editor, `?view=1`, a snapshot, the PDF, an
-embedded note, a board's text card, a quiz, the Assistant's words.
+embedded note, a board's text card, the Assistant's words.
 
     > [!warning] Breaking change
     > The `/api/boards` route is gone in 0.6.
@@ -453,7 +477,7 @@ rather than a quote, which is what it still is to the index.
 ## Equations
 
 TeX between dollars, everywhere Markdown is drawn — a note read-only and in
-its editor, an embedded note, the PDF, a board's text card, a quiz — and drawn by KaTeX.
+its editor, an embedded note, the PDF, a board's text card — and drawn by KaTeX.
 
 | Written | Is | Drawn |
 |---|---|---|
@@ -492,8 +516,8 @@ Eight things are load-bearing:
   literal `$x$` somebody typed as text — is the group written again with every dollar escaped.
 - **KaTeX is a chunk, and ready means drawn.** `src/render/katex.ts` is imported only dynamically,
   with its stylesheet and fonts; until it lands an equation is its TeX, faint. `mathSettled()` waits
-  for it, two frames and `document.fonts.ready`, and the board (`usePublishReady`), the read-only note
-  and quiz, the note editor and the PDF's sheet all wait on it before saying they are drawn.
+  for it, two frames and `document.fonts.ready`, and the board (`usePublishReady`), the read-only note,
+  the note editor and the PDF's sheet all wait on it before saying they are drawn.
 - **An equation that does not parse is its TeX**, underlined in the danger colour with KaTeX's
   message as its title — `throwOnError` so the error is ours to draw, `strict: "ignore"` because
   KaTeX's warnings are console output the suite fails on, `trust: false` so no `\href` or raw HTML.

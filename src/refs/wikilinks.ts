@@ -18,6 +18,8 @@
  */
 import type { Nodes, Parent, PhrasingContent, Root } from "mdast";
 
+import { quizNameOf } from "../board/oldQuiz";
+
 /** One `[[…]]` in a text: what it names, the heading or block after `#`, and the words after `|`. */
 export interface Wikilink {
   embed: boolean;
@@ -230,6 +232,8 @@ const fold = (s: string): string =>
 /** What resolution reads off one document, folded once. */
 interface Entry<D> {
   doc: D;
+  /** The name it is filed by: the document's, or what a `.quiz.md` note was called as a quiz. */
+  name: string;
   at: number;
 }
 
@@ -259,6 +263,18 @@ function wikiIndex<D extends WikiCandidate>(docs: readonly D[]): WikiIndex<D> {
 }
 
 /**
+ * Whether `a` is what a name means before `b`: the shortest path wins a tie, then the first by name,
+ * then a name that is the document's own — a note `plan` beside `plan.quiz.md` — then the first in
+ * the list.
+ */
+function nearer<D extends WikiCandidate>(a: Entry<D>, b: Entry<D>): boolean {
+  if (a.name.length !== b.name.length) return a.name.length < b.name.length;
+  if (a.name !== b.name) return a.name < b.name;
+  const own = Number(a.name === a.doc.name) - Number(b.name === b.doc.name);
+  return own === 0 ? a.at < b.at : own > 0;
+}
+
+/**
  * A `WikiIndex` filled a document at a time, in the list's order — for the server, which builds one
  * over 50,000 documents in slices rather than hold its one thread for the whole of it (#287).
  */
@@ -269,24 +285,24 @@ export function wikiIndexer<D extends WikiCandidate>(): WikiIndex<D> & { add(doc
   const numbers = new Map<string, Entry<D>[]>();
   let count = 0;
   const add = (doc: D) => {
-    const e = { doc, at: count++ };
-    const n = fold(doc.name);
-    push(names, n, e);
-    for (let i = n.indexOf("/"); i >= 0; i = n.indexOf("/", i + 1)) push(tails, n.slice(i + 1), e);
+    const e = { doc, name: doc.name, at: count++ };
+    const file = (at: Entry<D>) => {
+      const n = fold(at.name);
+      push(names, n, at);
+      for (let i = n.indexOf("/"); i >= 0; i = n.indexOf("/", i + 1)) push(tails, n.slice(i + 1), at);
+    };
+    file(e);
+    /* A quiz was named without its suffix (`board/oldQuiz.ts`), and a link written then still finds it. */
+    const quiz = quizNameOf(doc.name);
+    if (quiz) file({ ...e, name: quiz });
     if (doc.title) push(titles, fold(doc.title), e);
     if (doc.task?.number) push(numbers, String(doc.task.number), e);
   };
-  /* The shortest path wins a tie, then the first by name, then the first in the list. */
   const pick = (m: Map<string, Entry<D>[]>, wants: Set<string>): D | undefined => {
     let best: Entry<D> | undefined;
     for (const w of wants) {
       for (const e of m.get(w) ?? []) {
-        if (!best) best = e;
-        else {
-          const a = e.doc.name,
-            b = best.doc.name;
-          if (a.length < b.length || (a.length === b.length && (a < b || (a === b && e.at < best.at)))) best = e;
-        }
+        if (!best || nearer(e, best)) best = e;
       }
     }
     return best?.doc;
@@ -296,7 +312,7 @@ export function wikiIndexer<D extends WikiCandidate>(): WikiIndex<D> & { add(doc
     resolve(target) {
       const t = fold(target.trim());
       if (!t) return undefined;
-      const bare = t.replace(/\.md$/, "").replace(/\.(?:note|board|quiz|table)$/, "");
+      const bare = t.replace(/\.md$/, "").replace(/\.(?:note|board|table)$/, "");
       const wants = new Set([t, bare]);
       return pick(names, wants) ?? pick(tails, wants) ?? pick(titles, wants);
     },

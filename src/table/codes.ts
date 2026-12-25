@@ -1,7 +1,7 @@
 /**
  * A stable name for every way a table can be wrong.
  *
- * The quiz's rule one kind over (`src/quiz/codes.ts`): the message is for a person and may be
+ * The message is for a person and may be
  * reworded, the code is for a program and is not. `ET_` is an error and `WT_` a warning about a table
  * that still works — and a table almost always does: a cell its type cannot read is drawn as written,
  * a row with no id is given one, a sort naming a column that went is ignored. The one error is two

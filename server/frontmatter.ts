@@ -33,7 +33,7 @@ export function withTitle(text: string, title: string, kind = "board"): string {
 function titled(text: string, title: string, kind: string): string {
   const line = `title: ${scalar(title)}`;
   const m = frontBlock(text);
-  /* Saying it already, however it is quoted, is no change: `quiz_create` given a text and
+  /* Saying it already, however it is quoted, is no change: `table_create` given a text and
      its own title re-quoted the line, and the base it answered was then not the text it was sent. */
   if (m && titleOf(text) === title) return text;
   if (!m) {

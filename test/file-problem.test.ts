@@ -44,16 +44,15 @@ describe("the reason to copy mapping", () => {
   });
 
   it("offers Open as text only when there are bytes to show, and Go home either way", () => {
-    expect(fileProblemCopy("quiz", "Cells", unreadable()).actions).toEqual(["home"]);
-    expect(fileProblemCopy("quiz", "Cells", unreadable("---\n# a quiz")).actions).toEqual(["text", "home"]);
+    expect(fileProblemCopy("table", "Cells", unreadable()).actions).toEqual(["home"]);
+    expect(fileProblemCopy("table", "Cells", unreadable("---\n# a table")).actions).toEqual(["text", "home"]);
   });
 
   it("does not let a kind fall through the noun table", () => {
-    const kinds: FileProblemKind[] = ["board", "note", "quiz", "table"];
+    const kinds: FileProblemKind[] = ["board", "note", "table"];
     expect(kinds.map((kind) => fileProblemCopy(kind, "X", missing()).title)).toEqual([
       "There's no board called \u201cX\u201d",
       "There's no note called \u201cX\u201d",
-      "There's no quiz called \u201cX\u201d",
       "There's no table called \u201cX\u201d",
     ]);
   });

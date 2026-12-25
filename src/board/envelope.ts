@@ -49,20 +49,19 @@ export function openId(text: string): { text: string; id?: string } {
 }
 
 /**
- * What a file coming back in becomes, by its name: a `.quiz.md` a quiz, a `.note.md` a note, and a
+ * What a file coming back in becomes, by its name: a `.note.md` or a `.quiz.md` a note (#1211), and a
  * `.board.md` — or any Markdown with frontmatter, which is what a board exported under another name
  * still is — a board. `null` is text to be read onto the board it was dropped on, as items.
  *
- * **The suffix first.** Until the quiz both importers asked only "does it have
+ * **The suffix first.** Both importers once asked only "does it have
  * frontmatter", and every note has it — so an exported `.note.md` dropped back in came
  * out a board, named `x-note`, with its prose as loose items. The canvas's import and `anydag import`
  * both ask this, so the two cannot come to disagree.
  */
-export function importKind(fileName: string, text: string): "board" | "note" | "quiz" | "table" | null {
+export function importKind(fileName: string, text: string): "board" | "note" | "table" | null {
   const name = fileName.toLowerCase();
   if (name.endsWith(".table.md")) return "table";
-  if (name.endsWith(".quiz.md")) return "quiz";
-  if (name.endsWith(".note.md")) return "note";
+  if (name.endsWith(".note.md") || name.endsWith(".quiz.md")) return "note";
   if (name.endsWith(".board.md") || /^---\r?\n/.test(text)) return "board";
   return null;
 }

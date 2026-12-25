@@ -3,7 +3,6 @@ import {
   CalendarDays,
   FileText,
   FolderOpen,
-  GraduationCap,
   LayoutTemplate,
   LockOpen,
   Paperclip,
@@ -21,9 +20,8 @@ import { TelemetryQuestion } from "@/telemetry/Prompt";
 import { askPage } from "@/ui/chrome";
 import { Button } from "@/ui/controls";
 
-import { continueOf, dateWords, eventWords, kindWord, practiseOf, todayOf, vaultEmpty, type TodayRow } from "./homeLists";
+import { continueOf, dateWords, eventWords, kindWord, todayOf, vaultEmpty, type TodayRow } from "./homeLists";
 import { ListRow } from "./ListRow";
-import { usePractice } from "./quiz/practice";
 import { RECENT_LIMIT, readRecent } from "./recents";
 import { StateForm } from "./StateForm";
 import { TaskGlyph, overdueText } from "./TaskGlyph";
@@ -34,13 +32,12 @@ import { OpenFolderForm, enterPath, pickFolder, useOpening } from "./Vaults";
 /** Lucide at one size and weight, stated once. */
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/** What Home can start: the five text kinds, and the two that are notes with a line in them. */
+/** What Home can start: the three text kinds, and the two that are notes with a line in them. */
 export type StartKind = TextKind | "task" | "event";
 
 const KIND_ICON: Readonly<Record<FileKind, LucideIcon>> = {
   board: Workflow,
   note: FileText,
-  quiz: GraduationCap,
   table: Table2,
   file: Paperclip,
 };
@@ -55,7 +52,6 @@ const STARTS: readonly { kind: StartKind; label: string; icon: LucideIcon; line:
   { kind: "board", label: "Board", icon: Workflow, line: "Map a subject out. Diagrams lay themselves out.", short: true },
   { kind: "task", label: "Task", icon: SquareCheckBig, line: "What to do next, and when.", short: true },
   { kind: "table", label: "Table", icon: Table2, line: "A reading list or a tracker.", short: true },
-  { kind: "quiz", label: "Quiz", icon: GraduationCap, line: "Turn notes into questions, and practise.", short: true },
   { kind: "event", label: "Event", icon: CalendarDays, line: "Something with a date and a time.", short: false },
 ];
 
@@ -69,10 +65,10 @@ const startHooks = (kind: StartKind): Record<`data-${string}`, string | undefine
 
 /**
  * Home (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): one reading column, the same at
- * every width, headed by the date. Then four sections, each drawn only when the vault has something
+ * every width, headed by the date. Then three sections, each drawn only when the vault has something
  * for it — **Today** (what is overdue and due, and today's events), **Continue** (the files this
- * browser opened last, then what was made since), **Practise** (the quizzes with questions in
- * Mistakes) and **Start**. A vault of boards and nothing else is Continue and Start.
+ * browser opened last, then what was made since)
+ * and **Start**. A vault of boards and nothing else is Continue and Start.
  *
  * **An empty vault is Home with Start grown**: no date, a heading that says so, and each kind of file
  * a row with one line on what it is for. **Nothing is written until the person makes something**:
@@ -90,14 +86,11 @@ export function Home({
   locked = false,
   onStart,
   onOpenFile,
-  onPractise,
 }: {
   list: BoardTree;
   locked?: boolean;
   onStart(kind: StartKind): void;
   onOpenFile(kind: FileKind, name: string): void;
-  /** A quiz's own practice run. */
-  onPractise(name: string): void;
 }) {
   const empty = vaultEmpty(list);
   /* The day in the vault's time zone (*The time zone*): what *due today* and *overdue* are measured
@@ -105,14 +98,12 @@ export function Home({
      open over midnight turns the day with the next one. */
   const day = dayOf(Date.now());
   const [recent] = useState(readRecent);
-  const practice = usePractice(list.loaded && !empty);
 
   const today = useMemo(() => (list.loaded ? todayOf(list, day) : []), [list, day]);
   const going = useMemo(
     () => (list.loaded ? continueOf(list, recent, RECENT_LIMIT, new Set(today.map((r) => r.name))) : []),
     [list, recent, today],
   );
-  const practise = useMemo(() => (practice ? practiseOf(list, practice.counts) : []), [list, practice]);
 
   const start = (kind: StartKind) => (locked ? refuseLocked() : onStart(kind));
 
@@ -175,22 +166,6 @@ export function Home({
                 />
               );
             })}
-          </Section>
-        ) : null}
-
-        {practise.length ? (
-          <Section id="practise" label="Practise">
-            {practise.map((quiz) => (
-              <Line
-                key={quiz.name}
-                mark={<GraduationCap {...ICON} aria-hidden="true" />}
-                title={quiz.title}
-                tip={`Practise ${quiz.title}`}
-                fact={`${quiz.count} ${quiz.count === 1 ? "question" : "questions"}`}
-                data={{ "data-dag-home-practise-item": quiz.name }}
-                onOpen={() => onPractise(quiz.name)}
-              />
-            ))}
           </Section>
         ) : null}
 
@@ -333,7 +308,7 @@ function Start({
         <div className="dag-home__locked">
           <p className="dag-home__lockedline" data-dag-welcome-locked="">
             {empty
-              ? "Read only: unlock to make a board, a note, a task, an event, a quiz or a table."
+              ? "Read only: unlock to make a board, a note, a task, an event or a table."
               : "Read only: nothing here can be changed until you unlock."}
           </p>
           <Button variant="primary" size="sm" data-dag-welcome-unlock="" onClick={() => setLocked(false)}>

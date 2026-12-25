@@ -9,7 +9,7 @@ import { openSidebar } from "./sidebar";
 
 /**
  * The open board renamed or moved from the sidebar while an edit of it is on its way (#1068), the
- * note's #607 and the quiz's and table's #1065 one kind over. The edit's `patch` went to the old name
+ * note's #607 and the table's #1065 one kind over. The edit's `patch` went to the old name
  * after the move, which answered 404; the page let it go without a word, and drew the file as the
  * move left it. Each check holds the first patch until the move is asked for, then reads the bytes
  * of the moved file, and that the old name is sent nothing after the move — and answered no 404.

@@ -192,8 +192,8 @@ describe("merge.ts", () => {
     );
     expect(conflictName("b.board.md", "A/B:C", AT, () => false)).toBe("b (conflict ABC 2026-11-06 14.30).board.md");
     expect(conflictName("pic.png", "A", AT, () => false)).toBe("pic (conflict A 2026-11-06 14.30).png");
-    taken.add("x (conflict A 2026-11-06 14.30).quiz.md");
-    expect(conflictName("x.quiz.md", "A", AT, (r) => taken.has(r))).toBe("x (conflict A 2026-11-06 14.30) 2.quiz.md");
+    taken.add("x (conflict A 2026-11-06 14.30).table.md");
+    expect(conflictName("x.table.md", "A", AT, (r) => taken.has(r))).toBe("x (conflict A 2026-11-06 14.30) 2.table.md");
     expect(conflictName("n.md", "A", AT, () => false)).not.toContain(".sync-conflict-");
   });
 

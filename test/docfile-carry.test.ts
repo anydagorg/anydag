@@ -13,7 +13,6 @@ type Change = { name: string; sha1: string | null };
 const feed: { table?: (c: Change) => void } = {};
 vi.mock("@/board/events", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  onQuiz: () => () => undefined,
   onTable: (l: (c: Change) => void) => {
     feed.table = l;
     return () => undefined;

@@ -17,7 +17,7 @@
     },
     {
       "name": "documents",
-      "description": "Boards, notes, quizzes and tables: listing, reading, writing, naming, linking and searching them."
+      "description": "Boards, notes and tables: listing, reading, writing, naming, linking and searching them."
     },
     {
       "name": "folders",
@@ -58,10 +58,6 @@
     {
       "name": "models",
       "description": "Prompt cards: the person's model, through their own login or key."
-    },
-    {
-      "name": "practice",
-      "description": "Quiz practice: answers, and the questions a person keeps getting wrong."
     },
     {
       "name": "assistant",
@@ -2064,7 +2060,7 @@
     "/__board/generate": {
       "post": {
         "operationId": "generate",
-        "summary": "Ask the model for a diagram or flashcards",
+        "summary": "Ask the model for a diagram",
         "description": "The grammar checks what comes back before it is answered, and asks again with what it found, up to `ANYDAG_LLM_ATTEMPTS` times. At most four at once.",
         "tags": [
           "models"
@@ -2099,7 +2095,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "description": "No prompt; a source that is not a string. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2149,7 +2145,7 @@
             }
           },
           "413": {
-            "description": "A prompt, a source or a note over its limit.",
+            "description": "A prompt or a source over its limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2192,500 +2188,6 @@
                   "$ref": "#/components/schemas/Refusal"
                 }
               }
-            }
-          }
-        }
-      }
-    },
-    "/api/practice": {
-      "get": {
-        "operationId": "practice",
-        "summary": "What Mistakes asks",
-        "description": "With `quiz`, that quiz's record of each question instead.",
-        "tags": [
-          "practice"
-        ],
-        "security": [
-          {
-            "token": []
-          },
-          {
-            "cookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "quiz",
-            "in": "query",
-            "description": "A quiz's id.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "How many right in a row graduate a question, and the pool with how many each quiz has in it; or one quiz's stats.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "graduate": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "stats": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "wrong": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "right": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "streak": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "at": {
-                                "type": "string"
-                              },
-                              "inPool": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "wrong",
-                              "right",
-                              "streak",
-                              "at",
-                              "inPool"
-                            ]
-                          },
-                          "description": "Each question's record, by its id, and whether Mistakes asks it."
-                        }
-                      },
-                      "required": [
-                        "graduate",
-                        "stats"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "graduate": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "pool": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "wrong": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "right": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "streak": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "at": {
-                                "type": "string"
-                              },
-                              "quiz": {
-                                "type": "string"
-                              },
-                              "question": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "wrong",
-                              "right",
-                              "streak",
-                              "at",
-                              "quiz",
-                              "question"
-                            ]
-                          }
-                        },
-                        "counts": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        }
-                      },
-                      "required": [
-                        "graduate",
-                        "pool",
-                        "counts"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A `quiz` that is not an id.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "A defect in the server: its error is logged here, never sent.",
-            "content": {
-              "text/plain": {}
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "recordPractice",
-        "summary": "Record answers",
-        "tags": [
-          "practice"
-        ],
-        "security": [
-          {
-            "token": []
-          },
-          {
-            "cookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PracticeBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "stats": {
-                          "type": "object",
-                          "properties": {}
-                        }
-                      },
-                      "required": [
-                        "stats"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "graduate": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "stats": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {
-                              "type": "object",
-                              "properties": {
-                                "wrong": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "right": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "streak": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "at": {
-                                  "type": "string"
-                                },
-                                "inPool": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "wrong",
-                                "right",
-                                "streak",
-                                "at",
-                                "inPool"
-                              ]
-                            },
-                            "description": "Each question's record, by its id, and whether Mistakes asks it."
-                          }
-                        },
-                        "gone": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "graduate",
-                        "stats",
-                        "gone"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "An answer that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "A defect in the server: its error is logged here, never sent.",
-            "content": {
-              "text/plain": {}
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "putGraduate",
-        "summary": "Set how many right in a row graduate a question",
-        "tags": [
-          "practice"
-        ],
-        "security": [
-          {
-            "token": []
-          },
-          {
-            "cookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GraduateBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "As set.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "graduate": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "graduate"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a whole number from 1 to 10. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "A defect in the server: its error is logged here, never sent.",
-            "content": {
-              "text/plain": {}
             }
           }
         }
@@ -3133,12 +2635,6 @@
                             "type": "string"
                           }
                         },
-                        "quizzes": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
                         "tables": {
                           "type": "array",
                           "items": {
@@ -3165,7 +2661,6 @@
                         "folder",
                         "boards",
                         "notes",
-                        "quizzes",
                         "tables",
                         "files",
                         "folders",
@@ -5942,101 +5437,6 @@
         }
       }
     },
-    "/__board/quiz": {
-      "post": {
-        "operationId": "editQuiz",
-        "summary": "Edit a quiz's questions",
-        "tags": [
-          "documents"
-        ],
-        "security": [
-          {
-            "token": []
-          },
-          {
-            "cookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuizBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The quiz after the edits.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QuizEdited"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "No ops, an op the quiz refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such quiz. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConflictOrRefusal"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "A defect in the server: its error is logged here, never sent.",
-            "content": {
-              "text/plain": {}
-            }
-          }
-        }
-      }
-    },
     "/__board/diagnostics": {
       "get": {
         "operationId": "diagnostics",
@@ -6071,7 +5471,6 @@
               "type": "string",
               "enum": [
                 "board",
-                "quiz",
                 "table"
               ]
             }
@@ -8214,12 +7613,6 @@
                         "type": "string"
                       }
                     },
-                    "quizzes": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
                     "tables": {
                       "type": "array",
                       "items": {
@@ -8246,7 +7639,6 @@
                     "folder",
                     "boards",
                     "notes",
-                    "quizzes",
                     "tables",
                     "files",
                     "folders",
@@ -9822,7 +9214,7 @@
       "get": {
         "operationId": "events",
         "summary": "The vault's change feed",
-        "description": "Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:quiz`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, `dag:resume` when the watcher may have missed changes (any file may have moved: ask again for what the page holds), and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.",
+        "description": "Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, `dag:resume` when the watcher may have missed changes (any file may have moved: ask again for what the page holds), and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.",
         "tags": [
           "documents"
         ],
@@ -15306,35 +14698,21 @@
       "GenerateBody": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "diagram",
-              "flashcards"
-            ],
-            "description": "Which; left out, a diagram."
-          },
           "prompt": {
             "type": "string",
-            "description": "A diagram: what to draw (at most 4000 characters). Flashcards: the topic, or what to focus on in the note."
+            "description": "What to draw (at most 4000 characters)."
           },
           "source": {
             "type": "string",
-            "description": "A diagram: the DSL being rewritten (at most 16000 characters). Flashcards: the note's text (at most 60000)."
+            "description": "The DSL being rewritten (at most 16000 characters)."
           },
           "as": {
             "type": "string",
-            "description": "A diagram: the type to draw it as."
+            "description": "The type to draw it as."
           },
           "from": {
             "type": "string",
-            "description": "A diagram: the type it is now."
-          },
-          "count": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 30,
-            "description": "Flashcards: how many, 1 to 30."
+            "description": "The type it is now."
           },
           "provider": {
             "type": [
@@ -15359,7 +14737,7 @@
           }
         },
         "additionalProperties": {},
-        "description": "What to ask the model for: a diagram, drawn or rewritten, or flashcards for a quiz. Nothing is written — the page shows the answer and writes what is kept."
+        "description": "What to ask the model for: a diagram, drawn or rewritten. Nothing is written — the page shows the answer and writes what is kept."
       },
       "Generated": {
         "anyOf": [
@@ -15432,65 +14810,7 @@
             "additionalProperties": {}
           }
         ],
-        "description": "A diagram's best draft and what the grammar says of it, or the flashcards that came back and the problems with the ones left out."
-      },
-      "PracticeBody": {
-        "type": "object",
-        "properties": {
-          "events": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "quiz": {
-                  "type": "string"
-                },
-                "question": {
-                  "type": "string"
-                },
-                "correct": {
-                  "type": "boolean"
-                },
-                "run": {
-                  "type": "string",
-                  "enum": [
-                    "quiz",
-                    "mistakes"
-                  ]
-                }
-              },
-              "required": [
-                "quiz",
-                "question",
-                "correct",
-                "run"
-              ]
-            },
-            "description": "The answers, at most 100: send them as they happen."
-          }
-        },
-        "additionalProperties": {},
-        "description": "Answers given in a quiz or in Mistakes, folded into each question's record.",
-        "required": [
-          "events"
-        ]
-      },
-      "GraduateBody": {
-        "type": "object",
-        "properties": {
-          "graduate": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10,
-            "description": "A whole number from 1 to 10."
-          }
-        },
-        "additionalProperties": {},
-        "description": "How many right answers in a row take a question out of Mistakes.",
-        "required": [
-          "graduate"
-        ]
+        "description": "A diagram's best draft and what the grammar says of it."
       },
       "RecentVault": {
         "type": "object",
@@ -15624,7 +14944,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table",
               "file"
             ],
@@ -15642,7 +14961,6 @@
         "enum": [
           "board",
           "note",
-          "quiz",
           "table",
           "file"
         ],
@@ -15785,24 +15103,6 @@
               "type": "string"
             }
           },
-          "quizzes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "questions": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            },
-            "description": "Each quiz's number of questions."
-          },
           "tables": {
             "type": "array",
             "items": {
@@ -15843,8 +15143,6 @@
           "templates",
           "taskFolder",
           "created",
-          "quizzes",
-          "questions",
           "tables",
           "files",
           "sizes"
@@ -16059,10 +15357,9 @@
         "enum": [
           "board",
           "note",
-          "quiz",
           "table"
         ],
-        "description": "A document with text: a board, a note, a quiz or a table."
+        "description": "A document with text: a board, a note or a table."
       },
       "Text": {
         "type": "object",
@@ -16167,19 +15464,6 @@
                         }
                       ]
                     },
-                    "questions": {
-                      "anyOf": [
-                        {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "How many questions a quiz asks; `null` for any other kind."
-                    },
                     "refs": {
                       "type": "array",
                       "items": {
@@ -16197,7 +15481,6 @@
                     "joins",
                     "event",
                     "tags",
-                    "questions",
                     "refs"
                   ]
                 },
@@ -16832,7 +16115,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table"
             ],
             "description": "Which kind; left out, a board."
@@ -16892,7 +16174,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table",
               "file"
             ],
@@ -17063,7 +16344,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table",
               "file"
             ],
@@ -17091,7 +16371,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table",
               "file",
               "folder"
@@ -17155,12 +16434,6 @@
               "type": "string"
             }
           },
-          "quizzes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "tables": {
             "type": "array",
             "items": {
@@ -17183,7 +16456,6 @@
         "required": [
           "boards",
           "notes",
-          "quizzes",
           "tables",
           "files",
           "folders"
@@ -17202,7 +16474,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table",
               "file"
             ],
@@ -17660,85 +16931,6 @@
         ],
         "description": "The table after the edits: whether it moved, the ids made for new tabs, columns and rows, its diagnostics, and its text."
       },
-      "QuizBody": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The quiz's name."
-          },
-          "ops": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "op": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "op"
-              ],
-              "additionalProperties": {}
-            },
-            "description": "The edits, each `{op, …}`: at least one."
-          },
-          "base": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `\"\"` included — is a 409 with the text that won."
-          }
-        },
-        "additionalProperties": {},
-        "description": "Edits to a quiz, one question at a time by its `{#id}` (`src/quiz/ops.ts`); every other byte is left alone. With no `base`, a write that meets a moved text is made again on the text that beat it.",
-        "required": [
-          "name",
-          "ops"
-        ]
-      },
-      "QuizEdited": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "changed": {
-            "type": "boolean",
-            "description": "Whether the quiz moved; when it did not, `text` and `base` are the file's as it was."
-          },
-          "ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "diagnostics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Diagnostic"
-            }
-          },
-          "base": {
-            "type": "string",
-            "description": "The sha1 of the text, which a write sends back as `base`."
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "changed",
-          "ids",
-          "diagnostics",
-          "base",
-          "text"
-        ],
-        "description": "The quiz after the edits: whether it moved, the ids of the questions each op made or touched, its diagnostics, and its text."
-      },
       "Diagnosis": {
         "anyOf": [
           {
@@ -17819,29 +17011,9 @@
               "rows",
               "diagnostics"
             ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "questions": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "diagnostics": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/Diagnostic"
-                }
-              }
-            },
-            "required": [
-              "questions",
-              "diagnostics"
-            ]
           }
         ],
-        "description": "What the grammar says about one text, by kind: a board's per item, a table's and a quiz's with their counts."
+        "description": "What the grammar says about one text, by kind: a board's per item, a table's with its counts."
       },
       "DraftBody": {
         "type": "object",
@@ -17855,7 +17027,6 @@
             "type": "string",
             "enum": [
               "board",
-              "quiz",
               "table"
             ],
             "description": "Which kind; left out, a board. A note has no diagnostics."
@@ -19156,7 +18327,6 @@
             "enum": [
               "board",
               "note",
-              "quiz",
               "table"
             ],
             "description": "Which kind; left out, a note."
@@ -20042,7 +19212,6 @@
                     "enum": [
                       "board",
                       "note",
-                      "quiz",
                       "table",
                       "file"
                     ]
@@ -20074,7 +19243,6 @@
                   "enum": [
                     "board",
                     "note",
-                    "quiz",
                     "table",
                     "file"
                   ]

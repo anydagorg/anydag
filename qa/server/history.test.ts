@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { canonical } from "../../src/board/eol";
 import { History } from "../../src/edit/history";
 import { sha1 } from "../../server/vault";
-import { boardOp, quizOps, type Seed, tableOps } from "../props/ops";
+import { boardOp, type Seed, tableOps } from "../props/ops";
 import { docText, vault } from "../props/vault-gen";
 import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
@@ -29,14 +29,14 @@ interface Held {
 }
 
 const seed = fc.tuple(fc.nat({ max: 50 }), fc.nat({ max: 50 }), fc.nat({ max: 999 }));
-const kind = fc.constantFrom("board", "table", "quiz") as fc.Arbitrary<"board" | "table" | "quiz">;
+const kind = fc.constantFrom("board", "table") as fc.Arbitrary<"board" | "table">;
 
 /** One op of the seed on the document, as the page makes it: the route's answer, or `null` when the document has no such op. */
-async function apply(s: Server, k: "board" | "table" | "quiz", held: Held, sd: Seed): Promise<Raw | null> {
+async function apply(s: Server, k: "board" | "table", held: Held, sd: Seed): Promise<Raw | null> {
   if (k === "board")
     return s.raw(`/__board/patch?name=Doc`, { method: "POST", body: { ops: [boardOp(held.text, sd)], base: held.base } });
-  const ops = k === "table" ? tableOps(held.text, sd) : quizOps(held.text, sd);
-  return ops ? s.raw(`/__board/${k}`, { method: "POST", body: { name: "Doc", ops, base: held.base } }) : null;
+  const ops = tableOps(held.text, sd);
+  return ops ? s.raw(`/__board/table`, { method: "POST", body: { name: "Doc", ops, base: held.base } }) : null;
 }
 
 /** Redone the way the page redoes: each entry's text put over what is there, `times` times. */
@@ -58,13 +58,7 @@ interface Ran {
 }
 
 /** The seeds as ops on the document, each pushed on the history the way the page pushes an edit. */
-async function runOps(
-  s: Server,
-  k: "board" | "table" | "quiz",
-  history: History,
-  seeds: Seed[],
-  read: () => Promise<Held>,
-): Promise<Ran> {
+async function runOps(s: Server, k: "board" | "table", history: History, seeds: Seed[], read: () => Promise<Held>): Promise<Ran> {
   const versions: string[] = [];
   let held = await read();
   let last = held;

@@ -1,15 +1,13 @@
 /**
  * The meta routes' schemas and rows (`server/routes/meta.ts`): who and where, the preferences, the
  * window's tabs, the Graph page's view, saved components, the grammar's reference, the prompt card's
- * model, practice — and this document.
+ * model — and this document.
  */
 
 import { z } from "zod";
 
-import { CARDS_MAX, CARDS_MIN } from "../../plugins/generate/cards";
 import { ICON_MODES } from "../../plugins/icons";
 import { err } from "../http";
-import { answersOf, GRADUATE_MAX, GRADUATE_MIN, graduateOf, MAX_EVENTS, PracticeRefused } from "../practice";
 import { SETTINGS_MAX } from "../routes/prefs";
 import { about, body, field, json, kept, named, param } from "./fields";
 import { route } from "./row";
@@ -96,29 +94,12 @@ export const LlmTestBody = body(
 
 export const GenerateBody = body(
   "GenerateBody",
-  "What to ask the model for: a diagram, drawn or rewritten, or flashcards for a quiz. Nothing is written — the page shows the answer and writes what is kept.",
+  "What to ask the model for: a diagram, drawn or rewritten. Nothing is written — the page shows the answer and writes what is kept.",
   {
-    kind: field(
-      z.enum(["diagram", "flashcards"]),
-      "Which; left out, a diagram.",
-      (raw) => {
-        const kind = raw ?? "diagram";
-        if (kind !== "diagram" && kind !== "flashcards") throw err(400, "`kind` is `diagram` or `flashcards`");
-        return kind;
-      },
-      "read",
-    ),
-    prompt: kept(
-      z.string(),
-      "A diagram: what to draw (at most 4000 characters). Flashcards: the topic, or what to focus on in the note.",
-    ),
-    source: kept(
-      z.string(),
-      "A diagram: the DSL being rewritten (at most 16000 characters). Flashcards: the note's text (at most 60000).",
-    ),
-    as: kept(z.string(), "A diagram: the type to draw it as."),
-    from: kept(z.string(), "A diagram: the type it is now."),
-    count: kept(z.int().min(CARDS_MIN).max(CARDS_MAX), `Flashcards: how many, ${CARDS_MIN} to ${CARDS_MAX}.`),
+    prompt: kept(z.string(), "What to draw (at most 4000 characters)."),
+    source: kept(z.string(), "The DSL being rewritten (at most 16000 characters)."),
+    as: kept(z.string(), "The type to draw it as."),
+    from: kept(z.string(), "The type it is now."),
     provider: kept(z.string().nullable(), "The provider; left out or `null`, the default."),
     model: kept(z.string().nullable(), "The model; left out or `null`, the provider's."),
     reasoning: kept(
@@ -126,53 +107,6 @@ export const GenerateBody = body(
       "How hard the model thinks, where it can be told; left out or `null`, the model's own.",
     ),
   },
-);
-
-export const PracticeBody = body(
-  "PracticeBody",
-  "Answers given in a quiz or in Mistakes, folded into each question's record.",
-  {
-    events: field(
-      z
-        .array(
-          z.object({
-            quiz: about("The quiz's id.", z.string()),
-            question: about("The question's id.", z.string()),
-            correct: z.boolean(),
-            run: z.enum(["quiz", "mistakes"]),
-          }),
-        )
-        .max(MAX_EVENTS),
-      `The answers, at most ${MAX_EVENTS}: send them as they happen.`,
-      (raw) => {
-        try {
-          return answersOf(raw);
-        } catch (e) {
-          if (e instanceof PracticeRefused) throw err(400, e.message);
-          throw e;
-        }
-      },
-      "read",
-    ),
-  },
-  ["events"],
-);
-
-export const GraduateBody = body(
-  "GraduateBody",
-  "How many right answers in a row take a question out of Mistakes.",
-  {
-    graduate: field(
-      z.int().min(GRADUATE_MIN).max(GRADUATE_MAX),
-      `A whole number from ${GRADUATE_MIN} to ${GRADUATE_MAX}.`,
-      (raw) => {
-        if (graduateOf(raw) !== raw) throw err(400, `\`graduate\` is a whole number from ${GRADUATE_MIN} to ${GRADUATE_MAX}`);
-        return raw as number;
-      },
-      "read",
-    ),
-  },
-  ["graduate"],
 );
 
 // -- the answers -------------------------------------------------------------------------------
@@ -204,12 +138,6 @@ const Me = named(
   }),
 );
 
-const Stat = z.object({ wrong: z.int(), right: z.int(), streak: z.int(), at: z.string() });
-const Stats = about(
-  "Each question's record, by its id, and whether Mistakes asks it.",
-  z.record(z.string(), Stat.extend({ inPool: z.boolean() })),
-);
-
 const Provider = z.object({
   id: z.string(),
   label: z.string(),
@@ -225,7 +153,7 @@ const Provider = z.object({
 
 const Generated = named(
   "Generated",
-  "A diagram's best draft and what the grammar says of it, or the flashcards that came back and the problems with the ones left out.",
+  "A diagram's best draft and what the grammar says of it.",
   z.union([
     z.looseObject({
       ok: z.boolean(),
@@ -507,7 +435,7 @@ export const META_ROUTES = [
     method: "post",
     path: "/__board/generate",
     operationId: "generate",
-    summary: "Ask the model for a diagram or flashcards",
+    summary: "Ask the model for a diagram",
     description:
       "The grammar checks what comes back before it is answered, and asks again with what it found, up to `ANYDAG_LLM_ATTEMPTS` times. At most four at once.",
     tag: "models",
@@ -515,62 +443,8 @@ export const META_ROUTES = [
     answers: { 200: json("The best answer and what is wrong with it.", Generated) },
     refuses: {
       ...MODEL_REFUSES,
-      400: `A \`kind\` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a \`count\` out of range. ${MODEL_REFUSES[400]}`,
-      413: "A prompt, a source or a note over its limit.",
+      400: `No prompt; a source that is not a string. ${MODEL_REFUSES[400]}`,
+      413: "A prompt or a source over its limit.",
     },
-  }),
-  route({
-    method: "get",
-    path: "/api/practice",
-    operationId: "practice",
-    summary: "What Mistakes asks",
-    description: "With `quiz`, that quiz's record of each question instead.",
-    tag: "practice",
-    query: z.object({ quiz: param("A quiz's id.", z.string().optional()) }),
-    answers: {
-      200: json(
-        "How many right in a row graduate a question, and the pool with how many each quiz has in it; or one quiz's stats.",
-        z.union([
-          z.object({ graduate: z.int(), stats: Stats }),
-          z.object({
-            graduate: z.int(),
-            pool: z.array(Stat.extend({ quiz: z.string(), question: z.string() })),
-            counts: z.record(z.string(), z.int()),
-          }),
-        ]),
-      ),
-    },
-    refuses: { 400: "A `quiz` that is not an id." },
-  }),
-  route({
-    method: "post",
-    path: "/api/practice",
-    operationId: "recordPractice",
-    summary: "Record answers",
-    tag: "practice",
-    body: { schema: PracticeBody },
-    answers: {
-      200: json(
-        "Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded.",
-        z.union([
-          z.object({ stats: z.object({}) }),
-          z.object({ graduate: z.int(), stats: z.record(z.string(), Stats), gone: z.array(z.string()) }),
-        ]),
-      ),
-    },
-    refuses: {
-      400: "An answer that is not one.",
-      404: "No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`.",
-    },
-  }),
-  route({
-    method: "put",
-    path: "/api/practice",
-    operationId: "putGraduate",
-    summary: "Set how many right in a row graduate a question",
-    tag: "practice",
-    body: { schema: GraduateBody },
-    answers: { 200: json("As set.", z.object({ graduate: z.int() })) },
-    refuses: { 400: `Not a whole number from ${GRADUATE_MIN} to ${GRADUATE_MAX}.` },
   }),
 ];

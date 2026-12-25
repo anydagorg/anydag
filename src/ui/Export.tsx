@@ -49,15 +49,6 @@ export const NOTE_EXPORTS: ExportOption<"pdf" | "md">[] = [
 ];
 
 /**
- * A quiz's one export: the file, with its id sealed in, so a quiz saved to disk and
- * imported again finds the practice history kept against that id — a board's rule, and a stronger
- * reason, because a quiz's id is also the key to somebody's Mistakes.
- */
-export const QUIZ_EXPORTS: ExportOption<"md">[] = [
-  { value: "md", label: "Quiz file (.quiz.md)", hint: "The quiz itself, which imports back with its history", icon: FileText },
-];
-
-/**
  * A table's two: the tab showing, as CSV — every row in its sort order, a filter being a
  * view and not a file — and the table itself, with its id sealed in as a board's is.
  */
@@ -101,7 +92,7 @@ export function ExportButton<V extends string>({
   options,
   onExport,
 }: {
-  /** "board", "note" or "quiz": the button's tooltip names the thing it saves. */
+  /** "board", "note" or "table": the button's tooltip names the thing it saves. */
   what: string;
   /**
    * What is saved, said over the formats where it is not always the whole file: *Export 2 items*.

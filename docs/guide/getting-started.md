@@ -56,9 +56,11 @@ Everything you make is an ordinary file in that folder:
 |---|---|
 | a note, a task, an event | `Name.md` (or `Name.note.md`) |
 | a board | `Name.board.md` |
-| a quiz | `Name.quiz.md` |
 | a table | `Name.table.md` |
 | a picture or a file you upload | the file itself, in `attachments/` |
+
+A `Name.quiz.md` file from an older version, when AnyDag had quizzes, opens as a note: its questions and
+answers are its text.
 
 Because these are plain text files, you can back them up, put them in git, or open them in any
 other editor. You can open several vaults and switch between them from the name at the top of the
@@ -68,9 +70,9 @@ sidebar.
 
 The **sidebar** on the left holds everything:
 
-- **Search** finds any note, board, quiz or table by its name *and* by the words inside it.
-- **Tasks**, **Calendar** and **Quizzes** are pages that gather things from the whole vault.
-- **Files** is your folder, as a tree. Use **+** to make a note, board, quiz, table or task, or drag
+- **Search** finds any note, board or table by its name *and* by the words inside it.
+- **Tasks** and **Calendar** are pages that gather things from the whole vault.
+- **Files** is your folder, as a tree. Use **+** to make a note, board, table or task, or drag
   files from your computer onto a folder to upload them.
 - **Trash** holds what you deleted, for thirty days.
 - **Settings** has the theme (light, dark or neutral), the calendar's time zone, the AI provider

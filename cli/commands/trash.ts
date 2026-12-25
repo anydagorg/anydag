@@ -35,7 +35,7 @@ const daysLeft = (expires: string, now = Date.now()): number => Math.max(0, Math
 /** What a folder entry held, counted: `3 files, 1 folder`. */
 function held(e: TrashEntry): string {
   if (!e.holds) return "";
-  const files = ["boards", "notes", "quizzes", "tables", "files"].reduce((n, k) => n + (e.holds?.[k]?.length ?? 0), 0);
+  const files = ["boards", "notes", "tables", "files"].reduce((n, k) => n + (e.holds?.[k]?.length ?? 0), 0);
   const folders = Math.max(0, (e.holds.folders?.length ?? 1) - 1);
   return (
     [files ? `${files} file${files === 1 ? "" : "s"}` : "", folders ? `${folders} folder${folders === 1 ? "" : "s"}` : ""]

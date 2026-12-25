@@ -4,7 +4,7 @@ import { clickOnHover } from "./hover";
 import { openSidebar } from "./sidebar";
 
 /**
- * A file open on a page, renamed or moved from the sidebar (#607 for a note, #1065 for a quiz and a
+ * A file open on a page, renamed or moved from the sidebar (#607 for a note, #1065 for a
  * table, #1068 for a board): what the page held must reach the file where it is now, and nothing
  * reach the old name.
  * These are the pieces each kind's spec builds that check from.
@@ -34,7 +34,7 @@ export async function renameRow(page: Page, row: string, more: string, to: strin
 /** Hold the first `put` unanswered; resolves once it is out, with what lets it go. */
 export const holdFirstPut = (page: Page) => holdFirst(page, "put");
 
-/** Hold the first write of a route unanswered — a note's, quiz's or table's `put`, a board's `patch`. */
+/** Hold the first write of a route unanswered — a note's or table's `put`, a board's `patch`. */
 export async function holdFirst(page: Page, route: "put" | "patch"): Promise<{ sent: Promise<void>; release(): void }> {
   let release = () => {};
   const held = new Promise<void>((ok) => (release = ok));

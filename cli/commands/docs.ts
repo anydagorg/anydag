@@ -1,5 +1,3 @@
-import type { QuizDiagnostic } from "../../src/quiz/codes";
-import { parseQuiz } from "../../src/quiz/parse";
 import type { TableDiagnostic } from "../../src/table/codes";
 
 import { EXIT } from "../api";
@@ -8,21 +6,18 @@ import { diagnosticLines, kindQuery, report, type Diagnosed, type Kind } from ".
 import { emit, readText, short, table, type Command, type Ctx } from "../context";
 
 /**
- * The files, as an admin reaches them: list, make, read, replace, move and delete a board, a note, a
- * quiz or a table — and check one for problems. Everything finer than the whole file (an item, a
- * card, a question, a cell, a task's status) is the page's and MCP's, never this command's.
+ * The files, as an admin reaches them: list, make, read, replace, move and delete a board, a note or
+ * a table — and check one for problems. Everything finer than the whole file (an item, a
+ * card, a cell, a task's status) is the page's and MCP's, never this command's.
  *
  * Every kind has the same five commands, made by one function from the kind, which is also what
- * keeps `kind=…` on every route a quiz, a note or a table reaches and off every one a board does.
+ * keeps `kind=…` on every route a note or a table reaches and off every one a board does.
  */
 
 interface Listed {
   boards: string[];
   folders: string[];
   notes: string[];
-  /** Every quiz, and how many questions each asks. */
-  quizzes?: string[];
-  questions?: Record<string, number>;
   /** Every table. */
   tables?: string[];
   /** Every attachment, by a name that carries its extension. */
@@ -32,8 +27,8 @@ interface Listed {
   titles?: Record<string, string>;
 }
 
-type ListKind = "boards" | "notes" | "quizzes" | "tables" | "files";
-const LIST_KINDS: readonly ListKind[] = ["boards", "notes", "quizzes", "tables", "files"];
+type ListKind = "boards" | "notes" | "tables" | "files";
+const LIST_KINDS: readonly ListKind[] = ["boards", "notes", "tables", "files"];
 
 /**
  * The listing narrowed to what `ls` prints: the names under `under` and the kinds in `only` (every
@@ -116,15 +111,6 @@ async function tableReport(ctx: Ctx, name: string): Promise<number> {
 }
 
 /**
- * A quiz's problems, read off the text just written with the page's own parser, and exit 4 when one
- * is an error — what `report` does for a board through `/__board/diagnostics`, with no route to ask:
- * the grammar is `src/quiz/`, which this bundle carries.
- */
-function quizReport(ctx: Ctx, text: string): number {
-  return quizLines(ctx, parseQuiz(text).diagnostics);
-}
-
-/**
  * What the parser says about a file in the vault, or with `--file` about a draft that is not
  *: the same route either way, so the two answers are one answer. A name beside `--file`
  * only labels it.
@@ -138,17 +124,6 @@ async function checked<T>(ctx: Ctx, p: Parsed, kind: Kind): Promise<T> {
   }
   if (!name) throw new UsageError("say which: a name, or --file <path|-> for a draft");
   return ctx.api.get<T>("/__board/diagnostics", { name, ...(kind === "board" ? {} : { kind }) });
-}
-
-/** A quiz's diagnostics printed one a line, and the exit code they make — however they were found. */
-function quizLines(ctx: Ctx, diagnostics: readonly QuizDiagnostic[]): number {
-  for (const d of diagnostics) ctx.io.out(`${d.line}:${d.col} ${d.severity} ${d.code} ${d.message}`);
-  const errors = diagnostics.filter((d) => d.severity === "error").length;
-  if (diagnostics.length)
-    ctx.io.err(
-      `${errors} error${errors === 1 ? "" : "s"}, ${diagnostics.length - errors} warning${diagnostics.length - errors === 1 ? "" : "s"}`,
-    );
-  return errors > 0 ? EXIT.errors : EXIT.ok;
 }
 
 /** A table's diagnostics printed one a line, and the exit code they make. */
@@ -232,7 +207,6 @@ function docCommands(kind: Kind): Command[] {
         const after = await put(ctx, p.pos[0]!, kind, text, base);
         emit(ctx, after, () => ctx.io.err(`wrote ${noun} ${p.pos[0]} — base ${short(after.base)}`));
         if (kind === "board") return (await report(ctx, p.pos[0]!)) > 0 ? EXIT.errors : EXIT.ok;
-        if (kind === "quiz") return quizReport(ctx, after.text);
         if (kind === "table") return tableReport(ctx, p.pos[0]!);
       },
     },
@@ -274,12 +248,11 @@ export const DOCS: Command[] = [
     name: ["ls"],
     group: "files",
     args: "[<folder>]",
-    summary: "every board, note, quiz, table, file and folder — the empty folders too",
+    summary: "every board, note, table, file and folder — the empty folders too",
     flags: [
       { name: "ids", type: "boolean", help: "show each document's permanent id" },
       { name: "boards", type: "boolean", help: "boards only" },
       { name: "notes", type: "boolean", help: "notes only" },
-      { name: "quizzes", type: "boolean", help: "quizzes only" },
       { name: "tables", type: "boolean", help: "tables only" },
       { name: "files", type: "boolean", help: "attachments only" },
     ],
@@ -288,13 +261,12 @@ export const DOCS: Command[] = [
       const listed = await ctx.api.get<Listed>("/__board/list");
       const under = p.pos[0]?.replace(/\/+$/, "");
       const inside = (n: string) => !under || n === under || n.startsWith(`${under}/`);
-      const only = (["boards", "notes", "quizzes", "tables", "files"] as const).filter((k) => bool(p, k));
-      const wants = (k: "boards" | "notes" | "quizzes" | "tables" | "files") => !only.length || only.includes(k);
+      const only = (["boards", "notes", "tables", "files"] as const).filter((k) => bool(p, k));
+      const wants = (k: "boards" | "notes" | "tables" | "files") => !only.length || only.includes(k);
       const rows = [
         ...(only.length ? [] : listed.folders.map((n) => ({ name: `${n}/`, kind: "folder", id: "" }))),
         ...(wants("boards") ? listed.boards.map((n) => ({ name: n, kind: "board", id: listed.ids[n] ?? "" })) : []),
         ...(wants("notes") ? (listed.notes ?? []).map((n) => ({ name: n, kind: "note", id: listed.ids[n] ?? "" })) : []),
-        ...(wants("quizzes") ? (listed.quizzes ?? []).map((n) => ({ name: n, kind: "quiz", id: listed.ids[n] ?? "" })) : []),
         ...(wants("tables") ? (listed.tables ?? []).map((n) => ({ name: n, kind: "table", id: listed.ids[n] ?? "" })) : []),
         ...(wants("files") ? (listed.files ?? []).map((n) => ({ name: n, kind: "file", id: listed.ids[n] ?? "" })) : []),
       ]
@@ -341,33 +313,6 @@ export const DOCS: Command[] = [
     },
   },
   ...docCommands("note"),
-  ...docCommands("quiz"),
-  {
-    name: ["quiz", "check"],
-    args: "[name]",
-    min: 0,
-    summary: "what the parser says about a quiz, without writing it; exit 4 on an error",
-    help:
-      "Every problem with its line and its code — EQ_ for a question a run cannot ask, WQ_ for one that still " +
-      "works — read with the page's own parser. `quiz write` prints the same after writing. " +
-      "--file checks a draft that is not in the vault, writing nothing.",
-    flags: [
-      { name: "file", type: "string", value: "<path|->", help: "check this draft instead of a file in the vault; `-` is stdin" },
-    ],
-    routes: ["GET /__board/diagnostics", "POST /__board/diagnostics"],
-    async run(ctx, p) {
-      /* The route's answer, which is the page's parser run by the grammar service — so this,
-         `quiz_check` over MCP and the quiz's own page cannot disagree about a quiz. */
-      const got = await checked<{ questions: number; diagnostics: QuizDiagnostic[] }>(ctx, p, "quiz");
-      if (ctx.json) {
-        ctx.io.out(JSON.stringify(got, null, 2));
-        return got.diagnostics.some((d) => d.severity === "error") ? EXIT.errors : EXIT.ok;
-      }
-      const code = quizLines(ctx, got.diagnostics);
-      if (code === 0) ctx.io.err(`${p.pos[0] ?? str(p, "file")}: ${got.questions} question(s), nothing wrong`);
-      return code;
-    },
-  },
   ...docCommands("table"),
   {
     name: ["table", "check"],
@@ -412,7 +357,7 @@ export const DOCS: Command[] = [
     summary: "move a folder to the trash — an empty one as asked, one with anything in it only with --recursive",
     help:
       "Without --recursive a folder with anything in it is refused, which is what the route has always " +
-      "answered. With it, every board, note, quiz, table and attachment under the folder goes to the trash " +
+      "answered. With it, every board, note, table and attachment under the folder goes to the trash " +
       "with it, as one entry that `anydag trash restore` puts back whole. --yes is accepted and does nothing.",
     flags: [
       { name: "recursive", short: "r", type: "boolean", help: "take everything inside with it" },
@@ -426,7 +371,6 @@ export const DOCS: Command[] = [
         folder: string;
         boards?: string[];
         notes?: string[];
-        quizzes?: string[];
         tables?: string[];
         files?: string[];
         folders?: string[];
@@ -437,11 +381,7 @@ export const DOCS: Command[] = [
       });
       emit(ctx, done, () => {
         const went =
-          (done.boards?.length ?? 0) +
-          (done.notes?.length ?? 0) +
-          (done.quizzes?.length ?? 0) +
-          (done.tables?.length ?? 0) +
-          (done.files?.length ?? 0);
+          (done.boards?.length ?? 0) + (done.notes?.length ?? 0) + (done.tables?.length ?? 0) + (done.files?.length ?? 0);
         ctx.io.err(
           `moved ${done.folder}/${went ? ` and ${plural(went, "file")} in it` : ""} to the trash — anydag trash restore ${done.trash.id} brings it back`,
         );

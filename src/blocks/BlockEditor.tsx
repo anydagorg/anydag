@@ -19,7 +19,7 @@
  *   one this whole feature was built around avoiding — it reads every wrapped line as a hard break.
  *   So `text/plain` is converted by `mdToBlocks` and inserted as BlockNote's own HTML; HTML from
  *   another app, and BlockNote's own clipboard, go through the default handler with its Markdown
- *   sniffing off. The handler is `markdownPaste` in `./paste.ts`, shared with a quiz's fields.
+ *   sniffing off. The handler is `markdownPaste` in `./paste.ts`, shared with a board's cards.
  * - **The colours are the theme's.** `className="dag-blocks"` lands on the editor *and* on every
  *   menu BlockNote portals out of it, and `src/styles/blocks.css` maps each `--bn-*` onto a
  *   `--dag-*` there. The scheme follows the theme's, so `paper-dark` gets the dark editor.
@@ -34,7 +34,6 @@ import { BlockNoteSchema } from "@blocknote/core";
 import { filterSuggestionItems, SuggestionMenu } from "@blocknote/core/extensions";
 import { BlockNoteView } from "@blocknote/mantine";
 import {
-  BasicTextStyleButton,
   BlockTypeSelect,
   CreateLinkButton,
   DragHandleMenu,
@@ -48,14 +47,13 @@ import {
   SideMenu,
   SideMenuController,
   type SideMenuProps,
-  SuggestionMenuController,
   UnnestBlockButton,
   blockTypeSelectItems,
   getDefaultReactSlashMenuItems,
   useCreateBlockNote,
 } from "@blocknote/react";
 import { Selection } from "@tiptap/pm/state";
-import { LayoutDashboard, MessageSquareQuote, Sigma, Trash2, Upload } from "lucide-react";
+import { MessageSquareQuote, Sigma, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { applySteps, type NoteBlock, type Step } from "@/note/markdown";
@@ -66,9 +64,10 @@ import { calloutBlock, insertCallout } from "./callout";
 import { codeBlock } from "./code";
 import { EquationButton, equationBlock, insertEquation, mathInline, mathKeys } from "./math";
 import { syntaxColours } from "./syntax";
-import { OWN_SLASH, REF_TRIGGERS, SLASH_KEYS } from "./menus";
+import { OWN_SLASH, SLASH_KEYS } from "./menus";
 import { markdownPaste } from "./paste";
 import { EMBED_TRIGGER, embedBlock, embedFor, refFor, refInline, refItems } from "./refs";
+import { boardItem, Pickers, TextStyleButtons } from "./shared";
 
 /**
  * The note schema with its references drawn by React — the live title, the board in a box — its
@@ -196,15 +195,9 @@ function NoteSideMenu(props: SideMenuProps) {
 function slashItems(editor: Editor, pickFiles?: () => void) {
   const allowed = new Set<string>(SLASH_KEYS);
   const own: Record<keyof typeof OWN_SLASH, object | null> = {
-    board_embed: {
-      title: "Board",
-      subtext: "Draw a board, a note, a quiz or a table inside this one",
-      aliases: ["embed", "board", "note", "quiz", "table"],
-      group: "Embeds",
-      icon: <LayoutDashboard size={18} />,
-      /* The same picker `![` opens, so there is one way to choose what to embed. */
-      onItemClick: () => editor.getExtension(SuggestionMenu)?.openSuggestionMenu(EMBED_TRIGGER, { deleteTriggerCharacter: true }),
-    },
+    board_embed: boardItem("inside this one", () =>
+      editor.getExtension(SuggestionMenu)?.openSuggestionMenu(EMBED_TRIGGER, { deleteTriggerCharacter: true }),
+    ),
     file_upload: pickFiles
       ? {
           title: "Upload file",
@@ -461,11 +454,7 @@ export default function BlockEditor(props: BlockEditorProps) {
         emojiPicker={false}
         data-dag-note-editor=""
       >
-        <SuggestionMenuController triggerCharacter="/" getItems={pickers.slash} />
-        {REF_TRIGGERS.map((trigger) => (
-          <SuggestionMenuController key={trigger} triggerCharacter={trigger} getItems={pickers.ref} />
-        ))}
-        <SuggestionMenuController triggerCharacter={EMBED_TRIGGER} getItems={pickers.embed} />
+        <Pickers pickers={pickers} />
         <FormattingToolbarController
           formattingToolbar={() => (
             <FormattingToolbar>
@@ -473,10 +462,7 @@ export default function BlockEditor(props: BlockEditorProps) {
               <FileCaptionButton key="caption" />
               <FileReplaceButton key="replace" />
               <FileDeleteButton key="delete" />
-              <BasicTextStyleButton key="bold" basicTextStyle="bold" />
-              <BasicTextStyleButton key="italic" basicTextStyle="italic" />
-              <BasicTextStyleButton key="strike" basicTextStyle="strike" />
-              <BasicTextStyleButton key="code" basicTextStyle="code" />
+              <TextStyleButtons key="styles" />
               <EquationButton key="equation" />
               <NestBlockButton key="nest" />
               <UnnestBlockButton key="unnest" />

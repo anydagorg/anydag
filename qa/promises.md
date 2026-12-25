@@ -102,8 +102,8 @@ closed card or a lost server.
 - **Source:** `PRODUCT.md` principle 4; [`trash.md`](../docs/architecture/trash.md).
 - **Checked by:** B3 (the failure states keep what was typed), B2.
 - **Properties:** PR6, PR16, PR17.
-- **Journeys:** J-FILES, J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS.
-- **Open at baseline:** #583 (a refused save drops quiz edits), #984 (a new event refused after the range changed is lost).
+- **Journeys:** J-FILES, J-NOTES, J-TABLES, J-EVENTS.
+- **Open at baseline:** #583 (a refused save drops edits), #984 (a new event refused after the range changed is lost).
 
 ## P7 Every problem is told, with a next step
 

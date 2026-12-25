@@ -33,10 +33,10 @@ is a second copy that could drift:
 
 | Source | Rank | What it lists |
 |---|---|---|
-| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: a note's, a quiz's or a table's exports (as *Export note as PDF*: `MoreItem.phrase`, since the menu's *Note as PDF* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
+| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: a note's or a table's exports (as *Export note as PDF*: `MoreItem.phrase`, since the menu's *Note as PDF* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
 | The board's Export (`useBoardExport`, `src/ui/boardExport.ts`) | 0 | what the corner's button would save, in a sentence: *Export board as SVG*, or *Export 2 items as SVG* with two selected (#1218) |
 | The board page (`leaderCommands`) | 1 | the leader's chords, through `editor.run` — the editor's own switch, so a command does what its chord does — but not `space O` itself, nor `space A` and `space M`, which are the shell's |
-| The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event, quiz and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
+| The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
 
 A page kept behind the tab in front publishes nothing (`useTabActive`), so the field lists the front
 page's. A row that cannot run now is drawn **refused, in words** (*Read only* while locked, *Not

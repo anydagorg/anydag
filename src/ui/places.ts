@@ -1,11 +1,11 @@
-import { CalendarDays, GraduationCap, Home, ListTodo, Waypoints } from "lucide-react";
+import { CalendarDays, Home, ListTodo, Waypoints } from "lucide-react";
 import { useCallback, useMemo } from "react";
 
 import { PLACES_AWAY, readPref, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
 /**
- * The five places of the sidebar, in the order it draws them (decisions 2.0 and 2.1 of the design
+ * The four places of the sidebar, in the order it draws them (decisions 2.0 and 2.1 of the design
  * refresh, #674): a view over the whole vault rather than a file, opened in a tab as a file is.
  *
  * **The list is the app's, not a vault's**, and so is putting one away: `PLACES_AWAY` is a
@@ -20,7 +20,6 @@ export const PLACES = [
   { id: "home", label: "Home", icon: Home },
   { id: "tasks", label: "Tasks", icon: ListTodo },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
-  { id: "quizzes", label: "Quizzes", icon: GraduationCap },
   { id: "graph", label: "Graph", icon: Waypoints },
 ] as const;
 
@@ -29,7 +28,7 @@ export type PlaceId = Place["id"];
 
 const IDS = new Set<string>(PLACES.map((p) => p.id));
 
-/** Whether a string names one of the five places: a stored list is a hand-editable file. */
+/** Whether a string names one of the four places: a stored list is a hand-editable file. */
 const isPlaceId = (value: string): value is PlaceId => IDS.has(value);
 
 /**

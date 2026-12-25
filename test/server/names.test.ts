@@ -219,7 +219,7 @@ describe("assetsPrefix", () => {
 describe("classify", () => {
   it("reads a text's kind off its suffix, a note being `.md` or `.note.md`", () => {
     expect(classify("a/plan.board.md")).toEqual({ kind: "board", name: "a/plan" });
-    expect(classify("Drill.quiz.md")).toEqual({ kind: "quiz", name: "Drill" });
+    expect(classify("Drill.quiz.md")).toEqual({ kind: "note", name: "Drill.quiz" });
     expect(classify("deals.table.md")).toEqual({ kind: "table", name: "deals" });
     expect(classify("n.note.md")).toEqual({ kind: "note", name: "n" });
     expect(classify("Meeting notes.md")).toEqual({ kind: "note", name: "Meeting notes" });

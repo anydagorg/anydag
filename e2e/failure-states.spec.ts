@@ -167,8 +167,8 @@ const ready = (page: Page) =>
   page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 
 /**
- * Has the page load the rich field's editor, and waits for it (#946). A card's double-click and a quiz's field
- * open it, and the first time it is a chunk of BlockNote: the dev server transforms it on the request, which on a
+ * Has the page load the rich field's editor, and waits for it (#946). A card's double-click
+ * opens it, and the first time it is a chunk of BlockNote: the dev server transforms it on the request, which on a
  * loaded runner took more than the five seconds the editor is waited for. It is the app's own `preloadFieldEditor`,
  * so what the click finds is the editor, as it does for a person whose page has been open a while. A built app has
  * no `/src/` to import; there the call is a no-op and the page's own load stands.
@@ -319,39 +319,6 @@ const table: Column = {
   kept: ({ page }, text) => expect(page.locator('[data-dag-grid-at="0:1"]')).toHaveText(text, { timeout: 2_000 }),
   file: ({ dir, folder }) => ({ path: path.join(dir, "sheet.table.md"), name: `${folder}/sheet`, kind: "table" }),
   theirs: () => TABLE("somebody else"),
-};
-
-const QUIZ = (prompt: string) => `---\ntitle: Drill\n---\n\n## ${prompt} {#qvac}\n\n- [ ] Index bloat only\n- [x] Dead tuples\n`;
-
-/** A question's prompt: typed into, and left, which is when a field is written. */
-const quiz: Column = {
-  journey: "J-QUIZZES",
-  name: "quiz",
-  setup: ({ dir }) => fs.writeFileSync(path.join(dir, "drill.quiz.md"), QUIZ("What does VACUUM reclaim?")),
-  visit: ({ page, folder }) => page.goto(`/?quiz=${encodeURIComponent(`${folder}/drill`)}`).then(() => undefined),
-  settle: ({ page }) => expect(page.locator('[data-dag-quiz-question="qvac"]')).toBeVisible({ timeout: 20_000 }),
-  isRead: (url) => getsKind(url, "quiz"),
-  isWrite: (r) => post(r, "/__board/put"),
-  writesAsTyped: true,
-  async enter({ page }, text) {
-    await warmFieldEditor(page);
-    const card = page.locator('[data-dag-quiz-question="qvac"]');
-    await card.locator("[data-dag-quiz-row]").click();
-    await card.locator("[data-dag-quiz-prompt]").click();
-    await page.keyboard.press("End");
-    await page.keyboard.type(` ${text}`);
-  },
-  commit: ({ page }) => page.keyboard.press("Tab"),
-  /* The form's field; or, locked, the sheet the quiz is drawn as, which shows what was typed once it is written (#848). */
-  kept: ({ page }, text) =>
-    expect(
-      page
-        .locator('[data-dag-quiz-question="qvac"] [data-dag-quiz-prompt], [data-dag-quiz-locked]')
-        .filter({ hasText: text })
-        .first(),
-    ).toBeVisible({ timeout: 2_000 }),
-  file: ({ dir, folder }) => ({ path: path.join(dir, "drill.quiz.md"), name: `${folder}/drill`, kind: "quiz" }),
-  theirs: () => QUIZ("What does VACUUM reclaim, says somebody else?"),
 };
 
 /** The All tasks page's New task row: a title typed, and Enter. */
@@ -817,7 +784,7 @@ const restore: Column = {
 };
 
 const COLUMNS: readonly Column[] = [
-  ...[note, boardInPlace, boardPanel, table, quiz, task, event, project, settings, rename, move],
+  ...[note, boardInPlace, boardPanel, table, task, event, project, settings, rename, move],
   ...taskWrites,
   ...[openFolder, openListed, newVault],
   ...[upload, trash, restore],
@@ -989,8 +956,8 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
   const between = row === "deleted" || row === "locked";
   if (!between) await inject(column, row, cell, text);
   await column.enter(cell, text);
-  /* What an editor that writes as it is typed in had saved before the file went: the trash has it. A quiz's field
-     writes about a second after the last key, a second and a half on a loaded runner: a wait of 1.5 s was a toss-up
+  /* What an editor that writes as it is typed in had saved before the file went: the trash has it. Such a
+     write comes about a second after the last key, a second and a half on a loaded runner: a wait of 1.5 s was a toss-up
      whether its write landed before the file went or right after (#946). The wait ends the moment the text is there,
      and is only as long as that for a column that writes as it is typed in. */
   const saved =

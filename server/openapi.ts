@@ -81,7 +81,7 @@ const TAGS = [
   { name: "vaults", description: "The vaults this server serves, and moving between them." },
   {
     name: "documents",
-    description: "Boards, notes, quizzes and tables: listing, reading, writing, naming, linking and searching them.",
+    description: "Boards, notes and tables: listing, reading, writing, naming, linking and searching them.",
   },
   { name: "folders", description: "Folders in a vault." },
   { name: "trash", description: "What was deleted, kept until it expires." },
@@ -97,7 +97,6 @@ const TAGS = [
   { name: "settings", description: "The app's preferences, the vault's, and what the page keeps between launches." },
   { name: "library", description: "The component library, icons and the grammar's reference." },
   { name: "models", description: "Prompt cards: the person's model, through their own login or key." },
-  { name: "practice", description: "Quiz practice: answers, and the questions a person keeps getting wrong." },
   { name: "assistant", description: "The Assistant: chats, turns, and what a chat may reach." },
   { name: "sync", description: "The vault's link to a sync server. Only when the build's `cloud` switch is on." },
   { name: "logs", description: "Opt-in anonymous logs. Only when the build's `cloud` switch is on." },

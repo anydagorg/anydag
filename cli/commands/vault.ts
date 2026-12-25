@@ -202,14 +202,14 @@ export const VAULT: Command[] = [
   {
     name: ["vault", "transfer"],
     args: "<name>",
-    summary: "move a board, note, quiz, table or attachment — or with --folder a folder — to another open vault",
+    summary: "move a board, note, table or attachment — or with --folder a folder — to another open vault",
     help:
       "From the vault this command acts in (--vault) to the open vault --to names. A file keeps its id, its created " +
       "date and its images, and is numbered if its name is taken there; a folder whose name is taken there is refused " +
       "rather than merged. A reference to it from a file left behind stops resolving: an id resolves within its vault.",
     flags: [
       { name: "to", type: "string", value: "<id|path>", help: "the open vault it goes to" },
-      { name: "kind", type: "string", value: "board|note|quiz|table|file", help: "what <name> is (default: board)" },
+      { name: "kind", type: "string", value: "board|note|table|file", help: "what <name> is (default: board)" },
       { name: "folder", type: "string", value: "<path>", help: "move this folder and everything in it instead of one file" },
     ],
     routes: ["POST /__board/transfer"],
@@ -233,10 +233,9 @@ export const VAULT: Command[] = [
         return;
       }
       const name = p.pos[0];
-      if (!name) throw new UsageError("usage: anydag vault transfer <name> --to <id|path> [--kind board|note|quiz|table|file]");
+      if (!name) throw new UsageError("usage: anydag vault transfer <name> --to <id|path> [--kind board|note|table|file]");
       const kind = typeof p.flags.kind === "string" ? p.flags.kind : "board";
-      if (!["board", "note", "quiz", "table", "file"].includes(kind))
-        throw new UsageError("--kind is board, note, quiz, table or file");
+      if (!["board", "note", "table", "file"].includes(kind)) throw new UsageError("--kind is board, note, table or file");
       const done = await ctx.api
         .post<{ name: string; kind: string }>("/__board/transfer", { name, kind, to: to.id }, at)
         .finally(restore);

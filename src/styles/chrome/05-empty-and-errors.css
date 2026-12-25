@@ -75,11 +75,11 @@
  * ---- Home (#675, decisions 2.1, 4.1 and 4.4 of the design refresh) ----
  *
  * One reading column, the same at every width (`--chrome-column`, the 650px of decision 4.0): the
- * date in the title voice, then Today, Continue, Practise and Start, each a label in the label voice
+ * date in the title voice, then Today, Continue and Start, each a label in the label voice
  * over `ListRow`s, and each drawn only when it has rows. An empty vault is the state form's heading
  * and Start grown into rows that say what each kind is for. The page scrolls; nothing floats over a
  * canvas. Names grepped first: `dag-home*`, `data-dag-home-section`, `-date`, `-new-item`,
- * `-event-item`, `-practise-item`, `-template`, `-open-folder` and `-agent` were nobody's.
+ * `-event-item`, `-template`, `-open-folder` and `-agent` were nobody's.
  */
 .dag-app--home { background: var(--dag-color-paper); color: var(--dag-color-ink); }
 .dag-home { flex: 1; min-height: 0; overflow: auto; background: var(--dag-color-paper); }
@@ -289,7 +289,7 @@
 /* ---- the file that is not there ---- */
 
 /*
- * The page a board, note, quiz or table draws when the file could not be loaded
+ * The page a board, note or table draws when the file could not be loaded
  * (`src/ui/FileProblem.tsx`). A failed file is a page, not a dialog, and keeps its tab: the state
  * form sits where the file's content would begin. Over a canvas it is the page body and covers the
  * dock, since there is nothing on the page to edit; on a page without a canvas it is the body, and

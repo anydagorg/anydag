@@ -7,7 +7,7 @@ import type { Providers } from "./useProviders";
  * gets from `readSettings().llm`, `GET /__board/llm`'s default and that provider's `defaultModel`.
  *
  * Pure, so a test holds the rule without a browser, and one place decides it for the chip on the
- * prompt card, in the Rewrite bar and in the Generate flashcards dialog.
+ * prompt card, in the Rewrite bar.
  */
 export interface ModelChoice {
   provider: string;

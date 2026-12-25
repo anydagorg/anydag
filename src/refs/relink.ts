@@ -23,7 +23,7 @@
  *   nothing is never touched: a document taking the name a dangling link asks for is the link coming
  *   alive, which is the point of writing one first.
  * - **Code is code.** The places a link is read are exactly `extract.ts`'s: the Markdown of a note, a
- *   quiz and a table outside code, maths and an ordinary link's text, and the `md` and `note` items
+ *   table outside code, maths and an ordinary link's text, and the `md` and `note` items
  *   of a board. A `[[x]]` in a code span or a diagram's DSL is text, and stays as written.
  *
  * Browser-free and alias-free: the local server imports it, as it imports `extract.ts`. Resolution is
@@ -37,6 +37,7 @@ import { unified } from "unified";
 
 import { isItemType } from "../board/types";
 import { locateItems } from "../board/locate";
+import { quizNameOf } from "../board/oldQuiz";
 import { markOf } from "../note/bom";
 import { frontBlock } from "../note/front";
 import { remarkMath } from "../note/math";
@@ -70,7 +71,7 @@ function markdownSpans(md: string, offset: number): [number, number][] {
 }
 
 /** The kinds of text a wikilink is read in. Anything else — an attachment — holds none. */
-export type LinkKind = "board" | "note" | "quiz" | "table";
+export type LinkKind = "board" | "note" | "table";
 
 /** Every span of `text` in which a wikilink counts — `extract.ts`'s places, as offsets into the file. */
 function spansOf(text: string, kind: LinkKind): [number, number][] {
@@ -129,8 +130,8 @@ const fold = (s: string): string =>
     .replace(/^\.?\/+/, "");
 const leafOf = (n: string): string => n.slice(n.lastIndexOf("/") + 1);
 /** What resolution strips off a target before it compares: `.md`, then a kind's `.board`, `.note`… */
-const SUFFIX = /(?:\.(?:note|board|quiz|table))?(?:\.md)?$/i;
-const bareOf = (t: string): string => t.replace(/\.md$/, "").replace(/\.(?:note|board|quiz|table)$/, "");
+const SUFFIX = /(?:\.(?:note|board|table))?(?:\.md)?$/i;
+const bareOf = (t: string): string => t.replace(/\.md$/, "").replace(/\.(?:note|board|table)$/, "");
 
 /**
  * What changed between two lists: every key — a folded leaf or a folded title — under which some
@@ -151,6 +152,8 @@ export function changeOf(before: readonly WikiCandidate[], after: readonly WikiC
   const add = (d: WikiCandidate | undefined) => {
     if (!d) return;
     keys.add(leafOf(fold(d.name)));
+    const quiz = quizNameOf(d.name);
+    if (quiz) keys.add(leafOf(fold(quiz)));
     if (d.title) keys.add(fold(d.title));
   };
   for (const id of new Set([...was.keys(), ...now.keys()])) {
@@ -183,7 +186,8 @@ function retarget(target: string, was: WikiCandidate, doc: WikiCandidate, after:
   const suffix = was.kind === "file" ? "" : (SUFFIX.exec(target)?.[0] ?? "");
   const core = target.slice(0, target.length - suffix.length);
   const c = fold(core);
-  const old = fold(was.name);
+  const names = [was.name, quizNameOf(was.name) ?? was.name].map(fold);
+  const old = names.find((n) => c === n || n.endsWith(`/${c}`)) ?? names[0]!;
   const parts = doc.name.split("/");
   const tails = (from: number) => {
     const out: string[] = [];

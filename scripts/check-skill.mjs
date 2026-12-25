@@ -211,7 +211,7 @@ if (!noteSection) {
  * third copy and the one nobody updates.
  */
 /* The tools are `TOOLS` in `server/mcp/tools.ts`, several of them made by a function (`note_rename`
-   and `quiz_rename` are one definition), so they are read off the module rather than by regex: it
+   and `table_rename` are one definition), so they are read off the module rather than by regex: it
    is bundled once into the cache with its packages left outside, and imported. */
 const tools = await (async () => {
   const { build } = await import("esbuild");
@@ -379,39 +379,14 @@ for (const kind of sketchKinds) {
   if (kind !== "ink" && !skill.includes(`\`${kind}\``)) note("sketch kind the skill never names", kind);
 }
 
-/* ---- 9. What a quiz can be told it got wrong ---- */
+/* ---- 9. What a table can be told it got wrong ---- */
 
 /*
- * The ninth closed set. A quiz's parser names every way a quiz can be
- * wrong with a stable code, and an agent writing one branches on the code rather than on the
- * sentence — so the skill's *Writing a quiz* table is the list an agent learns them from. A code the
- * table never names is one an agent meets without being told what it means; a code the table names
- * that the parser has retired is one it waits for and never sees. `QUIZ_CODES` is read by regex, for
- * `HUE_ORDER`'s reason.
- */
-const quizSrc = fs.readFileSync(at("src/quiz/codes.ts"), "utf8");
-const quizCodes = [
-  ...(/(?:export )?const QUIZ_CODES = \{([\s\S]*?)\} as const;/.exec(quizSrc)?.[1] ?? "").matchAll(/^\s*([EW]Q_[A-Z_]+):/gm),
-].map((m) => m[1]);
-if (quizCodes.length === 0) {
-  console.error("could not read `QUIZ_CODES` out of src/quiz/codes.ts — this check needs updating");
-  process.exit(1);
-}
-const quizSection = /##\s*Writing a quiz\b([\s\S]*?)(?:\n##\s|$)/.exec(skill);
-if (!quizSection) {
-  note("no `## Writing a quiz` section", "");
-} else {
-  const named = new Set([...quizSection[1].matchAll(/^\|\s*`([EW]Q_[A-Z_]+)`\s*\|/gm)].map((m) => m[1]));
-  for (const c of quizCodes) if (!named.has(c)) note("a quiz code the skill's table never names", c);
-  for (const c of named) if (!quizCodes.includes(c)) note("the skill names a quiz code the parser does not have", c);
-}
-
-/* ---- 10. What a table can be told it got wrong ---- */
-
-/*
- * The tenth closed set, the ninth's argument one kind over: the skill's
- * *Writing a table* table is the list an agent learns the `ET_`/`WT_` codes from, held to
- * `TABLE_CODES` both ways.
+ * The ninth closed set. A table's parser names every way a table can be wrong with a stable code, and
+ * an agent writing one branches on the code rather than on the sentence, so the skill's *Writing a
+ * table* table is the list an agent learns the `ET_`/`WT_` codes from. A code it never names is one an
+ * agent meets without being told what it means; a code it names that the parser has retired is one it
+ * waits for and never sees. `TABLE_CODES` is read by regex, for `HUE_ORDER`'s reason.
  */
 const tableSrc = fs.readFileSync(at("src/table/codes.ts"), "utf8");
 const tableCodes = [
@@ -444,5 +419,5 @@ if (problems.length) {
 console.log(
   `ok: ${where} agrees with ${themes.length} theme(s), ${codeTypes.size} diagram type(s), ${noteBlocks.length} note block(s) and ` +
     `${tools.length} MCP tool(s), ${cliCount} CLI command(s), docs/dsl/chart.md with ${vocabulary.size} chart statement(s)` +
-    `, docs/dsl/sketch.md with ${sketchKinds.length} sketch kind(s), ${quizCodes.length} quiz code(s) and ${tableCodes.length} table code(s)`,
+    `, docs/dsl/sketch.md with ${sketchKinds.length} sketch kind(s) and ${tableCodes.length} table code(s)`,
 );

@@ -15,7 +15,7 @@ import { expect, test, type Page } from "./fixture";
  *
  * **What needs a page is all that is left here**: the board a terminal wrote is what the page draws,
  * and `snapshot` and `export` are pictures of it. The shapes the CLI expects of the routes — the
- * refused write and its exit 3, `--base`, exit 4 on an error, the quiz check — are asserted against
+ * refused write and its exit 3, `--base`, exit 4 on an error, the table check — are asserted against
  * the real routes in `test/server/cli-wire.test.ts`, which needs no browser.
  *
  * The CLI is an admin tool (`docs/architecture/cli.md`): whole files, never a card at a time — so a

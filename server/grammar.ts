@@ -484,12 +484,6 @@ export const grammar = {
   patch: (text: string, ops: unknown[]) => call<{ text: string; changed: boolean }>("POST", "/patch", { text, ops }),
   stamp: async (text: string) => (await call<{ text: string }>("POST", "/stamp", { text })).text,
   diagnose: (name: string, text: string, kind: string) => call<Doc>("POST", "/diagnose", { name, text, kind }),
-  quiz: (text: string, stamp = false, ops?: unknown[]) =>
-    call<Doc & { text: string; changed: boolean; ids?: string[]; diagnostics: unknown[] }>("POST", "/quiz", {
-      text,
-      stamp,
-      ...(ops ? { ops } : {}),
-    }),
   table: (text: string, opts: { ops?: unknown[]; stamp?: boolean; tab?: string; view?: boolean } = {}) =>
     call<{ text: string; changed: boolean; minted?: unknown; table: Doc & { tabs: unknown[]; diagnostics: unknown[] } }>(
       "POST",
@@ -500,7 +494,7 @@ export const grammar = {
       },
     ),
   fences: (text: string) => call<Doc>("POST", "/fences", { text }),
-  system: async (as: string | undefined, mode: "draw" | "rewrite" | "flashcards") =>
+  system: async (as: string | undefined, mode: "draw" | "rewrite") =>
     (await call<{ system: string }>("GET", "/system", undefined, { as, mode })).system,
   library: (query: { id?: string; type?: string; q?: string }) => call<Doc>("GET", "/library", undefined, query),
   icons: (query: { q?: string; mode?: string }) => call<Doc>("GET", "/icons", undefined, query),

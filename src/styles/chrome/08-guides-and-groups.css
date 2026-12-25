@@ -658,8 +658,8 @@
 .dag-settings__featureBack:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
 .dag-settings__featureBack:focus-visible { box-shadow: var(--focus-ring-inset); }
 /* A phone, or a window as narrow as one: the whole window, the list of tabs, then one tab with a way
-   back — the shape a phone's own settings have. `719px` is the breakpoint the Tasks and quiz pages
-   already fold at. */
+   back — the shape a phone's own settings have. `719px` is the breakpoint the Tasks page
+   already folds at. */
 @media (max-width: 719px) {
   .dag-dialog[data-dag-settings] { align-items: stretch; justify-content: stretch; }
   .dag-settings-modal {

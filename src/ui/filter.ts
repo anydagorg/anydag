@@ -9,7 +9,7 @@ import { keyOf, type Entry, type Tree } from "./tree";
  * Which kinds of file the Files tree shows (#360), with no DOM in it.
  *
  * **The rows are the kinds the tree already tells apart by its own mark.** A note, a task, a
- * project, an event, a board, a quiz, a table and an attachment each wear a different icon in a row
+ * project, an event, a board, a table and an attachment each wear a different icon in a row
  * (`FileIcon` in `Sidebar.tsx`), so the menu that hides them is a row each and not a second
  * vocabulary. An event — a note with a `start:` and no `status:` — has a row of its own rather than
  * counting as a note: the tree draws it with a calendar clock, and a *Notes* row that also took
@@ -22,10 +22,10 @@ import { keyOf, type Entry, type Tree } from "./tree";
  * what `Sidebar.tsx` keeps under `dag:sidebar-hidden`, per vault and this browser's, the way
  * `dag:sidebar-open` remembers the folders.
  */
-export type ShownKind = "note" | "task" | "project" | "event" | "board" | "quiz" | "table" | "attachment";
+export type ShownKind = "note" | "task" | "project" | "event" | "board" | "table" | "attachment";
 
 /** The rows of *Show in Files*, in the order they are drawn: the note-shaped kinds first, then the rest. */
-export const SHOWN_KINDS: readonly ShownKind[] = ["note", "task", "project", "event", "board", "quiz", "table", "attachment"];
+export const SHOWN_KINDS: readonly ShownKind[] = ["note", "task", "project", "event", "board", "table", "attachment"];
 
 /** What a row calls its kind, and what the heading says when it is hidden — agreeing in number. */
 export const SHOWN_WORDS: Readonly<Record<ShownKind, readonly [one: string, many: string]>> = {
@@ -34,7 +34,6 @@ export const SHOWN_WORDS: Readonly<Record<ShownKind, readonly [one: string, many
   project: ["project", "projects"],
   event: ["event", "events"],
   board: ["board", "boards"],
-  quiz: ["quiz", "quizzes"],
   table: ["table", "tables"],
   attachment: ["attachment", "attachments"],
 };
@@ -46,7 +45,6 @@ export const SHOWN_LABEL: Readonly<Record<ShownKind, string>> = {
   project: "Projects",
   event: "Events",
   board: "Boards",
-  quiz: "Quizzes",
   table: "Tables",
   attachment: "Attachments",
 };
@@ -67,8 +65,6 @@ export function shownKind(e: Pick<Entry, "kind" | "name">, kinds: Kinds): ShownK
   switch (e.kind) {
     case "board":
       return "board";
-    case "quiz":
-      return "quiz";
     case "table":
       return "table";
     case "file":
@@ -107,7 +103,6 @@ export function kindCounts(entries: readonly Entry[], kinds: Kinds): Record<Show
     project: 0,
     event: 0,
     board: 0,
-    quiz: 0,
     table: 0,
     attachment: 0,
   };

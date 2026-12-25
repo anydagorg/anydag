@@ -14,7 +14,6 @@ compared case-insensitively, in this order, and the first that matches wins:
 | Suffix | Kind | Name |
 |---|---|---|
 | `.board.md` | board | the path without the suffix |
-| `.quiz.md` | quiz | the path without the suffix |
 | `.table.md` | table | the path without the suffix |
 | `.note.md` | note | the path without the suffix |
 | `.md` | note | the path without the suffix |
@@ -34,11 +33,15 @@ and `node_modules`.
 the reader uses `.md`, and a writer must not create the second. Two names that differ only in case
 are the same name, because they are the same file on macOS and Windows.
 
+**`.quiz.md` is no kind of its own.** Until AnyDag 0.14 it was: a quiz, named without the suffix. It is a
+note now, so `deck.quiz.md` is the note `deck.quiz` (#1211), and its text is a note's text. A reader
+changes nothing in such a file.
+
 Cases: [`conformance/vault/paths.json`](conformance/vault/paths.json).
 
 ### Document ids
 
-Boards, notes, quizzes and tables carry a permanent **id** in the `id:` key of their frontmatter.
+Boards, notes and tables carry a permanent **id** in the `id:` key of their frontmatter.
 `dag:` references name documents by this id (see [`references.md`](references.md)).
 
 - **Shape.** An id is ten characters matching `[0-9a-z]{10}`. A minted id uses only lower-case

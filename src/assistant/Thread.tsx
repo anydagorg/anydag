@@ -54,7 +54,7 @@ export interface Actions {
   /** The person's answer to an approval or an access card. */
   answer(step: string, yes: boolean): void;
   undo(turn: string, block: string, redo: boolean): void;
-  open(kind: "board" | "note" | "quiz" | "table", name: string): void;
+  open(kind: "board" | "note" | "table", name: string): void;
   /** Whether an undo or a redo is out, so a second press is not sent. */
   busy: boolean;
 }
@@ -187,7 +187,7 @@ function Files({
   max = 5,
 }: {
   block: Block;
-  open(kind: "board" | "note" | "quiz" | "table", name: string): void;
+  open(kind: "board" | "note" | "table", name: string): void;
   max?: number;
 }) {
   const all = touched(block);

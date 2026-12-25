@@ -68,7 +68,6 @@ function typedTask(
 const KINDS: readonly { id: FileKind; label: string }[] = [
   { id: "board", label: "Boards" },
   { id: "note", label: "Notes" },
-  { id: "quiz", label: "Quizzes" },
   { id: "table", label: "Tables" },
   { id: "file", label: "Files" },
 ];
@@ -511,11 +510,7 @@ export function SearchPage({
   /* Names are the listing's, matched by the same words the field uses (`findMatch.ts`): a file
      without a title in its frontmatter is still found by its name, as the card found it. */
   const entries = useMemo(
-    () =>
-      entriesOf(
-        { boards: list.boards, notes: list.notes, quizzes: list.quizzes, tables: list.tables, files: list.files },
-        list.titles,
-      ),
+    () => entriesOf({ boards: list.boards, notes: list.notes, tables: list.tables, files: list.files }, list.titles),
     [list],
   );
   const nameHays = useMemo(() => entries.map(fileHay), [entries]);
@@ -743,7 +738,7 @@ function SearchBody({
         <StateForm
           heading="h1"
           title="Search the vault"
-          sentence="Type to find a name or a passage in every board, note, quiz and table."
+          sentence="Type to find a name or a passage in every board, note and table."
           data={{ "data-dag-search-empty": "" }}
           className="dag-search__state"
         />

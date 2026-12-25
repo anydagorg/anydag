@@ -39,7 +39,7 @@ export function ChatSurface({
   chat: ReturnType<typeof useChat>;
   /** A chat now exists: the first message made it, or a grant did. */
   onId(id: string): void;
-  onOpen(kind: "board" | "note" | "quiz" | "table", name: string): void;
+  onOpen(kind: "board" | "note" | "table", name: string): void;
   autofocus?: boolean;
   /** The Assistant page rather than the panel: the chat's changes are its Details, and its greeting is a page's. */
   page?: boolean;

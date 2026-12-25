@@ -46,7 +46,7 @@ export function listed(tree: Tree): Listed[] {
   let had = listedOf.get(tree);
   if (!had) {
     const docs: Listed[] = [];
-    for (const kind of ["board", "note", "quiz", "table"] as const) {
+    for (const kind of ["board", "note", "table"] as const) {
       for (const name of byKind(tree)[kind]) {
         const id = tree.ids[name];
         if (id) docs.push({ key: textKey(name, kind), name, kind, id });

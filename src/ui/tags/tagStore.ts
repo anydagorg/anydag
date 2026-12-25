@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { TextKind } from "@/board/useBoard";
-import { onBoard, onNote, onQuiz, onTable, onTags, type BoardChange } from "@/board/events";
+import { onBoard, onNote, onTable, onTags, type BoardChange } from "@/board/events";
 import type { Hue } from "@/dsl/ir";
 import { defaultHue, tagKey, type TagChange } from "@/note/tags";
 import { isLocked, refuseLocked } from "@/settings/lock";
@@ -68,7 +68,7 @@ function subscribe(listen: () => void): () => void {
   subs.add(listen);
   if (!off) {
     void reloadTags();
-    const offs = [onTags(() => void reloadTags()), onNote(soon), onBoard(soon), onQuiz(soon), onTable(soon)];
+    const offs = [onTags(() => void reloadTags()), onNote(soon), onBoard(soon), onTable(soon)];
     off = () => {
       for (const o of offs) o();
     };

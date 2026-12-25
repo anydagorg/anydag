@@ -1,7 +1,7 @@
 /**
  * Why a model could not answer, turned into a sentence a person can read and the next steps they
  * can take. The server sends a machine-readable `reason` beside its developer `error`; this is the
- * one place the page decides what that means, so a prompt card, a rewrite, flashcards and the
+ * one place the page decides what that means, so a prompt card, a rewrite and the
  * Settings tab all say the same thing.
  *
  * **No provider ids and no backticks reach the screen.** A provider is named the way the app names

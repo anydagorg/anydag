@@ -10,7 +10,6 @@ import {
   BOARD,
   NOTE,
   PDF,
-  QUIZ,
   TABLE,
   makeEnv,
   readText,
@@ -173,7 +172,6 @@ describe("an existing `.md` with no id", () => {
 const KINDS = [
   { kind: "board", suffix: ".board.md", made: BOARD, fresh: "```md {#two}\nfresh\n```\n" },
   { kind: "note", suffix: ".md", made: NOTE, fresh: "# Fresh\n\nAnother paragraph.\n" },
-  { kind: "quiz", suffix: ".quiz.md", made: QUIZ, fresh: "## Three? {#q3}\n- [x] y\n- [ ] n\n" },
   {
     kind: "table",
     suffix: ".table.md",

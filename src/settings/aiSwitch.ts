@@ -11,21 +11,19 @@ import type { Settings } from "./store";
  * - `prompts`: the prompt card — the dock's button, `space P`, *Describe a diagram* on an empty
  *   board, the library's *Generate* entry, and running a card.
  * - `rewrite`: *Change with AI* in the selection bar, its model chip and its dialog.
- * - `flashcards`: *Generate flashcards* in the quiz editor.
  * - `assistant`: the window row's *Assistant*, `space A`, the side panel's Assistant and the page, and
  *   handing a task to it (*Hand to*, *Hand to the Assistant*, *Open the chat*, *Send back…* to it).
  *
  * No React here, so the rule is a unit test; `useAi.ts` is the hook over it.
  */
-export type AiSwitch = "prompts" | "rewrite" | "flashcards" | "assistant";
+export type AiSwitch = "prompts" | "rewrite" | "assistant";
 
 /** In the order the AI tab draws them. */
-export const AI_SWITCHES: readonly AiSwitch[] = ["prompts", "rewrite", "flashcards", "assistant"];
+export const AI_SWITCHES: readonly AiSwitch[] = ["prompts", "rewrite", "assistant"];
 
 export const AI_SWITCH_LABEL: Readonly<Record<AiSwitch, string>> = {
   prompts: "Prompt cards",
   rewrite: "Change with AI",
-  flashcards: "Generate flashcards",
   assistant: "Assistant",
 };
 
@@ -33,7 +31,6 @@ export const AI_SWITCH_LABEL: Readonly<Record<AiSwitch, string>> = {
 export const AI_SWITCH_HINT: Readonly<Record<AiSwitch, string>> = {
   prompts: "Describe a diagram on a card and a model draws it.",
   rewrite: "Describe a change to a selected diagram and a model rewrites it.",
-  flashcards: "A model writes flashcards for a quiz from a topic or a note.",
   assistant: "The chat in the side panel and on its own page.",
 };
 

@@ -43,27 +43,15 @@ function byWalk(a: string, b: string): number {
   return x.length - y.length;
 }
 
-const LIST: Record<Kind, "boards" | "notes" | "quizzes" | "tables" | "files"> = {
+const LIST: Record<Kind, "boards" | "notes" | "tables" | "files"> = {
   board: "boards",
   note: "notes",
-  quiz: "quizzes",
   table: "tables",
   file: "files",
 };
 
-type Keyed = "ids" | "titles" | "tasks" | "projects" | "joins" | "events" | "tags" | "created" | "questions" | "sizes";
-const KEYED: readonly Keyed[] = [
-  "ids",
-  "titles",
-  "tasks",
-  "projects",
-  "joins",
-  "events",
-  "tags",
-  "created",
-  "questions",
-  "sizes",
-];
+type Keyed = "ids" | "titles" | "tasks" | "projects" | "joins" | "events" | "tags" | "created" | "sizes";
+const KEYED: readonly Keyed[] = ["ids", "titles", "tasks", "projects", "joins", "events", "tags", "created", "sizes"];
 
 function frontKeys(front: NonNullable<Found["front"]>, keys: Partial<Record<Keyed, unknown>>): void {
   for (const [from, to] of FRONT_KEYS) if (front[from]) keys[to] = front[from];
@@ -243,7 +231,6 @@ export class KeptListing {
       keys.titles = (!template && f.front?.title) || leafOf(d.name);
       if (!f.front) continue;
       if (!template) frontKeys(f.front, keys);
-      if (f.front.asks) keys.questions = f.front.asks;
     }
     for (const { listed: d, row } of es) {
       if (!row) continue;

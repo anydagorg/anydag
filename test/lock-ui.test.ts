@@ -33,8 +33,6 @@ const LIST: BoardTree = {
   tags: {},
   created: { one: "2026-12-01T09:00:00.000Z" },
   ids: {},
-  quizzes: [],
-  questions: {},
   tables: [],
   files: [],
   sizes: {},
@@ -48,7 +46,7 @@ function tag(markup: string, hook: string): string {
 }
 
 const welcome = (locked: boolean) =>
-  renderToStaticMarkup(createElement(Home, { locked, list: LIST, onStart: noop, onOpenFile: noop, onPractise: noop }));
+  renderToStaticMarkup(createElement(Home, { locked, list: LIST, onStart: noop, onOpenFile: noop }));
 
 const emptyBoard = (locked: boolean) =>
   renderToStaticMarkup(createElement(EmptyBoard, { locked, onNote: noop, onLibrary: noop, onPrompt: noop }));

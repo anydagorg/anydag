@@ -14,7 +14,7 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
  *
  * **The regions are named, not guessed.** At 390 the sidebar sheet and the top bar are the shell —
  * the page behind the sheet is covered and not what the audit was about. At 1440 the shell, the
- * find and run, the Search page, the Tasks page, the calendar, a quiz's form and a table's page are
+ * find and run, the Search page, the Tasks page, the calendar and a table's page are
  * each measured whole. The page foot is the shell's too, and the phone rule makes each word and
  * *Add page* 44px.
  *
@@ -104,16 +104,6 @@ const boardText = (word: string) =>
 
 const noteText = (title: string, lines: string[]) =>
   `---\ntitle: ${JSON.stringify(title)}\n${lines.map((l) => `${l}\n`).join("")}---\nWhat it is about.\n`;
-
-const QUIZ = `---
-title: Touch quiz
----
-
-## Which one? {#q1}
-
-- [x] This one
-- [ ] That one
-`;
 
 const TABLE = `---
 title: Touch table
@@ -233,7 +223,7 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
   await measure(page, "Search at 1440", ["[data-dag-search-page]"], 24);
 });
 
-test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 24", async ({ page }) => {
+test("at 1440 × 900 Tasks, the calendar and a table are at least 24 × 24", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   fs.writeFileSync(path.join(dir, "task.note.md"), noteText("Touch task", ["kind: task", "state: todo", "due: 2035-07-12"]));
   fs.writeFileSync(path.join(dir, "event.note.md"), noteText("Touch event", ["start: 2035-07-12", "end: 2035-07-13"]));
@@ -241,7 +231,6 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
     path.join(dir, "timed.note.md"),
     noteText("Touch timed", ["start: 2035-07-12T09:00Z", "end: 2035-07-12T10:00Z"]),
   );
-  fs.writeFileSync(path.join(dir, "quiz.quiz.md"), QUIZ);
   fs.writeFileSync(path.join(dir, "table.table.md"), TABLE);
 
   await page.goto("/?tasks=1");
@@ -276,23 +265,6 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
   await page.keyboard.press("Escape");
   await expect(page.locator(`[data-dag-cal-hrs-strip] [data-dag-cal-item="${stem}/event"]`)).toBeVisible();
   await measure(page, "the calendar's week in hours at 1440", [".dag-app--calendar"], 24);
-
-  await page.goto(`/?quiz=${encodeURIComponent(`${stem}/quiz`)}`);
-  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 15_000 });
-  /* The questions are folded to one line each (#257): the list is measured, then the open card. */
-  await expect(page.locator("[data-dag-quiz-row]").first()).toBeVisible();
-  await measure(page, "a quiz's folded list at 1440", [".dag-app--quiz"], 24);
-  await page.locator("[data-dag-quiz-row]").first().click();
-  await expect(page.locator("[data-dag-quiz-correct-toggle]").first()).toBeVisible();
-  await measure(page, "a quiz at 1440", [".dag-app--quiz"], 24);
-  /* Delete is in the open card's ⋯, and asks on the card before it does anything. */
-  await page.locator("[data-dag-quiz-card-more]").click();
-  await expect(page.locator("[data-dag-quiz-card-menu]")).toBeVisible();
-  await measure(page, "a quiz card's ⋯ at 1440", [".dag-app--quiz"], 24);
-  await page.locator("[data-dag-quiz-delete]").click();
-  await expect(page.locator("[data-dag-quiz-confirm]")).toBeVisible();
-  await measure(page, "a quiz's delete question at 1440", [".dag-app--quiz"], 24);
-  await page.locator("[data-dag-quiz-confirm] button").last().click();
 
   await page.goto(`/?table=${encodeURIComponent(`${stem}/table`)}`);
   await expect(page.locator("[data-dag-grid-wrap]")).toBeVisible({ timeout: 15_000 });

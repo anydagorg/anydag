@@ -4,7 +4,7 @@
  * from, and one whose base the file no longer has is refused with the text that won — never a
  * silent overwrite.
  *
- * Each case is a document of one family (a task, an event, a board, a table, a quiz, a note, a
+ * Each case is a document of one family (a task, an event, a board, a table, a note, a
  * project, the kept views) and two writes to it from the routes that write it, each with the base
  * it was read at, or none where the route takes none. The two are run three times, each on a fresh
  * server seeded the same:
@@ -25,7 +25,7 @@ import { createHash } from "node:crypto";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { BOARD, QUIZ, readText, TABLE } from "../../test/server/helpers";
+import { BOARD, readText, TABLE } from "../../test/server/helpers";
 import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
 import { type Answer, BARE, server, type Server } from "./harness";
@@ -206,21 +206,6 @@ const FAMILIES: Record<string, Family> = {
       ...common("t", "table", null),
     ),
   },
-  quiz: {
-    seed: { "q.quiz.md": QUIZ },
-    file: "q.quiz.md",
-    writes: fc.oneof(
-      put("q", "quiz", [QUIZ.replace("One?", "Uno?")]),
-      fc
-        .constantFrom<Record<string, unknown>[]>(
-          [{ op: "set", markdown: "## Three? {#q3}\n- [x] y\n- [ ] n\n" }],
-          [{ op: "set", markdown: "## One again? {#q1}\n- [ ] y\n- [x] n\n" }],
-          [{ op: "remove", id: "q1" }],
-        )
-        .chain((ops) => withBase(`quiz ${JSON.stringify(ops)}`, "/__board/quiz", { name: "q", ops })),
-      ...common("q", "quiz", null),
-    ),
-  },
   note: {
     seed: { "Notes/a.md": NOTE },
     file: "Notes/a.md",
@@ -283,7 +268,6 @@ const RUN = [
     "event",
     "event/occurrence",
     "table",
-    "quiz",
     "project",
     "project/rename",
     "project/create",
@@ -317,8 +301,6 @@ const LEFT_OUT: Record<string, string> = {
     "a saved component is a board under `components/`: its writes are the board family's, run here",
   "POST /__board/llm/test": OUTSIDE,
   "POST /__board/generate": `${OUTSIDE}; it answers a draft and writes nothing`,
-  "POST /api/practice": `${NOT_A_DOCUMENT}: answers are rows of the home's index, appended, never a text with a base`,
-  "PUT /api/practice": `${NOT_A_DOCUMENT}: one number in the home's index`,
   "POST /api/vaults/open": `${NOT_A_DOCUMENT}: it opens a folder`,
   "POST /api/vaults/create": `${NOT_A_DOCUMENT}: it makes a folder outside any vault`,
   "POST /api/vaults/close": `${NOT_A_DOCUMENT}: it stops serving a vault`,

@@ -25,7 +25,6 @@ import { type FrontRead, readFront } from "../note/front";
 import { joinOfFront, projectOfFront, type Joined, type Project } from "../note/project";
 import { tagsOfFront } from "../note/tags";
 import { taskOfFront, type Task } from "../note/task";
-import { parseQuiz } from "../quiz/parse";
 import {
   parseTaskUrl,
   resolveTask,
@@ -69,8 +68,8 @@ export const dagUrl = (id: string, part?: string): string => (part ? `dag:${id}#
 /**
  * Whether a URL names a document rather than a file — `dag:<id>`, or the `wiki:` a wikilink makes.
  *
- * `react-markdown`'s `urlTransform` keeps these, and the wrapper that gives a note or a quiz its
- * own pictures relative to its folder (`NoteMarkdown`, `QuizMarkdown`) hands them to the caller's
+ * `react-markdown`'s `urlTransform` keeps these, and the wrapper that gives a note its
+ * own pictures relative to its folder (`NoteMarkdown`) hands them to the caller's
  * `img` instead. Asking the asset route for one was a 403 and a broken image (#396).
  */
 export const isRefUrl = (url: string): boolean =>
@@ -199,8 +198,6 @@ export interface Indexed {
   event?: NoteEvent;
   /** The frontmatter's tags, on any kind. Absent when there are none. */
   tags?: string[];
-  /** How many questions a quiz asks — what its card on a board says. Absent on anything else. */
-  questions?: number;
   refs: Ref[];
 }
 
@@ -212,17 +209,16 @@ function joinsOf(note: boolean, front: FrontRead): { joins?: Joined } {
 
 /**
  * What the local server's `/index` answers, over every text an account has. A key ending
- * `.note.md` is a note, one ending `.quiz.md` a quiz and one ending `.table.md` a table — the
- * convention `Store.texts` keys them by — and anything else a board. A quiz is Markdown from end to
- * end, so its references are read the way a note's are: a `dag:` link in a prompt or an
- * explanation is one. A table is too: its tabs are GFM tables, and a link cell holding
+ * `.note.md` is a note and one ending `.table.md` a table — the convention `Store.texts` keys them by —
+ * and anything else a board. A table is Markdown from end to end, so its references are read the way
+ * a note's are: its tabs are GFM tables, and a link cell holding
  * `[Title](dag:<id>)` is a reference, which is what puts a table in the backlinks of what it names.
  */
 export function indexTexts(texts: Record<string, string>, candidatesOf?: CandidatesOf): Record<string, Indexed> {
   const keys = Object.keys(texts);
   /* The frontmatter found and parsed once, for every reader below (#655). */
   const fronts = keys.map((key) => readFront(texts[key]!));
-  const markdown = keys.map((key) => key.endsWith(".note.md") || key.endsWith(".quiz.md") || key.endsWith(".table.md"));
+  const markdown = keys.map((key) => key.endsWith(".note.md") || key.endsWith(".table.md"));
   const bodies = keys.map((key, i) => (markdown[i] ? texts[key]!.slice(fronts[i]!.block?.[0].length ?? 0) : ""));
   /* Every Markdown body read in one call, when there is a faster reader than remark (#1183). */
   const read = new Array<RefCandidate[] | null>(keys.length).fill(null);
@@ -236,7 +232,6 @@ export function indexTexts(texts: Record<string, string>, candidatesOf?: Candida
   keys.forEach((key, i) => {
     const text = texts[key]!;
     const note = key.endsWith(".note.md");
-    const quiz = key.endsWith(".quiz.md");
     const front = fronts[i]!;
     const task = note ? taskOfFront(front) : undefined;
     const project = note ? projectOfFront(front) : undefined;
@@ -251,7 +246,6 @@ export function indexTexts(texts: Record<string, string>, candidatesOf?: Candida
       ...joinsOf(note, front),
       ...(event ? { event } : {}),
       ...(tags.length ? { tags } : {}),
-      ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),
       refs,
     };
   });

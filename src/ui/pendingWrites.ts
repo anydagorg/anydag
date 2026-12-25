@@ -1,9 +1,8 @@
 /**
  * What has to be written before the app may go away.
  *
- * Whatever holds text that is not on the disk yet — a note being typed in, a quiz or a table, the
- * practice answers waiting to be sent — says so here with a function that writes it now and
- * resolves once the file holds it. The shell restarting into an update (`Update`, in the sidebar's
+ * Whatever holds text that is not on the disk yet — a note being typed in, a table — says so here with a
+ * function that writes it now and resolves once the file holds it. The shell restarting into an update (`Update`, in the sidebar's
  * foot) calls {@link flushPending} first and only then asks the shell to quit, so a debounce that has
  * not fired yet is never what an install loses. A page being closed is a different path and already
  * covered: each writer also sends what it holds on `pagehide`.

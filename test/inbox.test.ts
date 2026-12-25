@@ -25,8 +25,6 @@ const list = (tasks: BoardTree["tasks"], extra: Partial<BoardTree> = {}): BoardT
   tags: {},
   created: {},
   ids: {},
-  quizzes: [],
-  questions: {},
   tables: [],
   files: [],
   sizes: {},

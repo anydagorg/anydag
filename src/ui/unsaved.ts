@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 
+import { quizAsNote } from "@/board/oldQuiz";
 import { scopedKey } from "@/vault/current";
 
 /**
  * What a page held that is not on disk when it was left (#923, F-60).
  *
- * A note, a quiz or a table whose save failed, or that is asking *Keep mine* or *Use theirs*, holds
+ * A note or a table whose save failed, or that is asking *Keep mine* or *Use theirs*, holds
  * text no file has. Leaving it — another file opened in the same tab, the tab closed, a note pushed
  * out of the few kept mounted, the window closed — used to take that text with it: the page made one
  * last `keepalive` try that nobody saw the answer to. Now the page hands it here as it goes:
@@ -27,7 +28,7 @@ import { scopedKey } from "@/vault/current";
  * No React but the hook at the foot, so `qa/props/save-model.test.ts` runs it in Node.
  */
 
-export type UnsavedKind = "note" | "quiz" | "table";
+export type UnsavedKind = "note" | "table";
 
 export interface Unsaved {
   kind: UnsavedKind;
@@ -63,7 +64,12 @@ function all(): Map<string, Unsaved> {
   try {
     const raw = storage()?.getItem(scopedKey(UNSAVED_STORE));
     const list = raw ? (JSON.parse(raw) as Unsaved[]) : [];
-    for (const u of Array.isArray(list) ? list : []) if (u && typeof u.text === "string") entries.set(key(u.kind, u.name), u);
+    for (const kept of Array.isArray(list) ? list : []) {
+      if (!kept || typeof kept.text !== "string") continue;
+      /* What an older version kept of a quiz is of its file, which is a note now (#1211). */
+      const u = (kept.kind as string) === "quiz" ? { ...kept, kind: "note" as const, name: quizAsNote(kept.name) } : kept;
+      entries.set(key(u.kind, u.name), u);
+    }
   } catch {
     /* A copy this browser cannot read back is no copy: nothing is offered. */
   }

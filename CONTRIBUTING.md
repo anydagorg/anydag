@@ -1,7 +1,7 @@
 # Contributing to AnyDag
 
 Thank you for wanting to help. AnyDag is a local-first desktop app — an infinite canvas that draws
-technical diagrams from a DSL, plus notes, tables, quizzes and tasks, all plain files in a folder. It
+technical diagrams from a DSL, plus notes, tables and tasks, all plain files in a folder. It
 is maintained by [@mouhcineToumi](https://github.com/mouhcineToumi). Contributions from people and
 from AI agents are both welcome, and they follow the same rules.
 
@@ -50,7 +50,7 @@ npm run dev     # Vite + the local server on boards/local/ → http://localhost:
 | `npm run parity` | redraws `docs/PARITY.md` from `docs/parity.json` |
 
 The server is a bundle (`server/dist/`). If you change `server/`, `src/board/`, `src/dsl/`,
-`src/note/`, `src/quiz/` or `src/table/`, rebuild it and restart the server before you trust a test of
+`src/note/` or `src/table/`, rebuild it and restart the server before you trust a test of
 server behaviour; `npm run dev` only builds when nothing is listening on its port.
 
 To understand the code before changing it, read [`CLAUDE.md`](CLAUDE.md) (a short map: the layers, the
@@ -92,7 +92,7 @@ things that need no discussion — a typo, a broken link — are still issues; t
 or the maintainer may label the PR `no-issue` instead.
 
 Labels, in case you want to filter: `status: …`, `type: bug|feature|docs|chore`, `area: …` (canvas,
-dsl, notes, tables, quizzes, tasks-calendar, sync, desktop, cli-mcp, assistant, ci),
+dsl, notes, tables, tasks-calendar, sync, desktop, cli-mcp, assistant, ci),
 `size: S|M|L`, `agent: light|standard|deep` (see *Agent tier* below), and the bug qualifiers
 `escaped` (present in a stable release) and `regression` (used to work). The definitions are in
 [`.github/labels.yml`](.github/labels.yml).
@@ -187,7 +187,7 @@ Examples: `feat/231-table-csv-export`, `fix/142-note-title-focus`, `docs/contrib
    - **No colour in `src/`**, and no length or SVG style value on the diagram surface. A colour comes
      from `var(--dag-color-…)` or `theme.color.…`; a size from `theme.metric.…`. `check:theme` and
      `check:literals` enforce it. Do not edit the colours in `themes/*/theme.json`.
-   - **`src/board/`, `src/dsl/`, `src/note/`, `src/quiz/` and `src/table/` are plain Node**: no browser
+   - **`src/board/`, `src/dsl/`, `src/note/` and `src/table/` are plain Node**: no browser
      APIs and no `@/` aliases, because the server and the CLI bundle them.
 3. **Write the test first or with the change.** Unit tests are in `test/`, browser checks in `e2e/`. A
    bug fix includes a test that fails without it. A browser check imports `test` and `expect` from
@@ -262,7 +262,7 @@ Examples: `feat/231-table-csv-export`, `fix/142-note-title-focus`, `docs/contrib
 ```
 
 Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. The scope is optional and
-follows the `area:` labels: `canvas`, `dsl`, `notes`, `tables`, `quizzes`, `tasks-calendar`, `sync`,
+follows the `area:` labels: `canvas`, `dsl`, `notes`, `tables`, `tasks-calendar`, `sync`,
 `desktop`, `cli-mcp`, `assistant`. Examples: `feat(notes): add a table of contents block`,
 `fix(canvas): keep the pick when a card is resized`, `docs: describe the nightly channel`. A breaking
 change adds `!` (`feat(dsl)!: …`) and says what breaks. The title becomes the squash commit and the

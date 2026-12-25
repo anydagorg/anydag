@@ -180,7 +180,6 @@ export function loadFronts(home: string, root: string): Map<string, Front> {
         joins: o.joins,
         event: o.event,
         tags: o.tags,
-        asks: o.asks,
       });
     }
     return out;

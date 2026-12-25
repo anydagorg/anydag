@@ -10,11 +10,11 @@ import { cloneLine } from "../scripts/check-duplication.mjs";
 describe("cloneLine", () => {
   it("names both ends and the size", () => {
     const line = cloneLine({
-      firstFile: { name: "src/quiz/parse.ts", start: 295 },
+      firstFile: { name: "src/note/parse.ts", start: 295 },
       secondFile: { name: "src/table/parse.ts", start: 675 },
       lines: 32,
       tokens: 208,
     });
-    expect(line).toBe("src/quiz/parse.ts:295 duplicates src/table/parse.ts:675 (32 lines, 208 tokens)");
+    expect(line).toBe("src/note/parse.ts:295 duplicates src/table/parse.ts:675 (32 lines, 208 tokens)");
   });
 });

@@ -157,7 +157,6 @@ export function hrefForPath(rel: string): string {
   const q = (k: string, v: string) => `?${k}=${encodeURIComponent(v)}`;
   const strip = (suffix: string) => rel.slice(0, -suffix.length);
   if (rel.endsWith(".board.md")) return q("board", strip(".board.md"));
-  if (rel.endsWith(".quiz.md")) return q("quiz", strip(".quiz.md"));
   if (rel.endsWith(".table.md")) return q("table", strip(".table.md"));
   if (rel.endsWith(".note.md")) return q("note", strip(".note.md"));
   if (rel.endsWith(".md")) return q("note", strip(".md"));

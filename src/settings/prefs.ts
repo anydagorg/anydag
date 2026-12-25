@@ -71,7 +71,7 @@ export const SIDEBAR_WIDTH = "dag:sidebar-w";
  */
 export const FAVOURITES = "dag:favourites";
 /**
- * Which of the sidebar's five places are put away — a comma list of what is away, so a place added
+ * Which of the sidebar's four places are put away — a comma list of what is away, so a place added
  * later is shown by default (#674). **The person's, in every vault, and in `PREF_KEYS`**: the
  * places are the app's rather than a folder's, so putting Tasks away on the laptop puts it away on
  * the phone too. `src/ui/places.ts` owns the list and the reading; a snapshot reads none of it.
@@ -171,11 +171,6 @@ export const PROJECT_FOLD = "dag:project-fold";
 /** Whether a task's properties are beside its text or folded into a line above it (#311): this browser's view. */
 export const TASK_PANEL = "dag:task-panel";
 
-/**
- * Whether a run's *About this quiz* panel is folded away, `"0"` when it is. The Tasks
- * page's layout's reason: view state, this browser's, not in `PREF_KEYS`.
- */
-export const QUIZ_ABOUT = "dag:quiz-about";
 /**
  * Which tab of the Settings modal was open last, so the next ctrl+, lands where the last
  * one left off. The Tasks page's layout's reason: view state, this browser's, not in `PREF_KEYS` —

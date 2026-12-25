@@ -13,6 +13,7 @@
  */
 
 import { loseServer } from "../auth/lost";
+import { quizAddressAsNote } from "../board/oldQuiz";
 import { desktop } from "./desktop";
 import { pathSecret, underSecret } from "./secret";
 
@@ -29,21 +30,7 @@ export const LAST = "dag:vault";
 export const GONE = "dag:vault-gone";
 
 /** The query keys that open something, so an address carrying one is not a bare `/`. */
-const OPENS = [
-  "board",
-  "note",
-  "quiz",
-  "table",
-  "file",
-  "calendar",
-  "graph",
-  "ref",
-  "tasks",
-  "quizzes",
-  "chat",
-  "view",
-  "snapshot",
-];
+const OPENS = ["board", "note", "table", "file", "calendar", "graph", "ref", "tasks", "chat", "view", "snapshot"];
 
 let pinned: string | null = null;
 
@@ -126,7 +113,7 @@ export function scopeUrl(url: string, id: string = currentVault(), origin?: stri
 }
 
 /**
- * An in-app link — `?board=plan`, `/?quiz=q&run=1`, `?ref=<id>#part` — carrying this tab's vault, so
+ * An in-app link — `?board=plan`, `/?table=t&tab=2`, `?ref=<id>#part` — carrying this tab's vault, so
  * following it, or opening it in a new tab, lands where the link was made.
  */
 export function withVault(href: string, id: string = currentVault()): string {
@@ -186,6 +173,8 @@ export function settleVault(open: readonly string[] | null, fallback: string | n
     pinVault("");
     return "";
   }
+  /* A link made before a quiz's file was a note (#1211), made the note's before anything reads it. */
+  quizAddressAsNote(q);
   let id = q.get(PARAM) ?? "";
   if (!id && location.pathname === "/" && !OPENS.some((k) => q.has(k))) id = readLast();
   if (id && open && !open.includes(id)) id = "";

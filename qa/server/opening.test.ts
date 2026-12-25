@@ -1,6 +1,6 @@
 /**
  * J-VAULT — opening a vault (P1, #836, PR11). A generated vault — notes with a BOM, CRLF or emptied
- * properties, boards with a fence of every type, quizzes, tables, attachments, links and ids — is
+ * properties, boards with a fence of every type, tables, old quiz files, attachments, links and ids — is
  * written to a folder and opened by the real store. Then:
  *  PR11a opening adds nothing but `.anydag/vault.json` and changes no file;
  *  PR11b no read route changes a byte or adds a file: every GET the local server has, asked of every
@@ -45,7 +45,6 @@ function reads(v: Vault): string[] {
     if (d.kind === "board") at.push(`/__board/fences?name=${q(d.name)}`);
     if (d.kind === "table") at.push(`/__board/table?name=${q(d.name)}`);
     if (d.kind === "note") at.push(`/__board/project?name=${q(d.name)}`);
-    if (d.kind === "quiz") at.push(`/api/practice?quiz=${q(d.name)}`);
   }
   return at;
 }

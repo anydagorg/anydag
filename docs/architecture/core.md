@@ -9,7 +9,7 @@
 one engine for every place AnyDag runs — the desktop server today, the phones (UniFFI), the sync
 server and WASM later — doing the work that grows with the whole vault: the walk, the index, search,
 watching the folder, and later sync. The React page and the shared parsers (`src/board/`,
-`src/note/`, `src/dsl/`, `src/quiz/`, `src/table/`) stay TypeScript.
+`src/note/`, `src/dsl/`, `src/table/`) stay TypeScript.
 
 **The first slice is the vault's walk and listing** (`server/listing.ts`, `server/list-worker.ts`):
 the walk, each folder's scan, the name rules, the stat of every document and the read of every text
@@ -42,7 +42,7 @@ rather than skips, and on Linux runs the store's whole suite with every listing 
 `cargo test`:
 - `vault/paths.json` with `classify`;
 - `vault/names.json` with `refused`;
-- and every note, quiz and table read case that has a frontmatter, with `opens_with_block`: a block
+- and every note and table read case that has a frontmatter, with `opens_with_block`: a block
   the core missed would hand the listing `""` and lose the document's title, task and tags.
 
 `core-listing.test.ts` catches the core and the TypeScript disagreeing on its fixtures. `spec.rs`
@@ -69,9 +69,9 @@ What makes the two listings equal, each a place a port goes wrong without failin
   hands them over in the walk's order and the TypeScript builds the object the same way, so the
   order JSON writes is the same.
 - **What a frontmatter says is never read in Rust.** The core hands each stale text over, and
-  `frontOf` reads it, so a title, a task, a tag or a quiz's question ids are the same field
-  whichever side listed it. The one thing the core decides is that a text that is not a quiz and
-  does not open with a frontmatter *block* (`front.rs`, the pattern `src/note/front.ts` starts
+  `frontOf` reads it, so a title, a task or a tag is the same field
+  whichever side listed it. The one thing the core decides is that a text that does not
+  open with a frontmatter *block* (`front.rs`, the pattern `src/note/front.ts` starts
   from) has nothing for any reader, and then hands `""` instead of the text.
 
 ### The binding
@@ -155,7 +155,7 @@ every note: `/index`'s references (`refsInMarkdown`, through `indexTexts`) and `
 (`noteCorpus`, through `corpusTexts`). remark with GFM and math — micromark — was about nine tenths
 of both, cold: some 1.8 ms a 300-word note, half of it GFM's link literals trying an email at every
 letter. comrak reads the same note in about a hundredth of that. Nothing else moves: the note editor,
-the read-only view, a board's `md` items, quizzes' and tables' words and every write still read
+the read-only view, a board's `md` items, tables' words and every write still read
 Markdown through remark (`notes.md`).
 
 **The core answers only what the TypeScript needs from the tree, and the TypeScript keeps every

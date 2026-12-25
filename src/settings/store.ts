@@ -68,7 +68,7 @@ export type Settings = {
     margin: number;
   };
   /**
-   * Which model prompt cards, Rewrite and Generate flashcards ask. Ids only — the dev server holds
+   * Which model prompt cards and Rewrite ask. Ids only — the dev server holds
    * every key and resolves these against its own table (`plugins/generate/providers.ts`); `null` is
    * "whatever the server's default is", which is what a fresh browser should get.
    */
@@ -102,7 +102,6 @@ export type Settings = {
     ai: boolean;
     prompts: boolean;
     rewrite: boolean;
-    flashcards: boolean;
     assistant: boolean;
   };
 };
@@ -117,7 +116,7 @@ export const DEFAULTS: Settings = {
   export: { scale: 2, paper: true, margin: 4 },
   llm: { provider: null, model: null, reasoning: null },
   assistant: { provider: null, model: null },
-  features: { ai: false, prompts: true, rewrite: true, flashcards: true, assistant: true },
+  features: { ai: false, prompts: true, rewrite: true, assistant: true },
 };
 
 /** A write to any part of the settings object: one section, or several at once. */
@@ -227,7 +226,6 @@ export function normalise(raw: unknown): Settings {
       ai: flag(f.ai, DEFAULTS.features.ai),
       prompts: flag(f.prompts, DEFAULTS.features.prompts),
       rewrite: flag(f.rewrite, DEFAULTS.features.rewrite),
-      flashcards: flag(f.flashcards, DEFAULTS.features.flashcards),
       assistant: flag(f.assistant, DEFAULTS.features.assistant),
     },
   };

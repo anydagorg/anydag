@@ -86,8 +86,8 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 
 ### Depth 2: what the app holds (information architecture)
 
-- **2.0 · must fix.** The sidebar is two lists that look like two lists: the five places (Home, Tasks,
-  Calendar, Quizzes, Graph) as named rows, then the files. A place drawn like a file, a file under
+- **2.0 · must fix.** The sidebar is two lists that look like two lists: the four places (Home, Tasks,
+  Calendar, Graph) as named rows, then the files. A place drawn like a file, a file under
   the places' label, or a place with no name (a bare mark) breaks F3.
 - **2.0 · must fix.** Tools (find and run, New) are controls, never a row in the list of places; the
   vault's switcher, Settings, Trash, Send feedback and sync are the foot, set off by space with no
@@ -97,7 +97,7 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 - **2.2 · should fix.** The sidebar's find and run field shows its chord beside its name (6.2), and
   find and run lists files and places, commands and passages under their own labels (5.0).
 - **2.3 · must fix.** Settings has three groups, in this order: *You* (Appearance, AI, Calendar,
-  Quizzes, Keyboard shortcuts), *This computer*, *This vault*; each pane's header says its group in
+  Keyboard shortcuts), *This computer*, *This vault*; each pane's header says its group in
   a badge. A pane for one document's properties (a board's Layout) or a second list of shortcuts is wrong.
 - **2.4 · must fix.** The Assistant has no sidebar row. Its one control is on the window row's end, it
   opens as the side panel, and with AI off none of it is drawn (no button, no panel, no row).
@@ -135,11 +135,11 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
 ### Depth 4: the screens
 
 - **4.0 · must fix.** One reading column, 650 px, centred, the same at 1440, 1024 and 390 px, for the
-  text pages (a note, a task, a project, an event, Home, Quizzes, a quiz, a practice run, an attachment,
+  text pages (a note, a task, a project, an event, Home, an attachment,
   the Assistant as a page, a state). A page with its own text width, or a column that widens with the
   window, is wrong. A table, a board, a graph and a calendar are not text pages.
 - **4.0 · must fix.** One list row: a mark, a name, quiet facts at the right, and at the end a date
-  or a state. The same row on Home, Tasks, Quizzes, the Trash and in Search. A group heading is a
+  or a state. The same row on Home, Tasks, the Trash and in Search. A group heading is a
   filled band with a count.
 - **4.0 · must fix.** State without hue: current is a fill and weight; overdue is its word, heavy and
   first; today in a calendar is a filled disc; the main action is the one filled button in the header.
@@ -180,7 +180,7 @@ have decisions of their own in the log after depth 8 and in `DESIGN.md`; this li
   its name quiet on the left, its value on the right.
 - **5.1 · must fix.** A list row is 36 px and a sidebar or menu row 30 px at 13 px text (the sizes
   scale with the Text size setting); under 720 px every row and control is 44 px with 15 px text. Rows
-  of a different height on two lists of the same kind (a task row against a quiz row) are wrong.
+  of a different height on two lists of the same kind (a task row against a Trash row) are wrong.
 - **5.2 · must fix.** Four voices, one job each. A title once per page, 20 px and 26 px for a file's
   own title; a section's label 11 px, heavy, quiet, with 12 px above it and no rule; a row 13 px; a
   fact beside it 12 px, quiet. A page that says its name twice at title size, a label in capitals, or

@@ -1,5 +1,5 @@
 /**
- * Every board, note and quiz this account has, with its title and the references it makes — the page's
+ * Every board, note and table this account has, with its title and the references it makes — the page's
  * copy of `GET /__board/index`.
  *
  * One copy for the whole page, however many things read it: a reference in a note, an embed, the
@@ -10,7 +10,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 
-import { onBoard, onBoards, onNote, onQuiz, onTable } from "@/board/events";
+import { onBoard, onBoards, onNote, onTable } from "@/board/events";
 import { refresher } from "@/board/refresher";
 import type { FileKind } from "@/board/useBoard";
 
@@ -32,8 +32,6 @@ export interface IndexDoc {
   project?: Project | null;
   /** What makes a note an event, when it is one — when a card that places it says it is. */
   event?: NoteEvent | null;
-  /** How many questions a quiz asks — what a quiz's card says. Only a quiz carries one. */
-  questions?: number | null;
   /** How big an attachment is — what its card says beside its type. Only a file carries one. */
   bytes?: number | null;
   refs: Ref[];
@@ -99,13 +97,10 @@ function subscribe(listen: () => void): () => void {
     void load();
     const a = onBoard(soon);
     const b = onNote(soon);
-    /* A quiz is a document with references and a title too, and a feed that heard only
-       boards and notes would leave a renamed quiz under its old title on every card that names it. */
-    const q = onQuiz(soon);
     /* And a table, whose link cells are references and whose title a card shows. */
     const t = onTable(soon);
     const c = onBoards(soon);
-    off = () => (a(), b(), q(), t(), c());
+    off = () => (a(), b(), t(), c());
   }
   return () => {
     listeners.delete(listen);

@@ -14,8 +14,8 @@ export const PROVIDERS: readonly Provider[] = ["claude", "opencode", "codex"];
 export type Mode = "ask" | "edit";
 
 /** What a document is, as a chat names one: the kinds of `server/names.ts`, kept here so this file imports nothing. */
-export type DocKind = "board" | "note" | "quiz" | "table" | "file";
-export const DOC_KINDS: readonly DocKind[] = ["board", "note", "quiz", "table", "file"];
+export type DocKind = "board" | "note" | "table" | "file";
+export const DOC_KINDS: readonly DocKind[] = ["board", "note", "table", "file"];
 
 /**
  * The document a chat works on (#323): the one open when it was started from the panel. The agent

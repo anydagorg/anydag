@@ -1,7 +1,6 @@
 import {
   CalendarPlus,
   FilePlus2,
-  GraduationCap,
   Keyboard,
   LayoutTemplate,
   ListTodo,
@@ -47,7 +46,6 @@ const NEW = [
   { kind: "note", label: "New note", icon: FilePlus2 },
   { kind: "task", label: "New task", icon: ListTodo },
   { kind: "event", label: "New event", icon: CalendarPlus },
-  { kind: "quiz", label: "New quiz", icon: GraduationCap },
   { kind: "table", label: "New table", icon: Table2 },
 ] as const;
 

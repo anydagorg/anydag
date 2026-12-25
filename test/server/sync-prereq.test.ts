@@ -214,14 +214,12 @@ describe("rekeyVault", () => {
     write(e.root, "a.md", NOTE);
     await e.vault.tree();
     const old = e.vault.id;
-    e.home.sql("insert into practice (vault, quiz, question, record) values (?, 'q', 'x', '{}')").run(old);
     e.home.set(`digest:${old}:zzz`, "1:abc");
     const next = await s.rekeyVault(old, "0123456789");
     expect(next.id).toBe("0123456789");
     expect(JSON.parse(readText(e.root, ".anydag/vault.json"))).toEqual({ id: "0123456789" });
     expect(e.home.docs("0123456789").length).toBe(1);
     expect(e.home.docs(old).length).toBe(0);
-    expect(e.home.sql("select count(*) n from practice where vault = ?").get("0123456789")).toEqual({ n: 1 });
     expect(e.home.get("digest:0123456789:zzz")).toBe("1:abc");
     expect(s.served().map((v) => v.id)).toEqual(["0123456789"]);
     expect(() => s.pick(old)).toThrow();

@@ -11,7 +11,6 @@ import {
   CALENDAR_WEEK_LAYOUT,
   FILE_LIST,
   PREF_KEYS,
-  QUIZ_ABOUT,
   RECENT_FILES,
   SETTINGS_TAB,
   PLACES_AWAY,
@@ -91,13 +90,11 @@ const EVENTS = new Set([
   "dag:boards",
   /* A note changed: the change feed's event for the second kind of file. */
   "dag:note",
-  /* And a quiz, the third. */
-  "dag:quiz",
-  /* And an attachment, the fourth. */
+  /* And an attachment, the third. */
   "dag:file",
   /* A file dropped on the board was refused — too big, a type this server does not take. */
   "dag:upload-problem",
-  /* And a table, the fifth. */
+  /* And a table, the fourth. */
   "dag:table",
   /* An answer reached the server, or the threshold moved: everything that draws Mistakes
      asks again. A window event, because a practice record is not a file and the feed does not carry it. */
@@ -181,7 +178,6 @@ describe("the preference list", () => {
       /* How each board was left (#732): its folded columns, and a project's page as a list or a board. */
       TASKS_BOARDS,
       TASK_PANEL,
-      QUIZ_ABOUT,
       SETTINGS_TAB,
       CALENDAR_VIEW,
       /* Whether a week and a day are lists or hours (#743): view state, like the range. */
@@ -240,8 +236,6 @@ describe("the preference list", () => {
     /* Nor how each board was left (#732), for the same reason. */
     expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
-    /* Nor whether a run's About panel is folded away. */
-    expect(PREF_KEYS as readonly string[]).not.toContain(QUIZ_ABOUT);
     /* Nor which tab of the Settings modal was open last. */
     expect(PREF_KEYS as readonly string[]).not.toContain(SETTINGS_TAB);
     /* Nor which view the calendar opens on — but what it shows, and where a week starts, are the

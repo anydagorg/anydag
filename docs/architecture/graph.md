@@ -72,7 +72,7 @@ The fields today:
 
 | Field | Type | Value key | Label | Hue |
 |---|---|---|---|---|
-| `kind` | one | `note` `task` `project` `event` `board` `quiz` `table` `attachment`, a note's as the sidebar marks it (`shownKind`: project, then task, then event) | *Notes*, *Tasks*, … | one per kind, set in the builder; a note is `plain` (slate), the ground the rest stand on |
+| `kind` | one | `note` `task` `project` `event` `board` `table` `attachment`, a note's as the sidebar marks it (`shownKind`: project, then task, then event) | *Notes*, *Tasks*, … | one per kind, set in the builder; a note is `plain` (slate), the ground the rest stand on |
 | `folder` | one, tree | the parent folder's path; none at the top | the path | none |
 | `tag` | many | `tagKey` | the tag list's spelling, else the one most documents use | the tag list's hue, else `defaultHue` |
 | `project` | one | the project note's id: a project's note is in its own, any other note in the one its `project:` line names, wherever its file is (`memberOf`, #719) | its title | none: a project has no colour (T7.2), so the legend gives it one by its place |

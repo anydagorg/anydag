@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  GraduationCap,
   Home,
   Inbox,
   ListFilter,
@@ -41,7 +40,6 @@ const KIND_ICON = {
   tasks: ListTodo,
   calendar: CalendarDays,
   graph: Waypoints,
-  quizzes: GraduationCap,
   trash: Trash2,
   assistant: Sparkles,
   search: Search,

@@ -1,12 +1,10 @@
 /**
- * The three editors SM-SAVE drives (#834), each behind the same small face, so one model run can
- * hold all three to the same properties.
+ * The two editors SM-SAVE drives (#834), each behind the same small face, so one model run can
+ * hold both to the same properties.
  *
- * - **Quiz and table** are `DocFileController` (`src/ui/docFile.ts`), the controller both pages share,
- *   run as it is. Only the hook around it needs React; the controller is plain TypeScript, so it is
- *   the seam. What differs is the form in front of it, and that is what each adapter adds: the quiz
- *   editor builds every edit from the `text` the hook hands it (`src/ui/quiz/Editor.tsx`,
- *   `onChange(setDescription(text, md))`); the table page builds it from `latest`, a ref that runs
+ * - **The table** is `DocFileController` (`src/ui/docFile.ts`), run as it is. Only the hook around it needs React; the controller is plain TypeScript, so it is
+ *   the seam. What differs is the form in front of it, and that is what the adapter adds: the page
+ *   builds every edit from `latest`, a ref that runs
  *   ahead of `file.text` between a write and the render it causes, and is reset whenever `file.text`
  *   moves (`src/ui/table/TablePage.tsx`, `write`).
  * - **The note** has no such seam: its save loop lives in `NoteView` itself, in refs and callbacks
@@ -44,7 +42,7 @@ export type Stand =
 export const FORMS: readonly Stand[] = ["failed", "conflict", "problem", "deleted"];
 
 export interface Store {
-  readonly kind: "quiz" | "table" | "note";
+  readonly kind: "table" | "note";
   /** The first read. */
   open(): void;
   /** Whether the form takes typing now. */
@@ -71,7 +69,7 @@ export interface Store {
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* Quiz and table: the shared controller, run as it is                                               */
+/* The table: its controller, run as it is                                                           */
 
 class DocFileStore implements Store {
   readonly marks = new Set<string>();
@@ -100,15 +98,11 @@ class DocFileStore implements Store {
   }
 
   canType(): boolean {
-    /* Both pages draw their form while ready and while the conflict bar is up (QuizPage, TablePage's `ready`). */
+    /* The page draws its form while ready and while the conflict bar is up (TablePage's `ready`). */
     return this.state.status === "ready" || this.state.status === "conflict";
   }
 
   type(edit: (text: string) => string): void {
-    if (this.kind === "quiz") {
-      this.c.change(edit(this.text()));
-      return;
-    }
     /* TablePage: a render since the last write resets `latest` to what the hook now hands it. */
     if (this.seen !== this.text()) this.seen = this.latest = this.text();
     const next = edit(this.latest);
@@ -522,7 +516,7 @@ class NoteLoop implements Store {
   }
 }
 
-export function storeOf(kind: "quiz" | "table" | "note"): Store {
+export function storeOf(kind: "table" | "note"): Store {
   return kind === "note" ? new NoteLoop() : new DocFileStore(kind);
 }
 

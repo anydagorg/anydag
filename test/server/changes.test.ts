@@ -14,7 +14,6 @@ import {
   EVENT_TEST_MS,
   NOTE,
   PDF,
-  QUIZ,
   TABLE,
   listen,
   makeEnv,
@@ -474,8 +473,8 @@ describe("note changes", { timeout: EVENT_TEST_MS }, () => {
   });
 });
 
-describe("table and quiz changes", { timeout: EVENT_TEST_MS }, () => {
-  it("a table's write says it is a table, with its title, and no task or question count", async () => {
+describe("table changes", { timeout: EVENT_TEST_MS }, () => {
+  it("a table's write says it is a table, with its title, and no task", async () => {
     const name = await env.vault.create("deals", "table", "## T {#t}\n");
     const f = await feed();
     await sleep(100);
@@ -483,16 +482,6 @@ describe("table and quiz changes", { timeout: EVENT_TEST_MS }, () => {
     const got = await doc(f, "deals", (d) => d.title === "Deals");
     expect(got.kind).toBe("table");
     expect(got.task).toBeUndefined();
-    expect(got.questions).toBeUndefined();
-  });
-
-  it("a quiz's write says it is a quiz and how many it asks", async () => {
-    const name = await env.vault.create("drill", "quiz", "## One {#a}\n- [x] y\n- [ ] n\n");
-    const f = await feed();
-    await sleep(100);
-    await env.vault.write(name, "quiz", QUIZ + "\n## Three {#q3}\n- [x] a\n- [ ] b\n", null);
-    const got = await doc(f, "drill", (d) => d.questions === 3);
-    expect(got.kind).toBe("quiz");
   });
 });
 

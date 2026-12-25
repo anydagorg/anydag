@@ -39,7 +39,7 @@ async function fill(): Promise<void> {
   await env.vault.create("Ship", "note", "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\n---\n# Ship\n");
   await env.vault.create("Launch", "note", "---\nstart: 2026-10-12\nend: 2026-10-14\n---\n# Launch\n");
   await env.vault.create("work/plan", "board", BOARD.replace("hi", `hi [[Meeting notes]] and [x](dag:${plan})`));
-  await env.vault.create("drill", "quiz", QUIZ);
+  write(env.root, "drill.quiz.md", QUIZ);
   await env.vault.create("deals", "table", TABLE);
   write(env.root, "work/Onboarding.note.md", NOTE);
   write(env.root, "attachments/spec.pdf", PDF);
@@ -63,7 +63,7 @@ const appOf = () => createApp({ session: new Session(env.home, env.vault, "test"
 async function before(): Promise<{ index: Record<string, unknown>[]; corpus: Record<string, unknown>[] }> {
   const tree = await env.vault.tree();
   const texts = await env.vault.texts(tree);
-  const docs = (["board", "note", "quiz", "table"] as const)
+  const docs = (["board", "note", "table"] as const)
     .flatMap((kind) => byKind(tree)[kind].map((name) => ({ kind, name, key: textKey(name, kind), id: tree.ids[name] })))
     .filter((d) => d.id && texts[d.key] !== undefined)
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -94,7 +94,6 @@ async function before(): Promise<{ index: Record<string, unknown>[]; corpus: Rec
           joins: f.joins ?? null,
           event: f.event ?? null,
           tags: f.tags ?? null,
-          questions: f.questions ?? null,
           refs: resolveWikiRefs((f.refs as Ref[]) ?? [], named),
         };
       }),
@@ -305,7 +304,7 @@ describe("the index and the corpus on the grammar's worker", () => {
     const tree = await env.vault.tree();
     const entries: Entry[] = [];
     const meta: Meta[] = [];
-    for (const kind of ["board", "note", "quiz", "table"] as const)
+    for (const kind of ["board", "note", "table"] as const)
       for (const name of byKind(tree)[kind]) {
         if (!tree.ids[name]) continue;
         entries.push([textKey(name, kind), name, kind]);

@@ -21,7 +21,7 @@ import { Session } from "../../server/context";
 import { inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
 import { Conflict, sha1 } from "../../server/vault";
-import { BOARD, NOTE, QUIZ, TABLE, makeEnv, sweepTemps, write, type Env } from "./helpers";
+import { BOARD, NOTE, TABLE, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
 let clients: Client[] = [];
@@ -38,7 +38,6 @@ afterEach(async () => {
 const KINDS = [
   { kind: "board", file: "plan.board.md", text: BOARD },
   { kind: "note", file: "plan.md", text: NOTE },
-  { kind: "quiz", file: "plan.quiz.md", text: QUIZ },
   { kind: "table", file: "plan.table.md", text: TABLE },
 ] as const;
 
@@ -138,13 +137,6 @@ describe("the routes that edit part of a file", () => {
       text: TABLE,
       body: { name: "plan", ops: [{ op: "cell", tab: "deals", row: "racme", column: "name", value: "Mine" }] },
     },
-    {
-      route: "/__board/quiz",
-      file: "plan.quiz.md",
-      kind: "quiz",
-      text: QUIZ,
-      body: { name: "plan", ops: [{ op: "remove", id: "q1" }] },
-    },
   ] as const;
 
   for (const { route, file, kind, text, body } of PARTS) {
@@ -193,7 +185,7 @@ describe("the MCP tools", () => {
     });
   }
 
-  it('board_patch, table_edit and quiz_question_remove with base "" are refused too', async () => {
+  it('board_patch and table_edit with base "" are refused too', async () => {
     const c = await connect();
     const board = await movedUnderneath("plan.board.md", "board", BOARD);
     expect((await call(c, "board_patch", { name: "plan", ops: [{ id: "one", attrs: { x: 8 } }], base: "" })).error).toContain(
@@ -206,10 +198,5 @@ describe("the MCP tools", () => {
     const ops = [{ op: "cell", tab: "deals", row: "racme", column: "name", value: "Mine" }];
     expect((await call(c, "table_edit", { name: "plan", ops, base: "" })).error).toContain(table.base);
     expect(disk("plan.table.md")).toBe(table.text);
-
-    write(env.root, "plan.quiz.md", QUIZ);
-    const quiz = await env.vault.write("plan", "quiz", OTHER(QUIZ), null);
-    expect((await call(c, "quiz_question_remove", { name: "plan", id: "q1", base: "" })).error).toContain(quiz.base);
-    expect(disk("plan.quiz.md")).toBe(quiz.text);
   });
 });

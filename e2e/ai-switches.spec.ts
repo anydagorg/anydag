@@ -39,28 +39,22 @@ A browser talking to an API that stores orders in Postgres.
 \`\`\`
 `;
 
-const QUIZ = "---\ntitle: Postgres\n---\n\n## What is MVCC? {card}\n\n> Multi-version concurrency control.\n";
-
 let name = "";
 let board = "";
-let quiz = "";
 let problems: string[] = [];
 test.beforeEach(({ page }, info) => {
   name = `e2e-ai-switches-${info.testId}`;
   board = path.join(DIR, `${name}.board.md`);
-  quiz = path.join(DIR, `${name}.quiz.md`);
   fs.writeFileSync(board, BOARD);
-  fs.writeFileSync(quiz, QUIZ);
   problems = [];
   page.on("pageerror", (e) => problems.push(String(e)));
 });
 test.afterEach(() => {
   fs.rmSync(board, { force: true });
-  fs.rmSync(quiz, { force: true });
   expect(problems, "page errors").toEqual([]);
 });
 
-type Features = Partial<Record<"ai" | "prompts" | "rewrite" | "flashcards" | "assistant", boolean>>;
+type Features = Partial<Record<"ai" | "prompts" | "rewrite" | "assistant", boolean>>;
 
 /** Start every page of this check with these switches, as the AI tab would have stored them. */
 async function seed(page: Page, features: Features) {
@@ -99,7 +93,7 @@ test.describe("a fresh start", () => {
     await openSettings(page, "ai");
     const master = page.locator('[data-dag-setting-feature="ai"]');
     await expect(master).not.toBeChecked();
-    for (const f of ["prompts", "rewrite", "flashcards", "assistant"]) {
+    for (const f of ["prompts", "rewrite", "assistant"]) {
       await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeChecked();
       await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeDisabled();
     }
@@ -120,13 +114,7 @@ test.describe("a fresh start", () => {
     expect(fs.readFileSync(board, "utf8")).toBe(BOARD);
   });
 
-  test("offers no flashcards, and the Assistant's address opens home", async ({ page }) => {
-    await page.goto(`/?quiz=${name}`);
-    /* The suite's first page load can be the dev server's first compile of the quiz editor. */
-    await expect(page.locator("[data-dag-quiz-question]")).toHaveCount(1, { timeout: 20_000 });
-    await expect(page.locator("[data-dag-quiz-add]")).toBeVisible();
-    await expect(page.locator("[data-dag-quiz-generate]")).toHaveCount(0);
-
+  test("opens home at the Assistant's address", async ({ page }) => {
     await page.goto("/?chat=new");
     await expect(page.locator("[data-dag-welcome]")).toBeVisible();
     await expect(page.locator("[data-dag-assistant-page]")).toHaveCount(0);
@@ -143,7 +131,7 @@ test("the master switch hides every AI surface at once, and brings each back", {
   await master.click();
   await expect(master).not.toBeChecked();
   /* Each feature keeps its own value and waits, disabled, for the master. */
-  for (const f of ["prompts", "rewrite", "flashcards", "assistant"]) {
+  for (const f of ["prompts", "rewrite", "assistant"]) {
     await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeDisabled();
     await expect(page.locator(`[data-dag-setting-feature="${f}"]`)).toBeChecked();
   }
@@ -206,14 +194,6 @@ test("Change with AI off: the selection bar has no sparkle and no model chip", a
   await expect(page.locator("[data-dag-rewrite-open]")).toHaveCount(0);
   await expect(page.locator("[data-dag-selbar] [data-dag-model-chip]")).toHaveCount(0);
   await expect(page.locator("[data-dag-dock-prompt]")).toBeVisible();
-});
-
-test("Generate flashcards off: the quiz editor offers only the questions a person writes", async ({ page }) => {
-  await seed(page, { flashcards: false });
-  await page.goto(`/?quiz=${name}`);
-  await expect(page.locator("[data-dag-quiz-question]")).toHaveCount(1);
-  await expect(page.locator("[data-dag-quiz-add]")).toBeVisible();
-  await expect(page.locator("[data-dag-quiz-generate]")).toHaveCount(0);
 });
 
 test("the Assistant off: no row, no sparkle, no chord, and its address opens home", async ({ page }) => {

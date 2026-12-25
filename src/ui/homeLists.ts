@@ -9,9 +9,9 @@ import { leaf } from "./tree";
 
 /**
  * What Home shows, worked out from what the page already has (#675, decisions 2.1, 4.1 and 4.4 of
- * the design refresh): the sidebar's own listing, which the change feed keeps current, the files
- * this browser opened last, and the practice record. **Nothing here asks the server for anything
- * or writes anything**, so Home is the same answer the Tasks page, the calendar and the Quizzes page
+ * the design refresh): the sidebar's own listing, which the change feed keeps current and the files
+ * this browser opened last. **Nothing here asks the server for anything
+ * or writes anything**, so Home is the same answer the Tasks page and the calendar
  * draw, and opening a vault still writes no byte of it.
  *
  * Each section is a list, and **a section with nothing in it is not drawn**: a vault of boards and
@@ -101,24 +101,6 @@ export function continueOf(
   return [...rows, ...made];
 }
 
-/** One row of Practise: a quiz with questions in Mistakes, and how many. */
-export interface PractiseRow {
-  name: string;
-  title: string;
-  count: number;
-}
-
-/**
- * Practise: the quizzes with questions in Mistakes — the practice record's counts, by quiz id — the
- * most to practise first. Mistakes is the one schedule a quiz has; a quiz with none is not due.
- */
-export function practiseOf(list: BoardTree, counts: Readonly<Record<string, number>>): PractiseRow[] {
-  return list.quizzes
-    .map((name) => ({ name, title: titleOf(list, name), count: counts[list.ids[name] ?? ""] ?? 0 }))
-    .filter((q) => q.count > 0)
-    .sort((a, b) => b.count - a.count || byTitle(a, b));
-}
-
 /** Whether the vault holds nothing: the server answered, and there is no file and no folder. */
 export const vaultEmpty = (list: BoardTree): boolean => list.loaded && list.folders.length === 0 && everyFile(list).length === 0;
 
@@ -160,8 +142,6 @@ export function kindWord(list: Pick<BoardTree, "tasks" | "projects" | "events">,
       return list.tasks[name] ? "task" : list.projects[name] ? "project" : list.events[name] ? "event" : "note";
     case "board":
       return "board";
-    case "quiz":
-      return "quiz";
     case "table":
       return "table";
     case "file":

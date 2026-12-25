@@ -68,7 +68,7 @@ export function CodeCopy({ text }: { text: () => string }): ReactNode {
 
 /**
  * A fenced code block, as every read-only page draws one — a board's text card, a note at `?view=1`
- * or behind a share link, a note embedded in a note, a quiz, the DSL cheat sheet: its language above
+ * or behind a share link, a note embedded in a note, the DSL cheat sheet: its language above
  * its text, and a button that copies the text. `react-markdown`'s `pre`, so it is handed the parsed
  * tree and reads both off it (`codeOfPre`).
  *
