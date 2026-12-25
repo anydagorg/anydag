@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
@@ -782,4 +783,68 @@ test("a selection let go on a board places a card for every file in it, in one w
   await expect(page.locator("[data-dag-dock] [data-dag-undo]")).toBeEnabled({ timeout: 5_000 });
   await page.locator("[data-dag-dock] [data-dag-undo]").click();
   await expect.poll(() => fs.readFileSync(at(parent, "plan.board.md"), "utf8")).toBe(before);
+});
+
+test("the folder that stores tasks wears the Tasks mark and says so, and Settings moves the mark", {
+  tag: ["@J-FILES", "@J-TASKS"],
+}, async ({ page }) => {
+  /* A vault of its own: the folder is the vault's setting, and the other specs make tasks in the suite's. */
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-tasksfolder-"));
+  const r = await page.request.post("/api/vaults/create", { data: { parent: temp, name: "Stored" } });
+  expect(r.ok(), await r.text()).toBe(true);
+  const vault = ((await r.json()) as { vault: { id: string; path: string } }).vault;
+  try {
+    /* Creating a vault makes it the server's default; the suite's own goes back at once. */
+    await page.request.post("/api/vaults/open", { data: { path: BOARDS } });
+    for (const folder of ["Tasks", "Chores"]) {
+      fs.mkdirSync(path.join(vault.path, folder));
+      fs.writeFileSync(path.join(vault.path, folder, "About.md"), "# About\n");
+    }
+    await page.goto(`/?vault=${vault.id}`);
+    await openSidebar(page);
+
+    const mark = (folder: string) => page.locator(`${folderRow(folder)} > svg:not(.dag-sidebar__chev)`);
+    const item = (name: string) => page.getByRole("treeitem", { name, exact: true });
+    await expect(mark("Tasks")).toHaveClass(/lucide-list-todo/);
+    await expect(mark("Chores")).toHaveClass(/lucide-folder/);
+    await expect(item("Tasks, the tasks folder")).toBeVisible();
+    await expect(page.locator(folderRow("Tasks"))).toHaveAccessibleName("Tasks, the tasks folder");
+    await expect(item("Chores")).toBeVisible();
+
+    /* The same mark as the place above it, in the ink of any folder's. */
+    const ink = (folder: string) => mark(folder).evaluate((el) => getComputedStyle(el).stroke);
+    await page.mouse.move(LET_GO.x, LET_GO.y);
+    expect(await ink("Tasks")).toBe(await ink("Chores"));
+    const shape = (el: Element) => el.innerHTML;
+    expect(await mark("Tasks").evaluate(shape)).toBe(
+      await page.locator("[data-dag-sidebar-tasks] svg.lucide-list-todo").first().evaluate(shape),
+    );
+
+    /* It opens, folds and takes a drop as any folder. */
+    await page.locator(folderRow("Tasks")).click();
+    await expect(page.locator(fileRow("Tasks/About"))).toBeVisible();
+    await expect(mark("Tasks")).toHaveClass(/lucide-list-todo/);
+    await page.locator(folderRow("Tasks")).click();
+    await expect(page.locator(fileRow("Tasks/About"))).toHaveCount(0);
+    fs.writeFileSync(path.join(vault.path, "Loose.md"), "# Loose\n");
+    await expect(page.locator(fileRow("Loose"))).toBeVisible();
+    await drag(page, fileRow("Loose"), folderRow("Tasks"));
+    await expect.poll(() => fs.existsSync(path.join(vault.path, "Tasks", "Loose.md"))).toBe(true);
+
+    /* The suite's pages keep their settings to themselves (`dag:sync` is off), so the setting is written
+       through the route the Files pane's field writes to, and the page already open moves the mark. */
+    const set = await page.request.put(`/api/vault/settings?vault=${vault.id}`, {
+      data: { settings: { "dag:tasks-folder": "Chores" } },
+    });
+    expect(set.ok(), await set.text()).toBe(true);
+    await expect(mark("Chores")).toHaveClass(/lucide-list-todo/, { timeout: 15_000 });
+    await expect(mark("Tasks")).toHaveClass(/lucide-folder/);
+    await expect(page.locator(folderRow("Chores"))).toHaveAttribute("aria-label", "Chores, the tasks folder");
+    await expect(page.locator(folderRow("Tasks"))).toHaveAttribute("aria-label", "Tasks");
+  } finally {
+    /* Off the page first: closing the vault a tab is in sends it elsewhere. Only the temp folder made here goes. */
+    await page.goto("about:blank").catch(() => undefined);
+    await page.request.post("/api/vaults/close", { data: { id: vault.id, forget: true } }).catch(() => undefined);
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
