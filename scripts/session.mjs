@@ -7,8 +7,8 @@
  * it and a script needs nothing; against `anydag serve` directly it needs the token, which this finds
  * where the server left it.
  *
- * `snapshot.mjs`, `tidy.mjs`, `generate.mjs` and `stamp.mjs` call `signIn`, which no longer signs in
- * anybody — it finds the token, and the name is kept so the four read as they did.
+ * `snapshot.mjs`, `generate.mjs` and `stamp.mjs` call `signIn`, which no longer signs in
+ * anybody — it finds the token, and the name is kept so the three read as they did.
  */
 import fs from "node:fs";
 import os from "node:os";

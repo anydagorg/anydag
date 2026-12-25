@@ -11,7 +11,7 @@ exception to the rule the other twelve hold — a grammar describes structure an
 pixels.
 
 **`sketch` is a thirteenth dialect and not an item kind**, which is the decision the rest follows
-from. A fence is an item, so a sketch inherits every gesture, snap, group, tidy, undo, clipboard,
+from. A fence is an item, so a sketch inherits every gesture, snap, group, undo, clipboard,
 export and link for free; a new item kind would have had to be plumbed through each of them, and
 `resizeOf`, `TEMPLATES`, `locateItems`, `applyPatch` and the library would each have grown a case.
 It also inherits the grammar: `hue=`, the status flags, a container, the shared arrow table, and

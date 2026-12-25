@@ -53,8 +53,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { launch } from "./lib/browser.mjs";
 import { authed, enter, signIn } from "./session.mjs";
-import { launch } from "./tidy.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 

@@ -2,7 +2,7 @@
  * The leader bindings, as data.
  *
  * Every command on this board used to be a **bare letter** in a flat namespace — `n` for a note,
- * `t` for tidy, `l` for the library — while everything else was already modifier-prefixed
+ * `k` for the links, `l` for the library — while everything else was already modifier-prefixed
  * (`⌃C`, `⌃D`, `⌃G`, `⌃Z`, `⌃,`). The bare letters were the inconsistent half, not the rule, and
  * they had already cost a real defect: `K` and Enter open a fence with the source focused and its
  * caret at offset zero, so the next letter typed as a shortcut landed *in the board file* and
@@ -38,7 +38,6 @@ export type Command =
   | "prompt"
   | "library"
   | "links"
-  | "tidy"
   | "boards"
   | "assistant"
   | "help";
@@ -77,14 +76,12 @@ export const WHICHKEY_MS = 400;
 /** In the order a person meets them, which is also the order the list prints. */
 export const BINDINGS: Binding[] = [
   { key: "n", command: "note", label: "A note under the pointer" },
-  /* `m` for a *model* note: not `t`, which is tidy's, and the one making binding that is not a card on
-     the board — it opens the dialog that asks for a title and a template, and the note it makes is
-     a file of its own. */
+  /* `m` for a *model* note, and the one making binding that is not a card on the board — it opens the
+     dialog that asks for a title and a template, and the note it makes is a file of its own. */
   { key: "m", command: "template", label: "A new note from a template" },
   { key: "p", command: "prompt", label: "A prompt card: describe a diagram, and a model draws it" },
   { key: "l", command: "library", label: "The component library" },
   { key: "k", command: "links", label: "The links between items, as text" },
-  { key: "t", command: "tidy", label: "Tidy up the board, or the selection" },
   /* `o` for open, and it is the one binding here that names a thing to *reach* rather than a thing
      to make. It sits beside the making bindings all the same: the board list is a dialog rather
      than a column, so a chord is how somebody who knows where they are going gets there without

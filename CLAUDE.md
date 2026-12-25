@@ -171,7 +171,7 @@ One line each; the full account with the defect that found it is in
 | anything, first | [`overview.md`](docs/architecture/overview.md), [`layers.md`](docs/architecture/layers.md), [`things-that-will-bite.md`](docs/architecture/things-that-will-bite.md) |
 | the grammar, layouts, themes, `data-dag-ready` | [`design-and-layout.md`](docs/architecture/design-and-layout.md), [`diagnostics.md`](docs/architecture/diagnostics.md) |
 | `chart` · `sketch`, shapes, pen, pictures · links between items | [`charts.md`](docs/architecture/charts.md) · [`free-canvas.md`](docs/architecture/free-canvas.md) · [`links.md`](docs/architecture/links.md) |
-| a gesture, the pick, the panel, the leader key | [`editing.md`](docs/architecture/editing.md), [`editing-drag.md`](docs/architecture/editing-drag.md), [`groups-guides-tidy.md`](docs/architecture/groups-guides-tidy.md) |
+| a gesture, the pick, the panel, the leader key | [`editing.md`](docs/architecture/editing.md), [`editing-drag.md`](docs/architecture/editing-drag.md), [`groups-and-guides.md`](docs/architecture/groups-and-guides.md) |
 | the component library · export and import · icons | [`library.md`](docs/architecture/library.md) · [`import-export.md`](docs/architecture/import-export.md) · [`icons.md`](docs/architecture/icons.md) |
 | pan and zoom · the sidebar, file tree, tabs | [`getting-around.md`](docs/architecture/getting-around.md) · [`sidebar.md`](docs/architecture/sidebar.md) |
 | notes, equations | [`notes.md`](docs/architecture/notes.md) |

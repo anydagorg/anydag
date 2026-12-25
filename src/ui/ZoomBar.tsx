@@ -15,7 +15,7 @@ import { Tooltip } from "@/ui/Tooltip";
  * since M12 that nothing used, and the obvious thing — holding the zoom in `App` — would re-render
  * every child of `App` on every wheel step, which is the exact cost `data-zoom` was invented to
  * avoid. So the figure arrives on a `dag:zoom` document event, the way a drag publishes its moving
- * boxes on `dag:links-preview` and a tidy reports on `dag:tidy`, and only this component re-renders.
+ * boxes on `dag:links-preview`, and only this component re-renders.
  *
  * Reading `data-zoom` off the viewport instead would have been the other tempting shortcut, and it
  * is the one `docs/architecture/things-that-will-bite.md` warns about twice: that attribute is *painted*, in the same statement as
