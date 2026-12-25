@@ -42,6 +42,8 @@ const shell = (node: Node, box: Box, modifier: string) => ({
   className: shape(node, modifier),
   "data-dag-node": node.id,
   "data-dag-kind": node.kind,
+  /* Absent unless the line says `align=`, so a shape that says nothing is drawn by the rules it always was. */
+  "data-dag-align": node.align,
   style: { ...place(box), ...hueVars(node.hue) },
 });
 
@@ -139,8 +141,8 @@ export function ShapeOutline({ kind, w, h }: { kind: ShapeKind; w: number; h: nu
  * from a unit square, so a circle pulled wide is an ellipse with an even stroke, not an egg drawn in
  * calligraphy.
  *
- * The words sit in `textBoxOf` — the part of the box the shape can actually hold — centred, wrapping
- * and clipped. They never size the shape: the box is the author's, as for every sketch shape, and
+ * The words sit in `textBoxOf` — the part of the box the shape can actually hold — centred unless
+ * `align=` says a side of it, wrapping and clipped. They never size the shape: the box is the author's, as for every sketch shape, and
  * the dev size assertion measures this `div`, which is exactly the box.
  */
 export function SketchShape({ node, box, kind }: Props & { kind: ShapeKind }) {

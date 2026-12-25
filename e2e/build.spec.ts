@@ -192,7 +192,7 @@ test("a plus on a sketch box lands to its right, and draws no edge", async ({ pa
   await expect(page.locator("[data-dag-rename-box]")).toBeVisible({ timeout: 10_000 });
   await page.locator("[data-dag-rename-box]").press("Escape");
 
-  await expect.poll(() => bodyOf("wire"), { timeout: 5_000 }).toMatch(/box box2 "New box" x=192 y=0/);
+  await expect.poll(() => bodyOf("wire"), { timeout: 5_000 }).toMatch(/box box2 "New box" align=center x=192 y=0/);
   /* Coordinates carry the meaning here, so an arrow is a separate claim only a drag makes. */
   expect(bodyOf("wire")).not.toContain("-->");
 });
@@ -207,7 +207,7 @@ test("a plus on a sketch box goes past a card already where it would land", asyn
   await expect(page.locator("[data-dag-rename-box]")).toBeVisible({ timeout: 10_000 });
   await page.locator("[data-dag-rename-box]").press("Escape");
 
-  await expect.poll(() => bodyOf("pair"), { timeout: 5_000 }).toMatch(/box box2 "New box" x=392 y=0/);
+  await expect.poll(() => bodyOf("pair"), { timeout: 5_000 }).toMatch(/box box2 "New box" align=center x=392 y=0/);
   await expect(page.locator('[data-dag-node="box2"]')).toBeVisible();
   const right = (await page.locator('[data-dag-node="b"]').boundingBox())!;
   const made = (await page.locator('[data-dag-node="box2"]').boundingBox())!;

@@ -20,7 +20,7 @@ import { isDiagramType, isLinkType, resizeOf, resizeOfItem, type BoardItem, type
 import { FORMS, parseChart, type ChartForm } from "@/dsl/chart";
 import { gitBranchName, gitMetaOf, gitMove, gitSetTag, parseGitgraph } from "@/dsl/graph/gitgraph";
 import { labelOf, moveEntry, parseTimeline, readWhen, sectionOfLine, sectionsOf, setWhen, whenOf } from "@/dsl/graph/timeline";
-import { HUE_ORDER, LEGEND_GLYPHS, STATUSES, type Hue, type Node, type Status } from "@/dsl/ir";
+import { ALIGNS, HUE_ORDER, LEGEND_GLYPHS, ownAlign, STATUSES, type Hue, type Node, type Status } from "@/dsl/ir";
 import { containersOf, descriptionSlot, hasRows, kindsOf } from "@/dsl/parse";
 import {
   addChartData,
@@ -37,6 +37,7 @@ import {
   renameChartId,
   replaceLine,
   rowLines,
+  setAlign,
   setCategories,
   setChartFlag,
   setChartForm,
@@ -100,6 +101,7 @@ import { ARROWS, tokenize } from "@/dsl/tokenizer";
 import { ASPECT_START, aspectAttr, aspectChoice } from "@/board/settings";
 import { PropLine } from "@/ui/PropLine";
 
+import { ALIGN_CHOICES } from "./aligns";
 import { convertPseudo, detachable, freshNodeId, hasPseudo, LEGACY_PSEUDO, loneNode, wrapPlan, type Pseudo } from "./build";
 import { layered } from "./drag";
 import { EdgeEnds, type EndChoices } from "./EdgeEnds";
@@ -844,6 +846,35 @@ function Em({ src, onSet }: { src: string; onSet(flag: Flag, on: boolean): void 
   );
 }
 
+/**
+ * Where a shape's words stand, for a sketch shape whose words `align=` places: the selection bar's three
+ * buttons, reading and writing the same line, so the two agree (#1212).
+ */
+function AlignRow({ type, kind, src, onLine }: { type: string; kind: string; src: string; onLine(line: string): void }) {
+  const own = type === "sketch" ? ownAlign(kind) : null;
+  if (!own) return null;
+  const said = readModifier(src, "align");
+  const shown = ALIGNS.find((a) => a === said) ?? own;
+  return (
+    <div className="dag-props__row" role="group" aria-label="Text alignment">
+      {ALIGN_CHOICES.map(({ to, label, Icon }) => (
+        <button
+          key={to}
+          type="button"
+          data-dag-prop-align={to}
+          className={shown === to ? "dag-props__em dag-props__em--on" : "dag-props__em"}
+          aria-pressed={shown === to}
+          aria-label={label}
+          title={label}
+          onClick={() => onLine(setAlign(src, to))}
+        >
+          <Icon {...ICON} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The statement's kind, chosen from the words its dialect has. */
 function KindField({ kinds, kind, onSet }: { kinds: readonly string[]; kind: string; onSet(kind: string): void }) {
   return (
@@ -1008,6 +1039,7 @@ function NodeStyle({
           {ink ? null : <Size src={src} placed={placedIn(type, layout)} onLine={write} />}
           <Hues hue={hue} onSet={(h) => mod("hue", h)} />
           {ink ? null : <Em src={src} onSet={(f, on) => write(setFlag(src, f, on))} />}
+          <AlignRow type={type} kind={kind} src={src} onLine={write} />
         </>
       )}
       {kinds.includes(kind) ? <KindField kinds={kinds} kind={kind} onSet={(k) => write(setKind(src, k))} /> : null}
@@ -1346,6 +1378,7 @@ function PickProps({
         {sizable ? <Size src={src} placed={placed} onLine={write} /> : null}
         {controls.hue && !bare ? <Hues hue={hue} onSet={(h) => mod("hue", h)} /> : null}
         {controls.em && !bare ? <Em src={src} onSet={(f, on) => write(setFlag(src, f, on))} /> : null}
+        {isNode ? <AlignRow type={type} kind={kind} src={src} onLine={write} /> : null}
         {participant !== null ? (
           <KindField kinds={PARTICIPANT_KINDS} kind={participant} onSet={(k) => write(setParticipantKind(src, k))} />
         ) : null}

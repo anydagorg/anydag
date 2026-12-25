@@ -16,7 +16,7 @@ import {
   Ungroup,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { isDiagramType, type BoardItem } from "@/board/types";
 import { assertNever } from "@/board/useBoard";
@@ -30,6 +30,8 @@ import { desktop } from "@/vault/desktop";
 
 import type { FragmentKind } from "@/dsl/sequence";
 
+import { ALIGN_CHOICES } from "./aligns";
+import { alignShown } from "./build";
 import type { Draft, DraftDiagnostic } from "./generate";
 import { wrappable } from "./message";
 import type { Editor } from "./useEditor";
@@ -292,6 +294,7 @@ export function SelectionBar({ editor, items, run, onAsk, onRetry, onAccept, onD
                 </>
               ) : null}
               <span className="dag-dock__rule" />
+              <AlignTools editor={editor} item={one} />
             </>
           ) : null}
 
@@ -400,6 +403,36 @@ export function SelectionBar({ editor, items, run, onAsk, onRetry, onAccept, onD
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Where a lone shape's words stand: left, centre or right, the one drawn now pressed (#1212). Nothing for
+ * an item that is not one shape with words to place.
+ */
+function AlignTools({ editor, item }: { editor: Editor; item: BoardItem }) {
+  const shown = useMemo(() => alignShown(item), [item]);
+  if (!shown) return null;
+  return (
+    <>
+      <div className="dag-selbar__set" role="group" aria-label="Text alignment">
+        {ALIGN_CHOICES.map(({ to, label, Icon }) => (
+          <button
+            key={to}
+            type="button"
+            className={shown === to ? "dag-icon dag-icon--on" : "dag-icon"}
+            data-dag-selbar-align={to}
+            aria-pressed={shown === to}
+            aria-label={label}
+            title={`${label}: where the words stand in the shape`}
+            onClick={() => editor.ctl.align(item.id, to)}
+          >
+            <Icon {...ICON} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <span className="dag-dock__rule" />
+    </>
   );
 }
 

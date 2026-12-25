@@ -134,12 +134,35 @@ and the renderer read the same list. Five things are load-bearing:
   was — the same bigger-empty-box defect, one dialect over.
 
 The words sit in `textBoxOf` — the part of the box the shape can hold, a triangle's base, a bubble
-without its tail — centred, wrapping and clipped, never sizing the shape. A circle, a triangle, a
+without its tail — centred unless `align=` says a side, wrapping and clipped, never sizing the shape. A circle, a triangle, a
 star, a pentagon and an octagon default square (`shapeSide`), and given one side a square shape
 stays square; the rest default `shapeW` × `shapeH`. Hued, a shape fills with the tint and strokes
 in the hue — the sticky's rule; `box` keeps its own. The hover ring and the pick outline every node
 wears are rectangles, so on a shape they are unset and the **outline** takes the accent instead.
 `suggest.ts` points `rectangle`, `oval`, `rhombus`, `pill`, `bubble` and a few more at the right word.
+
+### Where the words stand
+
+`align=left|center|right` (#1212) places the words of a `box`, a `text`, a `sticky` and the sixteen
+geometric shapes. Six things are load-bearing:
+
+- **`ownAlign(kind)` in `ir.ts` is the one list**: which kinds it places, and where each one's words
+  stand when the line says nothing. The parser, `setKind`, the panel and the selection bar all ask it.
+- **An absent `align=` is absent in the IR and in the DOM.** `Node.align` is only what was written, and
+  `data-dag-align` is drawn only from it, so a board that never says it is drawn by the rules it always
+  was. The default is not filled in anywhere, or every old box would have had to be told apart.
+- **A new box says `align=center`**, in the library's atom and in `grow()`, because a box with no
+  `align=` reads left. A new geometric shape says nothing: it is centred already.
+- **It never sizes anything.** The one thing the sizer reads it for is `Q_TEXT_CLIPPED`: centred words
+  too wide for a `w=` spill out of both sides, so their padding stands in front of nothing (`leadOf`).
+- **A word that places nothing warns, at its column**: a value outside the three, or `align=` on a
+  button, a field, a picture, a stroke, a container or a line. It is checked where the statement is made
+  (`alignOf`), since `kind=` may be written after it. `setKind` takes it off a box made a button.
+- **One action, two doors.** `alignShown` and `alignShape` in `src/edit/build.ts` answer and write for a
+  lone shape, `ctl.align` commits it and asks the lock, and the bar's three buttons call that; the panel
+  writes the line it is showing with the same `setAlign`. The names and icons are `src/edit/aligns.ts`.
+  The bar offers it for a lone shape only; one shape among several has it in the panel. On a locked
+  vault the bar is not drawn at all, like every other writer on it.
 
 ### The pen's stroke
 

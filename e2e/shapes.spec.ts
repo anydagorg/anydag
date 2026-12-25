@@ -69,6 +69,17 @@ test("a shape comes from the library as one bare shape, drawn", async ({ page })
   await expect(page.locator("[data-dag-error]")).toHaveCount(0);
 });
 
+test("a box comes from the library centred, and its line says so", async ({ page }) => {
+  await open(page);
+  await lead(page, "l");
+  const entry = page.locator('[data-dag-component="part-sketch-box"]');
+  await entry.scrollIntoViewIfNeeded();
+  await entry.click();
+  await expect.poll(read, { timeout: 5_000 }).toContain('\nbox box1 "Box" align=center\n');
+  await expect(page.locator('[data-dag-node="box1"]')).toHaveCSS("justify-content", "center");
+  await expect(page.locator('[data-dag-selbar-align="center"]')).toHaveAttribute("aria-pressed", "true");
+});
+
 /* What a person sees on the tray is the shape that lands (#1213): an ellipse is an oval lying down,
    not an egg, filled as it is on the board. Its line is the chrome's, in the colour of the tile's own
    label, because the diagram's border is too faint on the tray to be read at a glance. */

@@ -897,6 +897,21 @@
   margin-top: auto;
 }
 
+/*
+ * Where the author put the words, `align=`. Only a node that says so carries the attribute, so these
+ * change nothing about one that does not. `--words` is this element's own, not a theme value: a box and
+ * a line of text place their words along the row, and a sticky and a shape down a column.
+ */
+.dag-sketch[data-dag-align="left"] { --words: flex-start; text-align: left; }
+.dag-sketch[data-dag-align="center"] { --words: center; text-align: center; }
+.dag-sketch[data-dag-align="right"] { --words: flex-end; text-align: right; }
+.dag-sketch--box[data-dag-align],
+.dag-sketch--text[data-dag-align] { justify-content: var(--words); }
+.dag-sketch--sticky[data-dag-align],
+.dag-sketch[data-dag-align] > .dag-sketch__text,
+.dag-sketch[data-dag-align] > .dag-sketch__inside { align-items: var(--words); }
+.dag-sketch[data-dag-align] > .dag-sketch__inside { text-align: inherit; }
+
 /* A container here is a phone frame or a browser window: an outline, not a tint field. Two class
    names deep so it outranks `.dag-group[data-level="1"]`, which would otherwise fill a nested one.
    `sketch` assigns no automatic hue, so the label draws in slate rather than in a colour nobody

@@ -61,7 +61,8 @@ export const SKETCH_ATOMS: Blueprint[] = [
     "part-sketch-box",
     "Box",
     "sketch · a plain rectangle.",
-    'box ${self} "${title}"${?meta}${?at}',
+    /* A new box starts centred, and says so: a box with no `align=` reads left, as it always has (#1212). */
+    'box ${self} "${title}"${?meta} align=center${?at}',
     {
       title: "Box",
       meta: "",

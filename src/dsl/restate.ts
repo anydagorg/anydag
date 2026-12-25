@@ -1,7 +1,7 @@
 import { FORMS, parseChart, type ChartForm } from "./chart";
 import { declaredAt } from "./declared";
 import { setLabel } from "./graph/timeline";
-import { STATUSES, type Status } from "./ir";
+import { ownAlign, STATUSES, type Align, type Status } from "./ir";
 import { renameIds } from "./rebind";
 import { tokenize, type Token } from "./tokenizer";
 
@@ -223,6 +223,19 @@ export function setExtent(line: string, key: "w" | "h", value: number | null): s
   return writeModifier(line, key, String(Math.round(value)));
 }
 
+/**
+ * Where a shape's words stand: `align=left`, `center` or `right`.
+ *
+ * The value is changed where it is written, and a line without one gains it where any modifier goes, so
+ * nothing else on the line moves. A line that is not a declaration is handed back, as `setExtent` does.
+ */
+export function setAlign(line: string, align: Align): string {
+  const tokens = lineTokens(line);
+  if (idIndex(tokens) !== 1 || tokens.some((t) => t.kind === "arrow")) return line;
+  const had = modifierSpan(tokens, "align");
+  return had ? replaceSpan(line, had, `align=${align}`) : writeModifier(line, "align", align);
+}
+
 /** The direction a group's own members run in: `dir=LR` or `dir=TB`, or `null` to follow the diagram. */
 export function setGroupDir(line: string, dir: "LR" | "TB" | null): string {
   const tokens = lineTokens(line);
@@ -390,12 +403,17 @@ export function setDesc(line: string, text: string | null): string {
  * A `kind=` on the line is taken off in the same write. The parser reads it *after* the word, so a
  * line that kept one would go on drawing the old kind however the word was changed — a menu that
  * answers and then changes nothing.
+ *
+ * An `align=` goes too when the new kind has one place for its words and the old one did not: a box made
+ * a button would otherwise carry a word that says nothing there, and warn about it.
  */
 export function setKind(line: string, word: string): string {
   const tokens = lineTokens(line);
   if (tokens[0]?.kind !== "word" || tokens[1]?.kind !== "word") return line;
   if (tokens.some((t) => t.kind === "arrow")) return line;
-  const out = replaceSpan(line, span(tokens[0]!), word);
+  const was = readModifier(line, "kind") ?? tokens[0].value;
+  const said = ownAlign(was) !== null && ownAlign(word) === null ? modifierSpan(tokens, "align") : null;
+  const out = replaceSpan(said ? cut(line, said) : line, span(tokens[0]), word);
   const over = modifierSpan(lineTokens(out), "kind");
   return over ? cut(out, over) : out;
 }

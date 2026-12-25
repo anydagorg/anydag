@@ -34,6 +34,7 @@ model: `{"model": null}`.
     // when the statement gives them:
     "meta", "desc", "stereotype", "group", "lane", "status", "hue", "icon", "col",
     "root", "async", "external", "bold", "italic",   // true, or left out
+    "align": "left" | "center" | "right",  // a sketch shape's `align=`, as written
     "x", "y", "w", "h",           // the author's numbers (sketch, layout=fixed, w=), never a layout's
     "rows": [{"id", "name", "kind", "detail"?, "tags"?, "vis"?, "fk"?}],
     "compartments": [[row, …], …], // a class's attributes and methods, apart
@@ -57,6 +58,12 @@ model: `{"model": null}`.
   `__start-<n>` and `__end-<n>` for `[*]`, `m<n>` for a mindmap topic, `t<n>` for a timeline
   entry, `s<n>` for its section, `c<n>` for a commit. They are positions, as a board's automatic item
   ids are (open question 10 in [`open-questions.md`](open-questions.md)).
+- **`align` is what the line says, never a default.** `align=` places the words of a sketch `box`,
+  `text`, `sticky` or geometric shape. A node without it has no `align` in the model, and is drawn as
+  it was before the key existed: a box, a text and a sticky from the left, a geometric shape centred.
+  A value that is not one of the three, or the key on any other sketch statement, is
+  `W_UNKNOWN_ATTR` with a `col` (the value's, or the key's) and leaves `align` out. In the other
+  types it is an unknown key like any other.
 - **What a reader derives** is in it: a node in a hued group wears the group's hue, an ERD's `fk=`
   row draws an edge, a timeline entry's dates are its `meta`. A second implementation has to derive
   the same.
