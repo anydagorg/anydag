@@ -3486,7 +3486,11 @@ function BoardApp({
                       key={dir}
                       className="dag-handle"
                       data-dag-group-handle={dir}
-                      title="Drag to resize everything in the group together"
+                      title={
+                        dir.length === 2
+                          ? "Drag to resize the whole group in proportion. Hold Shift to change the proportions."
+                          : "Drag to stretch the whole group"
+                      }
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         ctl.resizeGroup(g.id, e, e.currentTarget.parentElement as HTMLElement, dir);
