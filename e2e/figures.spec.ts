@@ -154,6 +154,7 @@ test("the picker changes the picture, and draws it in the hue when asked", async
   await page.keyboard.press("Enter");
   const style = page.locator("[data-dag-item-style]");
   await expect(style).toBeVisible();
+  await style.locator("[data-dag-prop-icon-open]").click();
   /* A figure's picker opens on the pictures. */
   await expect(style.locator('[data-dag-iconpick-mode="emoji"]')).toHaveAttribute("aria-pressed", "true");
   await style.locator("[data-dag-prop-icon]").fill("rocket");

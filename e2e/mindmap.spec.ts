@@ -219,7 +219,7 @@ test("the panel offers no hue, status, icon or flags on a topic: a mindmap line 
   await expect(page.locator("[data-dag-prop-hue]")).toHaveCount(0);
   await expect(page.locator("[data-dag-prop-status]")).toHaveCount(0);
   await expect(page.locator("[data-dag-prop-flag]")).toHaveCount(0);
-  await expect(page.locator("[data-dag-prop-icon]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-prop-icon-open]")).toHaveCount(0);
   expect(bodyOf()).toBe(MAP);
 });
 

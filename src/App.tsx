@@ -65,7 +65,14 @@ import {
   type PlaceAnswer,
 } from "@/ui/history";
 import { WindowRow } from "@/ui/tabs/WindowRow";
-import { DetailsSlot, useDetailsPanel, type DetailsPanel } from "@/ui/details";
+import {
+  boardSubject,
+  DetailsSlot,
+  useDetailsPanel,
+  useSettledSubject,
+  type BoardSubject,
+  type DetailsPanel,
+} from "@/ui/details";
 import { BoardDetails } from "@/ui/BoardDetails";
 import { DetailsColumn } from "@/ui/PropLine";
 import { installTabIntent, newTabWanted, type NewTab } from "@/ui/tabs/intent";
@@ -2556,68 +2563,58 @@ function TableApp({
 }
 
 /**
- * What the window row's *Details* opens on a board (#667, #670): the selected item's properties, then
- * the board's own. With nothing selected it opens on the board's alone, so it is never refused on a
- * board that is drawn; the lock takes the item's panel with everything else that writes, and leaves
+ * What *Details* opens on a board (#667, #670): the selected item's properties or, with nothing
+ * selected, the board's own — one of the two, never both (#1217, `boardSubject`). So it is never refused
+ * on a board that is drawn. The lock takes the item's panel with everything else that writes, and leaves
  * the board's properties to read.
  *
- * Opened from its button it **follows the selection**: picking one item shows that item's above the
- * board's, and clicking the paper leaves the board's. Opened by a double-click on an item, it is that
- * item's panel as it always was, and closes when the selection moves off it.
+ * It **follows the selection** while it is open: picking one item shows that item's, and letting go of it
+ * shows the board's. Opened on an item, by a double-click or Enter, a click on the paper shuts it.
  */
 function useBoardDetails({
   snapshot,
   board,
-  editingItem,
   locked,
-  selected,
   editor,
 }: {
   snapshot: boolean;
-  board: unknown;
-  editingItem: unknown;
+  board: Board | null | undefined;
   locked: boolean;
-  selected: ReadonlySet<string>;
-  editor: Pick<Editor, "close" | "ctl">;
-}): { fileOpen: boolean; openFile(): void; shut(): void } {
-  const sole = selected.size === 1 ? ([...selected][0] ?? null) : null;
-  const { close, ctl } = editor;
+  editor: Pick<Editor, "close" | "clear" | "editing" | "pickedLink" | "selected">;
+}): { subject: BoardSubject | null; item: BoardItem | null; openBoard(): void; shut(): void } {
+  const { close, clear, editing, pickedLink, selected } = editor;
   const shown = !snapshot && Boolean(board);
-  const editing = Boolean(editingItem);
-  /* Details asked for on the board itself, from its button or its More: open until it is shut. */
-  const [fileOpen, setFileOpen] = useState(false);
+  /* Details asked for on the page, from its row, its chord or *Layout*: open until it is shut. */
+  const [asked, setAsked] = useState(false);
+  const link = pickedLink !== null;
+  const next = useMemo(
+    () => (shown ? boardSubject({ open: asked, editing, selected, link, locked }) : null),
+    [shown, asked, editing, selected, link, locked],
+  );
+  const subject = useSettledSubject(next);
   const shut = useCallback(() => {
-    setFileOpen(false);
+    setAsked(false);
     close();
   }, [close]);
-  const openFile = useCallback(() => {
-    setFileOpen(true);
-    if (sole && !locked) ctl.open(sole);
-  }, [sole, locked, ctl]);
-  /* Following the selection: an item picked while Details is open on the board is shown above it. */
-  const editingRef = useRef(editing);
-  editingRef.current = editing;
-  useEffect(() => {
-    if (fileOpen && sole && !locked && !editingRef.current) ctl.open(sole);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the selection moving is the trigger, not the panel opening
-  }, [sole]);
+  /* *Layout* asks for the board's own whatever is selected, so the selection is let go of first. */
+  const openBoard = useCallback(() => {
+    close();
+    clear();
+    setAsked(true);
+  }, [close, clear]);
+  const open = next !== null;
   const details = useMemo<DetailsPanel | null>(() => {
     if (!shown) return null;
-    if (editing || fileOpen) return { open: true, toggle: shut, close: shut };
-    return { open: false, toggle: openFile };
-  }, [shown, editing, fileOpen, shut, openFile]);
+    return open ? { open, toggle: shut, close: shut } : { open, toggle: () => setAsked(true) };
+  }, [shown, open, shut]);
   useDetailsPanel(details);
-  return { fileOpen: shown && fileOpen, openFile, shut };
+  const item = subject?.on === "item" ? (board?.items.find((it) => it.id === subject.id) ?? null) : null;
+  return { subject, item, openBoard, shut };
 }
 
-/**
- * A board's Details (#670), in the side panel: the panel on the item being edited first, then the
- * board's own properties — its layout and what links here. Drawn while either is open.
- */
+/** A board's Details (#670), in the side panel: what {@link useBoardDetails} says it is about. */
 function BoardDetailsPanel({
-  item,
-  fileOpen,
-  onShut,
+  details: { subject, item, shut },
   board,
   editor,
   problems,
@@ -2626,9 +2623,7 @@ function BoardDetailsPanel({
   editable,
   docId,
 }: {
-  item: BoardItem | null;
-  fileOpen: boolean;
-  onShut(): void;
+  details: ReturnType<typeof useBoardDetails>;
   board: Board;
   editor: Editor;
   problems: readonly Problem[];
@@ -2637,25 +2632,33 @@ function BoardDetailsPanel({
   editable: boolean;
   docId: string | null | undefined;
 }) {
-  if (!item && !fileOpen) return null;
+  if (!subject) return null;
   return (
     <DetailsSlot>
-      {/* The item's panel has its own way out on a phone; the board's alone needs the column's. */}
-      <DetailsColumn label="Details" hook="board" className="dag-details--board" onClose={item ? undefined : onShut}>
+      {/* The item's panel has its own way out on a phone; the board's needs the column's. */}
+      <DetailsColumn label="Details" hook="board" className="dag-details--board" onClose={item ? undefined : shut}>
         {item ? (
           <Inspector
+            key={item.id}
             item={item}
             editor={editor}
-            boardName={board.name}
             pages={board.pages}
             boardLinks={board.links}
             boardItems={board.items}
             problems={problems}
             repairOf={repairOf}
             onRepair={onRepair}
+            onClose={shut}
           />
         ) : null}
-        <BoardDetails board={board} editable={editable} docId={docId} onMeta={editor.setMeta} />
+        {subject.on === "board" ? <BoardDetails board={board} editable={editable} docId={docId} onMeta={editor.setMeta} /> : null}
+        {subject.on === "none" ? (
+          <p className="dag-inspector__hint" data-dag-details-none={subject.count}>
+            {subject.locked
+              ? "Unlock the board to change what is selected."
+              : `${subject.count} items selected. Select one to change it.`}
+          </p>
+        ) : null}
       </DetailsColumn>
     </DetailsSlot>
   );
@@ -3319,7 +3322,7 @@ function BoardApp({
     onOpenPage: (p) => goSet("page", p),
     keep: editorKeep,
   });
-  const { places, selected, editing, ctl } = editor;
+  const { places, selected, ctl } = editor;
 
   /*
    * **The sidebar moving this board** (#1068, the note's #607 and the quiz's and table's #1065): a
@@ -3743,12 +3746,12 @@ function BoardApp({
      just made. */
   const onPrompt = ai.prompts ? () => editor.add("prompt") : undefined;
 
-  /* The panel is an editor, so the lock takes it with everything else that writes. */
-  const editingItem = editing && !snapshot && !locked ? (board?.items.find((it) => it.id === editing) ?? null) : null;
   const writingItem =
     editor.writing && !snapshot && !locked ? (board?.items.find((it) => it.id === editor.writing) ?? null) : null;
 
-  const boardDetails = useBoardDetails({ snapshot, board, editingItem, locked, selected, editor });
+  /* The item's panel is an editor, so the lock takes it with everything else that writes. */
+  const boardDetails = useBoardDetails({ snapshot, board, locked, editor });
+  const editingItem = boardDetails.item;
 
   /*
    * What is wrong with the board that a person can act on, for the dock at the bottom, the panel
@@ -3971,7 +3974,7 @@ function BoardApp({
                     label: "Layout",
                     icon: SlidersHorizontal,
                     hook: "data-dag-board-layout-open",
-                    onSelect: boardDetails.openFile,
+                    onSelect: boardDetails.openBoard,
                   },
                 ]
               : []
@@ -4239,7 +4242,7 @@ function BoardApp({
             key={board.name}
             problems={problems}
             show={problemsShow}
-            editing={editing}
+            editing={editingItem?.id ?? null}
             pageName={(id) => (board.pages.length > 1 ? board.pages.find((p) => p.id === id)?.name : undefined)}
             /* "Show" opens the item's source in the panel, which is an editor. */
             onShow={locked ? () => refuseLocked() : showProblem}
@@ -4298,14 +4301,12 @@ function BoardApp({
           <FeedbackCard document={board ? { kind: "board", name: board.name } : null} onClose={feedback.close} />
         ) : null}
 
-        {/* The board's Details (#670): the panel on the item being edited, then the board's own
-            properties, in the side panel, the window's one column at the right (#669), which it
+        {/* The board's Details (#670): the panel on the item selected, or the board's own properties
+            with nothing selected (#1217), in the side panel, the window's one column at the right (#669), which it
             shares with the Assistant. */}
         {board ? (
           <BoardDetailsPanel
-            item={editingItem}
-            fileOpen={boardDetails.fileOpen}
-            onShut={boardDetails.shut}
+            details={boardDetails}
             board={board}
             editor={editor}
             problems={editingProblems}
