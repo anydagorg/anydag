@@ -116,6 +116,27 @@ that list, closed where closing it was honest.
   so `aspect` would fold nothing and `none` would leave the one type whose size is purely a choice
   with no handle. What comes back after an ELK relayout is not to the pixel where the pointer let
   go, and that is the honest answer.
+- **What a handle does is one rule for everything** (#1214), and it is `pullBox` in
+  `src/edit/resize.ts`: **a side stretches one dimension, a corner keeps the proportions, and Shift on
+  a corner frees it**, so each dimension follows the pointer. A card, a lone shape, a drawing of
+  several, a group and a link's text all ask it. Shift pressed or let go of in the middle of a drag
+  switches at once (`armShiftGesture` repaints from where the pointer is). Five things to know:
+  - **The factor is the pointer's place along the box's diagonal**, so a corner pulled straight along
+    one axis still works and nothing jumps when the other axis starts to lead. One edge is then put
+    exactly: on a neighbour's edge if either is near one, else the longer side on the grid. The
+    other follows and may land off the grid, which is what "in proportion" costs.
+  - **The factor is the drawing's, not the frame's.** The padding round a shape does not scale, so
+    `holdOf` hands `pullBox` what is drawn. An item alone is written as a group of one (`drawingOp`).
+  - **A shape that is square stays square on a side** when it stands alone (`keepsSquare`: a circle,
+    triangle, pentagon, octagon or star whose box is square now). Square wins over "one dimension",
+    as in the grammar, where `circle c w=200` is 200 both ways. Shift on a corner makes an oval, and
+    from then on its sides stretch it. In a drawing or a group **the axis wins**, or a drawing pulled
+    wider would come out taller.
+  - **A side writes one attribute**, except on those kinds and a `figure`, whose missing side follows
+    the given one: both are written, so the side nobody pulled stays as it was.
+  - **The format has the last word on a height.** `h=` on a note, an image or a prompt card is a
+    minimum: a note made narrower grows to hold its words, and a picture's height is its width's.
+    Positions inside a drawing are read back on the grid.
 - **A card knows its line.** `declaredAt()` in `src/dsl/declared.ts` maps a node id to the line that
   declares it, which is the line every control writes; `declaredOn()` is the inverse, and what turns
   a diagnostic's line into the thing it is about. **The pick decides.** The strip followed the

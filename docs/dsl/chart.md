@@ -169,7 +169,8 @@ and three of the four will draw it wrong.
 
 ## Size
 
-A chart resizes by **its own box** — `w=` and `h=` on the fence — not by `aspect`. It has no natural
+A chart resizes by **its own box** — `w=` and `h=` on the fence — not by `aspect`: a side handle
+writes one, a corner both in proportion, and a corner with Shift each on its own. It has no natural
 size the way an ELK diagram does: the same six bars are right at 320px in a margin and at 900px as a
 hero, so the box is purely a choice and the plot fills whatever it is given. Absent, the theme's
 `metric.chart.w`/`h` (560 × 320) are the defaults.

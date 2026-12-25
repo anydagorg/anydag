@@ -21,8 +21,8 @@ there rather than with its own `pointerup` and `pointercancel`.
 |---|---|
 | tap or hold `space`, then a letter | nothing by itself — it opens a chord, and the letter is what acts; the whole set is `src/edit/bindings.ts` |
 | drag one or several | `x=`/`y=` on each fence line, snapped to the neighbours' guides or else the grid; alt for the grid alone |
-| the eight handles | `w=` and `h=`; `x=`/`y=` too from the left and top, so the far edge stays put |
-| the same eight on hand-placed content — a `sketch`, or any fence opened `layout=fixed` | every shape's own `x=`/`y=`/`w=`/`h=`, scaled by the box ratio, and the fence's box cleared on whichever axis scaled |
+| the eight handles | a side one of `w=` and `h=`, a corner both by the same factor, a corner with shift each on its own — *What a handle does* in [`editing-drag.md`](editing-drag.md); `x=`/`y=` too from the left and top, so the far edge stays put |
+| the same eight on hand-placed content — a `sketch`, or any fence opened `layout=fixed` | every shape's own `x=`/`w=` from a side, `y=`/`h=` from the top or bottom, all four from a corner, and the fence's box cleared on whichever axis scaled |
 | Delete / Backspace, or cut | the block gone, the blank line that separated it, and every link that named it or a card in it |
 | ctrl+D, or paste | a block appended, with a fresh id |
 | the editor panel (Enter, the toolbar's Edit, or a double-click where there is nothing to rename) | the body between the fences; `title=`, `subtitle=`, `dir=`, `note` |
@@ -31,7 +31,7 @@ there rather than with its own `pointerup` and `pointercancel`.
 | the library's tray (`space L`): click, Enter, or drag onto the board | a new item from `src/board/library/`; a fragment onto a diagram appends to its body — and nothing opens unless what landed is an `md`, whose text opens on the card |
 | arrows, shift for ten | `x=`/`y=`, one grid step |
 | ctrl+G, ctrl+shift+G | `group=<name>` on every selected fence line, or off it |
-| the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together; a laid-out diagram only moves |
+| the eight handles on a group's dashed box, every member selected | each member's `x=`/`y=`, and its `w=`/`h=` — or its shapes' own, in a drawing — scaled together, along one axis from a side and in proportion from a corner; a laid-out diagram only moves |
 | `]`, `[`, or the toolbar's front and back | one `MoveOp` per selected item, one commit — the fence block cut and pasted back at the front or back of its page's stack |
 | ⌘⇧H / ctrl+shift+H | `hidden` toggled on every selected fence line |
 | `space K`, Links in the dock's `⋯` | the page's `edges` fence, opened in the panel, or a new one if it has none |

@@ -245,6 +245,9 @@ so switching a fence over is a one-word edit rather than retyping every coordina
 A `sketch` item resizes by its own box (`w=`/`h=` on the fence), not by `aspect` — there is nothing
 for a shape to fold into — except when it holds one shape alone, where the handles size the shape
 (and a lone stroke is the same case: the handles scale its path; a lone figure's scale its picture).
+A side handle changes one dimension of the shape or the drawing, a corner keeps the proportions, and
+Shift on a corner frees it. A lone circle, triangle, pentagon, octagon or star that is square stays
+square on a side.
 The Shapes section of the library (`L`) holds one of each, the sixteen geometric ones right after
 Box, and a `Wireframe` starter made of them. The library holds no stroke: the pen is how ink is made.
 The *Objects* section after it holds the pictures, on shelves — *Drawn* (line drawings, the stick
