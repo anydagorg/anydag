@@ -13,7 +13,7 @@ task's status, search, the library, the Assistant — is the page's and MCP's, a
 `server/mcp/`) is the interface in full parity with the app. What stays: `mcp`, `serve`, `whoami`;
 `vault ls|open|create|close|transfer`; `ls`; for `board`, `note`, `quiz` and `table` `new|cat|write|mv|rm`;
 `board diagnose`, `quiz check`, `table check`; `folder new|mv|rm`; `file upload|ls|get|mv|rm`; `trash`;
-`sync`; `snapshot`, `tidy`, `board export`, `note export` (the things only a laid-out page can answer,
+`sync`; `snapshot`, `board export`, `note export` (the things only a laid-out page can answer,
 which MCP cannot); `tasks convert` (#722, below); `telemetry`; `settings`. The `sync` group and `telemetry` are behind the build's
 `cloud` switch (`server/features.ts` — see *Feature switches* in [`server.md`](server.md)): a build
 without them leaves them out of every help table and answers both with one line, because the server
@@ -49,7 +49,7 @@ Six things are load-bearing:
   (`OUTSIDE`), all read out of `docs/parity.json` (see *Parity*). `check-skill.mjs`'s eighth set holds
   the skill's `anydag …` lines to `anydag help --json` and every command group to being named, so the
   skill cannot keep teaching a command that was removed.
-- **The picture is the page's.** `snapshot`, `tidy`, `board export --format svg|png` and `note export
+- **The picture is the page's.** `snapshot`, `board export --format svg|png` and `note export
   --format pdf` open the page in Playwright under `?snapshot=1`, let in through `/?token=…` — the
   server answers with its cookie on a secret path and a redirect that hands the page that path
   (`server/app.ts`) — the way `scripts/snapshot.mjs` does through `enter()`. Export goes through `dag:export`, a document event whose
@@ -60,7 +60,7 @@ Six things are load-bearing:
   takes `--file`, and `--file -` is stdin.
 
 Exit codes are the snapshot script's, and every command's `--json` is the route's own answer: `0` done ·
-`1` refused · `2` usage · `3` a conflict, or untidy under `--check` · `4` errors · `5` not ready · `6`
+`1` refused · `2` usage · `3` a conflict · `4` errors · `5` not ready · `6`
 no server · `7` no vault. Names claimed, grepped first: the `dag:export` event, and nothing in the DOM.
 
 **A route's new body field is a parity gap no route list can see.** `/rmdir`'s `recursive: true` arrived
@@ -143,7 +143,7 @@ Five things are load-bearing:
   `{"admin": false}`.
 - **Notes and quizzes have tools of their own** — `note_*`, `quiz_*` — over a `kind` on the board tools.
   Renaming a tool breaks every client connected, so names stay.
-- **What stays refused is what cannot work or must not be an agent's**: a snapshot, a tidy and an export
+- **What stays refused is what cannot work or must not be an agent's**: a snapshot and an export
   need a browser (the CLI has them); a change feed is a stream. Everything else is a tool, with a
   `confirm` naming the thing wherever the page would have asked in a modal.
 - **The grammar's answers are recorded, not written.** `test/fixtures/dsl-answers.json` is the grammar's

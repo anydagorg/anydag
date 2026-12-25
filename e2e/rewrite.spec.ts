@@ -157,8 +157,8 @@ test("an answer in another type is previewed as that type, and Accept retypes th
 
   /* The file lands before the response does, and the history entry is pushed on the response — so
      ctrl+Z pressed on the file alone can find an empty stack and do nothing. The undo control going
-     live is the page saying the entry is there: `tidy.spec.ts`'s wait, which this check lacked and
-     which the full suite under load found. */
+     live is the page saying the entry is there: a wait this check lacked, which the full suite under
+     load found. */
   await expect(page.locator("[data-dag-dock] [data-dag-undo]")).toBeEnabled({ timeout: 5_000 });
   await page.locator(".dag-viewport").focus();
   await page.keyboard.press("Control+z");

@@ -43,7 +43,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`editing-drag.md`](editing-drag.md) | What a drop means in each dialect, the controls the file needed, and converting a Mermaid paste. |
 | [`library.md`](library.md) | Blueprints, the five composition layers, and keeping a component. |
 | [`import-export.md`](import-export.md) | SVG, PNG, `.board.md`, the note PDF, and file import. |
-| [`groups-guides-tidy.md`](groups-guides-tidy.md) | `group=`, alignment and spacing guides, and the tidy arithmetic. |
+| [`groups-and-guides.md`](groups-and-guides.md) | `group=`, and alignment and spacing guides. |
 | [`diagnostics.md`](diagnostics.md) | Diagnostic codes and how they are earned; where a person reads what is wrong with a board. |
 | [`server.md`](server.md) | The one Node process, the token and `Host` gate, the store, and several vaults in one server. |
 | [`core.md`](core.md) | The Rust core: what `core/` owns and must not know, the napi binding, `ANYDAG_CORE` and the fallback, the Markdown slice, and the order of the slices. |
@@ -96,7 +96,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Gate | [`gate-and-releases.md`](gate-and-releases.md) |
 | Geometric shapes | [`free-canvas.md`](free-canvas.md) |
 | Getting around | [`getting-around.md`](getting-around.md) |
-| Groups | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Groups | [`groups-and-guides.md`](groups-and-guides.md) |
 | Icons | [`icons.md`](icons.md) |
 | Import and export | [`import-export.md`](import-export.md) |
 | Keeping a component | [`library.md`](library.md) |
@@ -126,7 +126,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Sequence messages and fragments | [`editing.md`](editing.md) |
 | Settings | [`settings.md`](settings.md) |
 | Settings that had no source-free way in | [`editing.md`](editing.md) |
-| Smart guides | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Smart guides | [`groups-and-guides.md`](groups-and-guides.md) |
 | Sub-tasks and blocked by | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Sync | [`sync.md`](sync.md) |
 | The api server | [`api.md`](api.md) |
@@ -171,7 +171,6 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The trash | [`trash.md`](trash.md) |
 | The visual review | [`gate-and-releases.md`](gate-and-releases.md) |
 | Things that will bite | [`things-that-will-bite.md`](things-that-will-bite.md) |
-| Tidy up | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
 | Turn into | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Turning AI off | [`settings.md`](settings.md) |
 | Vaults | [`server.md`](server.md) |

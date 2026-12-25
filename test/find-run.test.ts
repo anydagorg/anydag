@@ -91,10 +91,10 @@ describe("commands", () => {
     expect(list.map((c) => c.id)).not.toContain("board:boards");
     /* The Assistant and New from a template are the shell's, on every page. */
     expect(list.map((c) => c.id)).not.toContain("board:assistant");
-    expect(list.find((c) => c.id === "board:tidy")?.keys).toBe("Space T");
+    expect(list.find((c) => c.id === "board:links")?.keys).toBe("Space K");
     expect(list.length).toBe(BINDINGS.length - 3);
-    list.find((c) => c.id === "board:tidy")!.run();
-    expect(ran).toEqual(["tidy"]);
+    list.find((c) => c.id === "board:links")!.run();
+    expect(ran).toEqual(["links"]);
   });
 
   it("an AI feature that is off takes its command with it, as it takes its chord", () => {
