@@ -13,7 +13,7 @@ import { openSidebar } from "./sidebar";
  * items keep the same ring inset, because their neighbours would cover its outer half.
  *
  * Two checks. The first tabs through the shell itself and reads every stop in the four regions the
- * issue names; a stop that answers a Tab with no accent ring, or with the browser's own outline, is
+ * issue names and in the window row, which has the sidebar's three controls (#1206); a stop that answers a Tab with no accent ring, or with the browser's own outline, is
  * a failure. The second uses the five shared control classes directly — a probe appended to the
  * page, so the check is about their rules and not about which page happens to have one — and proves
  * the keyboard half on all five, and the pointer half on the four a browser can tell apart from it.
@@ -79,25 +79,26 @@ const ringed = (style: Style, accent: string): boolean =>
   (style.shadow !== "none" && style.shadow.includes(accent)) || (style.outline !== "none" && style.outline.includes(accent));
 
 interface Stop {
-  region: "sidebar" | "toolbar" | "dock" | "zoom";
+  region: "sidebar" | "row" | "toolbar" | "dock" | "zoom";
   where: string;
   style: Style;
 }
 
-/** The focused element, when it is inside one of the shell's four regions. */
+/** The shell's five regions, and what each is drawn in. */
+const REGIONS: [Stop["region"], string][] = [
+  ["sidebar", "[data-dag-sidebar]"],
+  ["row", ".dag-windowrow"],
+  ["toolbar", "[data-dag-pageheader]"],
+  ["dock", "[data-dag-dock]"],
+  ["zoom", "[data-dag-zoombar]"],
+];
+
+/** The focused element, when it is inside one of them. */
 function readStop(page: Page): Promise<Stop | null> {
-  return page.evaluate(() => {
+  return page.evaluate((regions) => {
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body || el === document.documentElement) return null;
-    const region = el.closest("[data-dag-sidebar]")
-      ? ("sidebar" as const)
-      : el.closest("[data-dag-pageheader]")
-        ? ("toolbar" as const)
-        : el.closest("[data-dag-dock]")
-          ? ("dock" as const)
-          : el.closest("[data-dag-zoombar]")
-            ? ("zoom" as const)
-            : null;
+    const region = regions.find(([, selector]) => el.closest(selector))?.[0];
     if (!region) return null;
     const style = getComputedStyle(el);
     const label = (el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.textContent ?? "")
@@ -113,7 +114,7 @@ function readStop(page: Page): Promise<Stop | null> {
         focusVisible: el.matches(":focus-visible"),
       },
     };
-  });
+  }, REGIONS);
 }
 
 test("every stop in the shell carries the accent ring", async ({ page }) => {
@@ -121,8 +122,14 @@ test("every stop in the shell carries the accent ring", async ({ page }) => {
   await openSidebar(page);
   const accent = await accentColour(page);
 
-  /* From the top of the document, the way a person reaches the chrome without a pointer. */
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  /* From the top of the document, the way a person reaches the chrome without a pointer. A blur is not
+     enough: the browser tabs on from what was last pressed, the sidebar's toggle, which is in the window
+     row and so after the sidebar (#1206). Focusing the body puts that point back at the top. */
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute("tabindex");
+  });
 
   const stops: Stop[] = [];
   const seen = new Set<string>();
@@ -142,12 +149,14 @@ test("every stop in the shell carries the accent ring", async ({ page }) => {
   }
 
   /* A sweep that skipped a region would pass every assertion under it. */
-  expect([...seen].sort(), "regions reached by Tab").toEqual(["dock", "sidebar", "toolbar", "zoom"]);
+  expect([...seen].sort(), "regions reached by Tab").toEqual(["dock", "row", "sidebar", "toolbar", "zoom"]);
   expect(stops.length, "stops found").toBeGreaterThan(20);
 
   /* Representative controls, so a region proving itself with one stop is not enough. */
   const where = stops.map((stop) => stop.where).join("\n");
   expect(where, "a sidebar row is a stop").toContain("dag-sidebar__act");
+  for (const tool of ["Hide the sidebar", "Find and run", "New"])
+    expect(where, `${tool} is a stop in the window row`).toContain(`"${tool}"`);
   expect(where, "a control of the board's corner is a stop").toContain("dag-pagemore__toggle");
   expect(where, "a dock icon is a stop").toContain("dag-icon");
   expect(where, "the zoom percentage is a stop").toContain("dag-zoombar__pct");

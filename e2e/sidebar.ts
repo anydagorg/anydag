@@ -71,7 +71,7 @@ export async function openSettings(page: Page, tab?: SettingsTab): Promise<void>
 }
 
 /**
- * Open the vault's menu in the sidebar's head, and wait for it: housekeeping — Settings, Trash, Send
+ * Open the vault's menu at the sidebar's foot, and wait for it: housekeeping — Settings, Trash, Send
  * feedback and sync's line — is its last rows (#995), so a check that presses one opens it first.
  */
 export async function openVaultMenu(page: Page): Promise<void> {
@@ -90,7 +90,7 @@ export async function settingsTab(page: Page, tab: SettingsTab): Promise<void> {
 }
 
 /**
- * Make a file from the sidebar's one New row, which opens a menu of the six kinds — each
+ * Make a file from the window row's one *New*, which opens a menu of the six kinds — each
  * with the hook its own row had (`data-dag-sidebar-new-board` and the rest). `top` presses the menu's
  * *Top level* first, for a check that must not depend on which folder the open file is in.
  */
