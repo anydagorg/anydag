@@ -1261,6 +1261,7 @@ export function Shell({
               projects={projects}
               joins={joins}
               templates={templates}
+              taskFolder={taskFolder}
               events={events}
               quizzes={quizzes}
               questions={questions}
