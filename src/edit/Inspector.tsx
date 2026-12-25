@@ -5,7 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { CodePre } from "@/render/CodeBlock";
 import type { BoardLink } from "@/board/types";
 import type { Doc } from "@/board/useBoard";
-import { isDiagramType, isLinkType, itemName, type BoardItem, type BoardPage, type ItemType } from "@/board/types";
+import { isDiagramType, isLinkType, type BoardItem, type BoardPage, type ItemType } from "@/board/types";
 import { declaredAt, declaredOn } from "@/dsl/declared";
 import { removeEdge } from "@/dsl/restate";
 import { fromMermaid } from "@/dsl/from-mermaid";
@@ -16,10 +16,11 @@ import { RepairBox } from "@/ui/Problems";
 import { registerPendingWrites } from "@/ui/pendingWrites";
 import type { Problem } from "@/ui/problemList";
 
+import { panelName } from "./names";
 import { segOf } from "./pick";
 import type { Fix, Repair } from "./repair";
 import { linkEndChoices } from "./linkEnds";
-import { Props, type Subject } from "./Props";
+import { loneShown, Props, type Subject } from "./Props";
 import type { Editor } from "./useEditor";
 
 /** Lucide at one size and weight, stated once. */
@@ -51,17 +52,16 @@ const SHEET: Components = { pre: CodePre };
 export function Inspector({
   item,
   editor,
-  boardName,
   pages,
   boardLinks,
   boardItems,
   problems = [],
   repairOf,
   onRepair,
+  onClose = editor.close,
 }: {
   item: BoardItem;
   editor: Editor;
-  boardName: string;
   pages: BoardPage[];
   /** Every link on the board, so a picked one can be edited where its statement lives. */
   boardLinks: readonly BoardLink[];
@@ -75,6 +75,8 @@ export function Inspector({
   /** A board setting's repair, as the dock offers it; absent when the board cannot be written. */
   repairOf?(p: Problem): Repair | null;
   onRepair?(fix: Fix): Promise<string | null>;
+  /** Shut the panel, which is the page's Details and not only this item's; the editor's own close by default. */
+  onClose?(): void;
 }) {
   const [draft, setDraft] = useState(item.body);
   const [sheet, setSheet] = useState<string | null>(null);
@@ -190,7 +192,7 @@ export function Inspector({
       e.preventDefault();
       flush();
       if (e.key === "Escape") editor.leave();
-      else editor.close();
+      else onClose();
       return;
     }
     /* Tab indents — a DSL is written in blocks, and the alternative is Tab leaving the box. */
@@ -278,25 +280,18 @@ export function Inspector({
    * by picking it, and an `md` card's text is written on the card itself (`CardText`).
    */
   const prose = item.type === "md";
+  const lone = useMemo(
+    () => loneShown({ ...item, body: draft }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- what `loneNode` reads of the item, not the item
+    [item.type, item.dir, item.aspect, item.layout, draft],
+  );
+  const name = panelName(item, lone);
   const showSource = !links && !prose && !diagram;
 
   return (
-    <aside ref={root} className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${item.id}`}>
+    <aside ref={root} className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${name}`}>
       <header className="dag-inspector__head">
-        <span className="dag-inspector__type" data-dag-inspector-type={item.type}>
-          {itemName(item.type)}
-        </span>
-        {/* What a person called it, when they did; the id is the file's name for it and only
-            said here when there is nothing better. */}
-        {item.title ? (
-          <span className="dag-inspector__name" title={`${boardName} · #${item.id}`}>
-            {item.title}
-          </span>
-        ) : (
-          <span className="dag-inspector__id" title={`${boardName} · #${item.id}`}>
-            #{item.id}
-          </span>
-        )}
+        <Heading item={item} name={name} />
         <span className="dag-toolbar__spacer" />
         {sheetable ? (
           <button
@@ -309,7 +304,7 @@ export function Inspector({
             <BookOpen {...ICON} aria-hidden="true" />
           </button>
         ) : null}
-        <button type="button" className="dag-icon" aria-label="Close the editor (Esc)" onClick={() => (flush(), editor.close())}>
+        <button type="button" className="dag-icon" aria-label="Close the editor (Esc)" onClick={() => (flush(), onClose())}>
           <X {...ICON} aria-hidden="true" />
         </button>
       </header>
@@ -369,6 +364,7 @@ export function Inspector({
         pages={pages}
         body={draft}
         subject={subject}
+        lone={lone}
         showItem
         onBody={onChange}
         onRenameNode={onRenameNode}
@@ -422,6 +418,25 @@ export function Inspector({
         {showSource ? "Esc or Ctrl+Enter to close · Tab indents" : "Esc to close · click a card to pick it"}
       </footer>
     </aside>
+  );
+}
+
+/**
+ * What the thing is, in a person's words (#1217), then what they called it. The id is the file's name
+ * for it, and is under *Advanced*, where it is changed.
+ */
+function Heading({ item, name }: { item: BoardItem; name: string }) {
+  return (
+    <>
+      <span className="dag-inspector__type" data-dag-inspector-type={item.type}>
+        {name}
+      </span>
+      {item.title ? (
+        <span className="dag-inspector__name" title={item.title}>
+          {item.title}
+        </span>
+      ) : null}
+    </>
   );
 }
 
