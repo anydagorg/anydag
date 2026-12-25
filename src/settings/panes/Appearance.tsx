@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
-import { DEFAULT_THEME } from "@/theme/useTheme";
+import type { AccentPreset } from "@/theme/contract";
+import { DEFAULT_THEME, THEMES } from "@/theme/useTheme";
+import { Swatches } from "@/ui/Palette";
 import { Switch } from "@/ui/controls";
 import { PLACES, useAwayPlaces } from "@/ui/places";
 import { TEXT_SIZE_STEPS, readTextSize, writeTextSize, type TextSize } from "@/ui/textSize";
 
-import { PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs } from "../prefs";
+import { ACCENT, PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs, writePref } from "../prefs";
+import { usePref } from "../usePref";
 
 import { Field, Group, Reset } from "./common";
 
@@ -17,6 +20,36 @@ const THEME_LABEL: Record<string, string> = {
   "neutral-dark": "Neutral Dark",
 };
 const themeLabel = (t: string): string => THEME_LABEL[t] ?? t.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const capital = (name: string): string => name.replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * The accent (#1207): the presets of the theme that is drawn, so a swatch shows the colour it would
+ * give here. The theme's own is the first and is kept as no key at all. An arrow chooses as it moves,
+ * as a set of radios does. A theme with no presets draws no row: the two Neutrals, whose accent is ink.
+ */
+function AccentRow({ presets }: { presets: readonly AccentPreset[] }) {
+  const own = presets[0]!.name;
+  const stored = usePref(ACCENT);
+  const choose = (name: string) => writePref(ACCENT, name === own ? null : name);
+  return (
+    <Field label="Accent" hint="An export keeps the theme's own." save={ACCENT} plain>
+      <Swatches
+        swatches={presets.map((p) => ({
+          value: p.name,
+          label: capital(p.name),
+          style: { "--dag-h": p.accent } as CSSProperties,
+        }))}
+        value={presets.some((p) => p.name === stored) ? stored : own}
+        fallback={own}
+        label="Accent"
+        hook="data-dag-setting-accent"
+        onMove={choose}
+        onPick={choose}
+      />
+    </Field>
+  );
+}
 
 /**
  * How the app looks. **The person's, the same in every vault** (#191): it was the vault's, so opening
@@ -42,6 +75,7 @@ export function AppearancePane({
     writeTextSize(size);
   };
   const [away, setAway] = useAwayPlaces();
+  const presets = THEMES[themeName]?.accents;
   return (
     <>
       <Group>
@@ -60,6 +94,7 @@ export function AppearancePane({
             ))}
           </select>
         </Field>
+        {presets?.length ? <AccentRow presets={presets} /> : null}
         <Field label="Text size" hint="A board keeps its own zoom." save={TEXT_SIZE}>
           <select
             className="dag-select"
@@ -88,15 +123,15 @@ export function AppearancePane({
       <Reset
         what="Appearance"
         onReset={() => {
-          /* Both rows are this tab's and both setters repaint, so Undo is the same calls with the
-             values that were showing; the places are the third. */
+          /* The theme's and the text size's setters repaint, so Undo is the same calls with the values
+             that were showing; the accent and the places are heard as preferences. */
           const beforeTheme = themeName;
           const beforeSize = textSize;
-          const undoPlaces = resetPrefs([PLACES_AWAY]);
+          const undoRest = resetPrefs([ACCENT, PLACES_AWAY]);
           onTheme(DEFAULT_THEME);
           chooseTextSize("default");
           return () => {
-            undoPlaces();
+            undoRest();
             onTheme(beforeTheme);
             chooseTextSize(beforeSize);
           };

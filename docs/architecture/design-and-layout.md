@@ -41,6 +41,11 @@ label. `check-theme` holds every theme to the same roles, and a PDF printed from
 opens in the light default, since a dark theme's ink would print as pale text on white
 (`paperTheme()` in `src/theme/useTheme.ts`).
 
+**A Paper theme offers accents** (#1207): `accents` in its `theme.json`, a name and two values each,
+beside `color` and not in it, so none is a `--dag-*` of its own. The one a person chose takes the place of
+`color.accent` and `color.accentSoft` (*The accent is the person's too* in [`settings.md`](settings.md)).
+A new preset goes in both themes under one name and has to pass `test/accent-contrast.test.ts`.
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as

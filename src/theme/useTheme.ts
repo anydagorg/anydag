@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { THEME, readPref, writePref } from "@/settings/prefs";
+import { ACCENT, THEME, readPref, writePref } from "@/settings/prefs";
+import { usePref } from "@/settings/usePref";
 
+import { withAccent } from "./accent";
 import { applyTheme } from "./applyTheme";
 import type { Theme } from "./contract";
 import { resolveTheme } from "./resolve";
@@ -31,10 +33,11 @@ export const DEFAULT_THEME = THEMES.paper ? "paper" : (THEME_NAMES[0] ?? "");
  * twin otherwise. A PDF is paper, and a dark theme's ink is light — printed, it is pale text on
  * a white sheet, or a sheet the printer has to flood black. The twin is the dark theme's name
  * without `-dark` (`paper-dark` prints in `paper`, `neutral-dark` in `neutral`), so the page keeps
- * the metrics and typeface it was measured with; then the default, then any light theme.
+ * the metrics and typeface it was measured with; then the default, then any light theme. Each is the
+ * theme as it was written: what is kept on paper is not drawn in an accent this person chose (#1207).
  */
 export function paperTheme(current: Theme): Theme {
-  if (current.color.scheme !== "dark") return current;
+  if (current.color.scheme !== "dark") return THEMES[current.name] ?? current;
   const twin = THEMES[current.name.replace(/-dark$/, "")];
   if (twin && twin.color.scheme !== "dark") return twin;
   const fallback = THEMES[DEFAULT_THEME];
@@ -78,12 +81,17 @@ function stored(): string | null {
  * That held by accident for four milestones, because a fresh browser context has empty storage; a
  * person pointing the snapshot script at a persistent profile got their own theme in the picture and
  * nothing said so. `src/settings/store.ts` states the same rule for everything it owns.
+ *
+ * **The accent is the person's too** (#1207), and is laid over whichever theme the two sources gave,
+ * one the URL names included. It is read through `usePref`, so choosing one repaints every page that
+ * is up. A snapshot reads none of it.
  */
 export function useTheme(explicit?: string, snapshot = false): { theme: Theme; name: string; setName(n: string): void } {
   const [chosen, setChosen] = useState<string | null>(() => (snapshot ? null : stored()));
 
   const name = known(explicit) ?? chosen ?? DEFAULT_THEME;
-  const theme = THEMES[name] ?? THEMES[DEFAULT_THEME]!;
+  const accent = usePref(ACCENT);
+  const theme = withAccent(THEMES[name] ?? THEMES[DEFAULT_THEME]!, snapshot ? null : accent);
 
   useEffect(() => {
     applyTheme(theme);

@@ -38,7 +38,7 @@ A new setting that never leaves the computer says so in its row's hint, in eight
 
 | Group | Tab | Holds |
 |---|---|---|
-| App | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
+| App | Appearance | the theme, the **accent** (#1207), the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
@@ -83,8 +83,30 @@ second vault changed how the app looked, and the Assistant could start on anothe
   already has is never written over. The vault's own copy is left in place for an older app version,
   so nothing is lost. The first vault opened after the change is the one whose choice carries over.
 - **The MCP `generate` tool** reads `dag:ai` from the app's settings, and the vault's old `llm` only
-  when that is absent. The `settings` tool lists `dag:theme` and `dag:ai` at the `app` level.
+  when that is absent. The `settings` tool lists `dag:theme`, `dag:accent` and `dag:ai` at the `app` level.
 - The old tab id `vault-ai` opens *AI* (`LEGACY_TABS`).
+
+**The accent is the person's too, and it is a name (#1207).** `dag:accent` holds a preset's name
+(`teal`, `violet`…), and an absent key is the theme's own accent, which is the first preset. The values
+are the themes': `accents` in `themes/paper/theme.json` and `themes/paper-dark/theme.json`, the same
+names in both, so one choice is right in either. It is in the person's half of `PREF_KEYS`.
+
+- **It is laid over the theme, in one place.** `withAccent` (`src/theme/accent.ts`) answers the theme
+  with `color.accent` and `color.accentSoft` replaced, and `useTheme` hands that out, so the stylesheet
+  (`applyTheme`) and what is drawn from numbers (the Graph's `lookOf`) both get it. The hook reads the
+  preference through `usePref`, so choosing one repaints every page that is up. A page that wants the
+  drawn theme takes it from `useTheme`, never from `THEMES` by name.
+- **A theme with no `accents` has no row**: the two Neutrals, whose accent is ink by design. The choice
+  is kept, and is back with the next Paper theme.
+- **A theme named by `?theme=` is drawn in it too**: the address names a theme, not an accent.
+- **What leaves the app keeps the theme's own.** A snapshot reads no preference, and so do the
+  exports `anydag` makes through one. An SVG or PNG exported from the page reads each item in the
+  theme's own accent (`inOwnAccent` in `src/export/svg.ts`), and a printed note is drawn in
+  `paperTheme()`, which is a theme as it was written.
+- **What a preset must pass is a test's to say**, `test/accent-contrast.test.ts`, with the ratios in
+  *Contrast, measured* of `DESIGN.md`. `e2e/accent.spec.ts` holds the row and the three places the
+  choice must not reach.
+- Refused: a free colour picker, whose values nobody could have measured, and an accent per vault.
 
 **The text size is the person's too, and it is one step for two places (#325).** `dag:text-size`
 holds `small` or `large`, and an absent key is `default` — which is why the tab's reset removes the
@@ -178,7 +200,7 @@ Four things about the modal are load-bearing:
   modal announces each save once, so a screen reader hears one word rather than one per row. Each
   tab's Reset names its scope in its own text ("Reset Export to defaults") and resets what that tab
   shows and nothing else. A tab that now holds part of an old section splits the reset with it:
-  General's covers the settings object's `problems`, Appearance's the person's `THEME` and
+  General's covers the settings object's `problems`, Appearance's the person's `THEME`, `ACCENT` and
   `TEXT_SIZE`, and Files and
   images' covers `paste`, `ATTACHMENTS`, `TEMPLATES` and `UPDATE_LINKS`. Before it resets it snapshots the values it
   will change, then raises the modal's toast, `✓ <scope> reset · Undo`, for six seconds; Undo writes
@@ -339,6 +361,7 @@ The text size added the control's hook `data-dag-setting-text-size`, the root at
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
 note. Those are not theme tokens, like `--board-flow-*` and `--sidepanel-w`: no theme has an opinion
 about how big one person reads.
+The accent added `data-dag-setting-accent` on each swatch, over the storage key `dag:accent` (#1207).
 The places added one switch per place, `data-dag-setting-place`, over the storage key
 `dag:sidebar-places` (#674).
 `dag-settings__*` is also the vocabulary of other cards (the rewrite

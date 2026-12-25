@@ -76,6 +76,11 @@ Rules that follow from these roles:
   chosen view of a segmented switch is `paper200`. **Current is grey and weight; selected is
   accent.** The map from
   each surface to its role is [below](#the-map-from-each-surface-to-its-role).
+- **A person may choose the accent, and only from the theme's own presets** (#1207): Settings →
+  Appearance → *Accent*, in Paper and Paper Dark. A preset replaces `accent` and `accentSoft` and no
+  other role, so every rule here holds in each of them, and each passes the pairs *Contrast, measured*
+  gives. The presets are `accents` in the theme's `theme.json`; in the two Neutrals the accent is ink,
+  so there are none and no row. A snapshot, an export and a printed note keep the theme's own.
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
   floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
   and the rule stands: a selected row is `ink` on `accentSoft` (`.dag-listrow[data-selected]`,
@@ -269,6 +274,18 @@ What the numbers say:
   Dark's on `accentSoft` (5.27); the two Neutrals are ink, so theirs are 12:1 or more.
   `test/accent-contrast.test.ts` holds all of them, so a new accent or a deeper ground that drops a
   pair under 4.5 fails.
+- **Every accent on offer passes the same pairs** (#1207), held by the same test. The first is the
+  theme's own. `card` on the accent is the `card` column, since a ratio reads the same both ways.
+
+  | Accent | Paper: `card` | `paper` | `paper100` | `paper200` | Paper Dark: `card` | `paper` | `paper100` | `paper200` |
+  |---|---|---|---|---|---|---|---|---|
+  | Blue | 5.62 | 5.30 | 4.95 | 4.52 | 5.10 | 5.89 | 6.30 | 6.63 |
+  | Teal | 6.00 | 5.66 | 5.28 | 4.83 | 5.68 | 6.55 | 7.02 | 7.39 |
+  | Green | 5.88 | 5.55 | 5.17 | 4.73 | 5.72 | 6.61 | 7.08 | 7.45 |
+  | Violet | 6.15 | 5.81 | 5.42 | 4.95 | 5.02 | 5.79 | 6.20 | 6.53 |
+  | Magenta | 5.92 | 5.59 | 5.21 | 4.76 | 5.20 | 6.00 | 6.43 | 6.77 |
+  | Orange | 5.75 | 5.43 | 5.06 | 4.63 | 5.71 | 6.60 | 7.06 | 7.44 |
+
 - The `outline` border of a field or a secondary button is 1.4:1. That is acceptable only because
   the label and the fill identify the control. A control whose only edge is its border would need
   something more.
@@ -1445,6 +1462,9 @@ tab take turns.
 - **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
   *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
   sheet of them over a board.
+- **A colour is chosen from swatches** (#1207): *Accent* in Appearance is the strip a tag's colour is
+  chosen from (`dag-palette`, `Swatches` in `src/ui/Palette.tsx`), one radio group with a name on each
+  swatch, a 24px box round a 16px dot, and a ring of ink on the chosen one. There is no free picker.
 - **No document's properties** (*Details* above).
 - **A moment of work holds the dialog.** Saving a key, pairing a device, *Sync now*, revoking one:
   the pane that asked stays, and its button says what it is doing.

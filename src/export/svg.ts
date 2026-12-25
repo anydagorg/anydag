@@ -22,6 +22,8 @@
  * 3. **Images.** Same reason: a `/__board/assets/…` URL means nothing outside the dev server.
  */
 
+import { THEMES } from "@/theme/useTheme";
+
 /**
  * The properties worth carrying.
  *
@@ -261,6 +263,30 @@ function inlineStyles(source: Element, clone: Element): void {
   for (let i = 0; i < from.length && i < to.length; i++) apply(from[i]!, to[i]!);
 }
 
+/**
+ * Read `el` in the theme's own accent, whatever accent this person chose (#1207).
+ *
+ * An export is a file somebody else opens, so it is a fact about the board, as a snapshot is. The two
+ * roles are bound on the item for the length of one synchronous read and taken off again: nothing is
+ * painted in between, and a page in the theme's own accent is not touched at all.
+ */
+function inOwnAccent(el: HTMLElement, read: () => void): void {
+  const root = document.documentElement;
+  const own = THEMES[root.dataset.theme ?? ""]?.color;
+  if (!own || root.style.getPropertyValue("--dag-color-accent") === own.accent) {
+    read();
+    return;
+  }
+  el.style.setProperty("--dag-color-accent", own.accent);
+  el.style.setProperty("--dag-color-accentSoft", own.accentSoft);
+  try {
+    read();
+  } finally {
+    el.style.removeProperty("--dag-color-accent");
+    el.style.removeProperty("--dag-color-accentSoft");
+  }
+}
+
 export interface SvgOptions {
   /** Board-space size of the item, i.e. its size at zoom 1. */
   width: number;
@@ -286,7 +312,7 @@ async function freeze(el: HTMLElement, prune?: (clone: HTMLElement) => void): Pr
    * output was a valid SVG file that looked plausible at a glance, which is exactly the failure a
    * serialiser makes.
    */
-  inlineStyles(el, clone);
+  inOwnAccent(el, () => inlineStyles(el, clone));
   for (const chrome of Array.from(clone.querySelectorAll(".dag-handle, .dag-connect-handle, .dag-export, .dag-code__copy")))
     chrome.remove();
   prune?.(clone);
