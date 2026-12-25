@@ -1,5 +1,5 @@
 import { nodeIdsOf } from "@/board/parseBoard";
-import { isDiagramType, isLinkType, itemName, type BoardItem } from "@/board/types";
+import { isDiagramType, isLinkType, itemName, type BoardItem, type BoardLink } from "@/board/types";
 
 import type { EndChoices } from "./EdgeEnds";
 
@@ -28,4 +28,19 @@ export function linkEndChoices(items: readonly BoardItem[], page: string): EndCh
   const groups = [...new Set(here.flatMap((it) => (it.group ? [it.group] : [])))];
   if (groups.length > 0) out.push(["Groups", groups]);
   return out;
+}
+
+/**
+ * The links that run between `ids` and nowhere else: what an export of some of a page's items draws of
+ * its lines. An end on a group is in when every member of the group is, and a link with a loose end
+ * runs to nothing, so it is out.
+ */
+export function linksWithin(links: readonly BoardLink[], items: readonly BoardItem[], ids: readonly string[]): BoardLink[] {
+  const inside = new Set(ids);
+  const has = (end: BoardLink["from"]) => {
+    if (!end.group) return inside.has(end.item);
+    const members = items.filter((it) => it.group === end.item);
+    return members.length > 0 && members.every((it) => inside.has(it.id));
+  };
+  return links.filter((l) => !l.loose && has(l.from) && has(l.to));
 }

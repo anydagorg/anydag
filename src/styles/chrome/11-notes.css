@@ -497,6 +497,8 @@ html[data-dag-locked] .dag-connect-handle { display: none; }
 }
 .dag-export__menu .dag-more__item { color: var(--dag-color-ink); }
 .dag-export__menu .dag-more__item:focus-visible { box-shadow: var(--focus-ring-inset); }
+/* What is saved, over the formats: a board's export follows its selection. */
+.dag-export__heading { margin: 6px 8px 2px; }
 .dag-export__failed {
   position: absolute;
   top: calc(100% + 6px);

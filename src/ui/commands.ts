@@ -11,7 +11,7 @@ import { useTabActive } from "./tabs/keep";
  * already lives, never written a second time.**
  *
  * There is no command table of the app's: a board's leader chords are `BINDINGS`
- * (`src/edit/bindings.ts`), a page's are its top bar's `⋯` rows (`MoreItem`, with Export's), and what
+ * (`src/edit/bindings.ts`), a page's are its top bar's `⋯` rows (`MoreItem`) and a board's Export (`boardExport.ts`), and what
  * works on every page — New, Settings, the sidebar, the lock — is the shell's. Each of those three
  * **publishes** its list here while it is up, and the field reads what is published when it draws.
  * A command is therefore the same callback its button or chord runs, and a row that leaves a menu

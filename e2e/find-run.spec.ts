@@ -112,7 +112,7 @@ test("with exp typed it shows the task, the export command and the passage in Fi
   await expect(field.locator(".dag-listrow", { has: page.locator('[data-dag-find-file="Fix the export"]') })).toContainText(
     "task",
   );
-  /* Commands: the board's own export, from its `⋯`. */
+  /* Commands: the board's own export, the corner's. */
   await expect(field.locator('[data-dag-find-command="export-svg"]')).toHaveText("Export board as SVG");
   /* In the text: the server's passage, its word marked. */
   const passage = field.locator('[data-dag-find-hit="Field notes"]').first();

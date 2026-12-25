@@ -29,9 +29,11 @@ import { assertNever, type BoardHandle, type Doc, type FileKind, type Redo } fro
 import { DRAG_SLOP, type Point, type Rect } from "@/canvas/geometry";
 import type { Tool, ViewportHandle } from "@/canvas/Viewport";
 
-import { boardToSvg, itemToSvg } from "@/export/svg";
+import { boardToSvg, itemToSvg, type BoardPart } from "@/export/svg";
 import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
+import { linksWithin } from "@/edit/linkEnds";
+import { copyText } from "@/ui/clipboard";
 import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
 import { armGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
@@ -465,6 +467,9 @@ export interface EditorCtl {
   applyRewrite(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
 }
 
+/** What a board saves as: a picture, the SVG's source on the clipboard, or the board file itself. */
+export type BoardExportKind = "svg" | "png" | "md" | "copy";
+
 export interface Editor {
   enabled: boolean;
   /** Whether a leader chord has been open long enough to be worth naming — the which-key overlay. */
@@ -650,11 +655,11 @@ export interface Editor {
   group(): void;
   ungroup(): void;
   /**
-   * Save the board — or, with `ids`, those items — as one SVG, a PNG at 2×, or the board file
-   * itself. Resolves once the browser has been handed the file; rejects with a reason a person
-   * can read.
+   * Save the board — or, with `ids`, those items — as one SVG or a PNG at the export scale, put the
+   * SVG's source on the clipboard (`copy`), or save the board file itself, which is always the whole
+   * board. Resolves once the browser has been handed it; rejects with a reason a person can read.
    */
-  exportAs(kind: "svg" | "png" | "md", ids?: string[]): Promise<void>;
+  exportAs(kind: BoardExportKind, ids?: string[]): Promise<void>;
   /**
    * Files a person dropped or picked: images become assets, text becomes items at `at`, and a
    * whole board file becomes a new board, which is then opened.
@@ -3861,11 +3866,12 @@ export function useEditor({
    *
    * It paints `transform: translate(x, y)` rather than carrying its position in React, the same
    * channel every gesture uses, so its offset is read back off the element. Absent when the board
-   * has no links, which is most boards.
+   * has no links, which is most boards. With `keep`, only those links are in the copy: an export of
+   * some items has no business with a line to one that is not in it.
    */
-  const linkLayer = useCallback((): { el: HTMLElement; x: number; y: number; width: number; height: number } | undefined => {
+  const linkLayer = useCallback((keep?: ReadonlySet<string>): BoardPart | undefined => {
     const el = document.querySelector<HTMLElement>(".dag-board-edges");
-    if (!el) return undefined;
+    if (!el || keep?.size === 0) return undefined;
     const m = /translate\(\s*(-?[\d.]+)px[,\s]+(-?[\d.]+)px/.exec(el.style.transform);
     return {
       el,
@@ -3873,6 +3879,13 @@ export function useEditor({
       y: m ? Number(m[2]) : 0,
       width: el.offsetWidth,
       height: el.offsetHeight,
+      prune: keep
+        ? (clone) => {
+            for (const hook of ["edge", "edge-label", "bend", "loose-link"])
+              for (const line of Array.from(clone.querySelectorAll(`[data-dag-${hook}]`)))
+                if (!keep.has(line.getAttribute(`data-dag-${hook}`) ?? "")) line.remove();
+          }
+        : undefined,
     };
   }, []);
 
@@ -3885,32 +3898,38 @@ export function useEditor({
     async (kind: "svg" | "png", ids?: string[]): Promise<string | Blob> => {
       const b = boardRef.current;
       if (!b) throw new Error("no board is open");
-      const parts = partsFor(ids);
+      /* Several items bring the lines that run between them, and the text each of those carries. */
+      const lines = ids && ids.length > 1 ? linksWithin(b.links, visible(), ids) : null;
+      const parts = partsFor(lines ? [...ids!, ...lines.flatMap((l) => l.text ?? [])] : ids);
       if (parts.length === 0) throw new Error("nothing to export");
-      const title = b.title ?? b.name;
       /* Read here, at the moment of the gesture, rather than held in state: a preference must not
          be able to re-render a memoised `Item`. */
       const opts = readSettings().export;
-      /* One item is exported edge to edge, as the chip always did; a board gets a margin of paper. */
-      const svg =
-        parts.length === 1 && ids
-          ? await itemToSvg(parts[0]!.el, { width: Math.ceil(parts[0]!.width), height: Math.ceil(parts[0]!.height), title })
-          : await boardToSvg(parts, {
-              title,
-              margin: gridRef.current * opts.margin,
-              overlay: linkLayer(),
-              over: parts.filter((p) => lineOf(p.id)),
-              paper: opts.paper,
-            });
+      /* One item is exported edge to edge and named for itself, as the chip always did; a board gets
+         a margin of paper. */
+      const one = parts.length === 1 && ids ? b.items.find((it) => it.id === parts[0]!.id) : undefined;
+      const svg = one
+        ? await itemToSvg(parts[0]!.el, {
+            width: Math.ceil(parts[0]!.width),
+            height: Math.ceil(parts[0]!.height),
+            title: `${one.title ?? one.id} · ${one.type}`,
+          })
+        : await boardToSvg(parts, {
+            title: b.title ?? b.name,
+            margin: gridRef.current * opts.margin,
+            overlay: linkLayer(lines ? new Set(lines.map((l) => l.id)) : undefined),
+            over: parts.filter((p) => lineOf(p.id)),
+            paper: opts.paper,
+          });
       if (kind === "svg") return svg;
       const size = /width="(\d+)" height="(\d+)"/.exec(svg);
       return svgToPng(svg, Number(size?.[1] ?? 0), Number(size?.[2] ?? 0), opts.scale);
     },
-    [partsFor, linkLayer, lineOf],
+    [partsFor, linkLayer, lineOf, visible],
   );
 
   const exportAs = useCallback(
-    async (kind: "svg" | "png" | "md", ids?: string[]) => {
+    async (kind: BoardExportKind, ids?: string[]) => {
       const b = boardRef.current;
       if (!b) throw new Error("no board is open");
       const stem = ids?.length === 1 ? `${fileStem(b.name)}-${fileStem(ids[0]!)}` : fileStem(b.name);
@@ -3924,7 +3943,13 @@ export function useEditor({
         await saveWithFiles(b.name, `${fileStem(b.name)}.board.md`, id ? sealId(text, id) : text);
         return;
       }
-      const out = await renderExport(kind, ids);
+      const out = await renderExport(kind === "png" ? "png" : "svg", ids);
+      /* Written as text, not as an `image/svg+xml` clipboard item: Chrome will not accept that type,
+         and every editor worth pasting into reads SVG source from the text flavour. */
+      if (kind === "copy") {
+        if (!(await copyText(String(out)))) throw new Error("the browser did not allow the copy");
+        return;
+      }
       if (kind === "svg") saveFile(`${stem}.svg`, out, "image/svg+xml");
       else saveFile(`${stem}.png`, out);
     },
