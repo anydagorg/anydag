@@ -24,9 +24,9 @@ const PROBLEMS: { value: ProblemsShow; label: string; hint: string }[] = [
 
 /**
  * The vault itself: where it is and what it is, how loudly a board's problems speak, and closing
- * it. The theme was here until it became the person's (#191); it is *You → Appearance* now. **There is nothing here that removes the
- * folder**, and nothing that renames it — it is a folder the person already owns, and the file
- * manager is the place for that.
+ * it. The theme was here until it became the person's (#191); it is *App → Appearance* now.
+ * **There is nothing here that removes the folder**, and nothing that renames it — it is a folder the
+ * person already owns, and the file manager is the place for that.
  *
  * The name, the location and the trash's retention are facts, drawn as a quiet label and value
  * list rather than rows with a control: there is nothing to press. The one action about the

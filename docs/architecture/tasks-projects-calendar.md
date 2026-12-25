@@ -1573,7 +1573,7 @@ event (*Making an event*, below).
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
 | `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone, and its place — a link that opens, or an address as written |
-| Settings | *Weeks start on*, the person's; *This computer → Other calendars*, the calendars read by address |
+| Settings | *Weeks start on*, the person's; *App → Other calendars*, the calendars read by address |
 
 Eighteen things are load-bearing:
 
@@ -1966,7 +1966,7 @@ The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule belo
 ### Other calendars
 
 A calendar the person already has is added by the address it publishes, or from a file, and its
-events are drawn among the vault's (#738, decisions C1.2, C2.0 and C5.0). Settings → This computer →
+events are drawn among the vault's (#738, decisions C1.2, C2.0 and C5.0). Settings → App →
 Other calendars lists them, reads one again and removes one; the calendar reads them when it opens.
 
 | Where | What it does |

@@ -23,7 +23,7 @@ function statusOf(c: OutsideCalendar): string {
 }
 
 /**
- * Other calendars (#738): Settings → This computer, because the addresses are this machine's alone.
+ * Other calendars (#738): Settings → App. The addresses are this machine's alone, which the rows that take one say.
  * Each calendar is a name and how its last read went, with *Read again* and *Remove*; under them, a
  * name and an address to add one, or a calendar file.
  *
@@ -161,7 +161,7 @@ export function CalendarsPane() {
             {busy ? "Reading…" : "Add"}
           </Button>
         </Field>
-        <Field label="Or a calendar file" hint="An .ics file, read once from this computer." plain>
+        <Field label="Or a calendar file" hint="An .ics file, read once. The copy is kept on this computer only." plain>
           <Button size="sm" data-dag-calendars-file="" disabled={busy} onClick={() => file.current?.click()}>
             Choose a file…
           </Button>

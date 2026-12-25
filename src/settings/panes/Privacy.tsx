@@ -11,9 +11,12 @@ import { Fact, Facts, Field, Group, Hint } from "./common";
 /** What the tab says a build that cannot send logs yet does with the choice. */
 const HELD = "Logs are not sent from this version yet.";
 
+/** Where the answer is kept, on its own row: no vault and no sync carries it to another computer. */
+const KEPT = "This choice is for this computer only.";
+
 /**
- * Logs: whether this install sends them, what they hold, and where they go. The person's,
- * in every vault — the answer is the app's server's (`server/telemetry.ts`), not a preference, which
+ * Logs: whether this install sends them, what they hold, and where they go. This computer's, the
+ * same in every vault — the answer is the app's server's (`server/telemetry.ts`), not a preference, which
  * is why it is under the app's group and written through its route rather than kept with the
  * settings. In a build that cannot send yet the choice is held in this browser instead (#326), and
  * the first build that can send carries it to the server.
@@ -38,8 +41,8 @@ export function PrivacyPane() {
             failed
               ? "That did not save. Try again in a moment."
               : canSend
-                ? "Errors, which features are used, and how fast pages draw. Nothing you write, and nothing that names you."
-                : HELD
+                ? `Errors, which features are used, and how fast pages draw. Nothing you write, and nothing that names you. ${KEPT}`
+                : `${HELD} ${KEPT}`
           }
           save="telemetry.consent"
         >

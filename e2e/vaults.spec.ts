@@ -376,7 +376,7 @@ test("a theme chosen in one vault is the person's, the same in every vault", asy
 
   await page.goto(`/?vault=${other.id}`);
   await openSettings(page, "appearance");
-  await expect(page.locator("[data-dag-settings-scope]")).toHaveText("You");
+  await expect(page.locator("[data-dag-settings-scope]")).toHaveText("App");
   await page.locator("[data-dag-setting-theme]").selectOption("paper-dark");
   await expect.poll(scheme).toBe("dark");
 

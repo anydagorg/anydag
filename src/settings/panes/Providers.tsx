@@ -146,6 +146,15 @@ function FromEnvironment({ p }: { p: ProviderInfo }) {
   );
 }
 
+/** What is typed under it never leaves this machine, said on the provider's own row (#1220). */
+function Kept({ custom }: { custom: boolean }) {
+  return (
+    <p className="dag-providers__desc" data-dag-provider-kept="">
+      {custom ? "The address, the model and the key are kept on this computer only." : "The key is kept on this computer only."}
+    </p>
+  );
+}
+
 /**
  * The desktop's setup for a keyed provider: the key, and for OpenAI-compatible the address and the
  * model. Each change the shell stores restarts the server, so Save and test stores everything that
@@ -224,6 +233,7 @@ function KeyedSetup({ p, onChange }: { p: ProviderInfo; onChange(): void }) {
 
   return (
     <div className="dag-providers__setup">
+      <Kept custom={custom} />
       {custom ? (
         <>
           <label className="dag-providers__field">

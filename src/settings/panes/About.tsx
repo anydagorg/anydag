@@ -140,7 +140,7 @@ function ChannelChoice({ updates }: { updates: UpdateState }) {
     <Group>
       <Field
         label="Update channel"
-        hint={`This version's own is ${channelName(updates.versionChannel)}. A change applies at the next check; going back to a steadier channel asks before it installs an older version.`}
+        hint={`This version's own is ${channelName(updates.versionChannel)}. A change applies at the next check; going back to a steadier channel asks before it installs an older version. Kept on this computer only.`}
         save="update-channel"
       >
         <select

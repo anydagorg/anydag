@@ -3,18 +3,20 @@
  * which one was open last. No React and no icons, so the order the arrow keys walk and the tab a
  * stored value falls back to are unit tests rather than a browser.
  *
- * **Three groups, and the line between them is where a setting is kept** (#678, decisions 2.3 and
- * 4.3). *You* is the person's, the same in every vault: the theme, which model each AI feature uses
- * (#191), the calendar's zone and week start, and the keyboard shortcuts, whose one home this is. *This
- * computer* is this machine's alone: the API keys the desktop app keeps in the system keyring, the
- * addresses of the person's other calendars, kept in the app's home (#738), whether this install
- * sends logs, and what is installed here. *This vault* is stored with the vault and switches when it
- * does: its name and facts, the vault's half of the settings object (problems, pasted images,
- * export) and its sync link. A document's own properties are not here at all (#670): a board's
- * layout is a fact about one file, so it is in that file's Details, with the rest of its properties.
+ * **Two groups, and the line between them is what a setting is about** (#1220). *App* is the app
+ * itself, the same whichever vault is open: how it looks, the AI features and their providers, the
+ * calendar and the other calendars it reads, the keyboard shortcuts, whose one home this is, the logs
+ * and what is installed. *This vault* is stored with the vault and switches when it does: its name and
+ * facts, the vault's half of the settings object (problems, pasted images, export) and its sync link.
+ * A document's own properties are not here at all (#670): a board's layout is a fact about one file,
+ * so it is in that file's Details, with the rest of its properties.
  *
- * Every setting the app has is in exactly one of these, each where it is stored today. Moving one to
- * another scope is a storage change and its own issue.
+ * *App* holds two kinds of storage, and the list does not say which: the person's preferences, and
+ * what is this machine's alone (a provider's key, another calendar's address, the answer about logs,
+ * the update channel). A person looking for a setting should not have to know where it is kept to
+ * find it, so **a setting that never leaves this computer says so on its own row**, in its pane.
+ *
+ * `GROUPS` is the one place the grouping is written. `check:design` holds DESIGN.md to it.
  */
 
 import { SETTINGS_TAB, readPref, writeLocal } from "./prefs";
@@ -36,17 +38,19 @@ export type SettingsTab =
   | "about";
 
 /** What a setting belongs to, and the one thing each pane's badge says. */
-export type SettingsGroup = "you" | "computer" | "vault";
+export type SettingsGroup = "app" | "vault";
 
 export interface TabGroup {
   group: SettingsGroup;
   tabs: readonly SettingsTab[];
 }
 
-/** The tabs in the order they are drawn, which is also the order the arrow keys walk. */
+/**
+ * The tabs in the order they are drawn, which is also the order the arrow keys walk. In *App*, what
+ * belongs together is together: Providers under AI, Other calendars under Calendar.
+ */
 export const GROUPS: readonly TabGroup[] = [
-  { group: "you", tabs: ["appearance", "ai", "calendar", "shortcuts"] },
-  { group: "computer", tabs: ["providers", "calendars", "privacy", "about"] },
+  { group: "app", tabs: ["appearance", "ai", "providers", "calendar", "calendars", "shortcuts", "privacy", "about"] },
   { group: "vault", tabs: ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"] },
 ];
 
@@ -54,8 +58,7 @@ export const TABS: readonly SettingsTab[] = GROUPS.flatMap((g) => g.tabs);
 
 /** What each pane's badge says, and the word a group's heading uses. */
 export const SCOPE_LABEL: Readonly<Record<SettingsGroup, string>> = {
-  you: "You",
-  computer: "This computer",
+  app: "App",
   vault: "This vault",
 };
 

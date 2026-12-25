@@ -241,6 +241,8 @@ test("the update channel shows the version's own, and a choice goes to the shell
   const channel = page.locator("[data-dag-setting-update-channel]");
   await expect(channel).toHaveValue("nightly");
   await expect(channel.locator("option")).toHaveText(["Stable", "Beta", "Nightly"]);
+  /* The shell keeps it on this machine, which its row says (#1220). */
+  await expect(page.locator(".dag-settings__row", { has: channel })).toContainText("Kept on this computer only.");
   await expect(page.getByText("This version's own is Nightly.", { exact: false })).toBeVisible();
 
   await channel.selectOption("latest");

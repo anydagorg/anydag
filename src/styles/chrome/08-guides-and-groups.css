@@ -484,7 +484,7 @@
 .dag-settings-modal__group + .dag-settings-modal__group { margin-top: 18px; }
 .dag-settings-modal__group { flex: none; }
 .dag-settings-modal__heading {
-  margin: 0;
+  margin: 0 0 6px;
   padding: 0 10px;
   font-size: var(--chrome-text-sm);
   font-weight: var(--dag-ui-weight-strong);
@@ -492,15 +492,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* One line saying what the heading means. Slate, because it is read, not decoration. */
-.dag-settings-modal__note {
-  margin: 1px 0 6px;
-  padding: 0 10px;
-  font-size: var(--chrome-text-sm);
-  line-height: 1.35;
-  color: var(--dag-color-slate);
-  text-wrap: pretty;
 }
 .dag-settings-modal__tab {
   display: flex;
