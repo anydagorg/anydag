@@ -116,7 +116,6 @@ If AnyDag ever stops being free, the code you already have still is.
 - **Licence:** AGPL-3.0
 - **Account:** None
 - **Cloud:** None
-- **Paywall:** None planned
 - **Files:** Markdown, in your folder
 
 ## Your agent can write it too.
