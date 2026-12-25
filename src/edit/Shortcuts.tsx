@@ -5,7 +5,7 @@ import { CAL_KEYS } from "@/ui/calendarKeys";
 import { TASK_KEYS } from "@/ui/taskKeys";
 
 /**
- * Every key the app answers to, in one list with **one home**: Settings → You → Keyboard shortcuts
+ * Every key the app answers to, in one list with **one home**: Settings → App → Keyboard shortcuts
  * (#678). The board's `<leader> ?`, the dock's `⋯` → Shortcuts, find and run's *Keyboard shortcuts*
  * and About's link all open Settings there; none of them draws a list of its own.
  *

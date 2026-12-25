@@ -285,27 +285,25 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "ai");
   await page.keyboard.press("ArrowDown");
-
-  /* The calendar's tab. */
+  /* Providers is under AI, whose keys it holds (#1220). */
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "providers");
+  await page.keyboard.press("ArrowDown");
+  /* The calendar's tab, and under it the other calendars it reads (#738). */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "calendar");
   await expect(page.locator('[data-dag-settings-pane="calendar"] [data-dag-setting-week-start]')).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  /* The keyboard shortcuts are the person's, and the last of theirs (#678). */
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "shortcuts");
-  await expect(page.locator('[data-dag-settings-pane="shortcuts"] .dag-shortcuts__grid')).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "providers");
-  await page.keyboard.press("ArrowDown");
-  /* The other calendars, this machine's too (#738). */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "calendars");
   await expect(page.locator('[data-dag-settings-pane="calendars"] [data-dag-calendars-address]')).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "shortcuts");
+  await expect(page.locator('[data-dag-settings-pane="shortcuts"] .dag-shortcuts__grid')).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "privacy");
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "about");
   await expect(page.locator('[data-dag-settings-pane="about"] [data-dag-setting-version]')).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  /* Out of This computer and into This vault, as though the heading were not there. */
+  /* Out of App and into This vault, as though the heading were not there. */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "vault-general");
   await expect(selected).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -333,43 +331,47 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "ai");
 });
 
-test("every tab says which scope it belongs to, under a heading that says what it means", async ({ page }) => {
+test("the tabs are in two groups, App and This vault, with no caption under a heading", async ({ page }) => {
   await open(page);
   await openSettings(page);
 
-  const scopes: [SettingsTab, string][] = [
-    ["appearance", "You"],
-    ["ai", "You"],
-    ["calendar", "You"],
-    ["shortcuts", "You"],
-    ["providers", "This computer"],
-    ["calendars", "This computer"],
-    ["privacy", "This computer"],
-    ["about", "This computer"],
-    ["vault-general", "This vault"],
-    ["vault-files", "This vault"],
-    ["tags", "This vault"],
-    ["export", "This vault"],
-    ["sync", "This vault"],
-    ["agent-access", "This vault"],
+  const groups: [string, string, SettingsTab[]][] = [
+    ["app", "App", ["appearance", "ai", "providers", "calendar", "calendars", "shortcuts", "privacy", "about"]],
+    ["vault", "This vault", ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"]],
   ];
-  for (const [tab, scope] of scopes) {
-    await settingsTab(page, tab);
-    await expect(page.locator("[data-dag-settings-scope]"), tab).toHaveText(scope);
+  await expect(page.locator(".dag-settings-modal__heading")).toHaveText(groups.map(([, heading]) => heading));
+  for (const [group, heading, tabs] of groups) {
+    const section = page.locator(`[data-dag-settings-group="${group}"]`);
+    /* The heading, then the tabs, and nothing between them (#1220). */
+    await expect(section.locator(":scope > *")).toHaveCount(2);
+    await expect(section.locator(":scope > :first-child")).toHaveText(heading);
+    await expect(section.locator(":scope > :last-child")).toHaveAttribute("role", "tablist");
+    const drawn = section.locator("[data-dag-settings-tab-button]");
+    expect(await drawn.evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-settings-tab-button")))).toEqual(tabs);
+    /* The badge beside a pane's title says the group's name. */
+    for (const tab of tabs) {
+      await settingsTab(page, tab);
+      await expect(page.locator("[data-dag-settings-scope]"), tab).toHaveText(heading);
+    }
   }
+  /* Every tab is in one of the two: nothing is left at the foot (#678), and no group is one document's
+     (#670, decision 2.3). */
+  await expect(page.locator("[data-dag-settings-group]")).toHaveCount(2);
+  await expect(page.locator("[data-dag-settings-tab-button]")).toHaveCount(groups.flatMap(([, , tabs]) => tabs).length);
+});
 
-  await expect(page.locator('[data-dag-settings-group="you"] .dag-settings-modal__heading')).toHaveText("You");
-  await expect(page.locator('[data-dag-settings-group="computer"] .dag-settings-modal__heading')).toHaveText("This computer");
-  await expect(page.locator('[data-dag-settings-group="vault"] .dag-settings-modal__heading')).toHaveText("This vault");
-  await expect(page.locator('[data-dag-settings-group="vault"] .dag-settings-modal__note')).toContainText(
-    "Another vault has its own.",
-  );
-  /* Three groups, and every tab is in one: nothing is left at the foot (#678). */
-  await expect(page.locator("[data-dag-settings-group]")).toHaveCount(3);
-  await expect(page.locator("[data-dag-settings-tab-button]")).toHaveCount(scopes.length);
-  await expect(page.locator("[data-dag-settings-group] [data-dag-settings-tab-button]")).toHaveCount(scopes.length);
-  /* No group for one document's properties (#670, decision 2.3): a board's are in its Details. */
-  await expect(page.locator('[data-dag-settings-group="board"]')).toHaveCount(0);
+test("a setting that never leaves this computer says so on its row, and one that travels does not", async ({ page }) => {
+  await open(page);
+  await openSettings(page, "calendars");
+  const row = (control: string) => page.locator(".dag-settings__row", { has: page.locator(control) });
+  /* An address, and a calendar read from a file: both are in the app's home on this machine alone. */
+  await expect(row("[data-dag-calendars-address]")).toContainText("Kept on this computer only");
+  await expect(row("[data-dag-calendars-file]")).toContainText("kept on this computer only");
+  await settingsTab(page, "privacy");
+  await expect(row("[data-dag-setting-telemetry]")).toContainText("for this computer only");
+  /* The theme is the person's, in every vault: where it is kept does not matter, so nothing says it. */
+  await settingsTab(page, "appearance");
+  await expect(row("[data-dag-setting-theme]")).not.toContainText("this computer");
 });
 
 test("a press outside it, the close button and ctrl+, close it, and Tab stays inside", async ({ page }) => {
@@ -735,6 +737,10 @@ test("in the app, a key is saved in its own row and tested with one short call",
   /* OpenAI-compatible is the one keyed row left: it takes a key, an address and a model, and
      refuses an address that is not http(s). */
   const custom = page.locator('[data-dag-provider="custom"]');
+  /* Its row says where they stay (#1220). */
+  await expect(custom.locator("[data-dag-provider-kept]")).toHaveText(
+    "The address, the model and the key are kept on this computer only.",
+  );
   const address = custom.locator("input[data-dag-provider-base-url]");
   await custom.locator('[data-dag-setting-key="ANYDAG_LLM_API_KEY"] input').fill("sk-test");
   await address.fill("ftp://nope");

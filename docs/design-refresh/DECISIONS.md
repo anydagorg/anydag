@@ -178,6 +178,10 @@ leaves Settings and joins the board's other properties, with the file. Keyboard 
 **Rejected.** *A door for each owner* (Settings for the person and the computer, a second surface
 for the vault): a person looking for Sync has to know it is the vault's. *As now.*
 
+**Amended (2026-12-25, #1220): two groups, *App* and *This vault*.** *You* and *This computer* are one
+group, and no heading has a caption. Which of the two a setting was in said where it is stored, which a
+person looking for it had to guess. A setting that never leaves this computer says so on its own row.
+
 ### 2.4 The Assistant is a tool beside the page
 
 **Decided.** One Assistant: a panel beside whatever is open, from one fixed control on the window's
@@ -398,7 +402,8 @@ header*: no room at 1024 px, and far from the title.
 
 **Decided.** Settings is the dialog it is today, over whatever is open, holding what depth 2
 settled: *You*, *This computer* and *This vault*, with a document's properties out and keyboard
-shortcuts once. The vault's menu opens it at *This vault*.
+shortcuts once. The vault's menu opens it at *This vault*. **Amended by 2.3's note** (#1220): the
+groups are *App* and *This vault*.
 
 **Why.** The maintainer's choice against the recommendation. The dialog is quick in and quick out,
 it is the most consistent screen in the app today, and the audit listed its frame among what should

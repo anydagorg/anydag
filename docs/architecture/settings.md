@@ -12,27 +12,38 @@ window that no board should carry. `src/settings/store.ts` owns the keys, `Setti
 toast a reset raises. The *Settings* row of the vault's
 menu (decision 9.1) or `ctrl+,` opens it on the last tab this browser had open, the vault switcher's
 *Vault settings…* on *This vault → General*, and a board's `space ?` (and the dock's `⋯`, and find
-and run's *Keyboard shortcuts*) on *You → Keyboard shortcuts*. It is the one door to all of it
+and run's *Keyboard shortcuts*) on *App → Keyboard shortcuts*. It is the one door to all of it
 (*Settings* in `DESIGN.md`, which `check:design` holds).
 
-**The tabs are grouped by where each setting is kept**, which is the line the group headings draw.
-*You* is the person's, the same in every vault, kept in the app's home. *This computer* is this
-machine's alone. *This vault* is stored with the vault and switches when it does. **There is no
-group for one document** (#670): a board's layout, like a task's status or a note's tags, is a property
-of that file, and is changed in its Details (*Details* in `DESIGN.md`). **There is nothing outside the
-three groups** (#678): *Privacy*, *Keyboard shortcuts* and *About* were links at the foot, and are tabs
-of the group each belongs to. The grouping itself moved nothing in storage; #191 moved two things to
-*You*, below. The tab ids did not change with their places or labels, so a remembered tab and a
-request that names one still land.
+**The tabs are in two groups: the app, and this vault** (#1220). *App* is the same whichever vault is
+open; *This vault* is stored with the vault and switches when it does. They were three, by where each
+value is kept (*You*, *This computer*, *This vault*), each with a caption saying so, and a person had to
+guess where a setting was stored before they could find it. `GROUPS` in `src/settings/tabs.ts` is the
+one place the grouping and its order are written; in *App*, Providers follows AI and Other calendars
+follows Calendar. **There is no group for one document** (#670): a board's layout, like a task's status
+or a note's tags, is a property of that file, and is changed in its Details (*Details* in `DESIGN.md`).
+**There is nothing outside the two groups** (#678): *Privacy*, *Keyboard shortcuts* and *About* were
+links at the foot, and are tabs of *App*. The grouping moved nothing in storage. The tab ids did not
+change with their places or labels, so a remembered tab and a request that names one still land.
+
+**Where a value is kept is said on its row, and only where it matters** (#1220). *App* holds two kinds:
+
+| Kept | What | Said |
+|---|---|---|
+| for the person, in the app's home, the same in every browser that opens it | Appearance, AI, Calendar's zone, week start and kinds | nowhere: it is what a person expects |
+| on this computer only, never in a vault and never synced | a provider's key, address and model (desktop); another calendar's address, and the copy of one read from a file; the answer about anonymous logs; the update channel | on the setting's own row |
+
+A new setting that never leaves the computer says so in its row's hint. What a browser may show
+(*Reminders*) already names the browser.
 
 | Group | Tab | Holds |
 |---|---|---|
-| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
+| App | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's four places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, and what a new Assistant chat starts on — the person's, in every vault (#191) |
+| | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
-| | Keyboard shortcuts | every shortcut (`ShortcutList` in `src/edit/Shortcuts.tsx`), whose one home this is: there is no sheet of them over a board |
-| This computer | Providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | | Other calendars | the person's other calendars (#738): each by its name and how its last read went, with *Read again* and *Remove…*; under them a name and an address to add one, or *Choose a file…* to read a calendar file once. The address is a password field, sent once and never shown again: it is kept in the app's home on this machine (`<home>/calendars.json`), never in a vault, never synced, never in the settings bundle. See *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| | Keyboard shortcuts | every shortcut (`ShortcutList` in `src/edit/Shortcuts.tsx`), whose one home this is: there is no sheet of them over a board |
 | | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle and one line saying logs are not sent from this version yet, and the choice is kept for the first build that can send them (#326) |
 | | About | the build's `VERSION` and the server's; in the desktop app, also **Updates**: what the check found, when it last got an answer, *Check for updates*, and, when a check failed, a sentence about what to do; and the **Update channel** — Stable, Beta, Nightly, the version's own by default — kept by the shell on this machine (`update-channel.json` in the app's home, never a vault's and never synced), with the confirmation a downgrade asks for (#525; `desktop/updates.ts`, [`desktop.md`](desktop.md)). Not drawn in a browser, or in a desktop run with nothing packaged |
 | This vault | General | the vault's name, location and facts, "When a board has an error", the trash's retention, and Close vault — never deleting the folder |
@@ -127,10 +138,9 @@ place remembers of its Filter, Order and Display (`dag:tasks-places`) is neither
 alone, and never in the account or the vault (*Kept views* in
 [`tasks-projects-calendar.md`](tasks-projects-calendar.md)).
 
-The headings and the words on the tabs are the scopes: *You*, *This computer* and *This vault*.
-Each heading is ink, with one short line under it in slate saying what it means — under
-the third, "Saved with <vault name>. Another vault has its own." Every pane repeats its scope in a small pill beside its title, so a tab read on its
-own (a narrow window shows one at a time) still says where it belongs.
+The headings are *App* and *This vault*, in ink, with nothing under them but their tabs. Every pane
+repeats its group in a small pill beside its title, so a tab read on its own (a narrow window shows
+one at a time) still says whether it is the app's or this vault's.
 
 **Facts are not settings.** A row that only shows a value — the vault's name and location, a version,
 the trash's "30 days", a path, a server's upload limit — is a quiet label and value list with no
@@ -315,8 +325,8 @@ storage key `dag:settings-tab`. The save tick added `dag-settings__saved` (`data
 the toast (`data-dag-setting-reset-toast`, `data-dag-setting-reset-undo` — the app's one `Toast`, drawn
 `inline` at the card's foot so Tab can reach its Undo; `dag-settings__toast*` is retired), the
 live region `dag-settings__said` (`data-dag-setting-said`), and the event `dag:settings-saved`.
-The scopes added `dag-settings-modal__note` and `dag-settings-modal__scope`
-(`data-dag-settings-scope`), the quiet facts `dag-settings__fact*` (`dag-settings__facts`), and Agent
+The groups added `dag-settings-modal__scope` (`data-dag-settings-scope`; the caption under a heading,
+`dag-settings-modal__note`, is retired, #1220), the quiet facts `dag-settings__fact*` (`dag-settings__facts`), and Agent
 access `dag-settings__client*` (`data-dag-agent-client`, `data-dag-agent-clients`,
 `data-dag-setting-agent-readonly`). The Layout tab added `dag-settings__preview*`,
 `dag-settings__defaults` and `data-dag-board-flow-*`; its two numbers are `--board-flow-width` and

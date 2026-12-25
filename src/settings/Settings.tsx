@@ -47,18 +47,7 @@ import { useSettings } from "./useSettings";
 import { PrivacyPane } from "./panes/Privacy";
 import { SyncPane } from "./panes/Sync";
 import { TagsPane } from "./panes/Tags";
-import {
-  SCOPE_LABEL,
-  TABS,
-  TAB_LABEL,
-  drawnGroups,
-  lastTab,
-  rememberTab,
-  scopeOf,
-  stepTab,
-  type SettingsGroup,
-  type SettingsTab,
-} from "./tabs";
+import { SCOPE_LABEL, TABS, TAB_LABEL, drawnGroups, lastTab, rememberTab, scopeOf, stepTab, type SettingsTab } from "./tabs";
 
 const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   appearance: Palette,
@@ -78,17 +67,16 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
 };
 
 /**
- * What the *app* does, as opposed to what a board says — a modal whose tabs are in three groups, by
- * **where each setting is kept**: the person's (*You*), this machine's (*This computer*), the
- * vault's (*This vault*). It is the one door to all of them (#678, decisions 2.3 and 4.3): the
+ * What the *app* does, as opposed to what a board says — a modal whose tabs are in two groups:
+ * **the app's** (*App*) and **the open vault's** (*This vault*), with nothing under a heading but its
+ * tabs (#1220). It is the one door to all of them (#678, decisions 2.3 and 4.3): the
  * vault's menu opens it at *This vault*, and the board's `space ?` at *Keyboard shortcuts*. A
  * document's own properties are not settings (#670): a board's layout is in the board's Details.
  *
  * It replaced a single card that had grown a section per milestone until the theme, the export
  * scale and the model a prompt card asks were one scroll apart. The split is
- * the tab list now (`tabs.ts`), and every setting there was is in exactly one tab under the group
- * that matches where it is stored today. Moving a setting to another scope is a storage change,
- * and its own issue.
+ * the tab list now (`tabs.ts`), and every setting there was is in exactly one tab. Where a value is
+ * kept is said on its row, and only where it matters: a setting that never leaves this computer.
  *
  * Four things are load-bearing:
  *
@@ -214,20 +202,6 @@ export function Settings({
     }
   };
 
-  /** One short line under a group's heading, in slate: what the heading means. */
-  const noteFor = (group: SettingsGroup): string => {
-    switch (group) {
-      case "you":
-        return "Yours, in every vault.";
-      case "computer":
-        return "Only on this machine.";
-      case "vault":
-        return `Saved with ${vault.name}. Another vault has its own.`;
-      default:
-        return assertNever(group);
-    }
-  };
-
   /* A dot on Providers when a provider somebody uses cannot answer: the diagrams' provider (the
      server's default when none is chosen), and the Assistant's when one is chosen. */
   const [llm] = useProviders();
@@ -333,13 +307,12 @@ export function Settings({
                 key={group}
                 className="dag-settings-modal__group"
                 data-dag-settings-group={group}
-                /* Which vault the third group's tabs are kept with: its name is in the line below. */
+                /* Which vault the second group's tabs are kept with. */
                 {...(group === "vault" ? { "data-dag-settings-vault": vault.id } : {})}
               >
                 <p id={heading} className="dag-settings-modal__heading">
                   {SCOPE_LABEL[group]}
                 </p>
-                <p className="dag-settings-modal__note">{noteFor(group)}</p>
                 <div role="tablist" aria-orientation="vertical" aria-labelledby={heading}>
                   {g.tabs.map((t) => tabButton(t))}
                 </div>

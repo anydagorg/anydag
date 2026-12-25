@@ -8,7 +8,7 @@ import { openDisplay } from "./header";
 import { openSettings } from "./sidebar";
 
 /**
- * Other calendars (#738): one added in Settings → This computer → Other calendars, its events drawn on
+ * Other calendars (#738): one added in Settings → App → Other calendars, its events drawn on
  * the calendar among the vault's — dashed, not a link, not moved — and removed again.
  *
  * The calendars are this machine's, so every test in the suite shares them: each test names its own

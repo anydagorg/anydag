@@ -59,13 +59,12 @@ describe("the tab list", () => {
     expect(Object.keys(TAB_LABEL).sort()).toEqual([...TABS].sort());
   });
 
-  it("is three groups, by where a setting is kept (#678)", () => {
+  it("is two groups, the app and this vault (#1220)", () => {
     expect(GROUPS.map((g) => [SCOPE_LABEL[g.group], g.tabs.map((t) => TAB_LABEL[t])])).toEqual([
-      ["You", ["Appearance", "AI", "Calendar", "Keyboard shortcuts"]],
-      ["This computer", ["Providers", "Other calendars", "Privacy", "About"]],
+      ["App", ["Appearance", "AI", "Providers", "Calendar", "Other calendars", "Keyboard shortcuts", "Privacy", "About"]],
       ["This vault", ["General", "Files", "Tags", "Export", "Sync", "Agent access"]],
     ]);
-    expect(Object.keys(SCOPE_LABEL)).toEqual(["you", "computer", "vault"]);
+    expect(Object.keys(SCOPE_LABEL)).toEqual(["app", "vault"]);
     for (const g of GROUPS) for (const t of g.tabs) expect(scopeOf(t), t).toBe(g.group);
   });
 
@@ -80,7 +79,7 @@ describe("the tab list", () => {
     expect(TABS.filter((t) => !drawn.includes(t))).toEqual(["sync"]);
     /* Privacy is every build's (#326): off, it is the logs toggle and its one sentence. */
     expect(drawn).toContain("privacy");
-    expect(off.map((g) => g.group)).toEqual(["you", "computer", "vault"]);
+    expect(off.map((g) => g.group)).toEqual(["app", "vault"]);
     expect(withoutCloudTabs(GROUPS, true)).toEqual(GROUPS);
     expect(drawnGroups({ cloud: false })).toEqual(off);
     expect(drawnGroups({ cloud: true })).toEqual(GROUPS);
@@ -95,10 +94,9 @@ describe("the arrow keys", () => {
   });
 
   it("cross from one group into the next as though the heading were not there", () => {
-    const lastOfYou = GROUPS[0]!.tabs[GROUPS[0]!.tabs.length - 1]!;
-    expect(stepTab(lastOfYou, "ArrowDown")).toBe(GROUPS[1]!.tabs[0]);
-    const lastOfComputer = GROUPS[1]!.tabs[GROUPS[1]!.tabs.length - 1]!;
-    expect(stepTab(lastOfComputer, "ArrowDown")).toBe(GROUPS[2]!.tabs[0]);
+    const lastOfApp = GROUPS[0]!.tabs[GROUPS[0]!.tabs.length - 1]!;
+    expect(stepTab(lastOfApp, "ArrowDown")).toBe(GROUPS[1]!.tabs[0]);
+    expect(stepTab(GROUPS[1]!.tabs[0]!, "ArrowUp")).toBe(lastOfApp);
   });
 
   it("go to either end on Home and End, and leave every other key alone", () => {

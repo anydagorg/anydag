@@ -182,6 +182,20 @@ test("Enter in the field runs the first row: a command does what its chord does"
   await expect(page.getByRole("radio", { name: /^Hand/ })).toHaveAttribute("aria-checked", "true");
 });
 
+test("Settings and Keyboard shortcuts open by name, on the pane each means", async ({ page }) => {
+  await onBoard(page);
+  await (await openField(page)).fill("keyboard shortcuts");
+  await page.locator('[data-dag-find-command="app:shortcuts"]').click();
+  await expect(page.locator('[data-dag-settings-pane="shortcuts"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+
+  /* Settings by its own name opens where it was left. */
+  await (await openField(page)).fill("settings");
+  await page.locator('[data-dag-find-command="app:settings"]').click();
+  await expect(page.locator('[data-dag-settings-pane="shortcuts"]')).toBeVisible();
+});
+
 test("with nothing typed it shows the recent files, not the vault", async ({ page }) => {
   await page.goto(`/?note=${encodeURIComponent("Field notes")}&vault=${ws}`);
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();

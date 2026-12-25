@@ -195,10 +195,9 @@ test("text in Settings meets contrast in every theme", async ({ page }) => {
     expect(tabs).toContain("export");
     expect(tabs).not.toContain("board-layout");
 
-    /* The group headers are ink now, and the line under each is slate: both must clear 4.5:1 on the
-       panel behind them, in every theme. */
-    const headings = await audit(page, ".dag-settings-modal__heading, .dag-settings-modal__note");
-    expect(headings.text, `${theme}: group headers and notes found`).toBeGreaterThanOrEqual(6);
+    /* The two group headers are ink: they must clear 4.5:1 on the panel behind them, in every theme. */
+    const headings = await audit(page, ".dag-settings-modal__heading");
+    expect(headings.text, `${theme}: group headers found`).toBe(2);
     expect(headings.failures, `${theme}: group headers`).toEqual([]);
 
     for (const tab of tabs) {

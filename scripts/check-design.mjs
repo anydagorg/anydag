@@ -1368,13 +1368,13 @@ for (const { what, file } of DETAILS_PARTS) {
 }
 
 /*
- * DESIGN.md's *Settings*: one door (#678). Three groups by where a setting is kept, the vault's menu
- * opening at This vault, the keyboard shortcuts drawn in one place, and a link started from the Sync
- * pane belonging to the work outside it, so closing the dialog does not stop it.
+ * DESIGN.md's *Settings*: one door (#678). Two groups, the app and this vault (#1220), with no caption
+ * under their headings, the vault's menu opening at This vault, the keyboard shortcuts drawn in one
+ * place, and a link started from the Sync pane belonging to the work outside it, so closing the
+ * dialog does not stop it.
  */
 const SETTINGS_GROUPS = [
-  ["you", "appearance ai calendar shortcuts"],
-  ["computer", "providers calendars privacy about"],
+  ["app", "appearance ai providers calendar calendars shortcuts privacy about"],
   ["vault", "vault-general vault-files tags export sync agent-access"],
 ];
 const settingsProblems = [];
@@ -1387,8 +1387,10 @@ const settingsProblems = [];
   ]);
   if (JSON.stringify(drawn) !== JSON.stringify(SETTINGS_GROUPS))
     settingsProblems.push(
-      `the tabs are not in the three groups DESIGN.md lists (GROUPS in src/settings/tabs.ts): ${JSON.stringify(drawn)}`,
+      `the tabs are not in the two groups DESIGN.md lists (GROUPS in src/settings/tabs.ts): ${JSON.stringify(drawn)}`,
     );
+  if (classes.has("dag-settings-modal__note"))
+    settingsProblems.push("a caption is back under a group's heading (dag-settings-modal__note)");
   if (!/<VaultSwitcher onSettings=\{\(\) => ask\("settings", "vault-general"\)\}/.test(read("src/ui/Sidebar.tsx")))
     settingsProblems.push("the vault's menu does not open Settings at This vault (src/ui/Sidebar.tsx)");
   /* Settings is a row of the vault's menu, with the rest of housekeeping (#995, decision 9.1). */

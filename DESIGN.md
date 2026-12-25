@@ -1427,10 +1427,13 @@ row, #995), `ctrl+,`, find and run and a board's `space ?` all open it. It is 90
 24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
 tab take turns.
 
-- **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
-  Calendar, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
-  About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
-  `src/settings/tabs.ts`, and each pane's badge says its group.
+- **Two groups, the app and this vault** (#1220), and nothing outside them: *App* — Appearance, AI,
+  Providers, Calendar, Other calendars, Keyboard shortcuts, Privacy, About; *This vault* — General,
+  Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in `src/settings/tabs.ts`, and each
+  pane's badge says its group. **A heading has no caption under it.**
+- **Where a value is kept is said on its row, and only where it matters**: a setting that never
+  leaves this computer (a provider's key, another calendar's address, the logs, the update channel)
+  says so in its own hint. Nobody has to know where a setting is stored to find it.
 - **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
 - **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
   *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
