@@ -125,6 +125,12 @@ test("hides every server-backed feature but the logs toggle, and asks for none o
     "about",
   ])
     await expect(page.locator(`[data-dag-settings-tab-button="${still}"]`)).toBeVisible();
+
+  /* Home, where a build with the switch on asks the logs question, asks nothing here. */
+  await page.goto("/");
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("[data-dag-telemetry-ask]")).toHaveCount(0);
+  expect(reached).toEqual([]);
 });
 
 test("the choice made in an off build is the one the next on build starts with", async ({ page }) => {
@@ -144,14 +150,13 @@ test("the choice made in an off build is the one the next on build starts with",
      it and the first-run question does not ask somebody who has already answered. */
   await page.unroute("**/api/health");
   const server = await fakeTelemetry(page, null);
-  await page.reload();
-  await ready(page);
+  /* Home, the one page that asks (#1221). */
+  await page.goto("/");
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => server.puts).toEqual([true]);
-  /* Longer than the question's own wait. */
-  await page.waitForTimeout(3500);
+  /* The held copy is spent once the server has it, and there is nothing left to ask. */
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dag:telemetry-pending"))).toBeNull();
   await expect(page.locator("[data-dag-telemetry-ask]")).toHaveCount(0);
-  /* The held copy is spent once the server has it. */
-  expect(await page.evaluate(() => localStorage.getItem("dag:telemetry-pending"))).toBeNull();
   await openSettings(page, "privacy");
   await expect(page.locator("[data-dag-setting-telemetry]")).toBeChecked();
 });

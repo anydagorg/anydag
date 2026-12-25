@@ -1513,7 +1513,7 @@ for a narrow window and no second column for a wide one.
 
 - **Headed by the date** (`dag-home__date`, the title voice), the day in the vault's time zone, said
   in the person's locale. Home has no controls of its own (#1150): the tab says *Home*.
-- **Four sections, in this order, each drawn only when it has a row**: Today (what is overdue and
+- **Four sections of files, in this order, each drawn only when it has a row**: Today (what is overdue and
   due, and today's events), Continue (what this browser opened last, then what was made since),
   Practise (the quizzes with questions in Mistakes) and Start. A section is a label in the label
   voice (`dag-home__label`) over `ListRow`s (`dag-home__row`). **An empty section is never drawn**,
@@ -1530,6 +1530,10 @@ for a narrow window and no second column for a wide one.
   is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
+- **The logs question is Home's last section** (#1221), under its own label until it is answered: a
+  sentence (`dag-home__ask`) and plain `Button`s, with *What's sent* quiet. It is drawn when the
+  saved answer lands, so it is last, where it moves nothing. **A question about the app is asked here, in the page**,
+  never in a bar over a document.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
   own, and every page named here, under *Quizzes, a quiz and a practice run* and under *A note's
   page* reads it.
@@ -1627,7 +1631,7 @@ its actions (`Button`s) and a × (`IconButton`, `data-dag-toast-dismiss`). The s
 `ToastHost` in `Shell`) sits at the bottom centre of the page, right of a docked sidebar and above a
 board's dock. It draws at most three toasts; a fourth waits under them.
 
-- `tone`: plain (`slate` mark), `accent` (a question), `danger` (a failure: `role="alert"`).
+- `tone`: plain (`slate` mark), `accent` (something that wants an answer), `danger` (a failure: `role="alert"`).
 - The line never wraps, **except under 720px**. A name in it is a `ToastName`, which shortens in its
   **middle** so the extension stays visible, with the whole name as its title.
 - With a `timeout`, a toast leaves on its own, but **never while the pointer or the focus is on

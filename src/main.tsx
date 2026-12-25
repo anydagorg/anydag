@@ -188,7 +188,7 @@ async function start(): Promise<void> {
     /* The account's time zone is read before anything draws a time. */
     watchZone();
   }
-  /* Whether this install sends logs, read once; the first page asks the person when nobody has
+  /* Whether this install sends logs, read once; Home asks the person when nobody has
      answered (`telemetry/Prompt.tsx`) — and a build whose `cloud` switch is off asks nothing at all:
      Settings → Privacy still reads the answer held in this browser and records a new one (#326).
      Called with no vault open too, because the answer is the install's and Privacy is drawn on

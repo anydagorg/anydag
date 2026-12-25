@@ -4,7 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test } from "./fixture";
 
-/* The fourteen reference boards, inside whichever account the suite signed in as. */
+/* The reference boards, inside whichever account the suite signed in as. */
 const DIR = path.join(BOARDS, "reference");
 const boards = fs
   .readdirSync(DIR)
@@ -13,7 +13,12 @@ const boards = fs
 
 const THEMES = ["paper", "neutral", "neutral-dark", "paper-dark"];
 
-/* **The smoke tier's share of the 60.** One board per way of laying a diagram out — ELK's layered
+/* **`crossings` is held to a count of pixels.** What it is for is a dozen hops, each a few dozen pixels
+   of hairline (#1216), and the suite's one per cent of a picture is more than all of them together: the
+   hops could go and the picture would still pass. */
+const FEW = new Map([["reference/crossings", 100]]);
+
+/* **The smoke tier's share.** One board per way of laying a diagram out — ELK's layered
    graph (`architecture`, `erd`), swimlanes (`workflow`), the five layouts of our own (`sequence`,
    `timeline`, `gitgraph`, `sketch`, `chart`) and the mind map's tree — under the default theme, and
    the dark theme once. The rest run in the full suite. */
@@ -27,6 +32,7 @@ const SMOKE = new Set([
   "paper reference/sketch",
   "paper reference/chart",
   "paper reference/mindmap",
+  "paper reference/crossings",
   "paper-dark reference/architecture",
 ]);
 
@@ -64,7 +70,9 @@ for (const theme of THEMES) {
          the board still has to become ready, draw no error card and leave the console silent,
          which is where the dev size assertion reports. */
       if (!process.env.ANYDAG_NO_SNAPSHOTS) {
-        await expect(page.locator(".dag-layer")).toHaveScreenshot(`${board.replace("/", "-")}-${theme}.png`);
+        await expect(page.locator(".dag-layer")).toHaveScreenshot(`${board.replace("/", "-")}-${theme}.png`, {
+          maxDiffPixels: FEW.get(board),
+        });
       }
     });
   }

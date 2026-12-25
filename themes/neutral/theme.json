@@ -286,6 +286,7 @@
       "diamond": { "w": 14, "h": 20 },
       "bus": { "offset": 40, "junctionR": 4, "stroke": 1.25 },
       "corner": 8,
+      "hop": 9,
       "fanSpan": 0.6,
       "reach": { "min": 56, "max": 220, "along": 0.55, "across": 0.18 },
       "labelOffset": 12,
