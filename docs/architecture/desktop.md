@@ -295,7 +295,8 @@ Twenty things are load-bearing:
   the page's own `history.replaceState` then resolves to an address with no host, which Chromium
   refuses as another origin — the smoke run's `ready=never` before it was found.
 - **A deep link is `anydag://open?vault=<id>&board=…`** and a window is a vault: the link lands in
-  that vault's window, or opens one. The single-instance lock hands a second launch's argv — a link
+  that vault's window, or opens one. A `#` after it is a place inside the document (an item of a
+  board, #1222) and goes to the page with the rest. The single-instance lock hands a second launch's argv — a link
   or a folder — to the first. A tool's `url` is such a link. macOS hands a link over as `open-url`,
   never in argv, and a cold one arrives before the server has its port: it is kept (`coldLink`) for
   `whenReady`. The scheme is registered by the bundle's Info.plist on macOS and by

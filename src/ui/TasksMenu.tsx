@@ -1,8 +1,10 @@
 import { Check, Square, SquareCheck } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { menuWithin, type Spot } from "@/calendar/menu";
+import { lockedAffordance, refuseLocked } from "@/settings/lock";
+import { usePressAway } from "@/ui/menuCard";
 
 /**
  * The Tasks page's one menu: a status to set, a priority, a project, how to order and group the
@@ -33,11 +35,31 @@ export type MenuRow =
       stay?: boolean;
       data?: Record<`data-${string}`, string>;
       disabled?: boolean;
+      /** The app is locked and the row writes: it keeps its place, says why, and a press shakes the lock's pill. */
+      refused?: boolean;
     }
   | { kind: "heading"; key: string; label: string }
   | { kind: "rule"; key: string };
 
 type Item = Exclude<MenuRow, { kind: "heading" | "rule" }>;
+
+/** The row a menu opens on: the one in use, or the first — `fromTop`, whatever is ticked. */
+function focusFirst(menu: HTMLElement, fromTop: boolean): void {
+  const ticked = fromTop ? null : menu.querySelector<HTMLElement>("[role^=menuitem][aria-checked=true]");
+  (ticked ?? menu.querySelector<HTMLElement>("[role^=menuitem]"))?.focus();
+}
+
+/**
+ * The row whose hint is this key: `1` in the status menu is To do, as it is after `S`. Never Enter,
+ * which presses the row the focus is on, whichever row names it.
+ */
+function hintedRow(rows: MenuRow[], pressed: string): Item | undefined {
+  const key = pressed.toLowerCase();
+  if (key === "enter") return undefined;
+  return rows.find(
+    (r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && String(r.hint ?? "").toLowerCase() === key,
+  );
+}
 
 export function TasksMenu({
   at,
@@ -47,6 +69,7 @@ export function TasksMenu({
   footer,
   data,
   opener,
+  fromTop = false,
 }: {
   /** Where its top-left corner goes, in the window. */
   at: Spot;
@@ -59,6 +82,8 @@ export function TasksMenu({
   data?: Record<`data-${string}`, string>;
   /** The header button that opened it, given the focus back on Escape: the page's Display (#668). */
   opener?: HTMLElement;
+  /** Focus the first row, not the ticked one: a menu of things to do that holds one set of choices. */
+  fromTop?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(at);
@@ -73,18 +98,17 @@ export function TasksMenu({
     const el = ref.current;
     if (!el) return;
     setPos(menuWithin(at, el.getBoundingClientRect(), { width: innerWidth, height: innerHeight }));
-    (
-      el.querySelector<HTMLElement>("[role^=menuitem][aria-checked=true]") ?? el.querySelector<HTMLElement>("[role^=menuitem]")
-    )?.focus();
-  }, [at]);
+    focusFirst(el, fromTop);
+  }, [at, fromTop]);
 
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
+  usePressAway(ref, onClose);
+
+  /* A refused row answers with the lock's pill and stays, so its reason is still there to read. */
+  const pick = (row: Item) => {
+    if (row.refused) return void refuseLocked();
+    row.onPick();
+    if (!row.stay) onClose();
+  };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     /* Every key aimed at the menu stops at its edge: the list's own keys must not hear a 1 meant here. */
@@ -93,16 +117,10 @@ export function TasksMenu({
       e.preventDefault();
       return shut(e.key);
     }
-    /* A row's hint is the key that picks it: `1` in the status menu is To do, as it is after `S`. */
-    const key = e.key.toLowerCase();
-    const hinted = rows.find(
-      (r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && String(r.hint ?? "").toLowerCase() === key,
-    );
+    const hinted = hintedRow(rows, e.key);
     if (hinted && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      hinted.onPick();
-      if (!hinted.stay) onClose();
-      return;
+      return pick(hinted);
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") ?? []);
@@ -125,6 +143,12 @@ export function TasksMenu({
       aria-label={label}
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={onKey}
+      /* A right click on a row, and the event Windows sends when the menu key comes up, would open the
+         browser's menu over this one. */
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       {...data}
     >
       {rows.map((row) => {
@@ -144,11 +168,9 @@ export function TasksMenu({
             aria-checked={row.box || row.checked !== undefined ? !!row.checked : undefined}
             className="dag-more__item dag-tasks-menu__item"
             disabled={row.disabled}
+            {...lockedAffordance(row.refused === true)}
             {...row.data}
-            onClick={() => {
-              row.onPick();
-              if (!row.stay) onClose();
-            }}
+            onClick={() => pick(row)}
           >
             {row.box ? (
               <span className="dag-tasks-menu__box" data-on={row.checked ? "" : undefined} aria-hidden="true">

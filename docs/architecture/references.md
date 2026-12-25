@@ -118,6 +118,8 @@ Fifteen things are load-bearing:
   already carried it, and is cleared once used, or opening another board from the sidebar would look
   for the same item id there: `md-1` is on most boards. `replaceState` fires no `hashchange`, so
   setting one announces `dag:target`, which is how a result on the board already open moves the view.
+  *Copy link* on an item (`appLink(id, part)`, #1222) puts the item there, in the browser's address and
+  in the desktop's `anydag://open?…#<item>` alike.
 - **The canvas and the view are chunks of their own.** `main.tsx` imports `ViewApp` for `?view=1`
   and `App` otherwise, beside the fonts and the session, and `Gate` draws whichever came in the
   first render. So "without the editor" is a fact about the network rather than about the tree, and
