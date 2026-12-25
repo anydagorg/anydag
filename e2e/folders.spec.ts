@@ -345,6 +345,114 @@ test("a folder dragged onto another moves in whole", async ({ page }) => {
   expect(there(parent, "c")).toBe(false);
 });
 
+/**
+ * The top level as a target (#1205): the list itself is marked and *Files* says so in words, and never
+ * the row of a file that takes nothing in. The folder sorts last of the folders and the file first of
+ * the files, so the two are side by side in the list whatever the other workers have in it.
+ */
+test.describe("the top level is the target", () => {
+  let last = "";
+  let first = "";
+  test.beforeEach(() => {
+    last = `zz-e2e-top-${id}`;
+    first = `00-e2e-top-${id}`;
+    fs.mkdirSync(at(last, "inner", "deep"), { recursive: true });
+    fs.writeFileSync(at(last, `${loose}.board.md`), BOARD);
+    fs.writeFileSync(at(`${first}.board.md`), BOARD);
+  });
+  test.afterEach(() => {
+    for (const p of [last, `${first}.board.md`]) fs.rmSync(at(p), { recursive: true, force: true });
+  });
+
+  const FILES = '[data-dag-sidebar-section="files"]';
+  /** What is marked: `tree` for the list itself, else the row's own file or folder. */
+  const marked = (page: Page) =>
+    page
+      .locator("[data-dag-sidebar-over]")
+      .evaluateAll((els) =>
+        els.map((el) => (el.matches(".dag-sidebar__tree") ? "tree" : (el.dataset.dagSidebarFile ?? el.dataset.dagSidebarFolder))),
+      );
+  /** What *Files* says after its word, which the stylesheet draws. */
+  const said = (page: Page) =>
+    page
+      .locator('[data-dag-sidebar-fold="files"] > span')
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::after").content);
+  /** Hold what is dragged over `sel`, wherever its row is by now, until the marks are `want`. */
+  async function hold(page: Page, sel: string, want: string[]): Promise<void> {
+    await expect(async () => {
+      const b = (await page.locator(sel).boundingBox({ timeout: 1_000 }))!;
+      const to = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      await page.mouse.move(to.x, to.y, { steps: 2 });
+      expect(await page.evaluate(({ x, y, sel }) => !!document.elementFromPoint(x, y)?.closest(sel), { ...to, sel })).toBe(true);
+      expect(await marked(page)).toEqual(want);
+    }).toPass({ timeout: 10_000 });
+  }
+
+  test("over a top-level file or the Files heading the list is marked, over a folder that folder, and the heading takes the drop", async ({
+    page,
+  }) => {
+    await open(page, `${last}/${loose}`);
+    await pickUp(page, fileRow(`${last}/${loose}`));
+    await hold(page, fileRow(first), ["tree"]);
+    expect(await said(page)).toBe('" · top level"');
+    await hold(page, folderRow(`${last}/inner`), [`${last}/inner`]);
+    expect(await said(page)).toBe("none");
+    await hold(page, FILES, ["tree"]);
+    expect(await said(page)).toBe('" · top level"');
+    await page.mouse.up();
+
+    await expect.poll(() => there(`${loose}.board.md`), { timeout: 5_000 }).toBe(true);
+    expect(there(last, `${loose}.board.md`)).toBe(false);
+    await expect(page.locator("[data-dag-sidebar-over]")).toHaveCount(0);
+    expect(await said(page)).toBe("none");
+  });
+
+  test("a folder goes to the top level by the heading, and is still refused by itself and by what is in it", async ({ page }) => {
+    await open(page, `${last}/${loose}`);
+    const inner = page.locator(folderRow(`${last}/inner`));
+    if ((await inner.getAttribute("aria-expanded")) !== "true") await inner.click();
+    await expect(page.locator(folderRow(`${last}/inner/deep`))).toHaveCount(1);
+    await pickUp(page, folderRow(`${last}/inner`));
+    await hold(page, FILES, ["tree"]);
+    await hold(page, folderRow(`${last}/inner/deep`), []);
+    await hold(page, folderRow(`${last}/inner`), []);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    expect(there(last, "inner", "deep")).toBe(true);
+  });
+
+  test("files dragged in from the computer get the same marks, and the heading takes them", async ({ page }) => {
+    await open(page, `${last}/${loose}`);
+    /* A `DataTransfer` built in the page, since a real one only comes from outside it. */
+    const send = (sel: string, types: string[]) =>
+      page.locator(sel).evaluate(
+        (el, { types, name }) => {
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(new File(["hello"], name, { type: "text/plain" }));
+          for (const type of types) el.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+        },
+        { types, name: `${last}.txt` },
+      );
+    await send(fileRow(first), ["dragenter", "dragover"]);
+    expect(await marked(page)).toEqual(["tree"]);
+    await send(folderRow(last), ["dragover"]);
+    expect(await marked(page)).toEqual([last]);
+    await send(FILES, ["dragover"]);
+    expect(await marked(page)).toEqual(["tree"]);
+    expect(await said(page)).toBe('" · top level"');
+    await send(FILES, ["dragleave"]);
+    expect(await marked(page)).toEqual([]);
+    try {
+      await send(FILES, ["dragover", "drop"]);
+      await expect.poll(() => there(`${last}.txt`), { timeout: 5_000 }).toBe(true);
+      expect(await marked(page)).toEqual([]);
+    } finally {
+      fs.rmSync(at(`${last}.txt`), { force: true });
+    }
+  });
+});
+
 test("a dragged row rides beside the pointer, and the row it came from fades until it is let go", async ({ page }) => {
   fs.mkdirSync(at(parent, "c"), { recursive: true });
   fs.writeFileSync(at(parent, "c", "deep.board.md"), BOARD);
