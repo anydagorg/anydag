@@ -87,7 +87,7 @@ export const PLACES_AWAY = "dag:sidebar-places";
 export const TASKS_OPEN = "dag:tasks-open";
 /**
  * Which of the sidebar's sections are folded to their label (#995, decision 9.1): a comma list of
- * `places`, `favourites` and `files`, stored as what is folded so a section added later is open by
+ * `favourites` and `files`, stored as what is folded so a section added later is open by
  * default. **The person's, in every vault, and in `PREF_KEYS`**, `TASKS_OPEN`'s reason: the column's
  * shape is how this person works. `src/ui/sections.ts` owns the list and the reading; a snapshot
  * reads none of it.

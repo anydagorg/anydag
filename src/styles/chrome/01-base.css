@@ -141,8 +141,8 @@
  * the window has no title bar of its own (`desktop/main.ts`, #78). `src/ui/windowInset.ts` puts
  * `data-dag-window="inset"` on the root there, and takes it off in full screen, where the lights
  * are not drawn. Everywhere else it is nothing. What is pushed right by it is whatever sits at the
- * window's left edge in the top row: the sidebar's toggle, the sidebar's head, and the window row
- * while the column is away. No `--dag-` prefix: that is the theme's (`check-theme.mjs`).
+ * window's left edge in the top row: the window row while the column is away, and a docked column
+ * keeps the lights' whole row clear instead (`.dag-sidebar__lights`). No `--dag-` prefix: that is the theme's (`check-theme.mjs`).
  */
 :root { --window-inset: 0px; }
 :root[data-dag-window="inset"] { --window-inset: 64px; }
@@ -170,14 +170,12 @@
 }
 
 /*
- * With no title bar, the window is dragged by its top row: the window row and the sidebar's head.
- * Everything in them that takes a press is cut out of the region, or Electron would take the
- * press for a drag. The toggle is drawn over the head rather than in it, so it is named too. The
- * page header under them is the page's, and does not drag.
+ * With no title bar, the window is dragged by its top row: the window row, and the room the docked
+ * column keeps for the lights. Everything in the row that takes a press is cut out of the region, or
+ * Electron would take the press for a drag. The page header under it is the page's, and does not drag.
  */
-[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) { -webkit-app-region: drag; }
-[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]),
-[data-dag-window] .dag-sidebar-toggle { -webkit-app-region: no-drag; }
+[data-dag-window] :is(.dag-windowrow, .dag-sidebar__lights) { -webkit-app-region: drag; }
+[data-dag-window] .dag-windowrow :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]) { -webkit-app-region: no-drag; }
 .dag-toolbar__title { font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
 .dag-toolbar__spacer { flex: 1; }
 

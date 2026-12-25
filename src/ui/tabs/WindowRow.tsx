@@ -10,6 +10,7 @@ import { Button, IconButton } from "@/ui/controls";
 import { useHistoryControls, historyChords } from "@/ui/history";
 import { LockButton } from "@/ui/Lock";
 import { useSidebar } from "@/ui/Shell";
+import { SidebarTools } from "@/ui/SidebarTools";
 import { TasksMenu, under, type MenuRow } from "@/ui/TasksMenu";
 import { Tooltip } from "@/ui/Tooltip";
 
@@ -24,8 +25,8 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
 /**
  * The window row: the first of the two rows above every page (#667, decisions 3.0 and 3.2).
  *
- * **It holds only the window's things**, always in this order: Back and Forward, the tabs, then at
- * its end the lock's *Read only* and *Unlock* while the vault is locked, and *Assistant*, which never
+ * **It holds only the window's things**, always in this order: the sidebar's toggle, *Find and
+ * run* and *New* (`SidebarTools`, #1206), Back and Forward, the tabs, then at its end the lock's *Read only* and *Unlock* while the vault is locked, and *Assistant*, which never
  * moves. *Details* had a button here too; it went in #1150 (decision 3.5), and Details opens by its
  * chord and from a row of the page's More. What belongs to the page — its views, its actions — is the
  * page's own (`Toolbar`): the page header under this row on the Calendar and the Tasks pages, a
@@ -33,8 +34,7 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
  * tabs, so nothing moves when a second tab opens, and it is 40px (`ui.row.bar`).
  *
  * **It is the desktop app's title bar on macOS** (`desktop.md`): with the sidebar away it is the
- * window's top-left corner, keeps the sidebar toggle's slot and the traffic lights' room
- * (`--window-inset`), and the window is dragged by it — every control is cut out of the drag region.
+ * window's top-left corner and keeps the traffic lights' room (`--window-inset`), and the window is dragged by it — every control is cut out of the drag region.
  *
  * **Under 720px the tabs fold into the title of the tab in front and a count**: one button that
  * lists the tabs in a menu. The Assistant's button drops its word and keeps its mark.
@@ -49,9 +49,7 @@ export function WindowRow({ tasks, projects, events, ...props }: Props) {
     /* A landmark, as the tab strip was: the window's own navigation — its history, its documents, and
        the panels beside the page. */
     <nav className="dag-windowrow" aria-label="Window" data-dag-windowrow="" data-dag-windowrow-edge={away ? "" : undefined}>
-      {/* The sidebar's toggle is drawn over the window's top-left corner; while the column is away
-          this row is that corner, and keeps the toggle's place. */}
-      {away ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
+      <SidebarTools />
       <History />
       <DocTabs {...props} kinds={kinds} />
       <TabsFold tabs={tabs} kinds={kinds} active={active} titles={titles} onSwitch={onSwitch} onNew={onNew} />

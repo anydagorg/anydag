@@ -4,7 +4,6 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, type Page, test } from "./fixture";
-import { openSidebar } from "./sidebar";
 
 /**
  * **Find and run** (#676, decision 2.2): one field for files and places, commands and passages, with
@@ -87,12 +86,11 @@ async function onBoard(page: Page): Promise<void> {
 }
 
 /**
- * The sidebar head's Find and run icon: the field, with the caret in it. The suite starts with the sidebar put
- * away (`global-setup.ts`), so it is docked first unless its row is already showing (a phone's sheet).
+ * The window row's Find and run icon: the field, with the caret in it. The icon is there whether the
+ * sidebar is docked or not (#1206); on a phone it is in the sheet, which the check brings up first.
  */
 async function openField(page: Page) {
   const row = page.locator("[data-dag-sidebar-search]");
-  if (!(await row.isVisible())) await openSidebar(page);
   await row.click();
   const input = page.locator("[data-dag-find-input]");
   await expect(input).toBeFocused();

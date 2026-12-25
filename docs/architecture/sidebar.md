@@ -5,11 +5,10 @@
 ## The sidebar
 
 `src/ui/Shell.tsx` and `src/ui/Sidebar.tsx`. A column the full height
-of the window, in the shape decision 9.1 gave it (#995): **a head, three sections, and the vault at
-the foot.** The **head** is one row beside the window row: the toggle's slot, then *Find and
-run* (`data-dag-sidebar-search`, which opens its field: *Find and run* in [`search.md`](search.md),
-#676) and *New* (`data-dag-sidebar-new`, one menu that makes every kind) as two `IconButton`s, each
-named, with a tooltip, find and run's with its chord. The **foot** is the vault's menu, the column's
+of the window, in the shape decision 9.1 gave it (#995): **the places, the files, and the vault at the
+foot.** It has no head (#1206): it begins with Home, 8px
+down. Hide the sidebar, *Find and run* and *New* are the first three controls of the window row beside
+it (*The window row and the page's controls*, below). The **foot** is the vault's menu, the column's
 last row: the vault's name and no mark (the marks are the menu's rows), opening upward, with *Update*
 above it while one waits. **Housekeeping is the vault's menu**: below the
 vaults and the vault's own rows, `VaultSwitcher` draws what the column hands it as `housekeeping` —
@@ -19,24 +18,26 @@ column, and the Home place is the way home. The Assistant has no row (#669, deci
 tool beside the page, opened from the window row's *Assistant* into the side panel (*The side panel*,
 below), and its full page from that panel's *Open in Assistant* or find and run.
 
-The three sections, in this order: **Places** — Home, Tasks, Calendar, Quizzes, Graph — named rows;
+Three groups, in this order: the **places** — Home, Tasks, Calendar, Quizzes, Graph — named rows under
+no heading, since they need no title (#1206; the group is named *Places* for a screen reader);
 **Favourites**, drawn only when something is one, in a raised well (`dag-sidebar__favs`: `card` on the
 column's `paper100`) so a pinned file is told from the tree before the label is read; then **Files**,
-the label right above the tree, with the filter beside it. Each label is the `dag-voice-label`
-(#663), and the space above it divides one section from the next: there is no rule between them
+the label right above the tree, with the filter beside it. The two labels are the `dag-voice-label`
+(#663), and the space above each divides one section from the next: there is no rule between them
 (decision 5.2). **Each label is also the button that folds its section** (`SectionLabel`,
 `data-dag-sidebar-fold`, `aria-expanded` and `aria-controls` naming the body): folded, the body is
-`hidden` and the label says how many it holds — the places, the favourites, the files — with its
+`hidden` and the label says how many it holds — the favourites, the files — with its
 chevron, which otherwise shows only under the pointer and on focus. Which are folded is
 `dag:sidebar-folded` (`SECTIONS_FOLDED`), a comma list of what is folded in `PREF_KEYS`, the person's
-and the same in every vault, read and written through `src/ui/sections.ts` (`test/sections.test.ts`).
+and the same in every vault, read and written through `src/ui/sections.ts` (`test/sections.test.ts`). The
+places could be folded too
+until #1206; a stored `places` is dropped, so nobody's are left hidden with no label to open them.
 A folded tree is kept mounted and only hidden, so its scroll, its window of rows and the open file's
 reveal are all where they were when it opens again. A place can be put away from its own menu and
 brought back from Settings → Appearance; it is `dag:sidebar-places`, a preference of the person's in
 `PREF_KEYS`, and find and run still reaches it. Opening a vault still writes no byte of it. The
 sidebar is "in Notion style", the place people "find their way to most of what the app has to offer";
-Notion is the model for the tree and the peek, and Linear's sidebar for the head and the folding
-labels.
+Notion is the model for the tree and the peek, and Linear's sidebar for the folding labels.
 
 **A place is put away, not deleted.** The five places are `PLACES` in `src/ui/places.ts`, one list
 for the column and for find and run. A place's `⋯` (`data-dag-sidebar-place-more`), a right-click or
@@ -84,13 +85,17 @@ raising the default moves nobody's column — a width already saved is read as i
 `data-sidebar-sized` on `.dag-shell` (React's) and `data-sidebar-dragging` (the grip's, for the length
 of a drag) are what switch `--sidebar-cap`. The grip is a 7px strip that stays invisible until the
 pointer reaches it, and then draws the edge it moves as an accent hairline. It is open by default,
-because a new person has not learned the key yet. **The toggle is one button in the window's
-top-left corner that never moves** (Claude.ai's arrangement): `Shell` draws it above the
-column and the page, and the docked head or the window row keeps a slot for it. The docked head
-is the window row's height (`ui.row.bar`, 40px), so the two read as one row across the window.
-Floating, the column hangs under the window row, which has the toggle, so its head has no slot; on a
-phone the sheet's head is the same row at 44px with the sheet's own way out at its end
-(`data-dag-sidebar-close`), and it stays at the top of the glass when the sheet scrolls.
+because a new person has not learned the key yet. **The toggle is one button, the window row's first** (#1206,
+`src/ui/SidebarTools.tsx`): beside the column while it is docked, and in the window's top-left corner
+while it is away or floating, since the row begins where the column ends. It was drawn over the corner
+and never moved until then; it now goes the width of the column when it is pressed, which is what
+giving the column's first row to the places costs. The row is never unmounted, so a press from the
+keyboard keeps the focus on it. **On a phone the sheet covers the window row, so it keeps a head of its
+own** (`dag-sidebar__sheethead`): *Find and run* and *New* at 44px, then the sheet's way out
+(`data-dag-sidebar-close`), at the top of the glass when the sheet scrolls. The row under it has the
+toggle alone of the three, because its 390px are needed for the tab in front. **On macOS the docked
+column is the window's top-left corner**, so it keeps the traffic lights' 40px clear above Home
+(`dag-sidebar__lights`, [`desktop.md`](desktop.md)); it is drawn nowhere else.
 
 Fifteen things are load-bearing:
 
@@ -460,8 +465,9 @@ inside pages; titles instead of names (`/list` carries names alone); and Recent,
 (`src/ui/recents.ts`) rather than a second list in the column.
 
 **What gives way when the column is short** (#854). The column is a flex column with a fixed order of
-giving way, so that the head and the foot — the vault's menu, and Settings in it — are always inside
-the window and the files always show rows. The head, the section labels and the foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
+giving way, so that the foot — the vault's menu, and Settings in it — is always inside the window and
+the files always show rows. The section labels and the foot keep their height. `.dag-sidebar__places` is
+`flex: 0 1 auto`
 with `overflow-y: auto` and a floor of two rows, so it is what shrinks, and scrolls on its own, when
 Tasks is folded open and the window is short (1024 × 480). `.dag-sidebar__tree` is `flex: 1 1 0` with a
 floor of `--sidebar-tree-rows` rows (four; three on the sheet, whose rows are 44px), read from
@@ -473,7 +479,7 @@ of the tree in view at 390 × 844, 1024 × 700 and 1440 × 900.
 
 ## Choosing a board
 
-**Find and run is the picker** (#676, decision 2.2): the sidebar head's *Find and run* icon and `space O` open
+**Find and run is the picker** (#676, decision 2.2): the window row's *Find and run* icon and `space O` open
 the field (`src/ui/FindRun.tsx`, *Find and run* in [`search.md`](search.md)). It matches files and
 places by their words — every token, in any order, a path included — and lists commands and the
 first passages under their own labels. **Its last row opens Search**, the page in a tab (#677,
@@ -678,12 +684,21 @@ refresh, `docs/design-refresh/DECISIONS.md`), but on the Calendar and the Tasks 
 as it was. Before #667 a page had one, two or three rows above it depending on the page.
 
 - **The window row** (`src/ui/tabs/WindowRow.tsx`, drawn once by `App` above the tab frames) holds
-  only the window's things: Back and Forward (*Back and forward*, `getting-around.md`), the tabs,
-  then at its end the lock's pill while the app is read only (`LockButton`, `lock.md`) and
-  *Assistant*, which never move. While the sidebar is away it is the window's top-left corner and
-  keeps the toggle's slot (`data-dag-windowrow-edge`); on macOS it is the title bar, dragged by its
+  only the window's things: hide the sidebar, *Find and run* and *New* (below), Back and Forward
+  (*Back and forward*, `getting-around.md`), the tabs, then at its end the lock's pill while the app is
+  read only (`LockButton`, `lock.md`) and
+  *Assistant*, which never move. While the sidebar is away it is the window's top-left corner
+  (`data-dag-windowrow-edge`); on macOS it is the title bar, dragged by its
   empty room (`desktop.md`). *Assistant* is the sparkle that was in the top bar, not drawn while the
   Assistant is off. There is no *Details* button on it since #1150.
+- **The sidebar's three controls are at its left end** (#1206, `SidebarTools`): the toggle
+  (`data-dag-sidebar-toggle`), *Find and run* (`data-dag-sidebar-search`, which opens its field: *Find
+  and run* in [`search.md`](search.md), #676) and *New* (`data-dag-sidebar-new`, one menu that makes
+  every kind, `src/ui/NewMenu.tsx`), each an `IconButton` with its name and a tooltip. They are there
+  with the column docked, floating or away, so **what *New* makes is the shell's**
+  (`src/ui/making.tsx`), not the column's: a file opens; a new folder, an upload and a refused create
+  are answered in the column, which comes up over the page to answer (`dag:sidebar` is not written).
+  A press on *New* or in its menu does not put a floating column away.
 - **Details opens the panel the page in front has today** (`src/ui/details.ts`): on a board, the
   item selected and then the board's own properties, or the board's alone when nothing or several
   are selected (#670); on a note, task, project or event, its properties and then the file's. It is
@@ -792,7 +807,8 @@ left the canvas 96px. Now the regions give way in a fixed order and come back in
 
 1. **The sidebar steps aside** (under 1192px with the panel open at the working sizes, under 792px
    alone). It is drawn as a column put away is: the toggle and a hover show it over the page, and the
-   window row keeps the toggle's slot. A press on the toggle pins it there or puts it back; it never
+   window row, now at the window's edge, has the toggle. A press on the toggle pins it there or puts it
+   back; it never
    docks it, which would take the page under its floor.
 2. **The side panel becomes a drawer** (under 920px): the same frame, `data-dag-sidepanel-at="drawer"`,
    positioned over the right of `.dag-docs__under`, so the page keeps the whole width. Escape from

@@ -339,13 +339,15 @@ told by its form rather than by a rule between them:
 | Kind | What is in it | How it is drawn |
 |---|---|---|
 | Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, the column's last row (`dag-sidebar__foot`); its last rows are `dag-sidebar__housekeeping` |
-| Tools | find and run, New, the Assistant | two `IconButton`s at the head's end (`dag-sidebar__headtool`), never a row of places |
-| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
+| Tools | hide the sidebar, find and run, New, the Assistant | in the window row, not the column: three `IconButton`s at its left end (`dag-windowrow__tools`) and the Assistant at its right, never a row of places |
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, the first thing in the column, under no label; each opens in a tab |
 | Files | the favourites, then the tree | Favourites in a raised well (`dag-sidebar__favs`) under their own label, then the Files label and `dag-sidebar__tree` |
 
-**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, then *Find and
-run* and *New* as two icons at the row's end, each with its name, a tooltip and, for find and run, its
-chord (`aria-keyshortcuts` too). **The vault's menu is the foot**, the column's last row: the vault's
+**The column has no head: it begins with Home, 8px down** (#1206). Hiding the sidebar, *Find and run*
+and *New* are the window row's first three controls (*The rows above the page*). A phone's sheet covers
+that row, so it alone keeps a head (`dag-sidebar__sheethead`): find and run, New and its way out, at
+44px. On macOS the docked column leaves the traffic lights' 40px clear above Home
+(`dag-sidebar__lights`). **The vault's menu is the foot**, the column's last row: the vault's
 name in the heavy weight and `ChevronsUpDown`, with **no mark** — the two-letter marks are the menu's
 rows, where they tell vaults apart, and on the trigger they read as an account's avatar. The name gives
 way to an ellipsis and the menu opens upward. **Settings is inside the vault's menu**, with Trash, Send
@@ -354,9 +356,10 @@ feedback and sync's line below the vaults (`data-dag-settings-toggle`, `data-dag
 While an update waits, *Update* is drawn in the foot above it, the one thing housekeeping draws unasked.
 There is no lockup in the column; Home is the way home.
 
-**The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
+**The label and the space are the divider.** Favourites and Files each open with `dag-voice-label` — 11px,
 heavy, `slate`, sentence case — and the space above it is the whole of the separation; there is no
-border between sections. The label is heavy because it is not a row; inside a list, heavy still
+border between sections. The places have no label: Home, Tasks and Calendar need no title (#1206). The
+label is heavy because it is not a row; inside a list, heavy still
 means current or needs you. **The label is also the button that folds its section**
 (`data-dag-sidebar-fold`, `aria-expanded`): its chevron shows under the pointer and on focus, and
 stays while the section is folded, beside how many it holds (`dag-sidebar__fold-count`). Which are
@@ -365,12 +368,12 @@ well as by space**: `card` ringed in `outlineSoft` on the column's `paper100`, a
 follows the page's map, `paper100` under the pointer and `paper200` with the heavy weight for the
 open file.
 
-**A short window shrinks the places, never the head or the tree** (#854, decisions 3.4 and 5.2). The column
+**A short window shrinks the places, never the foot or the tree** (#854, decisions 3.4 and 5.2). The column
 is a flex column and its parts give way in one order: `dag-sidebar__places` is `flex: 0 1 auto` with its
-own scroll (the label above it stays; never under two rows), the head keeps its height, and
+own scroll (never under two rows), the foot keeps its height, and
 `dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
-of the sheet's 44px rows on a phone). Settings is therefore always one press from the window's top and
-the files always show their rows; with Tasks folded open at 1024 × 480 the places scroll. A window too
+of the sheet's 44px rows on a phone). Settings is therefore always two presses away and the files always
+show their rows; with Tasks folded open at 1024 × 480 the places scroll. A window too
 short even for those minimums (a phone on its side) makes the sheet scroll as one column with its head
 sticky at the top of the glass. `e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and
 1440 × 900.
@@ -864,13 +867,17 @@ only where the page's subject and its way of looking need a line of their own. B
 scaled with the Text size, because the macOS window's traffic lights are centred on it.
 
 - **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
-  in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
+  in this order: hide the sidebar, *Find and run* and *New* (`dag-windowrow__tools`, #1206), Back and
+  Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
   lock's *Read only* and *Unlock* (`data-dag-readonly`, `LockButton`) while the vault is locked, and
   *Assistant* (`data-dag-assistant-toggle`), which never moves and opens the side panel (below). The
   lock is here because it is the vault's, not a page's, and this is the row every page has. *Assistant*
   is a quiet `sm` `Button` with its words; pressed is a fill and `ink` (`aria-pressed`), never a hue.
   **There is no *Details* button** (#1150): Details opens by `Ctrl/⌘+Shift+\` and from a row of the
-  page's More. On macOS the row is the title bar: the window drags by it and every control in it is
+  page's More. **The first three are there with the sidebar docked, floating or
+  hidden**, each an `IconButton` with its name, a tooltip and, for the first two, its chord; hidden, the
+  row is the window's corner, 16px in and, on macOS, past the traffic lights (`--window-inset`). On macOS
+  the row is the title bar: the window drags by it and every control in it is
   cut out of the drag region.
 - **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) is drawn on the
   Calendar and the Tasks pages (This week, Inbox, All tasks, a kept view, Projects) and nowhere else.
@@ -884,7 +891,8 @@ scaled with the Text size, because the macOS window's traffic lights are centred
   says how far it folded as `data-dag-fold` (0 to 3). **A new header part says which step gives it
   up**, or it is one of the controls that never fold above 720px.
 - **Under 720px** both rows are 52px and their controls 44px. The tabs fold into the title of the
-  tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), *Assistant* keeps its mark
+  tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), *Find and run* and *New* are in
+  the sidebar's sheet, *Assistant* keeps its mark
   and drops its word, the page's views take a row of their own, and the rest of the header folds into
   More.
 
@@ -1269,7 +1277,7 @@ room, by themselves:
 | Step | When (at the working sizes) | What happens |
 |---|---|---|
 | Everything docks | the page keeps 560px beside the sidebar and the panel (1192px and up) | the sidebar, the page and the side panel side by side |
-| **The sidebar steps aside** | under 1192px with the panel open, under 792px alone | the column leaves; its toggle and a hover still show it over the page, and the window row keeps the toggle's slot |
+| **The sidebar steps aside** | under 1192px with the panel open, under 792px alone | the column leaves; its toggle and a hover still show it over the page, and the window row, now at the window's edge, has the toggle |
 | **The panel becomes a drawer** | under 920px | the same column over the page's right edge (`data-dag-sidepanel-at`), lifted on `--dag-ui-elevation-overlay`; Escape from inside it, or a press on the page, closes it |
 | **Both are sheets** | under 720px | each is a sheet over the whole window, the tabs fold into the title and a count, and controls grow to 44px |
 
@@ -1654,7 +1662,8 @@ outside and dims nothing.
 ### Find and run
 
 **One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
-(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Find and run* icon, `Ctrl/⌘+K` and `space O` open.
+(`dag-find`, `data-dag-find`). It is the only surface the window row's *Find and run* icon, `Ctrl/⌘+K`
+and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
   and places*, *Commands*, *In the text*. A kept view is a place, listed after the app's own
@@ -1782,7 +1791,8 @@ then a letter is the board's vocabulary for making and arranging, unchanged, and
 opens find and run there. Everything that is the app's has a chord with a modifier, which works on
 every page and while the caret is in a note. **One table holds them**, `APP_CHORDS` in
 `src/ui/appKeys.ts`: the window's handler (`src/ui/useAppKeys.ts`) matches it, and every place that
-prints one reads it — the sidebar's find and run, the vault menu's Settings, find and run's commands, the tooltips and the shortcuts
+prints one reads it — the window row's find and run, the vault menu's Settings, find and run's commands,
+the tooltips and the shortcuts
 sheet. A chord is never typed into a label.
 
 | Chord | What it does |

@@ -222,7 +222,7 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator('[data-dag-sidebar][data-mode="docked"]')).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the shell at 1440", ["[data-dag-pageheader]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
+  await measure(page, "the shell at 1440", ["[data-dag-pageheader]", "[data-dag-sidebar]", ".dag-windowrow__tools"], 24);
 
   await findIn(page, stem);
   await expect(page.locator(`[data-dag-find-file="${top}"]`)).toBeVisible();

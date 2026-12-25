@@ -90,7 +90,7 @@ presses it.
 **One table, `APP_CHORDS` in `src/ui/appKeys.ts`.** `useAppKeys` (`src/ui/useAppKeys.ts`, called by
 `Shell`, so on every page but a snapshot) matches it — all but `newTask`, which find and run asks for
 by name (`isAppChord`), since elsewhere the same keys finish a task's row or leave a source — and
-every place that prints a chord reads it: the sidebar head's *Find and run* tooltip, find and run's shell commands
+every place that prints a chord reads it: the window row's *Find and run* tooltip, find and run's shell commands
 (`shellCommands.ts`) and its *New task* row, the window row's tooltips, the sidebar toggle's title and
 the shortcut list's *Anywhere*. `chordName` writes `Ctrl+K`, or `⌘K` on macOS; the list writes every
 key with `⌃`, as it always has. `check:design` holds `DESIGN.md`'s table to it.
@@ -176,7 +176,7 @@ names.
 | Alt+Left · Alt+Right | back · forward (Linux and Windows) |
 | ⌘[ · ⌘] | back · forward (macOS, where Option+Left belongs to the text) |
 | mouse button 3 · 4 | back · forward |
-| the two arrows at the left of the window row | back · forward, disabled at either end |
+| the two arrows in the window row, before the tabs | back · forward, disabled at either end |
 
 **The desktop app has no browser chrome, so it hears them itself** (`src/ui/history.ts`). Alt/⌘
 are taken in the capture phase and stopped, so a selected item on a board does not also nudge and a

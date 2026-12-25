@@ -50,9 +50,7 @@ import {
   PinOff,
   Plus,
   RefreshCw,
-  Search,
   Settings2,
-  SquarePen,
   SquareCheckBig,
   Star,
   StarOff,
@@ -74,7 +72,7 @@ import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
 import type { Joined, Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { ariaKeys, chordCaps, chordName } from "@/ui/appKeys";
+import { ariaKeys, chordCaps } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
 import { loadVaults } from "@/vault/api";
@@ -86,6 +84,10 @@ import { LIST_NOT_READ } from "./ListProblem";
 import { StateForm } from "./StateForm";
 import { PlaceRow, PinnedTaskRow, PinnedViewRow, TaskPlaceRow } from "./PlaceRow";
 import { PLACES, useAwayPlaces, type PlaceId } from "./places";
+import { NewMenu, NewTool } from "./NewMenu";
+import type { Make } from "./making";
+import { useMenuBox } from "./menuBox";
+import { FindTool } from "./SidebarTools";
 import { useFoldedSections, type SectionId } from "./sections";
 import { askRename, removeKeptView, useKeptList } from "./keptStore";
 import {
@@ -108,7 +110,6 @@ import { underProjects } from "./projectRows";
 import { FileName, MoreTasks, ProjectTwist, onTwist, spoken } from "./ProjectTwist";
 import { TaskGlyph } from "./TaskGlyph";
 import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "./turn";
-import { openTemplates } from "./templates";
 import {
   ancestors,
   bareWords,
@@ -151,7 +152,7 @@ import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
 import { useSyncWork } from "@/sync/work";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
-import { LOCK_HINT, lockedAffordance, refuseLocked, useBeforeLock, useLocked } from "@/settings/lock";
+import { refuseLocked, useBeforeLock, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
 import { dragRoom } from "./giveWay";
 import {
@@ -529,6 +530,7 @@ export function Sidebar({
   naming,
   favourites = EMPTY,
   files,
+  make,
   onOpen,
   onWidth,
   beside = 0,
@@ -625,6 +627,8 @@ export function Sidebar({
   /** `kind:name` each, in the order they were added — the person's, through `PREF_KEYS`. */
   favourites?: readonly string[];
   files: SidebarFiles;
+  /** What *New* makes, and what is said of it here: the uploads on their way, and a refused create. */
+  make: Make;
   /** Open a file — in the tab in front, or in a new document tab behind it (`tab`). */
   onOpen(kind: FileKind, name: string, tab?: NewTab): void;
   onWidth(w: number): void;
@@ -648,12 +652,11 @@ export function Sidebar({
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
   /*
-   * The New row's menu, and where on the glass it hangs: beside the row (under it on a sheet), or
-   * — right-clicked on the tree's own empty space — at the pointer. `here` is the folder the menu's
-   * head names and makes into: the open file's folder from the `+`, the top level from the tree,
-   * which has no row to be in and around which there is nothing else.
+   * The New menu opened from the column itself, at the pointer: from the tree's own empty space, for
+   * the top level, which has no row to be in, or from a folder's menu, for that folder. `here` is the
+   * folder the menu's head names and makes into. *New*'s own menu is its button's (`NewTool`).
    */
-  const [making, setMaking] = useState<{ x: number; y: number; below: number; left: number; here: string } | null>(null);
+  const [making, setMaking] = useState<{ x: number; y: number; here: string } | null>(null);
   /* Whether the gesture that is ending was a drag, so the click after it does not also open the
      file somebody was only filing away. Cleared when a press starts, never in `onClick`: a drop on
      another row ends on a different element and dispatches no click at all, and a flag waiting for
@@ -792,35 +795,6 @@ export function Sidebar({
   useEffect(() => void loadVaults(), []);
   /* What a move to another vault was refused with, said under the tree until the next one. */
   const [moveProblem, setMoveProblem] = useState<string | null>(null);
-  /* Uploads: how many are on their way. */
-  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
-  /* The last create the server refused, in its own words, shown under the tree. A locked app
-     says it through the lock's notice and Unlock instead, so this stays empty there. */
-  const [createProblems, setCreateProblems] = useState<string[]>([]);
-  /* The folder the picker's files go into: the actions' Upload says the top level, a folder's `+`
-     says that folder. Held in a ref because the picker answers after the click that opened it. */
-  const pickFor = useRef("");
-  const picker = useRef<HTMLInputElement>(null);
-  const sendFiles = useCallback(
-    (list: readonly File[], folder: string) => {
-      if (!list.length) return;
-      if (lockedRef.current) return void refuseLocked();
-      setUploading({ done: 0, total: list.length });
-      void files.upload(list, folder, (done, total) => setUploading({ done, total })).finally(() => setUploading(null));
-    },
-    [files],
-  );
-  const pickFiles = (folder: string) => {
-    pickFor.current = folder;
-    picker.current?.click();
-  };
-  /** Make something and, if the server refused, say its sentence under the tree — never a dead press. */
-  const reportMake = useCallback((done: Promise<string | null>) => {
-    setCreateProblems([]);
-    void done.then((problem) => {
-      if (problem) setCreateProblems([problem]);
-    });
-  }, []);
   /* *Link copied*, said under the tree for a moment after a row's *Copy link*. */
   const [linked, setLinked] = useState<string | null>(null);
   useEffect(() => {
@@ -1490,7 +1464,7 @@ export function Sidebar({
       e.preventDefault();
       unmark();
       const over = (e.target as Element).closest<HTMLElement>("[data-dag-sidebar-drop]");
-      sendFiles(list, over?.dataset.dagSidebarDrop ?? "");
+      make.send(list, over?.dataset.dagSidebarDrop ?? "");
     },
   };
 
@@ -1554,9 +1528,6 @@ export function Sidebar({
     setAway(id, true);
   };
 
-  /* Find and run's chord, in its tooltip and for a screen reader (#681, decision 6.2): the one that
-     works on every page. */
-  const searchKeys = ariaKeys("find");
   /* Which sections are folded to their label (#995): the person's, as Tasks' own fold is. */
   const [folded, setFolded] = useFoldedSections();
   const fold = (id: SectionId, shut: boolean) => setFolded(id, shut);
@@ -1589,171 +1560,110 @@ export function Sidebar({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {/* The head (#995, decision 9.1): the toggle's slot, then find and run and New as two icons at
-          the row's end. The toggle is `Shell`'s and is drawn over the slot, so it stays where it is
-          when the column goes; floating, the column hangs under the window row, which has the toggle,
-          so there is no slot; on a phone the sheet's own way out ends the row. The vault's menu —
-          which holds Settings, Trash, Send feedback and sync — is the column's last row, at the foot. */}
-      <div className="dag-sidebar__head">
-        {place === "docked" ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
-        <span className="dag-sidebar__headgap" aria-hidden="true" />
-        <IconButton
-          className="dag-sidebar__headtool"
-          data-dag-sidebar-search=""
-          aria-label="Find and run"
-          aria-keyshortcuts={sheet ? undefined : searchKeys}
-          shortcut={sheet ? undefined : chordName("find")}
-          onClick={() => ask("search")}
-        >
-          <Search {...ICON} aria-hidden="true" />
-        </IconButton>
-        {/* One way to make anything, says where the file will go — the open file's folder, which is
-            where somebody working in one wants the next file, with the top level one press away. */}
-        <IconButton
-          className="dag-sidebar__headtool"
-          data-dag-sidebar-new=""
-          aria-label="New"
-          aria-haspopup="menu"
-          aria-expanded={making !== null}
-          tip="New board, note, task, event, quiz, table or folder, or upload files"
-          {...lockedAffordance(locked)}
-          onClick={(e) => {
-            if (locked) return void refuseLocked();
-            const r = e.currentTarget.getBoundingClientRect();
-            setMaking(
-              making
-                ? null
-                : {
-                    x: r.left,
-                    y: r.bottom + 4,
-                    below: r.bottom + 4,
-                    left: r.left,
-                    here: currentName ? parentOf(currentName) : "",
-                  },
-            );
-          }}
-        >
-          <SquarePen {...ICON} aria-hidden="true" />
-        </IconButton>
-        {sheet ? (
+      {/* No row above the first place (#1206): hide, find and run and New are the window row's
+          (`SidebarTools.tsx`). Only a phone's sheet keeps a head, because it covers that row: find and
+          run and New at a finger's size, then the sheet's own way out. The vault's menu — which holds
+          Settings, Trash, Send feedback and sync — is the column's last row, at the foot. */}
+      {sheet ? (
+        <div className="dag-sidebar__sheethead">
+          <FindTool sheet onFind={() => ask("search")} />
+          <NewTool here={currentName ? parentOf(currentName) : ""} onPick={make.pick} />
           <IconButton className="dag-sidebar__close" data-dag-sidebar-close="" aria-label="Close the sidebar" onClick={onDismiss}>
             <X size={22} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
           </IconButton>
-        ) : null}
-      </div>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        hidden
-        data-dag-sidebar-upload-input=""
-        onChange={(e) => {
-          const list = Array.from(e.target.files ?? []);
-          e.target.value = "";
-          sendFiles(list, pickFor.current);
-        }}
-      />
+        </div>
+      ) : null}
+      {/* On macOS the docked column is the window's top-left corner, where the traffic lights are: it
+          keeps their 40px clear and the window is dragged by it. Not drawn anywhere else. */}
+      {place === "docked" ? <div className="dag-sidebar__lights" aria-hidden="true" /> : null}
 
       {/* Places: the five named views over the whole vault, in the order the app opens them —
           Home, Tasks, Calendar, Quizzes, Graph (decisions 2.0 and 2.1 of the design refresh). A
           row is a place, so it is a `dag-sidebar__act` rather than a file's `dag-sidebar__row`; its
-          own menu puts it away, and Settings brings it back. The heading is the label voice and the
-          space above it is the divider — no rule between the kinds (decision 5.2). */}
+          own menu puts it away, and Settings brings it back. They are what the column begins with, under
+          no heading (#1206): the group is named for a screen reader alone. */}
       {places.length ? (
-        <>
-          <SectionLabel id="places" label="Places" count={places.length} folded={folded.has("places")} onFold={fold} />
-          <div
-            className="dag-sidebar__places"
-            id="dag-sidebar-places-body"
-            role="group"
-            aria-labelledby="dag-sidebar-places"
-            hidden={folded.has("places")}
-          >
-            {places.map((p) => (
-              <Fragment key={p.id}>
-                <PlaceRow
-                  place={p}
-                  current={currentPlace[p.id]}
-                  sheet={sheet}
-                  twisty={
-                    p.id === "tasks" && TASK_PLACES_SHOWN.length
-                      ? {
-                          expanded: tasksUnfolded,
-                          onToggle: () => writePref(TASKS_OPEN, tasksUnfolded ? "0" : null),
-                        }
-                      : undefined
-                  }
-                  aside={
-                    p.id === "tasks" && openTasks ? (
-                      <span
-                        className="dag-sidebar__badge"
-                        data-dag-sidebar-tasks-open={openTasks}
-                        aria-label={`${openTasks} open`}
-                      >
-                        {openTasks}
-                      </span>
-                    ) : p.id === "quizzes" && mistakes ? (
-                      <span
-                        className="dag-sidebar__badge"
-                        data-dag-sidebar-quizzes-open={mistakes}
-                        aria-label={`${mistakes} in Mistakes`}
-                      >
-                        {mistakes}
-                      </span>
-                    ) : null
-                  }
-                  onOpen={() => {
-                    placeOpen[p.id]?.();
-                    /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
+        <div className="dag-sidebar__places" role="group" aria-label="Places">
+          {places.map((p) => (
+            <Fragment key={p.id}>
+              <PlaceRow
+                place={p}
+                current={currentPlace[p.id]}
+                sheet={sheet}
+                twisty={
+                  p.id === "tasks" && TASK_PLACES_SHOWN.length
+                    ? {
+                        expanded: tasksUnfolded,
+                        onToggle: () => writePref(TASKS_OPEN, tasksUnfolded ? "0" : null),
+                      }
+                    : undefined
+                }
+                aside={
+                  p.id === "tasks" && openTasks ? (
+                    <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
+                      {openTasks}
+                    </span>
+                  ) : p.id === "quizzes" && mistakes ? (
+                    <span
+                      className="dag-sidebar__badge"
+                      data-dag-sidebar-quizzes-open={mistakes}
+                      aria-label={`${mistakes} in Mistakes`}
+                    >
+                      {mistakes}
+                    </span>
+                  ) : null
+                }
+                onOpen={() => {
+                  placeOpen[p.id]?.();
+                  /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
                        window. A docked column keeps its place. */
-                    if (sheet || place === "overlay") onDismiss();
-                  }}
-                  onAway={awayPlace}
-                />
-                {p.id === "tasks" && tasksUnfolded && TASK_PLACES_SHOWN.length ? (
-                  <div className="dag-sidebar__taskplaces" id="dag-sidebar-task-places" role="group" aria-label="Tasks places">
-                    {TASK_PLACES_SHOWN.map((taskPlaceRow) => (
-                      <TaskPlaceRow
-                        key={taskPlaceRow.id}
-                        place={taskPlaceRow}
-                        current={taskPlace === taskPlaceRow.id}
-                        count={taskPlaceRow.count ? taskPlaceCount(taskPlaceRow.id, tasks, now) : null}
-                        onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
+                  if (sheet || place === "overlay") onDismiss();
+                }}
+                onAway={awayPlace}
+              />
+              {p.id === "tasks" && tasksUnfolded && TASK_PLACES_SHOWN.length ? (
+                <div className="dag-sidebar__taskplaces" id="dag-sidebar-task-places" role="group" aria-label="Tasks places">
+                  {TASK_PLACES_SHOWN.map((taskPlaceRow) => (
+                    <TaskPlaceRow
+                      key={taskPlaceRow.id}
+                      place={taskPlaceRow}
+                      current={taskPlace === taskPlaceRow.id}
+                      count={taskPlaceRow.count ? taskPlaceCount(taskPlaceRow.id, tasks, now) : null}
+                      onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
+                    />
+                  ))}
+                  {pinned.map((pin) =>
+                    pin.kind === "view" ? (
+                      <PinnedViewRow
+                        key={`view:${pin.view.id}`}
+                        id={pin.view.id}
+                        title={pin.view.name}
+                        current={taskPlace === keptPlace(pin.view.id)}
+                        locked={locked}
+                        onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
+                        onRename={() => askRename(pin.view)}
+                        onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
+                        onRemove={() => void removeKeptView(pin.view)}
                       />
-                    ))}
-                    {pinned.map((pin) =>
-                      pin.kind === "view" ? (
-                        <PinnedViewRow
-                          key={`view:${pin.view.id}`}
-                          id={pin.view.id}
-                          title={pin.view.name}
-                          current={taskPlace === keptPlace(pin.view.id)}
-                          locked={locked}
-                          onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
-                          onRename={() => askRename(pin.view)}
-                          onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
-                          onRemove={() => void removeKeptView(pin.view)}
-                        />
-                      ) : (
-                        <PinnedTaskRow
-                          key={pin.name}
-                          name={pin.name}
-                          title={titles[pin.name] ?? leaf(pin.name)}
-                          current={note === pin.name}
-                          onOpen={() => onOpen("note", pin.name)}
-                          onUnpin={() => {
-                            const id = ids[pin.name];
-                            if (id) setTaskPin({ kind: "project", id }, false);
-                          }}
-                        />
-                      ),
-                    )}
-                  </div>
-                ) : null}
-              </Fragment>
-            ))}
-          </div>
-        </>
+                    ) : (
+                      <PinnedTaskRow
+                        key={pin.name}
+                        name={pin.name}
+                        title={titles[pin.name] ?? leaf(pin.name)}
+                        current={note === pin.name}
+                        onOpen={() => onOpen("note", pin.name)}
+                        onUnpin={() => {
+                          const id = ids[pin.name];
+                          if (id) setTaskPin({ kind: "project", id }, false);
+                        }}
+                      />
+                    ),
+                  )}
+                </div>
+              ) : null}
+            </Fragment>
+          ))}
+        </div>
       ) : null}
 
       {/* The column's own rows — the tree's files and folders, the menus' items, the account — stay
@@ -1869,7 +1779,7 @@ export function Sidebar({
         onContextMenu={(e) => {
           if ((e.target as Element).closest(".dag-sidebar__line")) return;
           e.preventDefault();
-          setMaking({ x: e.clientX, y: e.clientY, below: e.clientY, left: e.clientX, here: "" });
+          setMaking({ x: e.clientX, y: e.clientY, here: "" });
         }}
       >
         {failed ? (
@@ -2276,16 +2186,16 @@ export function Sidebar({
           {moveProblem}
         </p>
       ) : null}
-      {uploading ? (
+      {make.uploading ? (
         <Progress
           label="Uploading…"
-          done={uploading.done}
-          total={uploading.total}
+          done={make.uploading.done}
+          total={make.uploading.total}
           className="dag-sidebar__uploading"
-          data={{ "data-dag-sidebar-uploading": uploading.done }}
+          data={{ "data-dag-sidebar-uploading": make.uploading.done }}
         />
       ) : null}
-      {createProblems.map((problem) => (
+      {make.problems.map((problem) => (
         <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-create-problem="">
           <Said text={problem} />
         </p>
@@ -2293,17 +2203,13 @@ export function Sidebar({
 
       {making ? (
         <NewMenu
-          at={sheet ? { x: making.left, y: making.below } : making}
+          at={making}
           here={making.here}
           locked={locked}
           onClose={() => setMaking(null)}
           onPick={(what, folder) => {
             setMaking(null);
-            if (what === "upload") return pickFiles(folder);
-            if (what === "folder") return reportMake(files.newFolder(folder));
-            /* Not a file yet: the picker asks for a title and a template first. */
-            if (what === "template") return openTemplates({ folder });
-            reportMake(files.newFile(what, folder));
+            make.pick(what, folder);
           }}
         />
       ) : null}
@@ -2356,7 +2262,7 @@ export function Sidebar({
             if (what === "new-in" && menuLine.type === "folder" && mode?.kind === "menu") {
               const { at } = mode;
               setMode(null);
-              setMaking({ x: at.x, y: at.y, below: at.y, left: at.x, here: where });
+              setMaking({ x: at.x, y: at.y, here: where });
               return;
             }
             /* Into the trash at once, a folder with everything in it: nothing is asked,
@@ -2379,7 +2285,7 @@ export function Sidebar({
             }
             if (what === "upload") {
               settle(key);
-              return pickFiles(where);
+              return make.pick("upload", where);
             }
             if (what === "rename" || what === "move" || what === "transfer") return setMode({ kind: what, key });
             if (what === "tags" && menuLine.type === "file" && menuLine.entry.kind !== "file") {
@@ -2392,19 +2298,19 @@ export function Sidebar({
               files.favourite(menuLine.entry.kind, where, what === "favourite");
             else if (what === "duplicate" && menuLine.type === "file") files.duplicate(menuLine.entry.kind, where);
             else if (what === "open-tab" && menuLine.type === "file") onOpen(menuLine.entry.kind, where, "behind");
-            else if (what === "new-board") reportMake(files.newFile("board", where));
-            else if (what === "new-note") reportMake(files.newFile("note", where));
-            else if (what === "new-template") openTemplates({ folder: where });
-            else if (what === "new-task") reportMake(files.newFile("task", where));
-            else if (what === "new-event") reportMake(files.newFile("event", where));
-            else if (what === "new-quiz") reportMake(files.newFile("quiz", where));
-            else if (what === "new-table") reportMake(files.newFile("table", where));
+            else if (what === "new-board") make.pick("board", where);
+            else if (what === "new-note") make.pick("note", where);
+            else if (what === "new-template") make.pick("template", where);
+            else if (what === "new-task") make.pick("task", where);
+            else if (what === "new-event") make.pick("event", where);
+            else if (what === "new-quiz") make.pick("quiz", where);
+            else if (what === "new-table") make.pick("table", where);
             else if (what in TASK_MENU) files.task(where, TASK_MENU[what]!);
             else if (what.startsWith("turn-")) void turnFile(where, what.slice("turn-".length) as TurnKind);
             else if (what === "pin-tasks" || what === "unpin-tasks") {
               const id = menuLine.type === "file" ? ids[where] : undefined;
               if (id) setTaskPin({ kind: "project", id }, what === "pin-tasks");
-            } else if (what === "new-folder") reportMake(files.newFolder(where));
+            } else if (what === "new-folder") make.pick("folder", where);
             else if (what === "practise" && menuLine.type === "folder") onPracticeFolder?.(where);
           }}
         />
@@ -2611,20 +2517,6 @@ function FilterMenu({
   );
 }
 
-/** What the New menu makes: the five kinds with a text, the two notes that start as more, and the two that are not files. */
-type Making = TextKind | "task" | "event" | "template" | "folder" | "upload";
-
-/** The New menu's rows, in the order a person reaches for them — a board first, as the app is a canvas. */
-const MAKES: { what: Making; label: string; icon: LucideIcon; hook?: string }[] = [
-  { what: "board", label: "Board", icon: Workflow, hook: "data-dag-sidebar-new-board" },
-  { what: "note", label: "Note", icon: FileText, hook: "data-dag-sidebar-new-note" },
-  { what: "template", label: "Note from template…", icon: LayoutTemplate, hook: "data-dag-sidebar-new-template" },
-  { what: "task", label: "Task", icon: SquareCheckBig, hook: "data-dag-sidebar-new-task" },
-  { what: "event", label: "Event", icon: CalendarPlus, hook: "data-dag-sidebar-new-event" },
-  { what: "quiz", label: "Quiz", icon: GraduationCap, hook: "data-dag-sidebar-new-quiz" },
-  { what: "table", label: "Table", icon: Table2, hook: "data-dag-sidebar-new-table" },
-];
-
 /** The vault's attachments folder, as Settings names it, kept current while the sidebar is up. */
 function useAttachmentsFolder(): string {
   const read = () => readPref(ATTACHMENTS) || "attachments";
@@ -2635,173 +2527,6 @@ function useAttachmentsFolder(): string {
     return () => removeEventListener(PREFS_CHANGED, on);
   }, []);
   return at;
-}
-
-/**
- * The New menu: everything the sidebar makes, in one place, and where it will go.
- *
- * **In the open file's folder**, said at the top with the top level one press away: a file made from inside a folder used to land at the top
- * level, far from the work, and nothing said so. With nothing open, or a file at the top level,
- * there is nowhere else to offer and the header says where it goes. From the tree's empty space,
- * `here` is already `""` — there is no file to be in, and the head says *New at the top level*.
- *
- * **The lock keeps the press, and the entries carry its style.** The `+` refuses before its menu
- * opens, but a right-click — like the row menus, which open and offer less — opens with its entries
- * `aria-disabled` and in the chrome's blocked style (`lockedAffordance`), and a press on one is
- * answered with the lock's notice. So the menu the pointer asked for is the one it gets.
- *
- * The six kinds keep the hooks the six rows they replace had (`data-dag-sidebar-new-board` and the
- * rest), so a check that pressed a row presses the same element one menu deeper.
- */
-function NewMenu({
-  at,
-  here,
-  locked = false,
-  onPick,
-  onClose,
-}: {
-  at: { x: number; y: number };
-  /** The open file's folder, or `""`. */
-  here: string;
-  /** Read only: every entry is offered and answers a press with the lock's notice, and makes nothing. */
-  locked?: boolean;
-  onPick(what: Making, folder: string): void;
-  onClose(): void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(at);
-  const [top, setTop] = useState(false);
-  const folder = top ? "" : here;
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(at.x, innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(at.y, innerHeight - r.height - 8)),
-    });
-    el.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [at]);
-
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      const t = e.target as Element | null;
-      /* The row that opened it toggles it itself; everything else outside is "never mind". */
-      if (!ref.current?.contains(t) && !t?.closest?.("[data-dag-sidebar-new]")) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
-
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-      document.querySelector<HTMLElement>("[data-dag-sidebar-new]")?.focus();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      onClose();
-    }
-  };
-
-  return (
-    <div
-      ref={ref}
-      className="dag-sidebar__menu dag-sidebar__menu--row dag-sidebar__menu--new"
-      role="menu"
-      aria-label="New"
-      data-dag-sidebar-new-menu=""
-      style={{ left: pos.x, top: pos.y }}
-      onKeyDown={onKey}
-    >
-      <p className="dag-sidebar__menu-where" data-dag-sidebar-new-where={folder}>
-        <FolderIcon {...SMALL} aria-hidden="true" />
-        <span>
-          {folder ? (
-            <>
-              New in <strong>{leaf(folder)}</strong>
-            </>
-          ) : (
-            "New at the top level"
-          )}
-        </span>
-        {/* A word in the sentence it ends, not a `Button`. The menu's rows below are menu items. */}
-        {here ? (
-          <button
-            type="button"
-            className="dag-sidebar__menu-switch"
-            data-dag-sidebar-new-top=""
-            title={top ? here : "Make it at the top level instead"}
-            onClick={() => setTop((v) => !v)}
-          >
-            {top ? `In ${leaf(here)}` : "Top level"}
-          </button>
-        ) : null}
-      </p>
-      {MAKES.map(({ what, label, icon: Icon, hook }) => (
-        <button
-          key={what}
-          type="button"
-          role="menuitem"
-          className="dag-more__item"
-          data-dag-sidebar-new-kind={what}
-          {...(hook ? { [hook]: "" } : {})}
-          {...lockedAffordance(locked)}
-          onClick={() => {
-            if (locked) return void refuseLocked();
-            onPick(what, folder);
-          }}
-        >
-          <Icon {...ICON} aria-hidden="true" />
-          <span>{label}</span>
-        </button>
-      ))}
-      <hr className="dag-vault__rule" />
-      <button
-        type="button"
-        role="menuitem"
-        className="dag-more__item"
-        data-dag-sidebar-new-kind="folder"
-        {...lockedAffordance(locked)}
-        onClick={() => {
-          if (locked) return void refuseLocked();
-          onPick("folder", folder);
-        }}
-      >
-        <FolderPlus {...ICON} aria-hidden="true" />
-        <span>Folder</span>
-      </button>
-      {/* Any file a person works with: a PDF, a sheet, a deck, a recording. */}
-      <button
-        type="button"
-        role="menuitem"
-        className="dag-more__item"
-        data-dag-sidebar-new-kind="upload"
-        data-dag-sidebar-upload=""
-        title={locked ? LOCK_HINT : "Upload files: PDFs, pictures, documents, sheets, slides, audio, video"}
-        {...lockedAffordance(locked)}
-        onClick={() => {
-          if (locked) return void refuseLocked();
-          onPick("upload", folder);
-        }}
-      >
-        <Upload {...ICON} aria-hidden="true" />
-        <span>Upload files…</span>
-      </button>
-      {locked ? (
-        <p className="dag-sidebar__menu-locked" data-dag-sidebar-menu-locked="">
-          Read only: unlock to make anything.
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 /** What a row's menu may still do while the app is locked: nothing in it changes a file. */
@@ -2904,39 +2629,7 @@ function RowMenu({
   onPick(what: Pick): void;
   onClose(): void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(at);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(at.x, innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(at.y, innerHeight - r.height - 8)),
-    });
-    el.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [at]);
-
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
-
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      onClose();
-    }
-  };
+  const box = useMenuBox(at, onClose);
 
   /* Menu items (`dag-more__item`), not `Button`s: full-width rows moved by the arrow keys. */
   const item = (what: Pick, label: string, icon: ReactNode, danger = false) =>
@@ -2956,13 +2649,13 @@ function RowMenu({
 
   return (
     <div
-      ref={ref}
+      ref={box.ref}
       className="dag-sidebar__menu dag-sidebar__menu--row"
       role="menu"
       /* Whose menu it is: a row's path, as its `⋯` names it. */
       data-dag-sidebar-menu={whereOf(line)}
-      style={{ left: pos.x, top: pos.y }}
-      onKeyDown={onKey}
+      style={box.style}
+      onKeyDown={box.onKeyDown}
     >
       {add ? (
         <>
@@ -3209,36 +2902,8 @@ function BulkMenu({
   onPick(what: "move" | "transfer" | "delete" | "clear"): void;
   onClose(): void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(at);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(at.x, innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(at.y, innerHeight - r.height - 8)),
-    });
-    el.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [at]);
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      onClose();
-    }
-  };
+  const box = useMenuBox(at, onClose);
+
   /* Menu items, as `RowMenu`'s are: rows of a menu, not `Button`s. */
   const item = (what: "move" | "transfer" | "delete" | "clear", label: string, icon: ReactNode, danger = false) => (
     <button
@@ -3254,13 +2919,13 @@ function BulkMenu({
   );
   return (
     <div
-      ref={ref}
+      ref={box.ref}
       className="dag-sidebar__menu dag-sidebar__menu--row"
       role="menu"
       aria-label={`${count} selected`}
       data-dag-sidebar-bulk-menu=""
-      style={{ left: pos.x, top: pos.y }}
-      onKeyDown={onKey}
+      style={box.style}
+      onKeyDown={box.onKeyDown}
     >
       <p className="dag-sidebar__bulk-head">{count} selected</p>
       {item("move", "Move to…", <FolderInput {...ICON} aria-hidden="true" />)}

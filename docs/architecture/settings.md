@@ -106,7 +106,8 @@ run. It is in the person's half of `PREF_KEYS`, so it follows them to another br
 never written into the vault: opening a vault still writes no byte of it.
 
 **Which of the sidebar's sections are folded is the person's too (#995).** `dag:sidebar-folded` is a
-comma list of what is folded — `places`, `favourites`, `files` — so a section added later is open by
+comma list of what is folded — `favourites`, `files` (and `places` until #1206, now ignored) — so a
+section added later is open by
 default. A section's label folds it (`data-dag-sidebar-fold`); `src/ui/sections.ts` reads and writes
 it through `usePref`. It is in the person's half of `PREF_KEYS`, and never written into the vault.
 

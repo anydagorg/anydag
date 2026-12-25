@@ -83,7 +83,7 @@ async function fresh(page: Page, url = `/?board=${board()}`): Promise<void> {
 test("it is open by default, and one key puts it away and remembers", { tag: "@smoke" }, async ({ page }) => {
   await fresh(page);
   await expect(docked(page)).toBeVisible();
-  /* The head is find and run and New, and the vault's menu is the foot (#995): the lockup left the
+  /* The vault's menu is the column's foot (#995) and it has no head (#1206): the lockup left the
      column, and the rows above the page are the window's and the page's, and neither carries it (#667). */
   await expect(page.locator("[data-dag-sidebar] .dag-sidebar__foot [data-dag-vault-switcher]")).toHaveCount(1);
   await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
@@ -103,49 +103,49 @@ test("it is open by default, and one key puts it away and remembers", { tag: "@s
   await expect(sidebar(page)).toHaveCount(0);
 });
 
-test("the toggle stays where it is, docked, away and peeking", async ({ page }) => {
-  /* The toggle used to be two buttons taking turns — the header's at the column's right edge, the
-     toolbar's at the window's left one — so it jumped 200px every time it was pressed, and a peek
-     drew a third. It is one button now, in the corner, and this holds it there. */
+test("hide, find and run and New begin the window row, with the column docked, away and peeking", async ({ page }) => {
+  /* One set of controls at the left end of the window row (#1206), whatever the column is doing: the
+     row begins where the column ends, so they are beside it while it is docked and in the window's
+     corner while it is away. */
   await fresh(page);
   await expect(docked(page)).toBeVisible();
+  const order = () =>
+    page.locator("[data-dag-windowrow] button").evaluateAll((els) => els.slice(0, 5).map((el) => el.getAttribute("aria-label")));
   const box = async () => {
     const b = (await toggle(page).boundingBox())!;
     return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
   };
+  expect(await order()).toEqual(["Hide the sidebar", "Find and run", "New", "Back", "Forward"]);
+  const column = (await sidebar(page).boundingBox())!;
   const docked0 = await box();
-  /* In the top-left corner, where Claude.ai's is, and in the slot the header keeps for it. */
-  expect(docked0.x).toBeLessThan(40);
-  expect(docked0.y).toBeLessThan(20);
-  const slot = (await page.locator("[data-dag-sidebar] .dag-sidebar-toggle-slot").boundingBox())!;
-  expect(Math.round(slot.x)).toBe(docked0.x);
+  expect(docked0).toEqual({ x: Math.round(column.x + column.width) + 8, y: 5, w: 30, h: 30 });
+  /* None of the three is in the column too. */
+  await expect(sidebar(page).locator("[data-dag-sidebar-toggle],[data-dag-sidebar-search],[data-dag-sidebar-new]")).toHaveCount(
+    0,
+  );
 
   /* A press leaves the focus on the board, where the canvas's keys are: on the button, the `space`
      that opens a chord would press it again. */
   await page.locator(".dag-viewport").focus();
   await toggle(page).click();
   await expect(sidebar(page)).toHaveCount(0);
-  expect(await box()).toEqual(docked0);
+  const away0 = { x: 16, y: 5, w: 30, h: 30 };
+  expect(await box()).toEqual(away0);
+  expect(await order()).toEqual(["Show the sidebar", "Find and run", "New", "Back", "Forward"]);
   /* The mark is the column's alone: away, no row above the page draws it (#667). */
   await expect(page.locator(".dag-lockup .dag-logo")).toHaveCount(0);
-  /* And the window row's slot is under the toggle, as the column's head was. */
-  const away = (await page.locator("[data-dag-windowrow] .dag-sidebar-toggle-slot").boundingBox())!;
-  expect(Math.round(away.x)).toBe(docked0.x);
   await expect(page.locator(".dag-viewport")).toBeFocused();
-  await expect(toggle(page)).toHaveAttribute("aria-label", "Show the sidebar");
 
-  /* Peeking, it is still the one toggle, at the same place: the floating column's head is the
-     vault's menu and its two tools (#995), with no slot and no second button to keep it open. */
+  /* Peeking, it is still the one toggle, at the same place, and the floating column begins with Home. */
   await page.mouse.move(600, 500);
   await toggle(page).hover();
   await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
-  expect(await box()).toEqual(docked0);
+  expect(await box()).toEqual(away0);
   await expect(page.locator('[data-dag-sidebar] button[aria-label*="sidebar" i]')).toHaveCount(0);
-  await expect(page.locator("[data-dag-sidebar] .dag-sidebar-toggle-slot")).toHaveCount(0);
   await expect(toggle(page)).toHaveCount(1);
 
-  /* And Enter on it docks the column and puts it away again, without moving it or losing the focus
-     — the header's button used to unmount under the key that pressed it, dropping it on `<body>`. */
+  /* And Enter on it docks the column and puts it away again without losing the focus — a button that
+     unmounted under the key that pressed it dropped it on `<body>`. */
   await toggle(page).focus();
   await page.keyboard.press("Enter");
   await expect(docked(page)).toBeVisible();
@@ -155,6 +155,63 @@ test("the toggle stays where it is, docked, away and peeking", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(sidebar(page)).toHaveCount(0);
   await expect(toggle(page)).toBeFocused();
+});
+
+test("with the sidebar hidden, find and run opens and New makes, and what only the column can say brings it up", async ({
+  page,
+}) => {
+  await fresh(page);
+  await page.keyboard.press("Control+Backslash");
+  await expect(sidebar(page)).toHaveCount(0);
+
+  await page.locator("[data-dag-sidebar-search]").click();
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
+
+  /* The menu hangs under its button and says the open file's folder; Escape gives the focus back. */
+  const make = page.locator("[data-dag-sidebar-new]");
+  const menu = page.locator("[data-dag-sidebar-new-menu]");
+  await make.click();
+  await expect(menu).toBeVisible();
+  await expect(page.locator("[data-dag-sidebar-new-where]")).toHaveAttribute("data-dag-sidebar-new-where", `${folder}/inner`);
+  expect(Math.round((await menu.boundingBox())!.x)).toBe(Math.round((await make.boundingBox())!.x));
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(make).toBeFocused();
+
+  /* A new folder is named in its row, so the column comes over the page for it; the preference stays. */
+  await make.click();
+  await menu.locator('[data-dag-sidebar-new-kind="folder"]').click();
+  await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
+  const name = page.locator("[data-dag-sidebar-name]");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Untitled");
+  await name.press("Escape");
+  await page.locator(".dag-viewport").click({ position: { x: 700, y: 400 } });
+  await expect(sidebar(page)).toHaveCount(0);
+
+  /* A create the server refuses is said under the tree, so the column comes up to say it. */
+  await page.route("**/__board/create*", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "This vault refuses new boards." }),
+    }),
+  );
+  await make.click();
+  await menu.locator('[data-dag-sidebar-new-kind="board"]').click();
+  await expect(page.locator("[data-dag-sidebar-create-problem]")).toHaveText("This vault refuses new boards.");
+  await page.unroute("**/__board/create*");
+  await page.locator(".dag-viewport").click({ position: { x: 700, y: 400 } });
+  await expect(sidebar(page)).toHaveCount(0);
+
+  /* And a note opens, as it does from the column, with the column still away. It is numbered because
+     the folder made above has the name: the store gives a file and a folder one namespace. */
+  await make.click();
+  await menu.locator('[data-dag-sidebar-new-kind="note"]').click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 10_000 }).toBe(`${folder}/inner/Untitled 2`);
+  await expect(sidebar(page)).toHaveCount(0);
 });
 
 test("in the macOS desktop app the top row clears the traffic lights, and full screen gives the room back", async ({ page }) => {
@@ -186,38 +243,36 @@ test("in the macOS desktop app the top row clears the traffic lights, and full s
       .first()
       .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
-  /* 16px of the rows' own padding plus the lights' 64: the toggle and its slot move together. */
-  expect(await x("[data-dag-sidebar-toggle]")).toBe(80);
-  expect(await x("[data-dag-sidebar] .dag-sidebar-toggle-slot")).toBe(80);
   /* Docked, the window row starts at the column's edge, far from the lights, and keeps its padding. */
   await expect(page.locator("[data-dag-windowrow]")).not.toHaveAttribute("data-dag-windowrow-edge");
   expect(await style("[data-dag-windowrow]", "padding-left")).toBe("8px");
-  /* The top row is the window row, 40px, level with the sidebar's head (#667); the toggle is centred in both. */
+  /* The top row is the window row, 40px, and the column keeps as much clear for the lights above Home (#1206). */
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   expect(Math.round((await box("[data-dag-windowrow]")).height)).toBe(40);
-  expect(Math.round((await box(".dag-sidebar__head")).height)).toBe(40);
+  expect(Math.round((await box(".dag-sidebar__lights")).height)).toBe(40);
+  expect(Math.round((await box('[data-dag-sidebar-place="home"]')).y)).toBe(48);
   expect(Math.round((await box("[data-dag-sidebar-toggle]")).y)).toBe(5);
-  /* The window row drags the window; the controls in it, and the toggle drawn over it, do not. The
+  /* The window row and the lights' room drag the window; the controls in the row do not. The
      page's controls under it are the page's and do not drag. */
   expect(await style("[data-dag-windowrow]", "app-region")).toBe("drag");
-  expect(await style(".dag-sidebar__head", "app-region")).toBe("drag");
-  expect(await style("[data-dag-sidebar-toggle]", "app-region")).toBe("no-drag");
+  expect(await style(".dag-sidebar__lights", "app-region")).toBe("drag");
+  expect(await style("[data-dag-sidebar-place='home']", "app-region")).not.toBe("drag");
+  for (const control of ["toggle", "search", "new"])
+    expect(await style(`[data-dag-sidebar-${control}]`, "app-region")).toBe("no-drag");
   expect(await style("[data-dag-history-back]", "app-region")).toBe("no-drag");
   expect(await style("[data-dag-doctab]", "app-region")).toBe("no-drag");
   expect(await style("[data-dag-pageheader]", "app-region")).not.toBe("drag");
 
-  /* Away, the window row is at the window's edge and keeps the toggle's slot under the toggle. */
+  /* Away, the window row is at the window's edge: its 16px of padding plus the lights' 64. */
   await page.keyboard.press("Control+Backslash");
   await expect(sidebar(page)).toHaveCount(0);
   await expect(page.locator("[data-dag-windowrow]")).toHaveAttribute("data-dag-windowrow-edge", "");
   expect(await x("[data-dag-sidebar-toggle]")).toBe(80);
-  expect(await x("[data-dag-windowrow] .dag-sidebar-toggle-slot")).toBe(80);
 
   /* Full screen draws no lights, so the corner is the page's again. */
   await page.evaluate(() => (window as unknown as { fullScreen: (full: boolean) => void }).fullScreen(true));
   await expect(page.locator("html")).not.toHaveAttribute("data-dag-window");
   expect(await x("[data-dag-sidebar-toggle]")).toBe(16);
-  expect(await x("[data-dag-windowrow] .dag-sidebar-toggle-slot")).toBe(16);
   expect(await style("[data-dag-windowrow]", "app-region")).not.toBe("drag");
   await page.evaluate(() => (window as unknown as { fullScreen: (full: boolean) => void }).fullScreen(false));
   await expect(page.locator("html")).toHaveAttribute("data-dag-window", "inset");
@@ -541,22 +596,24 @@ test.describe("on a phone", () => {
   });
 });
 
-test("the sidebar is a head, three sections and the vault at the foot, divided by labels and space", async ({ page }) => {
+test("the sidebar is the places, two labelled sections and the vault at the foot, divided by labels and space", async ({
+  page,
+}) => {
   await fresh(page);
-  /* The head, then Places, Favourites and Files, then the vault's menu as the last row (#995, decision
-     9.1): the labels are the divider, not a rule (5.2). */
-  const head = page.locator("[data-dag-sidebar] .dag-sidebar__head");
-  const placesLabel = page.locator("#dag-sidebar-places");
+  /* The places under no heading and no row (#1206), then Favourites and Files, then the vault's menu as
+     the last row (#995, decision 9.1): the labels are the divider, not a rule (5.2). */
   const filesLabel = page.locator("#dag-sidebar-files");
-  await expect(placesLabel).toHaveText("Places");
+  await expect(page.locator("[data-dag-sidebar] h2")).toHaveText(["Files"]);
+  await expect(page.getByRole("group", { name: "Places", exact: true })).toBeVisible();
   await expect(filesLabel).toHaveText("Files");
   await expect(page.locator("#dag-sidebar-tools")).toHaveCount(0);
   const foot = page.locator("[data-dag-sidebar] .dag-sidebar__foot");
   await expect(foot).toHaveCount(1);
 
   const top = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
-  expect(await top("[data-dag-sidebar] .dag-sidebar__head")).toBeLessThan(await top("#dag-sidebar-places"));
-  expect(await top("#dag-sidebar-places")).toBeLessThan(await top("#dag-sidebar-files"));
+  /* Home is the first thing in the column, 8px down: it began 74px down under the head and the heading. */
+  expect(Math.round(await top('[data-dag-sidebar-place="home"]'))).toBe(8);
+  expect(await top(".dag-sidebar__places")).toBeLessThan(await top("#dag-sidebar-files"));
   expect(await top("[data-dag-sidebar] .dag-sidebar__tree")).toBeLessThan(await top("[data-dag-sidebar] .dag-sidebar__foot"));
 
   /* The five places, in the order the app opens them — Home on a desktop too. */
@@ -566,19 +623,19 @@ test("the sidebar is a head, three sections and the vault at the foot, divided b
   expect(places).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
 
   /* Each label is the label voice: 11px, heavy, quiet — and no capitals. */
-  const label = await placesLabel.evaluate((el) => {
+  const label = await filesLabel.evaluate((el) => {
     const s = getComputedStyle(el);
     return { size: s.fontSize, weight: s.fontWeight, transform: s.textTransform };
   });
   expect(label).toEqual({ size: "11px", weight: "600", transform: "none" });
 
-  /* The head: find and run and New as icons, each named, with a tooltip, and no vault. The foot: the
-     vault's name and no mark — the marks are the menu's. */
-  await expect(head.locator("[data-dag-vault-switcher]")).toHaveCount(0);
+  /* The window row: find and run and New as icons, each named, with a tooltip. The foot: the vault's
+     name and no mark — the marks are the menu's. */
+  const row = page.locator("[data-dag-windowrow]");
   await expect(foot.locator("[data-dag-vault-switcher]")).toBeVisible();
   await expect(foot.locator("[data-dag-vault-switcher] .dag-vault__mark")).toHaveCount(0);
-  const search = head.locator("[data-dag-sidebar-search]");
-  const make = head.locator("[data-dag-sidebar-new]");
+  const search = row.locator("[data-dag-sidebar-search]");
+  const make = row.locator("[data-dag-sidebar-new]");
   await expect(search).toHaveAttribute("aria-label", "Find and run");
   await expect(make).toHaveAttribute("aria-label", "New");
   await search.hover();
@@ -599,23 +656,32 @@ test("the sidebar is a head, three sections and the vault at the foot, divided b
 
 test("a section's label folds it, keeps its count, and the fold is remembered", async ({ page }) => {
   await fresh(page);
-  const fold = page.locator('[data-dag-sidebar-fold="places"]');
+  const fold = page.locator('[data-dag-sidebar-fold="files"]');
+  const tree = page.locator(".dag-sidebar__tree");
   await expect(fold).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator('[data-dag-sidebar-place="home"]')).toBeVisible();
+  await expect(tree).toBeVisible();
 
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator('[data-dag-sidebar-place="home"]')).toBeHidden();
-  await expect(fold).toHaveText("Places5");
-  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-folded"))).toBe("places");
+  await expect(tree).toBeHidden();
+  await expect(fold).toHaveText(/^Files\d+$/);
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-folded"))).toBe("files");
 
   /* From the keyboard too: it is a button. */
   await page.reload();
-  await expect(page.locator('[data-dag-sidebar-fold="places"]')).toHaveAttribute("aria-expanded", "false");
-  await page.locator('[data-dag-sidebar-fold="places"]').focus();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-dag-sidebar-place="home"]')).toBeVisible();
+  await expect(tree).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-folded"))).toBe(null);
+});
+
+test("places folded before their heading went are drawn", async ({ page }) => {
+  /* `places` could be folded until #1206; with no label left to open it, the fold is let go. */
+  await page.addInitScript(() => localStorage.setItem("dag:sidebar-folded", "places"));
+  await fresh(page);
+  await expect(page.locator('[data-dag-sidebar-place="home"]')).toBeVisible();
+  await expect(page.locator('[data-dag-sidebar-fold="places"]')).toHaveCount(0);
 });
 
 test("the Tasks row opens its places, and the row of the place that is open is current", async ({ page }) => {
@@ -1104,7 +1170,7 @@ test("one New control names every kind, and a refused create says why under the 
   const newControl = page.locator("[data-dag-sidebar-new]");
   await expect(newControl).toHaveCount(1);
   await expect(newControl).toHaveAttribute("aria-label", "New");
-  /* An icon in the head (#995): its name is the label, and what it makes is the drawn tooltip. */
+  /* An icon in the window row (#1206): its name is the label, and what it makes is the drawn tooltip. */
   await newControl.hover();
   await expect(page.locator("[data-dag-tip]")).toHaveText(
     /new board, note, task, event, quiz, table or folder, or upload files/i,

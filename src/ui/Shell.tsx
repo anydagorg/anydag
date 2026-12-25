@@ -1,4 +1,4 @@
-import { CircleAlert, PanelLeft } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -67,12 +67,12 @@ import { KeptViewLayers } from "./KeptViews";
 import { useLockKey, useLockedRoot } from "./Lock";
 import { nameWhenOpened } from "./NoteTitle";
 import { nameInBar } from "./Toolbar";
+import { useMaking } from "./making";
+import { SidebarToolsContext, type SidebarToolsOn } from "./SidebarTools";
 import { TemplatePicker } from "./TemplatePicker";
 import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templates";
-import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
-import { chordName } from "./appKeys";
 import { detailsOwner, useDetails, type DetailsPanel } from "./details";
 import { giveWay, type Asked, type Room } from "./giveWay";
 import { SidePanel } from "./SidePanel";
@@ -311,16 +311,11 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
  * where a click on the toggle brings it over the page until something is opened, the pointer
  * presses elsewhere, or Escape.
  *
- * **One toggle, in one place, whatever the column is doing.** It used to be two buttons
- * that took turns: the header's, at the column's top *right* while it was docked, and the
- * toolbar's, at the window's top *left* while it was away — so the control jumped the width of the
- * sidebar every time it was pressed, and the next press had to go and find it. A peek drew both at
- * once, the toolbar's and a third, "keep it open", in the floating column's header. Claude.ai's is
- * the model: one button at the top left that never moves. So it is drawn
- * here, once, above both the column and the page, and each of those keeps an empty slot where it
- * sits (`.dag-sidebar-toggle-slot`) — the sidebar's header while it is docked, the toolbar while it
- * is not. Being one element is also what keeps the keyboard's place: a button that unmounted under
- * the Enter that pressed it dropped the focus on `<body>`.
+ * **One toggle, at the left end of the window row, whatever the column is doing** (#1206), with
+ * *Find and run* and *New* after it (`SidebarTools.tsx`). The row begins where the column ends, so the
+ * three go to the window's corner when the column does. Being one element in a row that is never
+ * unmounted is what keeps the keyboard's place: a button that unmounted under the Enter that pressed
+ * it dropped the focus on `<body>`.
  */
 /**
  * The folder a new file asked for in `folder` is made in: there, except a task asked for at the top,
@@ -668,6 +663,11 @@ export function Shell({
   }, []);
   useEffect(() => cancelLeave, []);
 
+  /* Bring the column up if it is away: over the page, since the preference is not this one's to change. */
+  const show = useCallback(() => {
+    if (narrow || aside || !docked) setPinned(true);
+  }, [narrow, aside, docked]);
+
   const reveal = useCallback(
     (folder: string) => {
       setFolders((had) => {
@@ -675,9 +675,9 @@ export function Shell({
         return want.every((f) => had.has(f)) ? had : new Set([...had, ...want]);
       });
       setShown((was) => ({ folder, n: (was?.n ?? 0) + 1 }));
-      if (narrow || aside || !docked) setPinned(true);
+      show();
     },
-    [narrow, aside, docked, setFolders],
+    [show, setFolders],
   );
 
   const dismiss = useCallback(() => {
@@ -733,8 +733,14 @@ export function Shell({
     const down = (e: PointerEvent) => {
       const at = e.target as Element | null;
       /* The delete-folder modal is in a portal on `<body>`, and a question the column asked is
-         still the column: answering it must not put the column away with the question in it. */
-      if (at?.closest("[data-dag-sidebar],[data-dag-sidebar-toggle],[data-dag-sidebar-dialog]")) return;
+         still the column: answering it must not put the column away with the question in it. So is
+         *New*, in the window row: a folder it makes is named in the column. */
+      if (
+        at?.closest(
+          "[data-dag-sidebar],[data-dag-sidebar-toggle],[data-dag-sidebar-dialog],[data-dag-sidebar-new],[data-dag-sidebar-new-menu]",
+        )
+      )
+        return;
       setPinned(false);
     };
     /* Capture, because the canvas takes the press it starts a gesture with and it would never
@@ -1091,6 +1097,8 @@ export function Shell({
     taskFolder,
   ]);
 
+  const { make, picker: uploadPicker } = useMaking(files, show);
+
   const create = useCallback(
     (kind: TextKind | "task" | "event", folder = "", title?: string) => void files.newFile(kind, folder, title),
     [files],
@@ -1218,6 +1226,22 @@ export function Shell({
      column showing, and pressing puts it away; a peek on a wide one is not yet kept, and pressing
      keeps it — docks it, which is what reaching for the column while it floats means. */
   const shut = mode === "docked" || ((narrow || aside) && pinned);
+  const here = current ? parentOf(current) : "";
+  /* The peek is for a column that is away: over a docked one there is nothing to slide in. */
+  const peeks = mode !== "docked" && !narrow;
+  const tools = useMemo<SidebarToolsOn>(
+    () => ({
+      mode,
+      shut,
+      sheet: narrow,
+      toggle,
+      peek: peeks ? peek : undefined,
+      unpeek: peeks ? unpeek : undefined,
+      here,
+      make,
+    }),
+    [mode, shut, narrow, toggle, peeks, peek, unpeek, here, make],
+  );
 
   const closePanel = useClosePanel(tenant, details);
 
@@ -1236,29 +1260,6 @@ export function Shell({
     >
       <SidebarContext.Provider value={ctl}>
         <ToastHost>
-          {/* First in the DOM, so first in the tab order, which is where it is drawn. */}
-          <IconButton
-            className="dag-sidebar-toggle"
-            data-dag-sidebar-toggle={mode ?? "away"}
-            aria-label={shut ? "Hide the sidebar" : "Show the sidebar"}
-            title={`${shut ? "Hide the sidebar" : "Show the sidebar"} (${chordName("sidebar")})`}
-            onClick={toggle}
-            /* A press does not take the focus, so it stays on the board: a focused button eats the
-             canvas's keys — `typing()` counts one — and the `space` that opens a chord would press
-             it again. The dock gives the focus back after a press; this has no board to give it
-             to, so it never takes it. Tab and Enter still reach it, and keep it: it is one element,
-             so the focus has nowhere to fall. */
-            onMouseDown={(e) => e.preventDefault()}
-            /* The peek is for a column that is away: over a docked one there is nothing to slide in. */
-            onPointerEnter={mode === "docked" || narrow ? undefined : peek}
-            onPointerLeave={mode === "docked" || narrow ? undefined : unpeek}
-          >
-            {/* One glyph for both states, as Claude.ai's is, and not only for the look. Swapping the
-              icon replaces the node under a pointer that has not moved, and React reads the new
-              node's `pointerover` as the pointer *entering* the button: a click that put the column
-              away peeked it straight back. The label and the tooltip say which way it goes. */}
-            <PanelLeft size={16} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
-          </IconButton>
           {mode ? (
             <Sidebar
               mode={mode}
@@ -1337,6 +1338,7 @@ export function Shell({
               naming={naming}
               favourites={favourites}
               files={files}
+              make={make}
               onOpen={onOpen}
               onWidth={onWidth}
               beside={docks.panel}
@@ -1351,7 +1353,8 @@ export function Shell({
               are a column of their own so a note kept mounted behind the one in front lies where the
               page is, and never under the panel. */}
           <div className="dag-docs">
-            {row}
+            <SidebarToolsContext.Provider value={tools}>{row}</SidebarToolsContext.Provider>
+            {uploadPicker}
             <div className="dag-docs__under">
               <div className="dag-docs__pages">{children}</div>
               <SidePanel
