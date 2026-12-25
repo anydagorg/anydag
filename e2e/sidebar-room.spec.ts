@@ -105,15 +105,17 @@ for (const { width, height, rows, what } of WINDOWS) {
 }
 
 test("the places scroll before the tree gives way", async ({ page }) => {
-  /* With a one-row foot the column has room for the places at 700px (#995): it takes a shorter window. */
-  await open(page, 1024, 480);
-  /* At 480px the places are taller than the room they were left: they scroll on their own... */
+  /* With a one-row foot (#995), no row above Home (#1206) and no Quizzes (#1211) the column has room for
+     the places at 480px: it takes a shorter window. */
+  await open(page, 1024, 400);
+  /* At 400px the places are taller than the room they were left: they scroll on their own... */
   const places = await page.locator(".dag-sidebar__places").evaluate((el) => ({
     scrolls: el.scrollHeight > el.clientHeight,
     overflow: getComputedStyle(el).overflowY,
   }));
   expect(places.overflow).toBe("auto");
   expect(places.scrolls).toBe(true);
+  expect(await rowsInView(page), "rows the tree keeps while they do").toBeGreaterThanOrEqual(3);
 
   /* ...and on a window that is tall enough nothing scrolls: the places keep their whole height. */
   await page.setViewportSize({ width: 1024, height: 1100 });
