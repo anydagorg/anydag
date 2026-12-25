@@ -73,7 +73,7 @@ test("the Sync fields are named by the words beside them", async ({ page }) => {
   const server = page.getByRole("textbox", { name: "Server address" });
   await expect(server).toBeVisible();
   await expect(server).toHaveAttribute("data-dag-sync-server-input", "");
-  await expect(server).toHaveAccessibleDescription("Where the sync server is, such as https://sync.example.com.");
+  await expect(server).toHaveAttribute("placeholder", "https://sync.example.com");
 
   const code = page.getByRole("textbox", { name: "One-time code" });
   await expect(code).toBeVisible();
