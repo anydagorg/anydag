@@ -92,7 +92,7 @@ Floating, the column hangs under the window row, which has the toggle, so its he
 phone the sheet's head is the same row at 44px with the sheet's own way out at its end
 (`data-dag-sidebar-close`), and it stays at the top of the glass when the sheet scrolls.
 
-Fifteen things are load-bearing:
+Twenty things are load-bearing:
 
 - **The shell is above both pages, which is the whole reason it exists.** `App` renders a `NoteApp`
   or a `BoardApp` and never both, so a sidebar inside either would be torn down and rebuilt on every
