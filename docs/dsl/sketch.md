@@ -190,6 +190,9 @@ somebody drew, not a domain.
 The shared arrow table, unchanged. `---` is the one you usually want: a line between two shapes on a
 wireframe is a connection, not a direction.
 
+Where two lines cross, the one written later steps over the earlier in a small arc. Nothing is written
+for it, and it is the same in any fence opened `layout=fixed`.
+
 ## Positions
 
     x= y=    where, relative to the container (0,0 is its top-left)

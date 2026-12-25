@@ -1,4 +1,4 @@
-import { ICON_KINDS, type DiagramType, type Graph, type Node } from "@/dsl/ir";
+import { ICON_KINDS, type DiagramType, type Edge, type Graph, type Node } from "@/dsl/ir";
 import type { Theme } from "@/theme/contract";
 
 import { fontOf, getMeasurer } from "./measure";
@@ -351,7 +351,10 @@ export function sizeGraph(graph: Graph, theme: Theme): Record<string, SizedNode>
 }
 
 /** Edge labels need a box too, so ELK can reserve room rather than routing through them. */
-export function sizeLabels(graph: Graph, theme: Theme): Record<string, { w: number; h: number }> {
+export function sizeLabels(
+  graph: { edges: readonly Pick<Edge, "id" | "label" | "label2">[] },
+  theme: Theme,
+): Record<string, { w: number; h: number }> {
   const measure = getMeasurer();
   const font = fontOf(theme, theme.type.edgeLabel, 600, true);
   const out: Record<string, { w: number; h: number }> = {};

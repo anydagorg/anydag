@@ -31,7 +31,7 @@ item's `hash` — it changes the *parse*, not only the layout — and reaches `p
 argument, because it has to be true before the first token goes past. A chart has no node to place,
 so writing it on a chart fence is read and then ignored.
 
-Seven things are load-bearing:
+Eight things are load-bearing:
 
 - **A sticky's hue is bound in the parser, never defaulted in the component.** `sketch.finish()`
   writes `hue = "ochre"` onto a sticky that has none, and it runs after `finalize`, so a sticky
@@ -71,6 +71,9 @@ Seven things are load-bearing:
   or label reaches past the top or the left by whole grid steps, routes again, and sizes the frame
   to the lines and labels too — `layoutGraph`'s `labelReach` rule, with `routeReach` beside it.
   The move comes off `origin`, so a box plus `origin` is still the file's number.
+- **Where two of its lines cross, the later hops the earlier** (#1216), as the links between items do and
+  by the same `withHops`: see *Links, and drawing bare* in `links.md`. It runs before the frame is measured,
+  so an arc on the topmost line is inside it.
 - **A shape, a group and a frame each take a width and a height from the panel.** The eight handles on
   a sketch scale the whole drawing, so one shape's own `w=`/`h=` — or a frame's — had only the source;
   the properties view's Width and Height write them on that one statement (`setExtent`), in a `sketch`
