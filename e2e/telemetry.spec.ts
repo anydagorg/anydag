@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./fixture";
 import { openSettings } from "./sidebar";
 
 /**
- * The logs question: asked once, after a file has been open for a moment, before anything is sent;
+ * The logs question: asked once, on Home and on no other page (#1221), before anything is sent;
  * answered either way, it goes; and Settings → Privacy changes it after.
  *
  * The answer is the dev server's home, which every worker shares and which `global-setup.ts`
@@ -53,87 +53,118 @@ async function open(page: Page) {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-test("shows no question on Home before a file opens", async ({ page }) => {
-  const server = await fakeServer(page, null);
+const ask = (page: Page) => page.locator("[data-dag-telemetry-ask]");
+
+async function openHome(page: Page) {
   await page.goto("/");
-  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
-  /* Longer than the toast's own wait: a file that is merely in the vault is not a file that is open. */
-  await page.waitForTimeout(3500);
-  await expect(page.locator("[data-dag-telemetry-ask]")).toHaveCount(0);
-  expect(server.puts).toEqual([]);
-  expect(server.events).toEqual([]);
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 20_000 });
+}
+
+test("a board, a note and Settings show no question while it is unanswered", async ({ page }) => {
+  const server = await fakeServer(page, null);
+  const note = `${name}-note`;
+  const noteFile = path.join(BOARDS, `${note}.note.md`);
+  fs.writeFileSync(noteFile, "# Telemetry note\n\nA paragraph.\n");
+  try {
+    /* On the board, longer than the three seconds a file used to be open before the bar came up. */
+    for (const [address, here, wait] of [
+      [`/?board=${name}`, '[data-dag-item="one"]', 3500],
+      [`/?note=${note}`, ".dag-note-view", 500],
+    ] as const) {
+      const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/telemetry");
+      await page.goto(address);
+      await expect(page.locator(here)).toBeVisible({ timeout: 20_000 });
+      await read;
+      await page.waitForTimeout(wait);
+      await expect(ask(page)).toHaveCount(0);
+      await expect(page.locator("[data-dag-toast]")).toHaveCount(0);
+    }
+    await openSettings(page, "privacy");
+    await expect(page.locator("[data-dag-setting-telemetry]")).not.toBeChecked();
+    await expect(ask(page)).toHaveCount(0);
+    expect(server.puts).toEqual([]);
+    expect(server.events).toEqual([]);
+  } finally {
+    fs.rmSync(noteFile, { force: true });
+  }
 });
 
-test("asks after a file opens, sends nothing before, and a no is the end of it", { tag: ["@smoke", "@J-SETTINGS"] }, async ({
-  page,
-}) => {
+test("Home asks as part of the page, sends nothing before, and a no is the end of it", {
+  tag: ["@smoke", "@J-SETTINGS"],
+}, async ({ page }) => {
   const server = await fakeServer(page, null);
-  await open(page);
-  const ask = page.locator("[data-dag-telemetry-ask]");
-  await expect(ask).toBeVisible({ timeout: 6_000 });
-  await expect(ask).toContainText("Send anonymous logs to help fix crashes? Never your files or names.");
+  await openHome(page);
+  await expect(ask(page)).toBeVisible();
+  await expect(ask(page)).toContainText("Send anonymous logs to help fix crashes? Never your files or names.");
+  /* The last section of Home's own column, not something laid over it. */
+  await expect(page.locator(".dag-home__column > :last-child")).toHaveAttribute("data-dag-telemetry-ask", "");
 
   /* Nothing is sent before the answer — not even on the page going away. */
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
   expect(server.puts).toEqual([]);
   expect(server.events).toEqual([]);
-  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
-  expect(server.events).toEqual([]);
 
-  /* *What's sent* opens the full list the old card held. */
-  await page.locator("[data-dag-telemetry-what]").click();
+  /* *What's sent* opens the full list; Escape there goes back to the page and answers nothing. */
+  const opener = page.locator("[data-dag-telemetry-what]");
+  await opener.click();
   const what = page.locator("#dag-telemetry-ask-what");
-  await expect(what).toBeVisible();
   await expect(what).toContainText("What is sent");
   await expect(what).toContainText("Never sent");
   await expect(what).toContainText("What you write");
-
-  await page.locator("[data-dag-telemetry-no]").click();
-  await expect(ask).toHaveCount(0);
-  expect(server.puts).toEqual([false]);
-  await page.reload();
-  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1");
-  await page.waitForTimeout(3500);
-  await expect(ask).toHaveCount(0);
-  expect(server.events).toEqual([]);
-  expect(fs.readFileSync(file, "utf8")).toBe(BOARD);
-});
-
-test("once asked, the question stays until it is answered, wherever the person goes", async ({ page }) => {
-  const server = await fakeServer(page, null);
-  await open(page);
-  const ask = page.locator("[data-dag-telemetry-ask]");
-  await expect(ask).toBeVisible({ timeout: 6_000 });
-  /* Home is not a file, and still the toast does not leave and come back. */
-  /* The column's Home place: the page header has no logo (#667, #995), and the suite starts with the
-     column away. */
-  await page.keyboard.press("Control+Backslash");
-  await page.locator('[data-dag-sidebar] [data-dag-sidebar-place="home"]').click();
-  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
-  await expect(ask).toBeVisible();
-  expect(server.puts).toEqual([]);
-});
-
-test("Escape in the toast is no", async ({ page }) => {
-  const server = await fakeServer(page, null);
-  await open(page);
-  const ask = page.locator("[data-dag-telemetry-ask]");
-  await expect(ask).toBeVisible({ timeout: 6_000 });
-  await page.locator("[data-dag-telemetry-no]").focus();
   await page.keyboard.press("Escape");
-  await expect(ask).toHaveCount(0);
+  await expect(what).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(server.puts).toEqual([]);
+
+  await ask(page).locator("[data-dag-telemetry-no]").click();
+  await expect(ask(page)).toHaveCount(0);
   expect(server.puts).toEqual([false]);
+
+  const read = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/telemetry");
+  await openHome(page);
+  await read;
+  await page.waitForTimeout(500);
+  await expect(ask(page)).toHaveCount(0);
+  expect(server.events).toEqual([]);
+});
+
+test("Home asks again until it is answered, and the full list's own answer counts", async ({ page }) => {
+  const server = await fakeServer(page, null);
+  await openHome(page);
+  await expect(ask(page)).toBeVisible();
+  await open(page);
+  await expect(ask(page)).toHaveCount(0);
+  await openHome(page);
+  await expect(ask(page)).toBeVisible();
+  await page.locator("[data-dag-telemetry-what]").click();
+  await page.locator("[data-dag-dialog] [data-dag-telemetry-no]").click();
+  await expect(page.locator("[data-dag-dialog]")).toHaveCount(0);
+  await expect(ask(page)).toHaveCount(0);
+  expect(server.puts).toEqual([false]);
+});
+
+test("an answer that did not save says so, and the question stays", async ({ page }) => {
+  await fakeServer(page, null);
+  await openHome(page);
+  await expect(ask(page)).toBeVisible();
+  await page.route("**/api/telemetry**", (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "no" } }) : route.fallback(),
+  );
+  await ask(page).locator("[data-dag-telemetry-yes]").click();
+  await expect(ask(page).getByRole("alert")).toHaveText("That did not save. Try again in a moment.");
+  await expect(ask(page).locator("[data-dag-telemetry-yes]")).toBeEnabled();
 });
 
 test("a yes sends events that name no document, and Privacy turns it off", async ({ page }) => {
   const server = await fakeServer(page, null);
-  await open(page);
-  await expect(page.locator("[data-dag-telemetry-ask]")).toBeVisible({ timeout: 6_000 });
-  await page.locator("[data-dag-telemetry-yes]").click();
-  await expect(page.locator("[data-dag-telemetry-ask]")).toHaveCount(0);
+  await openHome(page);
+  await ask(page).locator("[data-dag-telemetry-yes]").click();
+  await expect(ask(page)).toHaveCount(0);
   expect(server.puts).toEqual([true]);
+  await open(page);
   /* What is held goes when the page does. */
   await page.evaluate(() => dispatchEvent(new Event("pagehide")));
-  await expect.poll(() => server.events.length).toBeGreaterThan(0);
+  await expect.poll(() => JSON.stringify(server.events)).toContain('"page":"board"');
   const sent = JSON.stringify(server.events);
   expect(sent).toContain("app.open");
   expect(sent).not.toContain(name);

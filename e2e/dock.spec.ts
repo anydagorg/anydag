@@ -76,7 +76,7 @@ test("a hover or a focus draws the tooltip, and leave, Escape and blur put it aw
   await open(page);
   const dock = page.locator("[data-dag-dock]");
   const select = dock.getByRole("radio", { name: /^Select/ });
-  const tidy = page.locator("[data-dag-tidy]");
+  const library = page.locator("[data-dag-library-toggle]");
   const tip = page.locator("[data-dag-tip]");
 
   await expect(tip).toHaveCount(0);
@@ -100,8 +100,8 @@ test("a hover or a focus draws the tooltip, and leave, Escape and blur put it aw
 
   /* A different control says a different thing, so the text is the control's and not one bubble
      left standing for the whole dock. */
-  await tidy.hover();
-  await expect(tip).toContainText("Tidy up");
+  await library.hover();
+  await expect(tip).toContainText("Ready-made components");
 
   await page.mouse.move(0, 0);
   await expect(tip).toHaveCount(0);

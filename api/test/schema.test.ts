@@ -397,7 +397,7 @@ describe("the log batch's schema", () => {
       v: 1,
       env: { ...env, shell: "toaster", os: "beos", locale: "not a locale", extra: 1 },
       events: [
-        { name: "feature.use", at: "2026-11-06T11:59:00Z", props: { what: "tidy", who: "ada" } },
+        { name: "feature.use", at: "2026-11-06T11:59:00Z", props: { what: "search", who: "ada" } },
         { name: "no.such", at: "2026-11-06T11:59:00Z", props: {} },
         { name: "error", at: "yesterday", props: { message: "x" } },
       ],

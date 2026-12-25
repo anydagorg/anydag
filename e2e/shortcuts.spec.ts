@@ -138,10 +138,13 @@ test("Escape lets go of a chord before anything else, and the letter after it is
 
 test("a key that is not a binding closes the chord and does nothing", async ({ page }) => {
   await open(page);
-  await page.keyboard.press(LEADER_CODE);
-  await expect(whichKey(page)).toBeVisible();
-  await page.keyboard.press("q");
-  await expect(whichKey(page)).toHaveCount(0);
+  /* `t` was Tidy up's, which moved every item on the board (#1215). */
+  for (const key of ["q", "t"]) {
+    await page.keyboard.press(LEADER_CODE);
+    await expect(whichKey(page)).toBeVisible();
+    await page.keyboard.press(key);
+    await expect(whichKey(page)).toHaveCount(0);
+  }
   expect(read()).toBe(BOARD);
 });
 

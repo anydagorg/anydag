@@ -202,7 +202,6 @@ export const JOURNEYS = {
       "selbar.spec.ts",
       "sequence.spec.ts",
       "shapes.spec.ts",
-      "tidy.spec.ts",
       "components.spec.ts",
       "board-settings.spec.ts",
       "body-race.spec.ts",
@@ -361,7 +360,7 @@ export const JOURNEYS = {
   },
   "J-HOME": {
     paths: ["src/ui/{Welcome,Home,TemplatePicker}.tsx", "src/ui/homeLists.ts", "src/note/starters.ts"],
-    specs: ["home.spec.ts", "vaults.spec.ts", "templates.spec.ts"],
+    specs: ["home.spec.ts", "vaults.spec.ts", "templates.spec.ts", "telemetry.spec.ts"],
     qa: [],
     bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: 1112 },
   },

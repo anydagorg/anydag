@@ -81,15 +81,12 @@ into the browser writes both the file and the fence for you.
 You rarely need `x`/`y` for one diagram. You need them for a page — and a diagram's height is not
 knowable until it has been laid out, so placing one is guess, render, look.
 
-Write your best guess, then let the page settle it rather than guessing twice:
+Write your best guess with room to spare, look at it, and move what came out too close by changing its
+`x` and `y`:
 
 ```bash
-anydag tidy <board>        # stacks, rows and grids one gap apart, measured in the real fonts
-anydag board cat <board>   # the file again, to read where every item now is
+anydag snapshot <board>    # the picture, and every Q_ finding
 ```
-
-`tidy` reads the arrangement you meant off the rough positions and writes exact ones, so a column
-of notes beside a diagram stays a column beside it, however tall the diagram came out.
 
 Two items landing on top of each other reports `Q_ITEM_OVERLAP` and names both. Nothing else
 catches it — a diagram's own `Q_NODE_OVERLAP` is about two cards inside one diagram, not two items

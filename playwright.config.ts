@@ -42,7 +42,7 @@ export default defineConfig({
    * **One retry, because this suite now decides whether a push happens.**
    *
    * For two milestones a handful of checks failed under a full parallel run and passed on their
-   * own — `tidy`, `group`, and `navigate`'s middle-drag, which is the one that turned up the day
+   * own — `group`, and `navigate`'s middle-drag, which is the one that turned up the day
    * the suites moved to `.githooks/pre-push`. The advice was "re-run before believing it — the tell is that the failing check moves", which is a manual retry
    * somebody performs, and it was fine while a human read the result. A hook is not a human: a
    * gate that refuses one push in five for a reason that is not there when you look is a gate
