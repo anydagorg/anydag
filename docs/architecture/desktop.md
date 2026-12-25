@@ -273,9 +273,10 @@ Twenty things are load-bearing:
   lights sit in the page's top row, centred on its 40px (`ui.row.bar`, #667). The page learns it from the bridge
   (`platform`, `isFullScreen`, `onFullScreen`) and `src/ui/windowInset.ts` puts
   `data-dag-window="inset"` on the root, which `chrome.css` reads twice: `--window-inset` pushes
-  whatever is at the window's left edge in that row (the sidebar's toggle and head, or the window row
-  while the column is away, `data-dag-windowrow-edge`) clear of the lights, and the window row and the
-  sidebar's head become the drag region with every control cut out of it (`no-drag`) — and the
+  the window row clear of the lights while the column is away and the row is at the window's left edge
+  (`data-dag-windowrow-edge`); a docked column is under the lights instead, and keeps 40px clear for
+  them above Home (`dag-sidebar__lights`, #1206). The window row and that strip become the drag region
+  with every control cut out of it (`no-drag`) — and the
   no-vault page, which has neither, a 40px strip of its own. The page's controls (a bar on
   Tasks and the Calendar, a corner or a head elsewhere) are the page's and do not drag. Full screen
   hides the lights, so the main process pushes `window:full-screen` and the attribute comes off.

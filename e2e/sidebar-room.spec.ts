@@ -5,14 +5,14 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * The sidebar keeps its head in the window and the file tree room for rows (#854, #995).
+ * The sidebar keeps its first row and its foot in the window, and the file tree room for rows (#854, #995).
  *
  * The column drew its places, tools and foot at their own height and gave the tree what was left,
  * which on a short window is almost nothing: 12px on a phone's sheet, whose foot ran past the glass
  * with Settings in it, and one and a half rows at 1024 × 700. Decisions 3.4 and 5.2 of the design
  * refresh say the foot is always reachable and the most rows stay in view, so the places give way
- * first. Since #995 housekeeping is the vault's menu in the head, so the head is what has to stay in
- * the window, and Settings with it. These measure the boxes a person sees, at three windows, with
+ * first. Since #995 housekeeping is the vault's menu, the column's last row, so that is what has to
+ * stay in the window, and Settings with it. These measure the boxes a person sees, at three windows, with
  * Tasks folded open (the default, and the case that made the places tallest) — never a rule's text.
  */
 
@@ -86,9 +86,10 @@ for (const { width, height, rows, what } of WINDOWS) {
   }) => {
     await open(page, width, height);
 
-    const head = await box(page, "[data-dag-sidebar] .dag-sidebar__head");
-    expect(head.top, "the head starts inside the window").toBeGreaterThanOrEqual(0);
-    expect(head.bottom, "the head ends inside the window").toBeLessThanOrEqual(height);
+    /* The column begins with Home; a phone's sheet, which covers the window row, with its own head (#1206). */
+    const first = await box(page, width < 720 ? ".dag-sidebar__sheethead" : '[data-dag-sidebar-place="home"]');
+    expect(first.top, "the column's first row starts at its top").toBeGreaterThanOrEqual(0);
+    expect(first.top, "nothing is above the column's first row").toBeLessThanOrEqual(8);
 
     expect(await rowsInView(page), "rows of the tree a person can see").toBeGreaterThanOrEqual(rows);
     const tree = await box(page, ".dag-sidebar__tree");
@@ -103,16 +104,18 @@ for (const { width, height, rows, what } of WINDOWS) {
   });
 }
 
-test("the places scroll before the head or the tree give way", async ({ page }) => {
-  /* With a one-row foot the column has room for the places at 700px (#995): it takes a shorter window. */
-  await open(page, 1024, 480);
-  /* At 480px the places are taller than the room they were left: they scroll on their own... */
+test("the places scroll before the tree gives way", async ({ page }) => {
+  /* With a one-row foot (#995), no row above Home (#1206) and no Quizzes (#1211) the column has room for
+     the places at 480px: it takes a shorter window. */
+  await open(page, 1024, 400);
+  /* At 400px the places are taller than the room they were left: they scroll on their own... */
   const places = await page.locator(".dag-sidebar__places").evaluate((el) => ({
     scrolls: el.scrollHeight > el.clientHeight,
     overflow: getComputedStyle(el).overflowY,
   }));
   expect(places.overflow).toBe("auto");
   expect(places.scrolls).toBe(true);
+  expect(await rowsInView(page), "rows the tree keeps while they do").toBeGreaterThanOrEqual(3);
 
   /* ...and on a window that is tall enough nothing scrolls: the places keep their whole height. */
   await page.setViewportSize({ width: 1024, height: 1100 });

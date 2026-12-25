@@ -251,7 +251,7 @@ test("the sidebar's field, find and run's commands and the tooltips say the chor
   await page.setViewportSize({ width: 1440, height: 900 });
   await board(page);
   await openSidebar(page);
-  /* Find and run is an icon in the sidebar's head (#995): its chord is in its tooltip and said to a
+  /* Find and run is an icon in the window row (#1206): its chord is in its tooltip and said to a
      screen reader. */
   const findIcon = page.locator("[data-dag-sidebar-search]");
   await expect(findIcon).toHaveAttribute("aria-keyshortcuts", "Control+K");

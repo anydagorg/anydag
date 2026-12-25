@@ -13,7 +13,7 @@ import { frontTitle } from "./more";
  *
  * Home is what the page shows when the address names no page — and, before this,
  * nothing took you back to it once anything was open. The logo did, until the lockup left the
- * sidebar's head (#995); the Home place, the first row of the column, does now. Going home clears every page's key from the
+ * sidebar (#995); the Home place, the first row of the column, does now. Going home clears every page's key from the
  * address and **pushes** the history entry, so Back returns to the page that was left — the same
  * rule following a reference has always had.
  *
